@@ -166,6 +166,12 @@ function isClearAffirmativeConsent(text: string) {
     .replace(/\s+/g, " ")
     .trim();
 
+  // "No problem" and "No worries" are affirmative idioms in response to a
+  // permission question; accept them only as complete, non-negated replies.
+  if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:thanks|thank you))?$/.test(normalized)) {
+    return true;
+  }
+
   if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without|instead)\b/.test(normalized)) {
     return false;
   }
