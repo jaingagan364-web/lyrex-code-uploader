@@ -151,6 +151,13 @@ function isCallbackConsentQuestion(text: string) {
   return asksPermission && mentionsSaving && mentionsNumber && mentionsPurpose;
 }
 
+function isCallbackReadBackQuestion(text: string, expectedPhoneDigits: string) {
+  const includesNumber = text.replace(/\D/g, "").includes(expectedPhoneDigits);
+  const asksForConfirmation =
+    /\b(?:correct|right|accurate|confirm|did\s+i\s+get|does\s+that\s+sound)\b/i.test(text);
+  return includesNumber && asksForConfirmation;
+}
+
 function isClearAffirmativeConsent(text: string) {
   const normalized = text
     .toLowerCase()
@@ -202,7 +209,7 @@ function verifySpokenCallbackConsent(
     const turn = turns[index];
     if (
       turn.role === "assistant" &&
-      turn.text.replace(/\D/g, "").includes(expectedPhoneDigits)
+      isCallbackReadBackQuestion(turn.text, expectedPhoneDigits)
     ) {
       readBackIndex = index;
       break;
@@ -212,7 +219,7 @@ function verifySpokenCallbackConsent(
   if (readBackIndex < 0 || consentQuestionIndex - readBackIndex > 8) {
     return {
       ok: false,
-      message: "The complete callback number was not read back to the caller before permission was requested. Read the number back in natural US grouping, confirm it is correct, then ask separately for permission to save it. Do not book yet.",
+      message: "The complete callback number was not read back and explicitly checked with the caller before permission was requested. Read the number back in natural US grouping, ask whether it is correct, wait for the caller's clear yes, then ask separately for permission to save it. Do not book yet.",
     };
   }
 
