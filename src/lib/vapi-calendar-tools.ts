@@ -104,6 +104,165 @@ function normalizeCustomerPhone(
   return { ok: true, phone: "+1" + nationalNumber };
 }
 
+type ConversationTurn = {
+  role: "assistant" | "user";
+  text: string;
+};
+
+function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
+  if (!isRecord(artifact)) return [];
+
+  const candidates = [
+    artifact["messages"],
+    artifact["transcript"],
+    artifact["messagesOpenAIFormatted"],
+  ];
+  const rawMessages = candidates.find(
+    (candidate) => Array.isArray(candidate) && candidate.length > 0,
+  );
+
+  if (!Array.isArray(rawMessages)) return [];
+
+  return rawMessages.flatMap((entry): ConversationTurn[] => {
+    if (!isRecord(entry)) return [];
+
+    const rawRole = typeof entry["role"] === "string"
+      ? entry["role"].toLowerCase()
+      : "";
+    const role = rawRole === "assistant" || rawRole === "bot"
+      ? "assistant"
+      : rawRole === "user"
+        ? "user"
+        : null;
+    const rawText = entry["message"] ?? entry["content"] ?? entry["transcript"];
+    const text = safeString(rawText, 4000);
+
+    return role && text ? [{ role, text }] : [];
+  });
+}
+
+function isCallbackConsentQuestion(text: string) {
+  const asksPermission =
+    /\b(?:may\s+(?:i|we)|can\s+(?:i|we)|could\s+(?:i|we)|would\s+you|is\s+it\s+(?:okay|alright)|do\s+you\s+mind|do\s+you\s+want)\b/i.test(text);
+  const mentionsSaving = /\b(?:save|saving|store|keep)\b/i.test(text);
+  const mentionsNumber = /\b(?:number|phone|callback)\b/i.test(text);
+  const mentionsPurpose = /\b(?:appointment|contact)\b/i.test(text);
+
+  return asksPermission && mentionsSaving && mentionsNumber && mentionsPurpose;
+}
+
+function isClearAffirmativeConsent(text: string) {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[.,!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without)\b/.test(normalized)) {
+    return false;
+  }
+
+  const affirmativeReplies = new Set([
+    "yes",
+    "yes please",
+    "yes thank you",
+    "yes thanks",
+    "yes that's fine",
+    "yes that is fine",
+    "yes go ahead",
+    "yes please save it",
+    "yes you may",
+    "yes you can",
+    "yeah",
+    "yeah please",
+    "yeah that's fine",
+    "yeah that is fine",
+    "yep",
+    "yep that's fine",
+    "yup",
+    "sure",
+    "sure thing",
+    "sure go ahead",
+    "absolutely",
+    "of course",
+    "that's fine",
+    "that is fine",
+    "that's okay",
+    "that is okay",
+    "go ahead",
+    "please do",
+    "you may",
+    "you can",
+    "i agree",
+    "okay",
+    "okay please",
+    "ok",
+    "ok please",
+  ]);
+
+  return affirmativeReplies.has(normalized);
+}
+
+function verifySpokenCallbackConsent(
+  artifact: unknown,
+  customerPhoneE164: string,
+): { ok: true } | { ok: false; message: string } {
+  const turns = conversationTurnsFromArtifact(artifact);
+  if (!turns.length) {
+    return {
+      ok: false,
+      message: "The live conversation transcript was unavailable, so Febily could not verify permission to save the callback number. Do not book. Ask the caller to confirm the callback number and permission again.",
+    };
+  }
+
+  let consentQuestionIndex = -1;
+  for (let index = turns.length - 1; index >= 0; index -= 1) {
+    const turn = turns[index];
+    if (turn.role === "assistant" && isCallbackConsentQuestion(turn.text)) {
+      consentQuestionIndex = index;
+      break;
+    }
+  }
+
+  if (consentQuestionIndex < 0) {
+    return {
+      ok: false,
+      message: "Before booking, ask separately: 'May I save this number only for appointment-related contact?' Wait for the caller's clear yes. Do not combine this permission question with the booking recap.",
+    };
+  }
+
+  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
+  const readBackStart = Math.max(0, consentQuestionIndex - 8);
+  const phoneWasReadBack = turns
+    .slice(readBackStart, consentQuestionIndex + 1)
+    .some((turn) => {
+      if (turn.role !== "assistant") return false;
+      return turn.text.replace(/\D/g, "").includes(expectedPhoneDigits);
+    });
+
+  if (!phoneWasReadBack) {
+    return {
+      ok: false,
+      message: "The complete callback number was not read back to the caller before permission was requested. Read the number back in natural US grouping, confirm it is correct, then ask separately for permission to save it. Do not book yet.",
+    };
+  }
+
+  const callerRepliesAfterQuestion = turns
+    .slice(consentQuestionIndex + 1)
+    .filter((turn) => turn.role === "user");
+  const latestCallerReply = callerRepliesAfterQuestion.at(-1);
+
+  if (!latestCallerReply || !isClearAffirmativeConsent(latestCallerReply.text)) {
+    return {
+      ok: false,
+      message: "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
+    };
+  }
+
+  return { ok: true };
+}
+
 function localParts(instant: Date, timeZone: string) {
   const parts = new Intl.DateTimeFormat("en-CA", {
     timeZone,
@@ -520,7 +679,7 @@ export function buildCalendarFunctionDefinitions(): JsonRecord[] {
       type: "function",
       function: {
         name: "calendar_set_appointment",
-        description: "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has agreed to the exact service, date, time, name, callback phone number, and explicitly consented to saving that number for appointment-related contact. Accept a US 10-digit phone number with or without common punctuation, or with an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
+        description: "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, then answered yes to a separate question asking permission to save that number only for appointment-related contact. The server independently checks the live Vapi conversation transcript for the read-back, permission question, and later affirmative reply; the boolean argument alone is not sufficient. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
         parameters: {
           type: "object",
           additionalProperties: false,
@@ -530,7 +689,7 @@ export function buildCalendarFunctionDefinitions(): JsonRecord[] {
             service_name: { type: "string", description: "Exact service name as configured by the business." },
             customer_name: { type: "string", description: "Customer name to identify the calendar appointment." },
             customer_phone: { type: "string", description: "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers." },
-            customer_contact_consent: { type: "boolean", description: "Must be true only after the caller clearly says yes to saving this callback number for appointment-related contact. Never assume consent." },
+            customer_contact_consent: { type: "boolean", description: "Must be true only after the caller clearly says yes to a separate permission question asked after the full callback number was read back. The server verifies this sequence from the live Vapi conversation transcript; never infer consent." },
           },
           required: ["date", "time", "service_name", "customer_name", "customer_phone", "customer_contact_consent"],
         },
@@ -637,6 +796,7 @@ export async function dispatchCalendarTool(
   business: BusinessCalendarProfile,
   call: CalendarFunctionCall,
   callId: string,
+  conversationArtifact?: unknown,
 ) {
   const name = safeString(call.name, 100);
   const callToolId = safeString(call.id, 200);
@@ -758,6 +918,13 @@ export async function dispatchCalendarTool(
     );
   }
   const customerPhone = phoneValidation.phone;
+
+  // Never trust a model-generated consent boolean on its own. Verify the live
+  // Vapi conversation shows the number read-back, a separate permission
+  // question, and a later affirmative caller reply before any database or
+  // Google Calendar side effect occurs.
+  const consentEvidence = verifySpokenCallbackConsent(conversationArtifact, customerPhone);
+  if (!consentEvidence.ok) return jsonError(consentEvidence.message);
 
   const idempotencyKey = createHash("sha256")
     .update(callId + ":" + callToolId)
