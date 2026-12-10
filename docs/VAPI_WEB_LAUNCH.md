@@ -170,6 +170,15 @@ Apply this migration to the Preview/staging Supabase project only before enablin
 
 It creates server-only booking holds and PostgreSQL exclusion constraints to prevent two Febily booking requests for the same business from reserving overlapping time ranges. The RPCs require the verified business owner and exactly one current active/unexpired Paddle subscription.
 
+### Spoken callback-consent enforcement
+
+The `calendar_set_appointment` webhook does not trust the model-generated `customer_contact_consent` boolean by itself. Before any booking hold, contact write, or Google Calendar event is created, the server inspects the live Vapi `message.artifact` included with the `tool-calls` webhook and requires all of the following in order:
+
+1. The assistant has read the complete normalized callback number back to the caller.
+2. The assistant has separately asked permission to save that number for appointment-related contact.
+3. A later caller transcript message is an explicit affirmative response to that permission question.
+
+If the transcript is missing, the number was not read back, the permission question was not asked, or the caller did not clearly agree afterward, the booking fails closed before any side effect. The transcript is inspected in memory for that webhook request and is not written to Supabase by Febily. Vapi's artifact plan and retention settings still govern Vapi-side artifact handling; review those settings and disclose transcript processing in the applicable privacy notice before Production.
 ### Required Vapi webhook credential (one-time dashboard action)
 
 In the Vapi staging organization:
