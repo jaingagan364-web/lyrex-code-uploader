@@ -154,6 +154,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                 arguments: parseArguments(rawArguments),
               },
               callId,
+              messageRecord["artifact"],
             );
 
             if (!outcome.ok) {
