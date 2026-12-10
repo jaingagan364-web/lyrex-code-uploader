@@ -159,49 +159,13 @@ function isClearAffirmativeConsent(text: string) {
     .replace(/\s+/g, " ")
     .trim();
 
-  if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without)\b/.test(normalized)) {
+  if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without|instead)\b/.test(normalized)) {
     return false;
   }
 
-  const affirmativeReplies = new Set([
-    "yes",
-    "yes please",
-    "yes thank you",
-    "yes thanks",
-    "yes that's fine",
-    "yes that is fine",
-    "yes go ahead",
-    "yes please save it",
-    "yes you may",
-    "yes you can",
-    "yeah",
-    "yeah please",
-    "yeah that's fine",
-    "yeah that is fine",
-    "yep",
-    "yep that's fine",
-    "yup",
-    "sure",
-    "sure thing",
-    "sure go ahead",
-    "absolutely",
-    "of course",
-    "that's fine",
-    "that is fine",
-    "that's okay",
-    "that is okay",
-    "go ahead",
-    "please do",
-    "you may",
-    "you can",
-    "i agree",
-    "okay",
-    "okay please",
-    "ok",
-    "ok please",
-  ]);
-
-  return affirmativeReplies.has(normalized);
+  // Accept natural affirmative replies such as "Yes, book it" while rejecting
+  // hesitant responses like "I guess" and any reply containing a negation.
+  return /^(?:yes|yeah|yep|yup|sure|absolutely|of course|okay|ok|that's fine|that is fine|that's okay|that is okay|go ahead|please do|i agree|you may|you can)\b/.test(normalized);
 }
 
 function verifySpokenCallbackConsent(
@@ -233,27 +197,43 @@ function verifySpokenCallbackConsent(
   }
 
   const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
-  const readBackStart = Math.max(0, consentQuestionIndex - 8);
-  const phoneWasReadBack = turns
-    .slice(readBackStart, consentQuestionIndex + 1)
-    .some((turn) => {
-      if (turn.role !== "assistant") return false;
-      return turn.text.replace(/\D/g, "").includes(expectedPhoneDigits);
-    });
+  let readBackIndex = -1;
+  for (let index = consentQuestionIndex - 1; index >= 0; index -= 1) {
+    const turn = turns[index];
+    if (
+      turn.role === "assistant" &&
+      turn.text.replace(/\D/g, "").includes(expectedPhoneDigits)
+    ) {
+      readBackIndex = index;
+      break;
+    }
+  }
 
-  if (!phoneWasReadBack) {
+  if (readBackIndex < 0 || consentQuestionIndex - readBackIndex > 8) {
     return {
       ok: false,
       message: "The complete callback number was not read back to the caller before permission was requested. Read the number back in natural US grouping, confirm it is correct, then ask separately for permission to save it. Do not book yet.",
     };
   }
 
-  const callerRepliesAfterQuestion = turns
-    .slice(consentQuestionIndex + 1)
-    .filter((turn) => turn.role === "user");
-  const latestCallerReply = callerRepliesAfterQuestion.at(-1);
+  const numberConfirmation = turns
+    .slice(readBackIndex + 1, consentQuestionIndex)
+    .filter((turn) => turn.role === "user")
+    .at(-1);
 
-  if (!latestCallerReply || !isClearAffirmativeConsent(latestCallerReply.text)) {
+  if (!numberConfirmation || !isClearAffirmativeConsent(numberConfirmation.text)) {
+    return {
+      ok: false,
+      message: "The caller has not clearly confirmed the callback-number read-back. Ask whether the full number is correct and wait for a clear yes before asking permission to save it.",
+    };
+  }
+
+  const consentConfirmation = turns
+    .slice(consentQuestionIndex + 1)
+    .filter((turn) => turn.role === "user")
+    .at(-1);
+
+  if (!consentConfirmation || !isClearAffirmativeConsent(consentConfirmation.text)) {
     return {
       ok: false,
       message: "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
