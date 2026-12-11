@@ -142,7 +142,7 @@ export const Route = createFileRoute("/api/vapi/assistant-request")({
               p_growth_price_id: configuredPrice("GROWTH"),
               p_premium_price_id: configuredPrice("PREMIUM"),
             },
-          );
+          ).abortSignal(AbortSignal.timeout(6500));
 
           if (reservationError) {
             // Do not leak database details to the caller. The route fails
