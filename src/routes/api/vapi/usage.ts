@@ -242,8 +242,12 @@ export const Route = createFileRoute("/api/vapi/usage")({
             return json({ received: true, reservation: "active" });
           }
 
-          const startedAt = parseIsoDate(resolvedCall["startedAt"] ?? message["startedAt"]);
-          const endedAt = parseIsoDate(resolvedCall["endedAt"] ?? message["endedAt"]);
+          // Vapi's end-of-call-report fields are the event-level source of
+          // truth. Its embedded call object may be abbreviated or stale; only
+          // fall back to the authoritative full call when an event timestamp
+          // is absent.
+          const startedAt = parseIsoDate(message["startedAt"] ?? resolvedCall["startedAt"]);
+          const endedAt = parseIsoDate(message["endedAt"] ?? resolvedCall["endedAt"]);
           if (!startedAt || !endedAt || endedAt <= startedAt) {
             return json({ error: "Vapi call start/end timestamps are missing or invalid." }, 400);
           }
