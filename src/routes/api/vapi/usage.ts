@@ -123,9 +123,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
           // the assistant in the authenticated message, then fetch the full
           // call from Vapi only if neither webhook object includes its ID.
           let assistantId = assistantIdFromWebhook;
+          let resolvedCall = call;
           if (!assistantId) {
             const verifiedCall = await fetchVapiCall(callId);
             assistantId = verifiedCall.assistantId;
+            // Prefer the authenticated, authoritative Vapi call record when
+            // the webhook's embedded call object is abbreviated. Preserve any
+            // event fields absent from the fetched record as a safe fallback.
+            resolvedCall = { ...call, ...verifiedCall.call };
           }
 
           // Resolve the tenant only from Vapi's verified assistant metadata.
@@ -153,7 +158,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
             vapi_provisioning_status: string;
           };
 
-          let reservationId = getReservationId(call, message["artifact"]);
+          let reservationId = getReservationId(resolvedCall, message["artifact"]);
           if (!reservationId) {
             // Inbound phone calls reserve minutes during assistant-request,
             // before Vapi selects the assistant. Browser calls carry the
@@ -237,8 +242,8 @@ export const Route = createFileRoute("/api/vapi/usage")({
             return json({ received: true, reservation: "active" });
           }
 
-          const startedAt = parseIsoDate(call["startedAt"] ?? message["startedAt"]);
-          const endedAt = parseIsoDate(call["endedAt"] ?? message["endedAt"]);
+          const startedAt = parseIsoDate(resolvedCall["startedAt"] ?? message["startedAt"]);
+          const endedAt = parseIsoDate(resolvedCall["endedAt"] ?? message["endedAt"]);
           if (!startedAt || !endedAt || endedAt <= startedAt) {
             return json({ error: "Vapi call start/end timestamps are missing or invalid." }, 400);
           }
@@ -334,12 +339,12 @@ export const Route = createFileRoute("/api/vapi/usage")({
           }
 
           const startedAtIso = startedAt.toISOString();
-          const rawCost = message["cost"] ?? call["cost"];
+          const rawCost = message["cost"] ?? resolvedCall["cost"];
           const providerCostUsd = typeof rawCost === "number" && Number.isFinite(rawCost) && rawCost >= 0
             ? rawCost
             : null;
-          const callType = typeof call["type"] === "string"
-            ? call["type"].slice(0, 60)
+          const callType = typeof resolvedCall["type"] === "string"
+            ? resolvedCall["type"].slice(0, 60)
             : null;
 
           const { data: settlement, error: settlementError } = await supabase.rpc(
