@@ -30,7 +30,9 @@ create or replace function public.reserve_vapi_inbound_call_minutes(
   p_vapi_phone_number_id text,
   p_phone_number text,
   p_vapi_call_id text,
-  p_included_minutes integer
+  p_starter_price_id text,
+  p_growth_price_id text,
+  p_premium_price_id text
 )
 returns jsonb
 language plpgsql
@@ -46,13 +48,12 @@ declare
   v_used_seconds bigint;
   v_reserved_seconds bigint;
   v_remaining_seconds bigint;
+  v_included_minutes integer;
   v_reservation_id uuid;
 begin
   if p_vapi_call_id is null
     or length(btrim(p_vapi_call_id)) < 1
     or length(btrim(p_vapi_call_id)) > 200
-    or p_included_minutes is null
-    or p_included_minutes not in (150, 600, 1200)
     or (
       nullif(btrim(p_vapi_phone_number_id), '') is null
       and nullif(btrim(p_phone_number), '') is null
@@ -132,6 +133,17 @@ begin
     return jsonb_build_object('state', 'billing_period_unavailable');
   end if;
 
+  v_included_minutes := case
+    when nullif(p_starter_price_id, '') is not null and v_subscription.price_id = p_starter_price_id then 150
+    when nullif(p_growth_price_id, '') is not null and v_subscription.price_id = p_growth_price_id then 600
+    when nullif(p_premium_price_id, '') is not null and v_subscription.price_id = p_premium_price_id then 1200
+    else null
+  end;
+
+  if v_included_minutes is null then
+    return jsonb_build_object('state', 'plan_unrecognized');
+  end if;
+
   -- Vapi can retry an assistant-request after a network interruption. Reuse
   -- the original reservation for this call ID instead of charging capacity twice.
   select *
@@ -186,7 +198,7 @@ begin
       and status in ('reserved', 'active')
       and expires_at > now();
 
-  v_remaining_seconds := (p_included_minutes::bigint * 60)
+  v_remaining_seconds := (v_included_minutes::bigint * 60)
     - v_used_seconds
     - v_reserved_seconds;
 
@@ -233,12 +245,12 @@ begin
 end;
 $$;
 
-revoke all on function public.reserve_vapi_inbound_call_minutes(text, text, text, integer)
+revoke all on function public.reserve_vapi_inbound_call_minutes(text, text, text, text, text, text)
   from public, anon, authenticated;
-grant execute on function public.reserve_vapi_inbound_call_minutes(text, text, text, integer)
+grant execute on function public.reserve_vapi_inbound_call_minutes(text, text, text, text, text, text)
   to service_role;
 
 comment on table public.business_vapi_phone_numbers is
   'Server-managed mapping from a Vapi phone number to exactly one Febily business. Only active mappings can route inbound calls; service-role only.';
-comment on function public.reserve_vapi_inbound_call_minutes(text, text, text, integer) is
+comment on function public.reserve_vapi_inbound_call_minutes(text, text, text, text, text, text) is
   'Atomically resolves an active Vapi phone-number mapping and reserves 10 minutes against its single current Paddle subscription before the inbound assistant is selected. Idempotent by Vapi call ID; service-role only.';
