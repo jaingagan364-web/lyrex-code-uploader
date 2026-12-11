@@ -225,3 +225,32 @@ A newly provisioned business assistant receives the same tools automatically whe
 8. Test missing service duration, closed days, invalid timezone, daylight-saving gaps/folds, expired subscriptions, revoked Google authorization, and Vapi authentication failures.
 
 Do not enable customer-facing booking or Production launch until these tests pass. The older n8n demo workflow is not a customer tenant calendar and is not used by these new tools.
+
+
+## Customer AI-minute metering (staging)
+
+Browser voice sessions are metered against the single verified Paddle subscription linked to the signed-in business.
+
+Apply both migrations to the **Preview/staging Supabase project only**, in filename order:
+
+1. \`supabase/migrations/20261211000000_vapi_call_usage_metering.sql\`
+2. \`supabase/migrations/20261211000100_vapi_call_reservations.sql\`
+
+The first migration stores Vapi call durations once per call ID, creates a service-role-only usage ledger, and stores the Paddle billing-period start. Existing monthly subscription rows are backfilled from their stored period end; subsequent Paddle subscription webhooks persist the exact \`current_billing_period.starts_at\` value.
+
+The second migration creates short-lived, atomic voice-minute reservations. The token endpoint reserves up to 10 minutes before issuing a browser token. PostgreSQL locks the subscription row while counting completed usage and unexpired reservations, so two browser tabs cannot reserve the same remaining minutes. The Vapi browser call receives both the reservation ID and a \`maxDurationSeconds\` override no greater than the reservation. Abandoned reservations expire automatically.
+
+New assistants are configured with the existing authenticated Vapi server credential and receive \`assistant.started\` plus \`end-of-call-report\` messages. Profile sync applies this configuration to an existing dedicated assistant. The usage endpoint validates the Vapi organization and the assistant's \`febilyBusinessId\` metadata, records call start/end/duration and provider cost without storing the transcript, and settles the reservation. The unique Vapi call ID prevents duplicate webhook deliveries from charging minutes twice.
+
+Plan allowances are resolved from the existing Paddle price-ID environment variables:
+- Starter: 150 minutes per billing period.
+- Growth: 600 minutes per billing period.
+- Premium: 1,200 minutes per billing period.
+
+A missing or unknown plan price, billing period, usage ledger, or reservation RPC fails closed: the browser receives no voice token. No overage billing is introduced; once included minutes are exhausted or reserved by another active browser session, a new session is refused until the next Paddle renewal period.
+
+**Provider-cost distinction:** Vapi still bills the Febily Vapi organization/wallet for the underlying AI call. This feature records and enforces the customer's included Febily minutes; it does not move provider charges to a customer's separate Vapi account or create Paddle usage-based overage charges.
+
+**Phone-number launch restriction:** this reservation gate currently protects the website's authenticated browser voice-session flow. Do not activate or route real inbound phone numbers to these assistants until an equivalent reservation / zero-balance call-start gate is implemented for phone calls. The end-of-call report can record phone usage, but an end-of-call report alone cannot prevent a phone call from starting after the customer's minutes are exhausted.
+
+After both Preview migrations are applied and the code is deployed, open the signed-in business's \`/receptionist\` page and click **Sync saved business details** once. This updates the existing Vapi assistant's server webhook settings. Do not start a Vapi voice session until the migration and sync have both succeeded.

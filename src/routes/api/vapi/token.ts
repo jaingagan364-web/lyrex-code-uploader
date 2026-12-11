@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { SignJWT } from "jose";
+import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const PRODUCTION_ALLOWED_ORIGINS = ["https://www.febily.com", "https://febily.com"];
@@ -104,45 +105,13 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json({ error: "A single business profile is required for receptionist access." }, 403);
           }
 
-          const now = new Date().toISOString();
-          const { data: subscriptions, error: subscriptionError } = await supabase
-            .from("subscriptions")
-            .select("id,paddle_subscription_id,current_period_end,business_id")
-            .eq("user_id", userId)
-            .eq("business_id", businesses[0].id)
-            .eq("status", "active")
-            .not("paddle_subscription_id", "is", null)
-            .gt("current_period_end", now)
-            .limit(2);
-
-          if (subscriptionError) {
-            console.error("[vapi-token] Could not verify subscription ownership", subscriptionError.message);
-            return json({ error: "Could not verify receptionist access." }, 500);
-          }
-
-          if (!subscriptions?.length) {
-            return json(
-              { error: "A verified, unexpired Febily subscription linked to this business is required." },
-              403,
-            );
-          }
-
-          if (subscriptions.length !== 1) {
-            return json(
-              {
-                error: `The connected database returned ${subscriptions.length} eligible active subscriptions for this business; exactly one is required.`,
-                databaseProjectRef,
-                subscriptionDiagnostics: subscriptions.map((subscription) => ({
-                  paddleSubscriptionSuffix:
-                    typeof subscription.paddle_subscription_id === "string"
-                      ? subscription.paddle_subscription_id.slice(-6)
-                      : null,
-                  currentPeriodEnd: subscription.current_period_end,
-                  businessLinkMatches: subscription.business_id === businesses[0].id,
-                })),
-              },
-              403,
-            );
+          const usageResult = await getCurrentSubscriptionUsage(
+            supabase,
+            userId,
+            businesses[0].id,
+          );
+          if (!usageResult.ok) {
+            return json({ error: usageResult.message }, usageResult.status);
           }
 
           const business = businesses[0];
@@ -174,6 +143,53 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json({ error: "Receptionist access is temporarily unavailable." }, 503);
           }
 
+          const { data: reservationResult, error: reservationError } = await supabase.rpc(
+            "reserve_vapi_call_minutes",
+            {
+              p_subscription_id: usageResult.usage.subscriptionId,
+              p_business_id: business.id,
+              p_billing_period_start: usageResult.usage.billingPeriodStart,
+              p_billing_period_end: usageResult.usage.billingPeriodEnd,
+              p_included_minutes: usageResult.usage.includedMinutes,
+            },
+          );
+
+          if (reservationError) {
+            console.error("[vapi-token] Could not reserve customer minutes", reservationError.message);
+            return json(
+              { error: "Your included minutes could not be reserved. No voice session was started." },
+              503,
+            );
+          }
+
+          const reservation = reservationResult as {
+            state?: string;
+            reservation_id?: string;
+            max_duration_seconds?: number;
+            remaining_seconds?: number;
+          } | null;
+
+          if (
+            !reservation ||
+            reservation.state !== "reserved" ||
+            typeof reservation.reservation_id !== "string" ||
+            !Number.isInteger(reservation.max_duration_seconds) ||
+            (reservation.max_duration_seconds ?? 0) < 10 ||
+            (reservation.max_duration_seconds ?? 0) > 600
+          ) {
+            const exhausted = reservation?.state === "exhausted";
+            return json(
+              {
+                error: exhausted
+                  ? "A browser voice session requires at least 10 unused Febily minutes. Your remaining balance is below that minimum; it resets when your subscription renews."
+                  : "Your customer-minute reservation could not be completed. No voice session was started.",
+                includedMinutes: usageResult.usage.includedMinutes,
+                remainingSeconds: reservation?.remaining_seconds ?? usageResult.usage.remainingSeconds,
+              },
+              exhausted ? 403 : 503,
+            );
+          }
+
           const assistantId = business.vapi_assistant_id;
           const token = await new SignJWT({
             orgId,
@@ -192,7 +208,14 @@ export const Route = createFileRoute("/api/vapi/token")({
             .setExpirationTime("5m")
             .sign(new TextEncoder().encode(vapiPrivateKey));
 
-          return json({ token, assistantId }, 200);
+          return json({
+            token,
+            assistantId,
+            maxDurationSeconds: reservation.max_duration_seconds,
+            reservationId: reservation.reservation_id,
+            includedMinutes: usageResult.usage.includedMinutes,
+            remainingSeconds: reservation.remaining_seconds ?? 0,
+          }, 200);
         } catch (error) {
           console.error("[vapi-token] Request failed", error);
           return json({ error: "Could not verify receptionist access." }, 500);

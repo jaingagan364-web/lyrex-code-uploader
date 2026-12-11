@@ -2,7 +2,10 @@ import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
-import { buildCalendarFunctionTools } from "@/lib/vapi-calendar-tools";
+import {
+  buildCalendarFunctionTools,
+  getVapiUsageWebhookConfiguration,
+} from "@/lib/vapi-calendar-tools";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const VAPI_API_BASE = "https://api.vapi.ai";
@@ -81,6 +84,11 @@ function createAssistantPayload(
     throw new Error("The Vapi template is missing its model provider or model name.");
   }
 
+  const usageServer = getVapiUsageWebhookConfiguration();
+  if (!usageServer) {
+    throw new Error("Vapi usage reporting is not configured. Configure the existing Vapi calendar webhook credential and Preview URL before provisioning.");
+  }
+
   // Explicit allow-list: deliberately do not copy model.tools, assistant.server,
   // phone-number bindings, tool credentials, credential IDs, or the demo prompt.
   const model: JsonRecord = {
@@ -128,7 +136,8 @@ function createAssistantPayload(
       "tool-calls",
       "user-interrupted",
     ],
-    serverMessages: ["tool-calls"],
+    serverMessages: ["tool-calls", "assistant.started", "end-of-call-report"],
+    server: usageServer,
     metadata: {
       febilyBusinessId: business.id,
       febilyProvisioningVersion: 1,
@@ -149,6 +158,10 @@ function createAssistantPayload(
   ]) {
     copyIfDefined(template, payload, key);
   }
+
+  // Restricted browser JWTs cannot override maxDurationSeconds per call.
+  // Enforce a fixed 10-minute ceiling on the saved business assistant instead.
+  payload["maxDurationSeconds"] = 600;
 
   return payload;
 }
