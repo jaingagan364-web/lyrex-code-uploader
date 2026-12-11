@@ -251,27 +251,43 @@ A missing or unknown plan price, billing period, usage ledger, or reservation RP
 
 **Provider-cost distinction:** Vapi still bills the Febily Vapi organization/wallet for the underlying AI call. This feature records and enforces the customer's included Febily minutes; it does not move provider charges to a customer's separate Vapi account or create Paddle usage-based overage charges.
 
-## Inbound phone calls: fail closed until pre-call metering exists
+## Inbound phone calls: pre-call minute reservations (Preview)
 
-The browser reservation gate does **not** protect inbound phone calls. An `end-of-call-report` arrives after the call and cannot stop an unmetered call from starting.
+Inbound phone calls now use the same included-minute reservation ledger as browser calls, but the reservation happens **before Vapi starts the assistant**.
 
-This branch adds `POST /api/vapi/assistant-request` as a fail-closed phone-number webhook. It authenticates with the existing Vapi Custom Credential (`VAPI_CALENDAR_TOOL_CREDENTIAL_ID` / `VAPI_CALENDAR_TOOL_TOKEN`) and responds to every `assistant-request` with a spoken rejection. It does not return an assistant ID, so Vapi does not start the AI assistant or its model. This is a pre-assistant rejection, not a guarantee of zero telephony/provider charges; a rejected inbound call may still incur charges from the phone provider or call routing.
+### Required Preview migration
 
-**Important:** Vapi only sends `assistant-request` when the inbound phone number has no fixed `assistantId`. A phone number that is statically assigned to an assistant bypasses this guard. Do not assign a customer phone number directly to a Febily assistant.
+Apply this migration to the Preview/staging Supabase project only, after the existing three metering migrations:
 
-When a phone number is eventually configured, its Vapi Phone Number server should point to this Preview endpoint and use the existing Bearer credential:
+`supabase/migrations/20261211000300_vapi_inbound_phone_metering.sql`
 
-```json
-{
-  "assistantId": null,
-  "squadId": null,
-  "server": {
-    "url": "https://<preview-host>/api/vapi/assistant-request",
-    "credentialId": "<VAPI_CALENDAR_TOOL_CREDENTIAL_ID>"
-  }
-}
-```
+It creates the service-role-only `vapi_phone_number_assignments` mapping and an atomic `reserve_vapi_inbound_phone_call_minutes` RPC. The RPC locks the phone mapping and subscription, checks the business owner, current Paddle billing period and provisioned assistant, counts completed usage plus active reservations, and binds the reservation to Vapi's call ID. Duplicate delivery of the same call ID reuses its active reservation instead of consuming another 10 minutes.
 
-This is a temporary safety stop, not phone activation. Do not configure a real customer number or enable Production phone routing yet. The next phone-metering phase must map each Vapi phone-number ID to exactly one Febily business, reserve that business's included minutes during `assistant-request`, and only then return its verified assistant ID. The usage handler now resolves a reservation by Vapi call ID as well as browser variable values, ready for that flow.
+### Link a Febily-managed Vapi number
+
+The signed-in owner's `POST /api/vapi/phone-number/link` endpoint performs the Vapi Phone Number configuration and stores the mapping. It is Preview-only and requires the existing Preview Vapi provisioning and calendar webhook settings; **no new environment variables or Vapi credential are required**.
+
+Before linking, an authorized Febily operator must:
+
+1. In the same Vapi organization as `VAPI_ORG_ID`, open the intended phone number.
+2. Set its internal Vapi phone-number name to exactly `Febily:<business UUID>`. This ownership marker prevents a customer from claiming a different business's number by guessing its Vapi ID.
+3. Ensure the phone number has no fixed assistant, squad, or workflow assigned.
+
+Then call the signed-in endpoint with `{ "phoneNumberId": "<Vapi phone number UUID>" }`. The endpoint verifies the Vapi organization, ownership marker, current business subscription and dedicated assistant; it then clears static routing, configures the phone number's Server URL to `/api/vapi/assistant-request` with the existing Vapi Bearer Custom Credential (including the Preview protection-bypass query), and activates the server-only phone-number mapping.
+
+### What happens on each inbound call
+
+- Vapi sends `assistant-request` to `POST /api/vapi/assistant-request`. Vapi requires a response within 7.5 seconds.
+- Febily authenticates the webhook, resolves the business only from the registered Vapi phone-number ID, and verifies the call's Vapi organization.
+- The server verifies exactly one active/unexpired Paddle subscription and a known Starter/Growth/Premium plan.
+- Supabase atomically reserves 600 seconds (10 minutes) against that billing period and binds the reservation to the Vapi call ID.
+- Only after that succeeds does Febily return the business's dedicated `assistantId`. If the number is unmapped, the subscription is invalid, or fewer than 10 included minutes remain, Febily returns a spoken error and does not start the AI assistant.
+- The dedicated assistant already has a 600-second maximum. The existing `assistant.started` and `end-of-call-report` usage webhook activates/reconfirms and settles the reservation by the Vapi call ID.
+
+**Never assign a metered phone number directly to an assistant, squad, or workflow.** A fixed assignment bypasses `assistant-request` and therefore bypasses the pre-call reservation. The link endpoint rejects numbers with an existing static assignment.
+
+**Provider-cost distinction:** A rejected call does not start the AI assistant/model, but the phone carrier or telephony provider may still charge for the inbound call leg. For accepted calls, Vapi's provider usage is still billed to Febily's Vapi organization wallet; this code meters and limits the customer's included Febily minutes, it does not transfer Vapi charges to the customer's own Vapi wallet or create Paddle overages.
+
+Keep `VAPI_LAUNCH_ENABLED=false` in Production until number routing, billing-period edge cases, call reporting, and staging tenant-isolation checks are complete. A Preview number must be explicitly linked before this endpoint can select an assistant. Do not use a live test call while the Vapi wallet is low; the server-side reservation can be checked separately before paying for an end-to-end call.
 
 After both Preview migrations are applied and the code is deployed, open the signed-in business's \`/receptionist\` page and click **Sync saved business details** once. This updates the existing Vapi assistant's server webhook settings. Do not start a Vapi voice session until the migration and sync have both succeeded.
