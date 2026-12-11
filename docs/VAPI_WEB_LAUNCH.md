@@ -278,7 +278,7 @@ Add the following Vercel environment variable in **Preview only**:
 
 - `VAPI_PHONE_LAUNCH_ENABLED=true` (Config)
 
-Keep it unset or false in Production. The connection endpoint is Preview-only and also requires the existing `VAPI_PROVISIONING_ENABLED=true`, the same `VAPI_PRIVATE_KEY` / `VAPI_ORG_ID`, and the existing calendar webhook credential settings. Redeploy the Preview branch after adding the flag.
+Keep it unset or false in Production. The connection endpoint is Preview-only and requires the existing `VAPI_PRIVATE_KEY` / `VAPI_ORG_ID`, the existing calendar webhook credential settings, and a business whose dedicated assistant has already been provisioned. `VAPI_PROVISIONING_ENABLED` controls creation of new assistants; it is not a separate prerequisite for connecting an already-provisioned assistant. Redeploy the Preview branch after adding the flag.
 
 ### Connect an existing Vapi phone number
 
