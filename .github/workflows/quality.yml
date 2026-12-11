@@ -31,11 +31,13 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      # TanStack Router generates src/routeTree.gen.ts during the Vite build.
+      # Build first so typechecking sees the complete generated API route map.
+      - name: Build
+        run: npm run build
+
       - name: Typecheck
         run: npx tsc --noEmit
 
       - name: Lint
         run: npm run lint
-
-      - name: Build
-        run: npm run build
