@@ -9,7 +9,7 @@ export type CurrentSubscriptionUsage = {
   remainingSeconds: number;
 };
 
-function includedMinutesForPriceId(priceId: string | null): number | null {
+export function includedMinutesForPriceId(priceId: string | null): number | null {
   if (!priceId) return null;
 
   const plans: Array<[string | undefined, number]> = [
