@@ -129,7 +129,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
         p_growth_price_id: configuredPrice("GROWTH"),
         p_premium_price_id: configuredPrice("PREMIUM"),
       },
-    ).abortSignal(AbortSignal.timeout(6500));
+    ).abortSignal(AbortSignal.timeout(5500));
 
     if (reservationError) {
       // Do not leak database details to the caller. The route fails
