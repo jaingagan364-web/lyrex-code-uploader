@@ -288,6 +288,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
               method: "PATCH",
               body: JSON.stringify({
                 model: updatedModel,
+                maxDurationSeconds: 600,
                 firstMessage: buildBusinessFirstMessage(business.business_name),
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
