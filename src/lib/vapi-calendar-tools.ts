@@ -768,6 +768,33 @@ export async function fetchVapiAssistant(assistantId: string) {
   return { assistant, businessId };
 }
 
+/**
+ * Fetch the authoritative call record when a server event includes an
+ * intentionally abbreviated call object. End-of-call reports may omit
+ * assistantId/orgId from message.call, so never infer tenant identity from
+ * caller-controlled or unverified webhook fields.
+ */
+export async function fetchVapiCall(callId: string) {
+  const privateKey = process.env["VAPI_PRIVATE_KEY"];
+  const orgId = process.env["VAPI_ORG_ID"];
+  if (!privateKey || !orgId) throw new Error("Vapi server configuration is incomplete.");
+
+  const response = await fetch(VAPI_API_BASE + "/call/" + encodeURIComponent(callId), {
+    headers: { authorization: "Bearer " + privateKey },
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!response.ok) throw new Error("Could not verify the full Vapi call record.");
+
+  const call = await response.json() as unknown;
+  if (!isRecord(call) || call.id !== callId || call.orgId !== orgId) {
+    throw new Error("The Vapi call organization check failed.");
+  }
+
+  const assistantId = safeString(call["assistantId"], 200);
+  if (!assistantId) throw new Error("The Vapi call has no saved assistant ID.");
+  return { call, assistantId, orgId };
+}
+
 export async function getCalendarBusiness(
   supabase: ServerSupabase,
   businessId: string,
