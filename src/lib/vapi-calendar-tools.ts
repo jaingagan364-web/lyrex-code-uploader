@@ -727,6 +727,20 @@ export function getVapiUsageWebhookConfiguration() {
   };
 }
 
+export function getVapiAssistantRequestWebhookConfiguration() {
+  const config = calendarToolConfiguration();
+  if (!config) return null;
+
+  const webhookUrl = new URL(config.webhookUrl);
+  webhookUrl.pathname = "/api/vapi/assistant-request";
+  return {
+    url: webhookUrl.toString(),
+    credentialId: config.credentialId,
+    // Vapi's assistant-request has a hard 7.5-second end-to-end deadline.
+    timeoutSeconds: 7,
+  };
+}
+
 function sameSecret(received: string, expected: string) {
   const left = Buffer.from(received);
   const right = Buffer.from(expected);
