@@ -722,7 +722,9 @@ export function getVapiUsageWebhookConfiguration() {
       type: "exponential",
       maxRetries: 3,
       baseDelaySeconds: 1,
-      excludedStatusCodes: [400, 401, 403, 404],
+      // Validation/identity conflicts cannot be repaired by delivery retry.
+      // Keep 5xx and network timeouts retryable for transient infrastructure faults.
+      excludedStatusCodes: [400, 401, 403, 404, 409],
     },
   };
 }
