@@ -270,6 +270,21 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           const currentServerMessages = Array.isArray(assistant.serverMessages)
             ? assistant.serverMessages.filter((item): item is string => typeof item === "string")
             : [];
+          const configuredDuration = metadata["febilyMaxDurationSeconds"];
+          const existingDuration = assistant.maxDurationSeconds;
+          const originalMaxDuration = typeof configuredDuration === "number" &&
+            Number.isFinite(configuredDuration) &&
+            configuredDuration > 0
+            ? Math.min(Math.floor(configuredDuration), 900)
+            : typeof existingDuration === "number" &&
+                Number.isFinite(existingDuration) &&
+                existingDuration > 0
+              ? Math.min(Math.floor(existingDuration), 900)
+              : 900;
+          const updatedMetadata: JsonRecord = {
+            ...metadata,
+            febilyMaxDurationSeconds: originalMaxDuration,
+          };
           const currentClientMessages = Array.isArray(assistant.clientMessages)
             ? assistant.clientMessages.filter((item): item is string => typeof item === "string")
             : [];
@@ -288,6 +303,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 // Function tools to reach tool.server.url and for the Web SDK
                 // to receive the associated tool-calls client message.
                 server: { ...currentAssistantServer, ...callReportServer },
+                metadata: updatedMetadata,
                 serverMessages: [...new Set([...currentServerMessages, "tool-calls", "end-of-call-report"])],
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
