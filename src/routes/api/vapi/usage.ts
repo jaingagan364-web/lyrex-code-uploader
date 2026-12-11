@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
+import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
 import {
   authorizeCalendarToolRequest,
   fetchVapiAssistant,
@@ -58,6 +59,12 @@ export const Route = createFileRoute("/api/vapi/usage")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        // Assistant-level server URLs take precedence over phone-number server URLs.
+        // Dispatch assistant-request here too so the same URL safely handles both
+        // pre-call minute reservation and post-call usage settlement.
+        const assistantRequestResponse = await handleVapiAssistantRequest(request);
+        if (assistantRequestResponse) return assistantRequestResponse;
+
         if (!authorizeCalendarToolRequest(request)) {
           return json({ error: "Unauthorized Vapi usage report." }, 401);
         }
