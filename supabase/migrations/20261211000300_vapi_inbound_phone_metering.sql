@@ -330,8 +330,8 @@ begin
     return jsonb_build_object('state', 'plan_unrecognized');
   end if;
 
-  -- Vapi can retry an assistant-request after a network interruption. Reuse
-  -- the original reservation for this call ID instead of charging capacity twice.
+  -- Reuse the original reservation if this server-generated call ID is ever
+  -- presented again; never reserve the same call's capacity twice.
   select *
     into v_existing
     from public.vapi_call_reservations
