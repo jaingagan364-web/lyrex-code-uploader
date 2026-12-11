@@ -231,10 +231,11 @@ Do not enable customer-facing booking or Production launch until these tests pas
 
 Browser voice sessions are metered against the single verified Paddle subscription linked to the signed-in business.
 
-Apply both migrations to the **Preview/staging Supabase project only**, in filename order:
+Apply all three migrations to the **Preview/staging Supabase project only**, in filename order:
 
 1. \`supabase/migrations/20261211000000_vapi_call_usage_metering.sql\`
 2. \`supabase/migrations/20261211000100_vapi_call_reservations.sql\`
+3. `supabase/migrations/20261211000200_vapi_call_reservation_release.sql`
 
 The first migration stores Vapi call durations once per call ID, creates a service-role-only usage ledger, and stores the Paddle billing-period start. Existing monthly subscription rows are backfilled from their stored period end; subsequent Paddle subscription webhooks persist the exact \`current_billing_period.starts_at\` value.
 
