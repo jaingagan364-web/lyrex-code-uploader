@@ -10,7 +10,7 @@ create table if not exists public.business_vapi_phone_numbers (
   vapi_phone_number_id text not null unique
     check (length(btrim(vapi_phone_number_id)) between 1 and 200),
   phone_number text not null unique
-    check (left(phone_number, 1) = '+' and substring(phone_number from 2) ~ '^[1-9][0-9]{7,14}
+    check (left(phone_number, 1) = '+' and substring(phone_number from 2) ~ '^[1-9][0-9]{7,14}$'),
   provider text not null
     check (provider in ('vapi', 'twilio', 'byo-phone-number', 'vonage', 'telnyx')),
   status text not null default 'pending'
