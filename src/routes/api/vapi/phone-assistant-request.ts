@@ -6,8 +6,6 @@ import {
 
 type JsonRecord = Record<string, unknown>;
 
-const VAPI_API_BASE = "https://api.vapi.ai";
-const MAX_PHONE_CALL_SECONDS = 600;
 
 function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -36,40 +34,6 @@ function includedMinutesForPriceId(priceId: string | null): number | null {
   return plans.find(([configuredPriceId]) => configuredPriceId === priceId && Boolean(configuredPriceId))?.[1] ?? null;
 }
 
-async function verifyAssistant(
-  assistantId: string,
-  privateKey: string,
-  expectedOrgId: string,
-  expectedBusinessId: string,
-) {
-  const response = await fetch(
-    `${VAPI_API_BASE}/assistant/${encodeURIComponent(assistantId)}`,
-    {
-      headers: { authorization: `Bearer ${privateKey}` },
-      signal: AbortSignal.timeout(3000),
-    },
-  );
-  if (!response.ok) throw new Error("The business receptionist could not be verified.");
-  const assistant = await response.json() as JsonRecord;
-  const metadata = isRecord(assistant.metadata) ? assistant.metadata : {};
-
-  if (
-    assistant.id !== assistantId ||
-    assistant.orgId !== expectedOrgId ||
-    metadata["febilyBusinessId"] !== expectedBusinessId
-  ) {
-    throw new Error("The phone number is not linked to this business's verified receptionist.");
-  }
-
-  // The database reserves exactly ten minutes. Refuse to route to an assistant
-  // whose saved Vapi duration could exceed that reservation.
-  if (
-    typeof assistant.maxDurationSeconds === "number" &&
-    assistant.maxDurationSeconds > MAX_PHONE_CALL_SECONDS
-  ) {
-    throw new Error("This receptionist's Vapi call limit exceeds the reserved ten-minute allowance. Sync the receptionist before routing calls.");
-  }
-}
 
 export const Route = createFileRoute("/api/vapi/phone-assistant-request")({
   server: {
@@ -122,15 +86,12 @@ export const Route = createFileRoute("/api/vapi/phone-assistant-request")({
         const callId = safeString(call["id"], 200);
         const callOrgId = safeString(call["orgId"], 200);
         const expectedOrgId = process.env["VAPI_ORG_ID"];
-        const privateKey = process.env["VAPI_PRIVATE_KEY"];
-
         if (
           !phoneNumberId ||
           !callId ||
           !callOrgId ||
           !expectedOrgId ||
-          callOrgId !== expectedOrgId ||
-          !privateKey
+          callOrgId !== expectedOrgId
         ) {
           return json({ error: "Sorry, this phone line is not configured for Febily." });
         }
@@ -161,30 +122,6 @@ export const Route = createFileRoute("/api/vapi/phone-assistant-request")({
             !business.vapi_assistant_id
           ) {
             return json({ error: "Sorry, this business's receptionist is not ready yet." });
-          }
-
-          await verifyAssistant(
-            business.vapi_assistant_id,
-            privateKey,
-            expectedOrgId,
-            business.id,
-          );
-
-          // Be idempotent if Vapi repeats an assistant-request for the same call.
-          const { data: priorReservation, error: priorReservationError } = await supabase
-            .from("vapi_call_reservations")
-            .select("id,business_id,status")
-            .eq("vapi_call_id", callId)
-            .maybeSingle();
-          if (priorReservationError) throw priorReservationError;
-          if (priorReservation) {
-            if (
-              priorReservation.business_id === business.id &&
-              priorReservation.status === "active"
-            ) {
-              return json({ assistantId: business.vapi_assistant_id });
-            }
-            return json({ error: "Sorry, this call already has a minute reservation that cannot be reused." });
           }
 
           const nowIso = new Date().toISOString();
@@ -220,13 +157,14 @@ export const Route = createFileRoute("/api/vapi/phone-assistant-request")({
           }
 
           const { data: reservationResult, error: reservationError } = await supabase.rpc(
-            "reserve_vapi_call_minutes",
+            "reserve_vapi_phone_call_minutes",
             {
               p_subscription_id: subscription.id,
               p_business_id: business.id,
               p_billing_period_start: subscription.current_period_start,
               p_billing_period_end: subscription.current_period_end,
               p_included_minutes: includedMinutes,
+              p_vapi_call_id: callId,
             },
           );
 
@@ -242,25 +180,10 @@ export const Route = createFileRoute("/api/vapi/phone-assistant-request")({
             typeof reservation.reservation_id !== "string"
           ) {
             return json({
-              error: "This business has used or reserved all of its included Febily AI minutes for the current billing period.",
+              error: reservation?.state === "exhausted"
+                ? "This business has used or reserved all of its included Febily AI minutes for the current billing period."
+                : "Sorry, Febily could not reserve minutes for this call. Please try again later.",
             });
-          }
-
-          const { data: activated, error: activateError } = await supabase.rpc(
-            "activate_vapi_call_reservation",
-            {
-              p_reservation_id: reservation.reservation_id,
-              p_vapi_call_id: callId,
-            },
-          );
-
-          if (activateError) throw activateError;
-          if (activated !== true) {
-            await supabase.rpc("release_vapi_call_reservation", {
-              p_reservation_id: reservation.reservation_id,
-              p_owner_id: business.owner_id,
-            });
-            return json({ error: "Sorry, Febily could not reserve minutes for this call. Please try again later." });
           }
 
           return json({ assistantId: business.vapi_assistant_id });
