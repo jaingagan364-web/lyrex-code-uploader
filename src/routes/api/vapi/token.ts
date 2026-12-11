@@ -40,6 +40,10 @@ function getAllowedOrigins(): string[] {
   return [...origins];
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
 function json(body: Record<string, unknown>, status: number) {
   return Response.json(body, { status, headers: RESPONSE_HEADERS });
 }
@@ -258,13 +262,23 @@ export const Route = createFileRoute("/api/vapi/token")({
               throw new Error("The receptionist ownership check failed.");
             }
 
+            const assistantMetadata = isRecord(assistant["metadata"]) ? assistant["metadata"] : {};
+            const configuredDuration = assistantMetadata["febilyMaxDurationSeconds"];
             const existingDuration = assistant["maxDurationSeconds"];
-            const existingLimit = typeof existingDuration === "number" && Number.isFinite(existingDuration) && existingDuration > 0
-              ? Math.floor(existingDuration)
-              : MAX_BROWSER_CALL_SECONDS;
+            const originalLimit = typeof configuredDuration === "number" &&
+              Number.isFinite(configuredDuration) &&
+              configuredDuration > 0
+              ? Math.floor(configuredDuration)
+              : typeof existingDuration === "number" &&
+                  Number.isFinite(existingDuration) &&
+                  existingDuration > 0
+                ? Math.floor(existingDuration)
+                : MAX_BROWSER_CALL_SECONDS;
+            // Leave a one-second margin so whole-minute rounding cannot bill
+            // one extra minute beyond the available subscription balance.
             const effectiveMaxDuration = Math.max(
               1,
-              Math.min(existingLimit, maxDurationSeconds, remainingMinutes * 60),
+              Math.min(originalLimit, maxDurationSeconds, remainingMinutes * 60 - 1),
             );
             const updateResponse = await fetch(
               "https://api.vapi.ai/assistant/" + encodeURIComponent(assistantId),
