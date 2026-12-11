@@ -173,8 +173,8 @@ export const Route = createFileRoute("/api/vapi/usage")({
           if (messageType === "assistant.started") {
             // The authenticated server event binds the pre-call reservation
             // to the Vapi call ID and extends its expiry through the call.
-            // A missing reservation is logged for visibility; phone-number
-            // activation remains disabled until its own pre-call gate exists.
+            // Both browser sessions and inbound phone calls must already have
+            // a server-issued reservation before the assistant can run.
             if (!reservationId) {
               console.warn("[vapi-usage] Assistant started without a minute reservation", {
                 callId,
