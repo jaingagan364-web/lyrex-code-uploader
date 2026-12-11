@@ -8,10 +8,14 @@ create temporary table febily_duplicate_integrity_test (
   first_state text,
   duplicate_state text,
   conflicting_report_rejected boolean,
+  conflicting_error text,
   usage_rows integer,
   stored_duration_seconds integer,
   stored_ended_at timestamptz,
-  reservation_status text
+  reservation_status text,
+  service_role_can_execute boolean,
+  authenticated_cannot_execute boolean,
+  anon_cannot_execute boolean
 );
 
 do $$
@@ -26,13 +30,44 @@ declare
   v_ended_at timestamptz;
   v_first jsonb;
   v_duplicate jsonb;
-  v_conflicting jsonb;
+  v_conflicting_error text;
   v_conflicting_report_rejected boolean := false;
   v_usage_rows integer;
   v_stored_duration integer;
   v_stored_ended_at timestamptz;
   v_reservation_status text;
+  v_service_role_can_execute boolean;
+  v_authenticated_cannot_execute boolean;
+  v_anon_cannot_execute boolean;
+  v_function regprocedure := to_regprocedure(
+    'public.record_vapi_call_usage_and_settle(uuid,text,uuid,uuid,timestamptz,timestamptz,timestamptz,timestamptz,integer,numeric,text)'
+  );
 begin
+  if v_function is null then
+    raise exception 'Migration 005 settlement function is missing';
+  end if;
+
+  v_service_role_can_execute := has_function_privilege(
+    'service_role', v_function, 'EXECUTE'
+  );
+  v_authenticated_cannot_execute := not has_function_privilege(
+    'authenticated', v_function, 'EXECUTE'
+  );
+  v_anon_cannot_execute := not has_function_privilege(
+    'anon', v_function, 'EXECUTE'
+  );
+
+  if not v_service_role_can_execute
+    or not v_authenticated_cannot_execute
+    or not v_anon_cannot_execute
+  then
+    raise exception
+      'Function privilege check failed: service role %, authenticated blocked %, anon blocked %',
+      v_service_role_can_execute,
+      v_authenticated_cannot_execute,
+      v_anon_cannot_execute;
+  end if;
+
   select *
     into v_phone
     from public.business_vapi_phone_numbers
@@ -113,11 +148,10 @@ begin
     'rollback-duplicate-integrity-test'
   );
 
-  -- A retry reusing the same call ID but changing the duration/end timestamp
-  -- must raise an exception. Catch it inside a subtransaction so this test can
-  -- inspect the original row and reservation before the outer ROLLBACK.
+  -- Only the specific same-call-ID conflict raised by migration 005 counts
+  -- as success. Any unrelated database error must fail this test.
   begin
-    v_conflicting := public.record_vapi_call_usage_and_settle(
+    perform public.record_vapi_call_usage_and_settle(
       v_reservation_id,
       v_call_id,
       v_phone.business_id,
@@ -131,8 +165,11 @@ begin
       'rollback-duplicate-integrity-test'
     );
   exception
-    when others then
-      v_conflicting_report_rejected := true;
+    when raise_exception then
+      v_conflicting_error := SQLERRM;
+      v_conflicting_report_rejected :=
+        v_conflicting_error =
+        'Vapi call ID is already recorded for a different business or billing period';
   end;
 
   select count(*), max(duration_seconds), max(ended_at)
@@ -154,10 +191,11 @@ begin
     or v_reservation_status <> 'recorded'
   then
     raise exception
-      'Duplicate-integrity test failed. First %, duplicate %, conflict rejected %, rows %, duration %, end %, reservation %',
+      'Duplicate-integrity test failed. First %, duplicate %, conflict rejected %, conflict error %, rows %, duration %, end %, reservation %',
       v_first,
       v_duplicate,
       v_conflicting_report_rejected,
+      v_conflicting_error,
       v_usage_rows,
       v_stored_duration,
       v_stored_ended_at,
@@ -168,10 +206,14 @@ begin
     v_first->>'state',
     v_duplicate->>'state',
     v_conflicting_report_rejected,
+    v_conflicting_error,
     v_usage_rows,
     v_stored_duration,
     v_stored_ended_at,
-    v_reservation_status
+    v_reservation_status,
+    v_service_role_can_execute,
+    v_authenticated_cannot_execute,
+    v_anon_cannot_execute
   );
 end
 $$;
