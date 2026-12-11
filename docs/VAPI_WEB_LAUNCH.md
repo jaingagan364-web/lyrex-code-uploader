@@ -287,7 +287,7 @@ After the migration has succeeded and the Preview deployment is Ready:
 2. In **Vapi phone number**, paste the ID of an existing active number from Vapi → Phone Numbers. Do not paste its public phone number, API key, or credential token.
 3. Click **Connect Vapi phone number**.
 
-The authenticated endpoint checks that the phone number belongs to the configured Vapi organization, verifies the saved assistant belongs to this Febily business, refuses numbers assigned to another assistant/squad/workflow or another business, and then updates Vapi routing automatically. It clears any fixed assistant/squad/workflow assignment so Vapi sends `assistant-request`, installs the server URL and existing credential ID, verifies Vapi's response, and only then activates the database mapping. A failed setup leaves the mapping disabled (fail-closed).
+The authenticated endpoint checks that the phone number belongs to the configured Vapi organization, verifies the saved assistant belongs to this Febily business, and refuses numbers that are already assigned to any assistant/squad/workflow, have a different webhook, or are linked to another business. Remove any fixed assignment in Vapi first. It then installs the server URL and existing credential ID, verifies Vapi's response, and only then activates the database mapping. A failed setup leaves the mapping disabled (fail-closed).
 
 The first release permits one active Vapi phone number per business. Connecting another requires disabling the previous mapping through a controlled management flow; do not manually attach a second number to the assistant.
 
