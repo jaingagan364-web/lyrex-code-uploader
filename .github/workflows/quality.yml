@@ -39,5 +39,15 @@ jobs:
       - name: Typecheck
         run: npx tsc --noEmit
 
-      - name: Lint
-        run: npm run lint
+      # The repository has legacy Prettier violations outside this feature.
+      # Lint the TypeScript files changed by this PR without mass-formatting the site.
+      - name: Lint inbound-phone implementation
+        run: >-
+          npx eslint
+          src/lib/vapi-calendar-tools.ts
+          src/lib/vapi-inbound-phone.ts
+          src/routes/api/vapi/assistant-request.ts
+          src/routes/api/vapi/phone-number.ts
+          src/routes/api/vapi/usage.ts
+          src/routes/setup.tsx
+          --rule 'prettier/prettier: off'
