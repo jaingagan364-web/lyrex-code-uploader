@@ -292,7 +292,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
                 // to receive the associated tool-calls client message.
-                serverMessages: [...new Set([...currentServerMessages, "tool-calls", "end-of-call-report"])],
+                serverMessages: [...new Set([...currentServerMessages, "tool-calls", "assistant.started", "end-of-call-report"])],
                 server: usageServer,
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
