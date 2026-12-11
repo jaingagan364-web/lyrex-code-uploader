@@ -59,15 +59,15 @@ export const Route = createFileRoute("/api/vapi/usage")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!authorizeCalendarToolRequest(request)) {
+          return json({ error: "Unauthorized Vapi usage report." }, 401);
+        }
+
         // Assistant-level server URLs take precedence over phone-number server URLs.
         // Dispatch assistant-request here too so the same URL safely handles both
         // pre-call minute reservation and post-call usage settlement.
         const assistantRequestResponse = await handleVapiAssistantRequest(request);
         if (assistantRequestResponse) return assistantRequestResponse;
-
-        if (!authorizeCalendarToolRequest(request)) {
-          return json({ error: "Unauthorized Vapi usage report." }, 401);
-        }
 
         let payload: unknown;
         try {
