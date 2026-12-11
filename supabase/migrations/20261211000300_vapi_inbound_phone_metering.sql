@@ -22,6 +22,12 @@ create table if not exists public.business_vapi_phone_numbers (
 create index if not exists business_vapi_phone_numbers_business_status_idx
   on public.business_vapi_phone_numbers (business_id, status);
 
+-- The first release supports one active Vapi number per business. Old numbers
+-- can be disabled before a replacement is linked.
+create unique index if not exists business_vapi_phone_numbers_one_active_per_business
+  on public.business_vapi_phone_numbers (business_id)
+  where status = 'active';
+
 alter table public.business_vapi_phone_numbers enable row level security;
 revoke all on table public.business_vapi_phone_numbers from anon, authenticated;
 grant all on table public.business_vapi_phone_numbers to service_role;
@@ -98,15 +104,20 @@ begin
     return jsonb_build_object('state', 'assistant_not_ready');
   end if;
 
-  -- Only a single verified active Paddle subscription is eligible.
-  select count(*)
-    into v_subscription_count
+  -- Lock every eligible subscription row before counting. This prevents a
+  -- concurrent Paddle renewal/change from making a previous count stale.
+  perform id
     from public.subscriptions
     where business_id = v_business.id
       and user_id = v_business.owner_id
       and status = 'active'
       and paddle_subscription_id is not null
-      and current_period_end > now();
+      and current_period_start <= now()
+      and current_period_end > now()
+    order by id
+    for update;
+
+  get diagnostics v_subscription_count = row_count;
 
   if v_subscription_count <> 1 then
     return jsonb_build_object(
@@ -122,6 +133,7 @@ begin
       and user_id = v_business.owner_id
       and status = 'active'
       and paddle_subscription_id is not null
+      and current_period_start <= now()
       and current_period_end > now()
     for update;
 
