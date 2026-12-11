@@ -1,9 +1,11 @@
 -- Febily: record completed Vapi usage and settle its minute reservation atomically.
 -- Apply to Preview/staging after migration 20261211000300.
 --
--- A Vapi end-of-call-report is normally delivered once. Keeping the usage
--- ledger insert and reservation settlement in one database transaction avoids
--- a half-committed state if the second operation fails after the first succeeds.
+-- Vapi defaults to one delivery attempt, but this application's server config
+-- enables an exponential backoff plan for eligible server events. Duplicate
+-- reports are still possible, so processing remains idempotent. Keeping the
+-- usage ledger insert and reservation settlement in one database transaction
+-- avoids a half-committed state if either operation fails.
 
 create or replace function public.record_vapi_call_usage_and_settle(
   p_reservation_id uuid,
