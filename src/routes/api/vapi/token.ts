@@ -1,6 +1,8 @@
+import { randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { SignJWT } from "jose";
+import { getIncludedMinutesForPrice, MAX_BROWSER_CALL_SECONDS } from "@/lib/vapi-usage";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const PRODUCTION_ALLOWED_ORIGINS = ["https://www.febily.com", "https://febily.com"];
@@ -107,7 +109,7 @@ export const Route = createFileRoute("/api/vapi/token")({
           const now = new Date().toISOString();
           const { data: subscriptions, error: subscriptionError } = await supabase
             .from("subscriptions")
-            .select("id,paddle_subscription_id,current_period_end,business_id")
+            .select("id,paddle_subscription_id,price_id,current_period_start,current_period_end,business_id")
             .eq("user_id", userId)
             .eq("business_id", businesses[0].id)
             .eq("status", "active")
@@ -174,25 +176,145 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json({ error: "Receptionist access is temporarily unavailable." }, 503);
           }
 
-          const assistantId = business.vapi_assistant_id;
-          const token = await new SignJWT({
-            orgId,
-            token: {
-              tag: "public",
-              restrictions: {
-                enabled: true,
-                allowedOrigins: getAllowedOrigins(),
-                allowedAssistantIds: [assistantId],
-                allowTransientAssistant: false,
-              },
-            },
-          })
-            .setProtectedHeader({ alg: "HS256" })
-            .setIssuedAt()
-            .setExpirationTime("5m")
-            .sign(new TextEncoder().encode(vapiPrivateKey));
+          const subscription = subscriptions[0];
+          const includedMinutes = getIncludedMinutesForPrice(subscription.price_id);
+          if (!includedMinutes) {
+            console.error("[vapi-token] Subscription price ID does not match a configured Febily plan.");
+            return json({ error: "Your subscription's minute allowance could not be verified. Contact Febily support." }, 503);
+          }
 
-          return json({ token, assistantId }, 200);
+          const assistantId = business.vapi_assistant_id;
+          const sessionId = randomUUID();
+          const { data: reservation, error: reservationError } = await supabase.rpc(
+            "reserve_vapi_browser_session",
+            {
+              p_session_id: sessionId,
+              p_user_id: userId,
+              p_business_id: business.id,
+              p_subscription_id: subscription.id,
+              p_plan_limit_minutes: includedMinutes,
+            },
+          );
+
+          if (reservationError) {
+            console.error("[vapi-token] Could not reserve a metered browser session", reservationError.message);
+            return json({ error: "Usage tracking is not ready yet. Please try again shortly." }, 503);
+          }
+
+          if (!isRecord(reservation) || reservation["accepted"] !== true) {
+            const reason = isRecord(reservation) && typeof reservation["reason"] === "string"
+              ? reservation["reason"]
+              : "reservation_failed";
+            if (reason === "monthly_minutes_exhausted") {
+              return json({
+                error: "You've used all the AI minutes included in this billing period. Your receptionist will be available again when your plan renews.",
+                includedMinutes,
+                usedMinutes: isRecord(reservation) ? reservation["used_minutes"] : undefined,
+                remainingMinutes: 0,
+              }, 403);
+            }
+            if (reason === "session_already_active") {
+              return json({ error: "A browser voice session is already reserved for this subscription. End that session before starting another." }, 409);
+            }
+            return json({ error: "Your active subscription could not reserve a voice session. Please try again." }, 403);
+          }
+
+          const remainingMinutes = typeof reservation["remaining_minutes"] === "number"
+            ? reservation["remaining_minutes"]
+            : 0;
+          const usedMinutes = typeof reservation["used_minutes"] === "number"
+            ? reservation["used_minutes"]
+            : 0;
+          const maxDurationSeconds = Math.max(
+            1,
+            Math.min(
+              typeof reservation["max_duration_seconds"] === "number"
+                ? reservation["max_duration_seconds"]
+                : MAX_BROWSER_CALL_SECONDS,
+              MAX_BROWSER_CALL_SECONDS,
+            ),
+          );
+
+          try {
+            // Preserve the template's own shorter call cap, but never allow a
+            // browser session to run beyond the customer's remaining plan time.
+            const assistantResponse = await fetch(
+              "https://api.vapi.ai/assistant/" + encodeURIComponent(assistantId),
+              {
+                headers: { authorization: "Bearer " + vapiPrivateKey },
+                signal: AbortSignal.timeout(12000),
+              },
+            );
+            if (!assistantResponse.ok) {
+              throw new Error("Could not verify the assistant call-duration settings.");
+            }
+            const assistant = await assistantResponse.json() as Record<string, unknown>;
+            const metadata = isRecord(assistant["metadata"]) ? assistant["metadata"] : {};
+            if (
+              assistant["id"] !== assistantId ||
+              assistant["orgId"] !== orgId ||
+              metadata["febilyBusinessId"] !== business.id
+            ) {
+              throw new Error("The receptionist ownership check failed.");
+            }
+
+            const existingDuration = assistant["maxDurationSeconds"];
+            const existingLimit = typeof existingDuration === "number" && Number.isFinite(existingDuration) && existingDuration > 0
+              ? Math.floor(existingDuration)
+              : MAX_BROWSER_CALL_SECONDS;
+            const effectiveMaxDuration = Math.max(
+              1,
+              Math.min(existingLimit, maxDurationSeconds, remainingMinutes * 60),
+            );
+            const updateResponse = await fetch(
+              "https://api.vapi.ai/assistant/" + encodeURIComponent(assistantId),
+              {
+                method: "PATCH",
+                headers: {
+                  authorization: "Bearer " + vapiPrivateKey,
+                  "content-type": "application/json",
+                },
+                body: JSON.stringify({ maxDurationSeconds: effectiveMaxDuration }),
+                signal: AbortSignal.timeout(12000),
+              },
+            );
+            if (!updateResponse.ok) {
+              throw new Error("Could not apply the remaining-minute call limit.");
+            }
+
+            const token = await new SignJWT({
+              orgId,
+              token: {
+                tag: "public",
+                restrictions: {
+                  enabled: true,
+                  allowedOrigins: getAllowedOrigins(),
+                  allowedAssistantIds: [assistantId],
+                  allowTransientAssistant: false,
+                },
+              },
+            })
+              .setProtectedHeader({ alg: "HS256" })
+              .setIssuedAt()
+              .setExpirationTime("5m")
+              .sign(new TextEncoder().encode(vapiPrivateKey));
+
+            return json({
+              token,
+              assistantId,
+              sessionId,
+              includedMinutes,
+              usedMinutes,
+              remainingMinutes,
+              maxDurationSeconds: effectiveMaxDuration,
+            }, 200);
+          } catch (error) {
+            await supabase.rpc("cancel_vapi_browser_session", {
+              p_session_id: sessionId,
+              p_user_id: userId,
+            });
+            throw error;
+          }
         } catch (error) {
           console.error("[vapi-token] Request failed", error);
           return json({ error: "Could not verify receptionist access." }, 500);
