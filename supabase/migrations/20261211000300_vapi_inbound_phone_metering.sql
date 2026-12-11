@@ -94,7 +94,8 @@ begin
   select *
     into v_business
     from public.businesses
-    where id = v_phone.business_id;
+    where id = v_phone.business_id
+    for share;
 
   if not found
     or v_business.vapi_provisioning_status <> 'provisioned'
