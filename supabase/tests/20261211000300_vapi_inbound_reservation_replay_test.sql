@@ -112,7 +112,7 @@ begin
   if v_first->>'state' <> 'reserved'
     or v_second->>'state' <> 'reserved'
     or coalesce((v_first->>'reused')::boolean, false)
-    or v_second->>'reused' <> 'true'
+    or coalesce(v_second->>'reused', 'false') <> 'true'
     or v_first_id is null
     or v_first_id <> v_second_id
     or v_wrong_number->>'state' <> 'phone_not_linked'
