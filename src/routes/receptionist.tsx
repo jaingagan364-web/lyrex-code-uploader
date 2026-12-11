@@ -99,6 +99,29 @@ function ReceptionistPage() {
     setTranscript([]);
     setMuted(false);
 
+    let reservedReservationId: string | null = null;
+    let authenticatedAccessToken: string | null = null;
+    let callHasStarted = false;
+
+    const releaseUnusedReservation = async () => {
+      if (!reservedReservationId || !authenticatedAccessToken || callHasStarted) return;
+
+      try {
+        await fetch("/api/vapi/session-cancel", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer " + authenticatedAccessToken,
+          },
+          body: JSON.stringify({ reservationId: reservedReservationId }),
+        });
+      } catch (releaseError) {
+        console.error("[febily-vapi] Could not release an unused minute reservation", releaseError);
+      }
+
+      reservedReservationId = null;
+    };
+
     try {
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
@@ -108,6 +131,7 @@ function ReceptionistPage() {
         return;
       }
 
+      authenticatedAccessToken = sessionData.session.access_token;
       const response = await fetch("/api/vapi/token", {
         method: "POST",
         headers: {
@@ -147,6 +171,17 @@ function ReceptionistPage() {
       if (!result.token || !result.assistantId) {
         throw new Error("The secure voice session response was incomplete.");
       }
+      if (
+        typeof result.maxDurationSeconds !== "number" ||
+        !Number.isInteger(result.maxDurationSeconds) ||
+        result.maxDurationSeconds < 10 ||
+        result.maxDurationSeconds > 600 ||
+        typeof result.reservationId !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(result.reservationId)
+      ) {
+        throw new Error("Febily could not reserve your remaining session allowance. No voice session was started.");
+      }
+      reservedReservationId = result.reservationId;
       setCanSyncProfile(true);
 
       // Load the SDK only after an authenticated user explicitly starts a call.
@@ -201,6 +236,7 @@ function ReceptionistPage() {
       });
 
       client.on("call-start", () => {
+        callHasStarted = true;
         if (!isMountedRef.current) return;
         setPhase("in-call");
         setMessage("Connected. You can speak with your Febily receptionist.");
@@ -245,6 +281,7 @@ function ReceptionistPage() {
         client.removeAllListeners();
         if (vapiRef.current === client) vapiRef.current = null;
         void client.stop();
+        void releaseUnusedReservation();
         if (!isMountedRef.current) return;
         setMuted(false);
         setPhase("error");
@@ -279,6 +316,7 @@ function ReceptionistPage() {
         );
       }
     } catch (error) {
+      await releaseUnusedReservation();
       const client = vapiRef.current;
       vapiRef.current = null;
       if (client) {
