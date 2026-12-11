@@ -48,6 +48,7 @@ jobs:
           src/lib/vapi-inbound-phone.ts
           src/routes/api/vapi/assistant-request.ts
           src/routes/api/vapi/phone-number.ts
+          src/routes/api/vapi/sync-profile.ts
           src/routes/api/vapi/usage.ts
           src/routes/setup.tsx
           --rule 'prettier/prettier: off'
