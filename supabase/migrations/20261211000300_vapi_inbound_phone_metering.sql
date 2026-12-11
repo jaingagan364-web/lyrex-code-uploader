@@ -55,6 +55,7 @@ declare
   v_reserved_seconds bigint;
   v_remaining_seconds bigint;
   v_included_minutes integer;
+  v_session_seconds integer;
   v_reservation_id uuid;
 begin
   if p_vapi_call_id is null
@@ -214,14 +215,17 @@ begin
     - v_used_seconds
     - v_reserved_seconds;
 
-  -- Every saved Febily assistant is capped at 600 seconds. A full 10-minute
-  -- reservation is required before the assistant can be selected.
-  if v_remaining_seconds < 600 then
+  -- The saved assistant has a 10-minute maximum. Reserve no more than
+  -- the customer's remaining included seconds and pass that exact duration
+  -- as a per-call override. This allows a final shorter call without overrun.
+  if v_remaining_seconds < 10 then
     return jsonb_build_object(
       'state', 'exhausted',
       'remaining_seconds', greatest(0, v_remaining_seconds)
     );
   end if;
+
+  v_session_seconds := least(600, v_remaining_seconds)::integer;
 
   insert into public.vapi_call_reservations (
     vapi_call_id,
@@ -239,7 +243,7 @@ begin
     v_subscription.id,
     v_subscription.current_period_start,
     v_subscription.current_period_end,
-    600,
+    v_session_seconds,
     'reserved',
     now() + interval '15 minutes'
   )
@@ -250,7 +254,7 @@ begin
     'reservation_id', v_reservation_id,
     'business_id', v_business.id,
     'assistant_id', v_business.vapi_assistant_id,
-    'max_duration_seconds', 600,
+    'max_duration_seconds', v_session_seconds,
     'remaining_seconds', greatest(0, v_remaining_seconds - 600),
     'reused', false
   );
