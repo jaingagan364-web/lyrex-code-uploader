@@ -120,7 +120,7 @@ export const Route = createFileRoute("/api/vapi/assistant-request")({
           !callOrgId ||
           !expectedOrgId ||
           callOrgId !== expectedOrgId ||
-          (typeof call["type"] === "string" && call["type"] !== "inboundPhoneCall")
+          call["type"] !== "inboundPhoneCall"
         ) {
           return spokenError("We cannot verify this business phone call. Please contact the business directly.");
         }
