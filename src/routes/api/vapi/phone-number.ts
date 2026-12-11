@@ -183,6 +183,27 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
           return json({ error: "The receptionist ownership check failed. Contact support before connecting a phone number." }, 409);
         }
 
+        // Vapi routes server messages to the assistant-level URL before the
+        // phone-number URL. A matching phone-number PATCH is not sufficient if
+        // an older assistant still points elsewhere or omits usage events.
+        const assistantServer = isRecord(verifiedAssistant.assistant.server)
+          ? verifiedAssistant.assistant.server
+          : null;
+        const assistantServerMessages = Array.isArray(verifiedAssistant.assistant.serverMessages)
+          ? verifiedAssistant.assistant.serverMessages.filter((item): item is string => typeof item === "string")
+          : [];
+        if (
+          !assistantServer ||
+          assistantServer["url"] !== server.url ||
+          assistantServer["credentialId"] !== server.credentialId ||
+          !assistantServerMessages.includes("assistant.started") ||
+          !assistantServerMessages.includes("end-of-call-report")
+        ) {
+          return json({
+            error: "Sync your saved receptionist details before connecting this number. Its assistant-level Vapi webhook must use Febily's usage endpoint and include assistant.started and end-of-call-report events.",
+          }, 409);
+        }
+
         let phone: VapiPhoneNumber;
         try {
           phone = await vapiRequest<VapiPhoneNumber>(
