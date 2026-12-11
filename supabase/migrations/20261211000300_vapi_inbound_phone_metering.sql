@@ -31,6 +31,63 @@ alter table public.business_vapi_phone_numbers enable row level security;
 revoke all on table public.business_vapi_phone_numbers from anon, authenticated;
 grant all on table public.business_vapi_phone_numbers to service_role;
 
+-- Make a repeated assistant.started or end-of-call-report delivery idempotent.
+-- Once a reservation is recorded, a retry must be acknowledged without reopening
+-- the reservation or counting the same call twice.
+create or replace function public.activate_vapi_call_reservation(
+  p_reservation_id uuid,
+  p_vapi_call_id text
+)
+returns boolean
+language plpgsql
+security definer
+set search_path = pg_catalog, public
+as $
+declare
+  v_updated integer;
+begin
+  if p_reservation_id is null
+    or p_vapi_call_id is null
+    or length(btrim(p_vapi_call_id)) < 1
+    or length(btrim(p_vapi_call_id)) > 200
+  then
+    return false;
+  end if;
+
+  update public.vapi_call_reservations
+    set vapi_call_id = btrim(p_vapi_call_id),
+        status = 'active',
+        started_at = coalesce(started_at, now()),
+        expires_at = now() + interval '20 minutes',
+        updated_at = now()
+    where id = p_reservation_id
+      and (
+        (status = 'reserved' and expires_at > now())
+        or (status = 'active' and vapi_call_id = btrim(p_vapi_call_id))
+      );
+
+  get diagnostics v_updated = row_count;
+  if v_updated = 1 then
+    return true;
+  end if;
+
+  -- A retry after successful settlement is valid, but must leave the recorded
+  -- reservation untouched so it no longer consumes reserved capacity.
+  return exists (
+    select 1
+    from public.vapi_call_reservations
+    where id = p_reservation_id
+      and vapi_call_id = btrim(p_vapi_call_id)
+      and status = 'recorded'
+  );
+end;
+$;
+
+revoke all on function public.activate_vapi_call_reservation(uuid, text)
+  from public, anon, authenticated;
+grant execute on function public.activate_vapi_call_reservation(uuid, text)
+  to service_role;
+
 -- Keep browser reservations active until the authenticated end-of-call report
 -- settles them. Only abandoned calls that never reached assistant.started expire.
 create or replace function public.reserve_vapi_call_minutes(
