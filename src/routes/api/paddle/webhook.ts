@@ -10,7 +10,7 @@ type PaddleData = {
   subscription_id?: string | null;
   status?: string;
   custom_data?: Record<string, unknown> | null;
-  current_billing_period?: { ends_at?: string | null } | null;
+  current_billing_period?: { starts_at?: string | null; ends_at?: string | null } | null;
   items?: Array<{ status?: string; price?: { id?: string } | null; price_id?: string }> | null;
 };
 
@@ -291,6 +291,24 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               // network failure. Acknowledge it to stop blind retries; the
               // failed event remains available for operator review/replay.
               return json({ received: true, quarantined: true }, 200);
+            }
+
+            const periodStart = data.current_billing_period?.starts_at;
+            if (
+              !outcome?.stale &&
+              typeof periodStart === "string" &&
+              Number.isFinite(Date.parse(periodStart))
+            ) {
+              // Keep the exact Paddle renewal boundary for included-minute
+              // resets. Guard with the event timestamp so an older webhook
+              // cannot overwrite a newer subscription period.
+              const { error: periodStartError } = await supabase
+                .from("subscriptions")
+                .update({ current_period_start: new Date(periodStart).toISOString() })
+                .eq("paddle_subscription_id", data.id)
+                .eq("paddle_subscription_event_occurred_at", occurredAt.toISOString());
+
+              if (periodStartError) throw periodStartError;
             }
           } else if (TRANSACTION_EVENTS.has(eventType)) {
             await updateTransactionReference(supabase, data, identitySigningSecret);

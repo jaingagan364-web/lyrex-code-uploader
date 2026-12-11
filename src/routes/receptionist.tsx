@@ -25,6 +25,10 @@ type TokenResponse = {
     businessLinkMatches: boolean;
   }>;
   provisioningStatus?: string;
+  maxDurationSeconds?: number;
+  reservationId?: string;
+  includedMinutes?: number;
+  remainingSeconds?: number;
 };
 
 type ProvisionResponse = {
@@ -95,6 +99,29 @@ function ReceptionistPage() {
     setTranscript([]);
     setMuted(false);
 
+    let reservedReservationId: string | null = null;
+    let authenticatedAccessToken: string | null = null;
+    let callHasStarted = false;
+
+    const releaseUnusedReservation = async () => {
+      if (!reservedReservationId || !authenticatedAccessToken || callHasStarted) return;
+
+      try {
+        await fetch("/api/vapi/session-cancel", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer " + authenticatedAccessToken,
+          },
+          body: JSON.stringify({ reservationId: reservedReservationId }),
+        });
+      } catch (releaseError) {
+        console.error("[febily-vapi] Could not release an unused minute reservation", releaseError);
+      }
+
+      reservedReservationId = null;
+    };
+
     try {
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
@@ -104,6 +131,7 @@ function ReceptionistPage() {
         return;
       }
 
+      authenticatedAccessToken = sessionData.session.access_token;
       const response = await fetch("/api/vapi/token", {
         method: "POST",
         headers: {
@@ -143,13 +171,27 @@ function ReceptionistPage() {
       if (!result.token || !result.assistantId) {
         throw new Error("The secure voice session response was incomplete.");
       }
+      if (
+        typeof result.maxDurationSeconds !== "number" ||
+        !Number.isInteger(result.maxDurationSeconds) ||
+        result.maxDurationSeconds < 10 ||
+        result.maxDurationSeconds > 600 ||
+        typeof result.reservationId !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(result.reservationId)
+      ) {
+        throw new Error("Febily could not reserve your remaining session allowance. No voice session was started.");
+      }
+      reservedReservationId = result.reservationId;
       setCanSyncProfile(true);
 
       // Load the SDK only after an authenticated user explicitly starts a call.
       // The browser receives a short-lived, assistant-restricted public JWT,
       // never the private Vapi API key.
       const { default: Vapi } = await import("@vapi-ai/web");
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        await releaseUnusedReservation();
+        return;
+      }
 
       const client = new Vapi(result.token);
       vapiRef.current = client;
@@ -157,15 +199,47 @@ function ReceptionistPage() {
 
       client.on("call-start-failed", (event) => {
         const stage =
-          typeof event?.stage === "string" ? event.stage : "call setup";
+          typeof event?.stage === "string" && event.stage.trim()
+            ? event.stage.trim()
+            : "call setup";
+
+        const errorValue = event?.error as unknown;
+        const errorRecord =
+          typeof errorValue === "object" && errorValue !== null
+            ? (errorValue as Record<string, unknown>)
+            : null;
+        const errorMessage =
+          typeof errorValue === "string"
+            ? errorValue.trim()
+            : typeof errorRecord?.message === "string"
+              ? errorRecord.message.trim()
+              : typeof errorRecord?.error === "string"
+                ? errorRecord.error.trim()
+                : "";
+
+        const stackFirstLine =
+          typeof event?.errorStack === "string"
+            ? event.errorStack.split(/\r?\n/).find((line) => line.trim())?.trim() ?? ""
+            : "";
+        const stackMessage = stackFirstLine.replace(/^(?:Error|TypeError|ApiError):\s*/, "");
         const reason =
-          typeof event?.error === "string" && event.error.trim()
-            ? event.error.trim().slice(0, 240)
-            : "Vapi could not complete the browser call setup.";
+          (errorMessage || stackMessage || "Vapi could not complete the browser call setup.")
+            .replace(/[\r\n]+/g, " ")
+            .slice(0, 240);
+
         callStartFailureRef.current = `Vapi failed during ${stage}: ${reason}`;
+        console.error("[febily-vapi] Browser call setup failed", {
+          stage,
+          reason,
+          errorName: typeof errorRecord?.name === "string" ? errorRecord.name : undefined,
+          errorCode: typeof errorRecord?.code === "string" || typeof errorRecord?.code === "number"
+            ? errorRecord.code
+            : undefined,
+        });
       });
 
       client.on("call-start", () => {
+        callHasStarted = true;
         if (!isMountedRef.current) return;
         setPhase("in-call");
         setMessage("Connected. You can speak with your Febily receptionist.");
@@ -210,6 +284,7 @@ function ReceptionistPage() {
         client.removeAllListeners();
         if (vapiRef.current === client) vapiRef.current = null;
         void client.stop();
+        void releaseUnusedReservation();
         if (!isMountedRef.current) return;
         setMuted(false);
         setPhase("error");
@@ -217,7 +292,26 @@ function ReceptionistPage() {
       });
 
       setPhase("connecting");
-      const call = await client.start(result.assistantId);
+      if (
+        typeof result.maxDurationSeconds !== "number" ||
+        !Number.isInteger(result.maxDurationSeconds) ||
+        result.maxDurationSeconds < 10 ||
+        result.maxDurationSeconds > 600 ||
+        typeof result.reservationId !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(result.reservationId)
+      ) {
+        throw new Error("Febily could not reserve the remaining session allowance. No voice session was started.");
+      }
+
+      // This is intentionally variableValues-only. Vapi rejects other
+      // assistantOverrides on restricted public JWTs. Each saved business
+      // assistant is capped server-side at 600 seconds, and the database
+      // reserves a full 600 seconds before a browser session can start.
+      const call = await client.start(result.assistantId, {
+        variableValues: {
+          febilyUsageReservationId: result.reservationId,
+        },
+      });
       if (!call && isMountedRef.current) {
         throw new Error(
           callStartFailureRef.current ||
@@ -225,6 +319,7 @@ function ReceptionistPage() {
         );
       }
     } catch (error) {
+      await releaseUnusedReservation();
       const client = vapiRef.current;
       vapiRef.current = null;
       if (client) {
