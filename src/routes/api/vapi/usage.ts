@@ -124,12 +124,13 @@ export const Route = createFileRoute("/api/vapi/usage")({
           // call from Vapi only if neither webhook object includes its ID.
           let assistantId = assistantIdFromWebhook;
           let resolvedCall = call;
-          if (!assistantId) {
+          if (!assistantId || !safeString(call["type"], 60)) {
             const verifiedCall = await fetchVapiCall(callId);
-            assistantId = verifiedCall.assistantId;
+            assistantId = assistantId || verifiedCall.assistantId;
             // Prefer the authenticated, authoritative Vapi call record when
-            // the webhook's embedded call object is abbreviated. Preserve any
-            // event fields absent from the fetched record as a safe fallback.
+            // the webhook's embedded call object omits identity or call type.
+            // Keep the event-level timestamps and cost as the billing source
+            // of truth below; this record supplies missing call metadata.
             resolvedCall = { ...call, ...verifiedCall.call };
           }
 
