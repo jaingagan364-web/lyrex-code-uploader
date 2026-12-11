@@ -270,7 +270,11 @@ Apply this migration to the **Preview/staging Supabase project only**, after all
 
 `supabase/migrations/20261211000300_vapi_inbound_phone_metering.sql`
 
-Do not apply it to Production. It creates the phone-number mapping table, a one-active-number-per-business constraint, and the service-role-only `reserve_vapi_inbound_call_minutes` RPC. The RPC derives plan minutes from the server-configured Paddle price IDs; it does not accept a customer-supplied business ID, subscription ID, assistant ID, or minute allowance.
+After migration 003, also apply:
+
+`supabase/migrations/20261211000400_vapi_call_usage_atomic_settlement.sql`
+
+Do not apply either migration to Production. Migration 003 creates the phone-number mapping table, a one-active-number-per-business constraint, and the service-role-only `reserve_vapi_inbound_call_minutes` RPC. The RPC derives plan minutes from the server-configured Paddle price IDs; it does not accept a customer-supplied business ID, subscription ID, assistant ID, or minute allowance. Migration 004 records the end-of-call usage row and settles the associated reservation in one database transaction, so a failure cannot leave only one of those two changes committed. The settlement uses the billing-period snapshot saved in the reservation, including when a call ends after a subscription renewal.
 
 ### Required Preview flag
 
