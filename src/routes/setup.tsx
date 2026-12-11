@@ -246,6 +246,7 @@ const [faqs, setFaqs] = useState("");
       const result = await response.json().catch(() => ({})) as {
         success?: boolean;
         phoneNumber?: string;
+        provider?: string;
         message?: string;
         error?: string;
       };
@@ -253,7 +254,7 @@ const [faqs, setFaqs] = useState("");
         throw new Error(result.error || "Could not connect this Vapi phone number.");
       }
 
-      setConnectedVapiPhone({ phone_number: result.phoneNumber, provider: "Vapi" });
+      setConnectedVapiPhone({ phone_number: result.phoneNumber, provider: result.provider ?? "Unknown" });
       setVapiPhoneNumberId("");
       setVapiPhoneMessage(result.message || "Vapi phone number connected.");
     } catch (error) {
