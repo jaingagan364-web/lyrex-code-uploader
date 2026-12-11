@@ -24,6 +24,32 @@ function parseIsoDate(value: unknown): Date | null {
   return Number.isFinite(parsed.getTime()) ? parsed : null;
 }
 
+function getReservationId(call: JsonRecord): string | null {
+  const overrides = isRecord(call["assistantOverrides"])
+    ? call["assistantOverrides"]
+    : null;
+  const values = overrides && isRecord(overrides["variableValues"])
+    ? overrides["variableValues"]
+    : null;
+  const reservationId = values?.["febilyUsageReservationId"];
+
+  return typeof reservationId === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservationId)
+    ? reservationId
+    : null;
+}
+
+function configuredFebilyPrice(priceId: string | null): boolean {
+  if (!priceId) return false;
+  const configuredPrices = [
+    process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"],
+    process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"],
+    process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"],
+  ].filter((value): value is string => Boolean(value));
+
+  return configuredPrices.includes(priceId);
+}
+
 export const Route = createFileRoute("/api/vapi/usage")({
   server: {
     handlers: {
@@ -44,9 +70,8 @@ export const Route = createFileRoute("/api/vapi/usage")({
         }
 
         const message = payload["message"] as JsonRecord;
-        if (message["type"] !== "end-of-call-report") {
-          // The assistant server URL may receive other enabled message types in
-          // future. Acknowledge those without recording any usage.
+        const messageType = message["type"];
+        if (messageType !== "end-of-call-report" && messageType !== "assistant.started") {
           return json({ received: true, ignored: true });
         }
 
@@ -71,17 +96,6 @@ export const Route = createFileRoute("/api/vapi/usage")({
           callOrgId !== expectedOrgId
         ) {
           return json({ error: "Vapi call identity could not be verified." }, 403);
-        }
-
-        const startedAt = parseIsoDate(call["startedAt"] ?? message["startedAt"]);
-        const endedAt = parseIsoDate(call["endedAt"] ?? message["endedAt"]);
-        if (!startedAt || !endedAt || endedAt <= startedAt) {
-          return json({ error: "Vapi call start/end timestamps are missing or invalid." }, 400);
-        }
-
-        const durationSeconds = Math.ceil((endedAt.getTime() - startedAt.getTime()) / 1000);
-        if (!Number.isSafeInteger(durationSeconds) || durationSeconds > 12 * 60 * 60) {
-          return json({ error: "Vapi call duration is outside the supported range." }, 400);
         }
 
         try {
@@ -109,6 +123,50 @@ export const Route = createFileRoute("/api/vapi/usage")({
             vapi_assistant_id: string;
             vapi_provisioning_status: string;
           };
+
+          const reservationId = getReservationId(call);
+          if (messageType === "assistant.started") {
+            // The authenticated server event binds the pre-call reservation
+            // to the Vapi call ID and extends its expiry through the call.
+            // A missing reservation is logged for visibility; phone-number
+            // activation remains disabled until its own pre-call gate exists.
+            if (!reservationId) {
+              console.warn("[vapi-usage] Assistant started without a minute reservation", {
+                callId,
+                businessId,
+              });
+              return json({ received: true, reservation: "missing" });
+            }
+
+            const { data: activated, error: activateError } = await supabase.rpc(
+              "activate_vapi_call_reservation",
+              {
+                p_reservation_id: reservationId,
+                p_vapi_call_id: callId,
+              },
+            );
+            if (activateError) throw activateError;
+            if (activated !== true) {
+              console.error("[vapi-usage] Could not activate the reserved minutes", {
+                callId,
+                businessId,
+              });
+              return json({ error: "Voice session had no active minute reservation." }, 409);
+            }
+
+            return json({ received: true, reservation: "active" });
+          }
+
+          const startedAt = parseIsoDate(call["startedAt"] ?? message["startedAt"]);
+          const endedAt = parseIsoDate(call["endedAt"] ?? message["endedAt"]);
+          if (!startedAt || !endedAt || endedAt <= startedAt) {
+            return json({ error: "Vapi call start/end timestamps are missing or invalid." }, 400);
+          }
+
+          const durationSeconds = Math.ceil((endedAt.getTime() - startedAt.getTime()) / 1000);
+          if (!Number.isSafeInteger(durationSeconds) || durationSeconds > 12 * 60 * 60) {
+            return json({ error: "Vapi call duration is outside the supported range." }, 400);
+          }
 
           // Charge the billing period that was active when the call began.
           // This also handles a webhook arriving just after a renewal boundary.
@@ -140,18 +198,37 @@ export const Route = createFileRoute("/api/vapi/usage")({
             current_period_end: string;
           };
 
-          const configuredPrices = [
-            process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"],
-            process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"],
-            process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"],
-          ].filter((value): value is string => Boolean(value));
-
-          if (!subscription.price_id || !configuredPrices.includes(subscription.price_id)) {
+          if (!configuredFebilyPrice(subscription.price_id)) {
             console.error("[vapi-usage] Call subscription price is not a configured Febily plan", {
               callId,
               businessId,
             });
             return json({ error: "The customer's Febily plan could not be identified." }, 409);
+          }
+
+          if (reservationId) {
+            // If the start event was delayed or retried out of order, bind the
+            // reservation here before charging it.
+            const { data: activated, error: activateError } = await supabase.rpc(
+              "activate_vapi_call_reservation",
+              {
+                p_reservation_id: reservationId,
+                p_vapi_call_id: callId,
+              },
+            );
+            if (activateError) throw activateError;
+            if (activated !== true) {
+              console.error("[vapi-usage] Call reservation could not be verified at settlement", {
+                callId,
+                businessId,
+              });
+              return json({ error: "The customer's minute reservation could not be verified." }, 409);
+            }
+          } else {
+            console.error("[vapi-usage] Completed call is missing its server-issued reservation", {
+              callId,
+              businessId,
+            });
           }
 
           const rawCost = message["cost"] ?? call["cost"];
@@ -177,17 +254,34 @@ export const Route = createFileRoute("/api/vapi/usage")({
               call_type: callType,
             });
 
-          if (insertError) {
-            // Vapi may retry an end-of-call report. The primary key makes the
-            // usage event idempotent: a duplicate report is acknowledged but
-            // can never deduct the same call twice.
-            if (insertError.code === "23505") {
-              return json({ received: true, duplicate: true });
-            }
+          if (insertError && insertError.code !== "23505") {
             throw insertError;
           }
 
-          return json({ received: true, recorded: true, durationSeconds });
+          if (reservationId) {
+            const { data: settled, error: settleError } = await supabase.rpc(
+              "settle_vapi_call_reservation",
+              {
+                p_reservation_id: reservationId,
+                p_vapi_call_id: callId,
+              },
+            );
+            if (settleError) throw settleError;
+            if (settled !== true) {
+              console.error("[vapi-usage] Usage recorded but minute reservation could not be settled", {
+                callId,
+                businessId,
+              });
+              return json({ error: "Usage was recorded but its reservation needs review." }, 500);
+            }
+          }
+
+          return json({
+            received: true,
+            recorded: !insertError,
+            duplicate: insertError?.code === "23505",
+            durationSeconds,
+          });
         } catch (error) {
           console.error(
             "[vapi-usage] Could not record end-of-call report",
