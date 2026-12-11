@@ -1,5 +1,4 @@
 import { createServerSupabase } from "@/lib/google-calendar-server";
-import { authorizeCalendarToolRequest } from "@/lib/vapi-calendar-tools";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -84,10 +83,6 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
 
   const message = payload["message"];
   if (message["type"] !== "assistant-request") return null;
-
-  if (!authorizeCalendarToolRequest(request)) {
-    return json({ error: "Unauthorized Vapi assistant request." }, 401);
-  }
 
   // This route is deliberately Preview-only. Production phone routing
   // remains disabled until the full phone activation and support process
