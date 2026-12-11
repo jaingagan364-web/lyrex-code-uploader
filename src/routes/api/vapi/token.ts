@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { SignJWT } from "jose";
+import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const PRODUCTION_ALLOWED_ORIGINS = ["https://www.febily.com", "https://febily.com"];
@@ -104,42 +105,29 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json({ error: "A single business profile is required for receptionist access." }, 403);
           }
 
-          const now = new Date().toISOString();
-          const { data: subscriptions, error: subscriptionError } = await supabase
-            .from("subscriptions")
-            .select("id,paddle_subscription_id,current_period_end,business_id")
-            .eq("user_id", userId)
-            .eq("business_id", businesses[0].id)
-            .eq("status", "active")
-            .not("paddle_subscription_id", "is", null)
-            .gt("current_period_end", now)
-            .limit(2);
-
-          if (subscriptionError) {
-            console.error("[vapi-token] Could not verify subscription ownership", subscriptionError.message);
-            return json({ error: "Could not verify receptionist access." }, 500);
+          const usageResult = await getCurrentSubscriptionUsage(
+            supabase,
+            userId,
+            businesses[0].id,
+          );
+          if (!usageResult.ok) {
+            return json({ error: usageResult.message }, usageResult.status);
           }
 
-          if (!subscriptions?.length) {
-            return json(
-              { error: "A verified, unexpired Febily subscription linked to this business is required." },
-              403,
-            );
-          }
-
-          if (subscriptions.length !== 1) {
+          // Browser sessions are capped at the lesser of ten minutes or the
+          // customer's remaining included plan time. Vapi enforces this
+          // per-call maximum, so a nearly exhausted plan cannot start a
+          // full-length session and run far beyond its allowance.
+          const maxDurationSeconds = Math.min(
+            600,
+            Math.floor(usageResult.usage.remainingSeconds),
+          );
+          if (maxDurationSeconds < 10) {
             return json(
               {
-                error: `The connected database returned ${subscriptions.length} eligible active subscriptions for this business; exactly one is required.`,
-                databaseProjectRef,
-                subscriptionDiagnostics: subscriptions.map((subscription) => ({
-                  paddleSubscriptionSuffix:
-                    typeof subscription.paddle_subscription_id === "string"
-                      ? subscription.paddle_subscription_id.slice(-6)
-                      : null,
-                  currentPeriodEnd: subscription.current_period_end,
-                  businessLinkMatches: subscription.business_id === businesses[0].id,
-                })),
+                error: "Your included Febily AI minutes are exhausted for this billing period. They will reset when your subscription renews.",
+                includedMinutes: usageResult.usage.includedMinutes,
+                remainingSeconds: usageResult.usage.remainingSeconds,
               },
               403,
             );
@@ -192,7 +180,13 @@ export const Route = createFileRoute("/api/vapi/token")({
             .setExpirationTime("5m")
             .sign(new TextEncoder().encode(vapiPrivateKey));
 
-          return json({ token, assistantId }, 200);
+          return json({
+            token,
+            assistantId,
+            maxDurationSeconds,
+            includedMinutes: usageResult.usage.includedMinutes,
+            remainingSeconds: usageResult.usage.remainingSeconds,
+          }, 200);
         } catch (error) {
           console.error("[vapi-token] Request failed", error);
           return json({ error: "Could not verify receptionist access." }, 500);
