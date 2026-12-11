@@ -223,16 +223,30 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
 
         const previousServer = isRecord(phone.server) ? phone.server : null;
         const previousServerUrl = safeString(previousServer?.["url"], 1000);
+        const previousCredentialId = safeString(previousServer?.["credentialId"], 200);
         if (previousServerUrl) {
-          let previousPath = "";
+          let previousUrl: URL | null = null;
           try {
-            previousPath = new URL(previousServerUrl).pathname;
+            previousUrl = new URL(previousServerUrl);
           } catch {
-            previousPath = "";
+            previousUrl = null;
           }
-          if (previousPath !== "/api/vapi/assistant-request") {
-            return json({ error: "This phone number already has a different server webhook configured. Review it in Vapi before connecting it to Febily." }, 409);
+          const expectedUrl = new URL(server.url);
+          if (
+            !previousUrl ||
+            previousUrl.origin !== expectedUrl.origin ||
+            previousUrl.pathname !== expectedUrl.pathname ||
+            previousUrl.search !== expectedUrl.search
+          ) {
+            return json({
+              error: "This phone number already has a different server webhook configured. Review it in Vapi before connecting it to Febily.",
+            }, 409);
           }
+        }
+        if (previousCredentialId && previousCredentialId !== server.credentialId) {
+          return json({
+            error: "This phone number already uses a different webhook credential. Review it in Vapi before connecting it to Febily.",
+          }, 409);
         }
 
         const { data: existingById, error: existingIdError } = await supabase
@@ -273,19 +287,44 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         }
 
         const provider = phone.provider as string;
-        const { error: mappingError } = await supabase
-          .from("business_vapi_phone_numbers")
-          .upsert({
-            business_id: business.id,
-            vapi_phone_number_id: phoneNumberId,
-            phone_number: e164,
-            provider,
-            status: "pending",
-            updated_at: new Date().toISOString(),
-          }, { onConflict: "vapi_phone_number_id" });
-        if (mappingError) {
-          console.error("[vapi-phone-number] Could not reserve phone mapping", mappingError.message);
-          return json({ error: "This phone number could not be reserved for this business." }, 409);
+        const pendingMapping = {
+          business_id: business.id,
+          vapi_phone_number_id: phoneNumberId,
+          phone_number: e164,
+          provider,
+          status: "pending" as const,
+          updated_at: new Date().toISOString(),
+        };
+
+        // Never use upsert here: an upsert could reassign a phone-number ID
+        // if two businesses race after both observed an empty lookup. Insert
+        // must win the unique ID/number constraints, or an existing row may
+        // only be reset by the business that already owns it.
+        const mappingClaim = existingById
+          ? await supabase
+              .from("business_vapi_phone_numbers")
+              .update({
+                phone_number: e164,
+                provider,
+                status: "pending",
+                updated_at: pendingMapping.updated_at,
+              })
+              .eq("vapi_phone_number_id", phoneNumberId)
+              .eq("business_id", business.id)
+              .select("id")
+              .maybeSingle()
+          : await supabase
+              .from("business_vapi_phone_numbers")
+              .insert(pendingMapping)
+              .select("id")
+              .maybeSingle();
+
+        if (mappingClaim.error || !mappingClaim.data?.id) {
+          console.error(
+            "[vapi-phone-number] Could not claim phone mapping",
+            mappingClaim.error?.message ?? "The mapping is owned by another business or changed concurrently.",
+          );
+          return json({ error: "This phone number could not be reserved for this business. Refresh and check its existing connection." }, 409);
         }
 
         try {
