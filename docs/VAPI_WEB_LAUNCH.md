@@ -257,11 +257,11 @@ The inbound phone path now uses the same included-minute ledger and reservation 
 
 1. `business_vapi_phone_numbers` maps one Vapi phone-number ID and E.164 number to exactly one Febily business. Only active mappings can route calls; the table is service-role-only. The first release supports one active number per business.
 2. During Vapi's `assistant-request`, the server authenticates the existing Vapi Bearer Custom Credential and checks the Vapi organization and call ID.
-3. A single PostgreSQL RPC resolves the active number mapping, verifies the business has one active/unexpired Paddle subscription, maps its configured Paddle price ID to 150 / 600 / 1,200 minutes, locks that subscription row, and reserves up to the remaining 600-second assistant maximum. It is idempotent by Vapi call ID.
-4. Febily returns the verified business assistant ID, the exact reserved `maxDurationSeconds`, and the server-generated reservation ID in `assistantOverrides.variableValues`. If the number is not linked, the plan/period cannot be verified, or no minutes remain, Febily returns a spoken error and does not return an assistant ID.
+3. A single PostgreSQL RPC resolves the active number mapping, verifies the business has one active/unexpired Paddle subscription, maps its configured Paddle price ID to 150 / 600 / 1,200 minutes, locks that subscription row, and reserves a fixed 600 seconds. If at least 600 unreserved seconds are not available, the call is rejected. It is idempotent by Vapi call ID.
+4. Febily returns only the verified business assistant ID. The reservation is attached to the Vapi call ID in the server-side database, so `assistant.started` and `end-of-call-report` can resolve it without trusting model-controlled arguments. If the number is not linked, the plan/period cannot be verified, or fewer than 600 unreserved seconds remain, Febily returns a spoken error and does not return an assistant ID.
 5. The assistant's existing `assistant.started` and `end-of-call-report` webhooks activate and settle that same reservation. Usage is recorded once per call ID. A delayed end-of-call report also attempts to activate the reservation before settlement.
 
-Vapi requires an `assistant-request` response within 7.5 seconds. The endpoint uses one bounded Supabase RPC and does not call Vapi's API in that time-critical path. The phone-number server uses the existing Preview Custom Credential and the existing Preview webhook-protection bypass URL; no new secret or API key is required.
+Vapi requires an `assistant-request` response within 7.5 seconds. The endpoint uses one Supabase RPC with a 6.5-second abort deadline and does not call Vapi's API in that time-critical path. A timed-out or ambiguous request fails closed; a retry with the same Vapi call ID reuses the original reservation if it was committed. The phone-number server uses the existing Preview Custom Credential and the existing Preview webhook-protection bypass URL; no new secret or API key is required.
 
 ### Required Preview migration
 
@@ -293,7 +293,7 @@ The first release permits one active Vapi phone number per business. Connecting 
 
 ### Limits and provider billing
 
-Phone calls reserve no more than the business's remaining Febily allowance and no more than the assistant's saved 10-minute maximum. A call can use a shorter remaining balance; below 10 seconds, a new call is refused. Completed seconds are recorded against the customer's current Paddle billing period, and there is no overage billing.
+Phone calls are admitted only when at least 10 unreserved minutes remain and are capped by the assistant's saved 10-minute maximum. After the call, only the actual duration is recorded against the customer's current Paddle billing period; the unused part of the reservation is released back to the customer's available allowance. There is no overage billing.
 
 **Provider-cost distinction:** this meters the customer's included Febily minutes; it does **not** move Vapi or telephony provider charges to a customer's own Vapi wallet. Vapi still bills the Febily Vapi organization/wallet for the underlying AI and phone usage. A rejected `assistant-request` prevents the AI assistant from starting, but the phone provider may still charge for call routing/telephony.
 
