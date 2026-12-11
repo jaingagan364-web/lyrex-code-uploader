@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { buildCalendarFunctionTools } from "@/lib/vapi-calendar-tools";
+import { getVapiCallReportServerConfig } from "@/lib/vapi-usage";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const VAPI_API_BASE = "https://api.vapi.ai";
@@ -128,7 +129,8 @@ function createAssistantPayload(
       "tool-calls",
       "user-interrupted",
     ],
-    serverMessages: ["tool-calls"],
+    server: getVapiCallReportServerConfig(),
+    serverMessages: ["tool-calls", "end-of-call-report"],
     metadata: {
       febilyBusinessId: business.id,
       febilyProvisioningVersion: 1,
