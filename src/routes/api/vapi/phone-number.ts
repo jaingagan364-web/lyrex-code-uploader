@@ -371,7 +371,8 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
           return json({
             success: true,
             phoneNumber: e164,
-            message: "This Vapi phone number is connected to your Febily business. Inbound calls will be checked against your included minutes before the receptionist starts.",
+            provider,
+            message: "This phone number is connected to your Febily business. Inbound calls will be checked against your included minutes before the receptionist starts.",
           });
         } catch (error) {
           // Fail closed: the mapping remains pending/disabled if Vapi or the
