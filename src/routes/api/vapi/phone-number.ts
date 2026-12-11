@@ -211,13 +211,14 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
           return json({ error: "Vapi did not return a valid E.164 phone number for this ID." }, 409);
         }
 
+        const assignedAssistantId = safeString(phone.assistantId, 200);
         if (
-          safeString(phone.assistantId, 200) ||
+          (assignedAssistantId && assignedAssistantId !== businessAssistantId) ||
           safeString(phone.squadId, 200) ||
           safeString(phone.workflowId, 200)
         ) {
           return json({
-            error: "This Vapi number has a fixed assistant, squad, or workflow. Remove that assignment in Vapi first, then connect it to Febily.",
+            error: "This Vapi number is assigned to a different assistant, squad, or workflow. Remove that assignment in Vapi before connecting it to Febily.",
           }, 409);
         }
 
