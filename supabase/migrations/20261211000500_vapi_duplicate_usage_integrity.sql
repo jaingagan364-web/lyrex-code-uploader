@@ -46,6 +46,7 @@ begin
     or p_duration_seconds is null
     or p_duration_seconds < 0
     or p_duration_seconds > 43200
+    or p_duration_seconds <> ceil(extract(epoch from (p_ended_at - p_started_at)))::integer
     or (p_provider_cost_usd is not null and p_provider_cost_usd < 0)
   then
     return jsonb_build_object('state', 'invalid_usage');
