@@ -172,11 +172,15 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
       return spokenError(errorMessage);
     }
 
-    // The reservation is already keyed by the verified Vapi call ID in
-    // PostgreSQL. The usage webhook resolves it by call.id, so we only return
-    // the documented saved-assistant response and do not depend on undocumented
-    // assistantOverrides fields in an assistant-request response.
-    return json({ assistantId });
+    // Vapi supports assistantOverrides on assistant-request responses.
+    // Bind this call to the exact server-reserved duration so the live call
+    // cannot outlast the 600 seconds held in PostgreSQL.
+    return json({
+      assistantId,
+      assistantOverrides: {
+        maxDurationSeconds,
+      },
+    });
   } catch (error) {
     console.error(
       "[vapi-assistant-request] Could not reserve inbound minutes",
