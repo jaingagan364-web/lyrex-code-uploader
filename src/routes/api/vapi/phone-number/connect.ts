@@ -160,6 +160,34 @@ export const Route = createFileRoute("/api/vapi/phone-number/connect")({
             return json({ error: "That phone number does not belong to the configured Vapi organization." }, 403);
           }
 
+          const assistantResponse = await fetch(
+            `${VAPI_API_BASE}/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
+            {
+              headers: { authorization: `Bearer ${privateKey}` },
+              signal: AbortSignal.timeout(10_000),
+            },
+          );
+          if (!assistantResponse.ok) {
+            return json({ error: "The business receptionist could not be verified in Vapi." }, 409);
+          }
+          const assistant = await assistantResponse.json() as JsonRecord;
+          const assistantMetadata = isRecord(assistant.metadata) ? assistant.metadata : {};
+          if (
+            assistant.id !== business.vapi_assistant_id ||
+            assistant.orgId !== orgId ||
+            assistantMetadata["febilyBusinessId"] !== business.id
+          ) {
+            return json({ error: "The Vapi assistant is not owned by this business and organization." }, 409);
+          }
+          if (
+            typeof assistant.maxDurationSeconds === "number" &&
+            assistant.maxDurationSeconds > 600
+          ) {
+            return json({
+              error: "This assistant can run longer than the ten-minute phone reservation. Sync the receptionist before connecting its phone number.",
+            }, 409);
+          }
+
           if (
             existing.assistantId &&
             existing.assistantId !== business.vapi_assistant_id
@@ -215,13 +243,15 @@ export const Route = createFileRoute("/api/vapi/phone-number/connect")({
             throw new Error("Vapi did not confirm the expected phone-number routing update.");
           }
 
-          const { error: saveError } = await supabase
+          const { data: savedBusiness, error: saveError } = await supabase
             .from("businesses")
             .update({ vapi_phone_number_id: phoneNumberId })
             .eq("id", business.id)
-            .eq("owner_id", user.id);
+            .eq("owner_id", user.id)
+            .select("id")
+            .maybeSingle();
 
-          if (saveError) {
+          if (saveError || !savedBusiness) {
             // Best-effort rollback: do not leave a phone number routed to an
             // unmapped business if its database association could not be saved.
             try {
