@@ -124,7 +124,11 @@ export const Route = createFileRoute("/api/vapi/usage")({
           // call from Vapi only if neither webhook object includes its ID.
           let assistantId = assistantIdFromWebhook;
           let resolvedCall = call;
-          if (!assistantId || !safeString(call["type"], 60)) {
+          if (
+            !assistantId ||
+            typeof call["type"] !== "string" ||
+            !call["type"].trim()
+          ) {
             const verifiedCall = await fetchVapiCall(callId);
             assistantId = assistantId || verifiedCall.assistantId;
             // Prefer the authenticated, authoritative Vapi call record when
