@@ -225,3 +225,31 @@ A newly provisioned business assistant receives the same tools automatically whe
 8. Test missing service duration, closed days, invalid timezone, daylight-saving gaps/folds, expired subscriptions, revoked Google authorization, and Vapi authentication failures.
 
 Do not enable customer-facing booking or Production launch until these tests pass. The older n8n demo workflow is not a customer tenant calendar and is not used by these new tools.
+
+## Metered browser voice sessions (staging)
+
+Browser sessions on the /receptionist page now use the active customer's Febily subscription allowance rather than being unmetered:
+
+- Starter: 150 AI minutes per billing period.
+- Growth: 600 AI minutes per billing period.
+- Premium: 1,200 AI minutes per billing period.
+- One browser session can be reserved per subscription at a time.
+- Each completed browser call is rounded up to whole minutes. The Vapi assistant's maximum call duration is set to the lesser of 15 minutes, its configured original maximum, and the remaining subscription allowance (with a one-second rounding margin).
+- When no included minutes remain, the token endpoint refuses to start another browser session. There is no automatic overage debit in this browser-session implementation.
+- A server-issued session ID is passed as a Vapi call variable. An authenticated Vapi end-of-call-report supplies the call ID and timestamps; the server records usage idempotently and does not store the report transcript or recording links.
+
+### Required staging migration and webhook configuration
+
+Apply supabase/migrations/20261211000000_vapi_browser_call_metering.sql to the Preview/staging Supabase project **before** testing this branch. It adds the exact Paddle period start and two server-only tables, plus service-role-only reservation, cancellation, and settlement RPCs.
+
+The existing Preview variables must be present:
+
+- VITE_PADDLE_PRICE_STARTER, VITE_PADDLE_PRICE_GROWTH, and VITE_PADDLE_PRICE_PREMIUM (the same Paddle price IDs used by the pricing page).
+- VAPI_CALENDAR_TOOL_CREDENTIAL_ID and VAPI_CALENDAR_TOOL_TOKEN (the existing Vapi Bearer credential used by the Febily calendar webhook).
+- VERCEL_AUTOMATION_BYPASS_SECRET (system Preview variable for Vercel Deployment Protection).
+
+Provisioning and profile sync configure the assistant's server URL to /api/vapi/call-report, retain the existing Vapi Bearer credential, and subscribe to end-of-call-report. In Preview, the URL includes Vercel's automation-bypass parameter; the endpoint also verifies the Bearer token. Vapi retries report delivery according to the configured exponential backoff.
+
+### Scope limitation before phone launch
+
+This metering phase covers the browser voice sessions started from the Febily /receptionist page. It does **not** yet meter or prevent over-limit inbound phone calls. Keep customer phone-number activation and Production launch disabled until the same server-side usage accounting and pre-call quota enforcement are implemented for inbound phone traffic. Existing Vapi vendor charges still draw from Febily's Vapi organization balance; plan-minute metering is Febily's quota control and does not move Vapi billing to the customer.
