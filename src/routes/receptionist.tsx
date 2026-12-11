@@ -188,7 +188,10 @@ function ReceptionistPage() {
       // The browser receives a short-lived, assistant-restricted public JWT,
       // never the private Vapi API key.
       const { default: Vapi } = await import("@vapi-ai/web");
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        await releaseUnusedReservation();
+        return;
+      }
 
       const client = new Vapi(result.token);
       vapiRef.current = client;
