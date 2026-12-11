@@ -199,6 +199,9 @@ begin
 
   if found then
     if v_existing.business_id = p_business_id
+      and v_existing.subscription_id = p_subscription_id
+      and v_existing.billing_period_start = p_billing_period_start
+      and v_existing.billing_period_end = p_billing_period_end
       and (
         v_existing.status = 'active'
         or (v_existing.status = 'reserved' and v_existing.expires_at > now())
@@ -268,7 +271,7 @@ begin
     600,
     'reserved',
     null,
-    now() + interval '20 minutes'
+    now() + interval '15 minutes'
   )
   returning id into v_reservation_id;
 
@@ -290,6 +293,9 @@ exception
 
     if found
       and v_existing.business_id = p_business_id
+      and v_existing.subscription_id = p_subscription_id
+      and v_existing.billing_period_start = p_billing_period_start
+      and v_existing.billing_period_end = p_billing_period_end
       and (
         v_existing.status = 'active'
         or (v_existing.status = 'reserved' and v_existing.expires_at > now())
@@ -312,4 +318,4 @@ grant execute on function public.reserve_vapi_phone_call_minutes(uuid, uuid, tim
   to service_role;
 
 comment on function public.reserve_vapi_phone_call_minutes(uuid, uuid, timestamptz, timestamptz, integer, text) is
-  'Atomically reserves and binds ten included minutes to an inbound Vapi call ID before selecting the business assistant. Active call reservations remain held until the authenticated end-of-call report is processed.';
+  'Atomically reserves ten included minutes by inbound Vapi call ID before assistant selection. assistant.started activates the reservation; active reservations remain held until the authenticated end-of-call report is processed.';
