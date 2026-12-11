@@ -299,4 +299,4 @@ Phone calls are admitted only when at least 10 unreserved minutes remain and are
 
 Do not enable Production phone-number routing until the Preview migration, connection flow, call-start reservation, usage settlement, exhausted-balance rejection, duplicate webhook handling, and cross-business isolation have all been verified. Do not connect a real customer number for this staging test.
 
-After both Preview migrations are applied and the code is deployed, open the signed-in business's \`/receptionist\` page and click **Sync saved business details** once. This updates the existing Vapi assistant's server webhook settings. Do not start a Vapi voice session until the migration and sync have both succeeded.
+After the inbound-phone migration is applied and the Preview deployment is Ready, open the signed-in business's `/receptionist` page and click **Sync saved business details** once only if this assistant was provisioned before the usage webhook configuration was added. This updates the existing assistant's usage server settings. Do not place a phone test call as part of this setup; keep Production phone routing disabled.
