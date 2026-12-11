@@ -251,6 +251,23 @@ A missing or unknown plan price, billing period, usage ledger, or reservation RP
 
 **Provider-cost distinction:** Vapi still bills the Febily Vapi organization/wallet for the underlying AI call. This feature records and enforces the customer's included Febily minutes; it does not move provider charges to a customer's separate Vapi account or create Paddle usage-based overage charges.
 
-**Phone-number launch restriction:** this reservation gate currently protects the website's authenticated browser voice-session flow. Do not activate or route real inbound phone numbers to these assistants until an equivalent reservation / zero-balance call-start gate is implemented for phone calls. The end-of-call report can record phone usage, but an end-of-call report alone cannot prevent a phone call from starting after the customer's minutes are exhausted.
+**Inbound phone-call gate (staging implementation):** this branch adds a pre-call Vapi `assistant-request` endpoint. Each connected Vapi phone number is routed through this endpoint with its static `assistantId` and `squadId` cleared. Before returning the business assistant ID, Febily verifies the Vapi organization, phone-number-to-business mapping, dedicated assistant ownership, active Paddle subscription, plan allowance, and an atomic 10-minute reservation. If any check fails, Vapi receives an `error` response and does not start the AI assistant. Vapi requires this response within 7.5 seconds; the handler uses a short Vapi API timeout and should be tested for latency in Preview.
+
+Apply the additional migration to the **Febily-Staging Preview database only**, after the two browser-metering migrations:
+- `supabase/migrations/20261211000300_vapi_inbound_phone_minute_gate.sql`
+
+This adds the unique `businesses.vapi_phone_number_id` mapping and changes reservation cleanup so only abandoned, not-yet-started reservations expire automatically. An active call remains reserved until its authenticated end-of-call report is settled. This is deliberately fail-closed: if Vapi never delivers the final report, the business's reserved minutes remain locked and support must investigate rather than silently return them and risk unmetered calls.
+
+The owner-only `/setup` page has a Vapi phone-number ID field. To connect one:
+1. Obtain a dedicated phone-number resource in the same Vapi organization as `VAPI_PRIVATE_KEY` / `VAPI_ORG_ID`. Do not use a shared demo number or a number assigned to another assistant.
+2. Apply the new staging migration.
+3. Set the **Preview-only** Config variable `VAPI_PHONE_LAUNCH_ENABLED=true` only when ready to enable the gate. Production is explicitly rejected by the connection endpoint.
+4. In the signed-in staging business setup, enter the Vapi phone-number resource ID and select **Connect metered phone number**. Febily verifies the number's Vapi organization, configures its authenticated server URL, clears any static assistant/squad assignment, and stores the business mapping.
+5. Keep the assistant's existing `/api/vapi/usage` server URL configured by **Sync saved business details**. The inbound reservation is bound to the Vapi call ID before the assistant is selected; the end-of-call report settles the same reservation.
+6. Do not route live customer traffic until a controlled low-cost inbound test confirms both refusal at zero/insufficient minutes and normal usage settlement.
+
+The Vapi provider still charges the Febily Vapi organization/wallet for each underlying phone call. Subscription metering limits customer usage; it does not transfer Vapi provider charges to the customer's account or create Paddle overage billing. Keep `VAPI_PHONE_LAUNCH_ENABLED` absent/false and do not connect a phone number until the migration and Preview deployment are ready.
+
+After the browser-metering migrations are applied and the code is deployed, open the signed-in business's `/receptionist` page and click **Sync saved business details** once. This updates the existing Vapi assistant's usage webhook settings.
 
 After both Preview migrations are applied and the code is deployed, open the signed-in business's \`/receptionist\` page and click **Sync saved business details** once. This updates the existing Vapi assistant's server webhook settings. Do not start a Vapi voice session until the migration and sync have both succeeded.
