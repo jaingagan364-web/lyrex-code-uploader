@@ -24,14 +24,18 @@ function parseIsoDate(value: unknown): Date | null {
   return Number.isFinite(parsed.getTime()) ? parsed : null;
 }
 
-function getReservationId(call: JsonRecord): string | null {
+function getReservationId(call: JsonRecord, artifact?: unknown): string | null {
   const overrides = isRecord(call["assistantOverrides"])
     ? call["assistantOverrides"]
     : null;
   const values = overrides && isRecord(overrides["variableValues"])
     ? overrides["variableValues"]
     : null;
-  const reservationId = values?.["febilyUsageReservationId"];
+  const artifactValues = isRecord(artifact) && isRecord(artifact["variableValues"])
+    ? artifact["variableValues"]
+    : null;
+  const reservationId = values?.["febilyUsageReservationId"] ??
+    artifactValues?.["febilyUsageReservationId"];
 
   return typeof reservationId === "string" &&
     /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservationId)
@@ -124,7 +128,22 @@ export const Route = createFileRoute("/api/vapi/usage")({
             vapi_provisioning_status: string;
           };
 
-          const reservationId = getReservationId(call);
+          let reservationId = getReservationId(call, message["artifact"]);
+          if (messageType === "end-of-call-report" && !reservationId) {
+            // The call object in an end-of-call report can be abbreviated.
+            // assistant.started already bound the reservation to this verified
+            // Vapi call ID, so resolve it from the service-role ledger.
+            const { data: existingReservation, error: reservationLookupError } = await supabase
+              .from("vapi_call_reservations")
+              .select("id")
+              .eq("vapi_call_id", callId)
+              .maybeSingle();
+            if (reservationLookupError) throw reservationLookupError;
+            if (typeof existingReservation?.id === "string") {
+              reservationId = existingReservation.id;
+            }
+          }
+
           if (messageType === "assistant.started") {
             // The authenticated server event binds the pre-call reservation
             // to the Vapi call ID and extends its expiry through the call.
