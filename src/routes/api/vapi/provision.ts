@@ -136,7 +136,7 @@ function createAssistantPayload(
       "tool-calls",
       "user-interrupted",
     ],
-    serverMessages: ["tool-calls", "end-of-call-report"],
+    serverMessages: ["tool-calls", "assistant.started", "end-of-call-report"],
     server: usageServer,
     metadata: {
       febilyBusinessId: business.id,
