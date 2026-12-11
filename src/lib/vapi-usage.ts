@@ -52,8 +52,17 @@ export function getVapiCallReportServerConfig() {
     origin = previewUrl.origin;
   }
 
+  const reportUrl = new URL("/api/vapi/call-report", origin);
+  if (process.env["VERCEL_ENV"] === "preview") {
+    const bypassSecret = process.env["VERCEL_AUTOMATION_BYPASS_SECRET"];
+    if (!bypassSecret) {
+      throw new Error("The Vercel Preview automation bypass is not configured for Vapi call reporting.");
+    }
+    reportUrl.searchParams.set("x-vercel-protection-bypass", bypassSecret);
+  }
+
   return {
-    url: origin + "/api/vapi/call-report",
+    url: reportUrl.toString(),
     credentialId,
     timeoutSeconds: 20,
     backoffPlan: {
