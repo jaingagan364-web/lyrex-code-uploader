@@ -1,4 +1,3 @@
-import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   createServerSupabase,
@@ -109,7 +108,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         // inbound metering and tenant-isolation test matrix is approved.
         if (
           process.env["VERCEL_ENV"] !== "preview" ||
-          process.env["VAPI_PROVISIONING_ENABLED"] !== "true"
+          process.env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
         ) {
           return json({ error: "Phone-number connection is not enabled in this environment." }, 503);
         }
@@ -127,7 +126,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         if (!isRecord(body)) return json({ error: "Invalid phone-number connection request." }, 400);
 
         const phoneNumberId = safeString(body["phoneNumberId"], 200);
-        if (!phoneNumberId || !/^[0-9a-f-]{36}$/i.test(phoneNumberId)) {
+        if (!phoneNumberId || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(phoneNumberId)) {
           return json({ error: "Enter the Vapi phone number ID from the Phone Numbers page." }, 400);
         }
 
@@ -177,7 +176,10 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         // Confirm the saved assistant really belongs to this business before
         // making the phone number dynamically select it.
         const verifiedAssistant = await fetchVapiAssistant(businessAssistantId);
-        if (verifiedAssistant.businessId !== business.id) {
+        if (
+          verifiedAssistant.businessId !== business.id ||
+          verifiedAssistant.assistant.maxDurationSeconds !== 600
+        ) {
           return json({ error: "The receptionist ownership check failed. Contact support before connecting a phone number." }, 409);
         }
 
@@ -200,7 +202,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         ) {
           return json({ error: "This phone number does not belong to the configured Vapi organization." }, 403);
         }
-        if (phone.status && phone.status !== "active") {
+        if (phone.status !== "active") {
           return json({ error: "This Vapi phone number is not active." }, 409);
         }
 
