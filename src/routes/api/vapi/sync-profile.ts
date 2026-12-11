@@ -9,6 +9,7 @@ import {
   buildCalendarFunctionDefinitions,
   buildCalendarFunctionTools,
 } from "@/lib/vapi-calendar-tools";
+import { getVapiCallReportServerConfig } from "@/lib/vapi-usage";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const VAPI_API_BASE = "https://api.vapi.ai";
@@ -272,6 +273,8 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           const currentClientMessages = Array.isArray(assistant.clientMessages)
             ? assistant.clientMessages.filter((item): item is string => typeof item === "string")
             : [];
+          const currentAssistantServer = isRecord(assistant.server) ? assistant.server : {};
+          const callReportServer = getVapiCallReportServerConfig();
 
           const updated = await vapiRequest<JsonRecord>(
             `/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
@@ -284,7 +287,8 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
                 // to receive the associated tool-calls client message.
-                serverMessages: [...new Set([...currentServerMessages, "tool-calls"])],
+                server: { ...currentAssistantServer, ...callReportServer },
+                serverMessages: [...new Set([...currentServerMessages, "tool-calls", "end-of-call-report"])],
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
             },
