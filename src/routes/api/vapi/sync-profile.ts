@@ -300,8 +300,20 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             },
           );
 
-          if (updated.id !== business.vapi_assistant_id) {
-            throw new Error("Vapi did not confirm the expected assistant update.");
+          const updatedServer = isRecord(updated.server) ? updated.server : null;
+          const updatedServerMessages = Array.isArray(updated.serverMessages)
+            ? updated.serverMessages.filter((item): item is string => typeof item === "string")
+            : [];
+          if (
+            updated.id !== business.vapi_assistant_id ||
+            updated.maxDurationSeconds !== 600 ||
+            !updatedServer ||
+            updatedServer["url"] !== usageServer.url ||
+            updatedServer["credentialId"] !== usageServer.credentialId ||
+            !updatedServerMessages.includes("assistant.started") ||
+            !updatedServerMessages.includes("end-of-call-report")
+          ) {
+            throw new Error("Vapi did not confirm the expected assistant webhook and minute-metering configuration.");
           }
 
           return json({
