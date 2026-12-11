@@ -161,7 +161,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
           if (reservationId) {
             const { data: savedReservation, error: reservationError } = await supabase
               .from("vapi_call_reservations")
-              .select("id,business_id,subscription_id")
+              .select("id,business_id,subscription_id,vapi_call_id")
               .eq("id", reservationId)
               .maybeSingle();
 
@@ -172,6 +172,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 businessId,
               });
               return json({ error: "The voice-minute reservation does not belong to this business." }, 403);
+            }
+            if (savedReservation.vapi_call_id && savedReservation.vapi_call_id !== callId) {
+              console.error("[vapi-usage] Reservation is already bound to a different Vapi call", {
+                callId,
+                reservationCallId: savedReservation.vapi_call_id,
+                businessId,
+              });
+              return json({ error: "The voice-minute reservation is already bound to a different call." }, 403);
             }
 
             reservationRecord = savedReservation;
