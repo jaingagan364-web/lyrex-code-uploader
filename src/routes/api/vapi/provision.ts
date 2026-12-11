@@ -159,6 +159,10 @@ function createAssistantPayload(
     copyIfDefined(template, payload, key);
   }
 
+  // Restricted browser JWTs cannot override maxDurationSeconds per call.
+  // Enforce a fixed 10-minute ceiling on the saved business assistant instead.
+  payload["maxDurationSeconds"] = 600;
+
   return payload;
 }
 
