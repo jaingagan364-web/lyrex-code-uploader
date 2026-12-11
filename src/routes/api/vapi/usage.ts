@@ -144,6 +144,31 @@ export const Route = createFileRoute("/api/vapi/usage")({
             }
           }
 
+          let reservationRecord: {
+            id: string;
+            business_id: string;
+            subscription_id: string;
+          } | null = null;
+
+          if (reservationId) {
+            const { data: savedReservation, error: reservationError } = await supabase
+              .from("vapi_call_reservations")
+              .select("id,business_id,subscription_id")
+              .eq("id", reservationId)
+              .maybeSingle();
+
+            if (reservationError) throw reservationError;
+            if (!savedReservation || savedReservation.business_id !== business.id) {
+              console.error("[vapi-usage] Reservation does not belong to the verified assistant business", {
+                callId,
+                businessId,
+              });
+              return json({ error: "The voice-minute reservation does not belong to this business." }, 403);
+            }
+
+            reservationRecord = savedReservation;
+          }
+
           if (messageType === "assistant.started") {
             // The authenticated server event binds the pre-call reservation
             // to the Vapi call ID and extends its expiry through the call.
@@ -216,6 +241,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
             current_period_start: string;
             current_period_end: string;
           };
+
+          if (reservationRecord && reservationRecord.subscription_id !== subscription.id) {
+            console.error("[vapi-usage] Reservation subscription does not match the call's billing period", {
+              callId,
+              businessId,
+            });
+            return json({ error: "The voice-minute reservation does not match this billing period." }, 403);
+          }
 
           if (!configuredFebilyPrice(subscription.price_id)) {
             console.error("[vapi-usage] Call subscription price is not a configured Febily plan", {
