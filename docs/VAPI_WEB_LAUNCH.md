@@ -270,11 +270,12 @@ Apply this migration to the **Preview/staging Supabase project only**, after all
 
 `supabase/migrations/20261211000300_vapi_inbound_phone_metering.sql`
 
-After migration 003, also apply:
+After migration 003, apply these in order:
 
-`supabase/migrations/20261211000400_vapi_call_usage_atomic_settlement.sql`
+- `supabase/migrations/20261211000400_vapi_call_usage_atomic_settlement.sql`
+- `supabase/migrations/20261211000500_vapi_duplicate_usage_integrity.sql`
 
-Do not apply either migration to Production. Migration 003 creates the phone-number mapping table, a one-active-number-per-business constraint, and the service-role-only `reserve_vapi_inbound_call_minutes` RPC. The RPC derives plan minutes from the server-configured Paddle price IDs; it does not accept a customer-supplied business ID, subscription ID, assistant ID, or minute allowance. Migration 004 records the end-of-call usage row and settles the associated reservation in one database transaction, so a failure cannot leave only one of those two changes committed. The settlement uses the billing-period snapshot saved in the reservation, including when a call ends after a subscription renewal.
+Do not apply these migrations to Production. Migration 003 creates the phone-number mapping table, a one-active-number-per-business constraint, and the service-role-only `reserve_vapi_inbound_call_minutes` RPC. The RPC derives plan minutes from the server-configured Paddle price IDs; it does not accept a customer-supplied business ID, subscription ID, assistant ID, or minute allowance. Migration 004 records the end-of-call usage row and settles the associated reservation in one database transaction, so a failure cannot leave only one of those two changes committed. The settlement uses the billing-period snapshot saved in the reservation, including when a call ends after a subscription renewal. Migration 005 keeps this atomic behavior and rejects a duplicate call ID when its timestamps, duration, billing period, provider cost, or call type differs from the first stored report.
 
 ### Required Preview flag
 
@@ -312,7 +313,7 @@ This is the final integration check; database simulations and a Ready deployment
 2. Call the connected staging number from a phone controlled by the operator. Keep the first call brief and do not use a customer number.
 3. Confirm the `assistant-request` delivery is accepted and completes comfortably inside the fixed 7.5-second deadline. Its response must select the saved assistant for the mapped business; a denied call should return a spoken `error` and must not start the assistant.
 4. Confirm an `assistant.started` delivery returns 2xx and binds the call ID to the pre-call reservation.
-5. End the call, then confirm `end-of-call-report` returns 2xx. Vapi sends this report after post-call processing; retry deliveries must be harmless.
+5. End the call, then confirm `end-of-call-report` returns 2xx. Vapi sends this report after post-call processing; retry deliveries must be harmless. An identical duplicate report must return an idempotent duplicate result; a conflicting report that reuses the call ID with a different duration or timestamps must be rejected without altering the first usage row or releasing the reservation differently.
 6. In the Preview/staging Supabase project, look up that exact Vapi call ID in `vapi_call_usage` and `vapi_call_reservations`. There must be exactly one usage row and one reservation in `recorded` state, with business, subscription, and billing-period identifiers matching the reservation snapshot.
 7. Verify the Vapi Webhook Logs show no authentication, Vercel protection, or timeout errors. Inspect Vercel Preview function logs for any `[vapi-assistant-request]` or `[vapi-usage]` errors.
 
