@@ -156,12 +156,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
             id: string;
             business_id: string;
             subscription_id: string;
+            billing_period_start: string;
+            billing_period_end: string;
           } | null = null;
 
           if (reservationId) {
             const { data: savedReservation, error: reservationError } = await supabase
               .from("vapi_call_reservations")
-              .select("id,business_id,subscription_id,vapi_call_id")
+              .select("id,business_id,subscription_id,vapi_call_id,billing_period_start,billing_period_end")
               .eq("id", reservationId)
               .maybeSingle();
 
@@ -228,77 +230,92 @@ export const Route = createFileRoute("/api/vapi/usage")({
             return json({ error: "Vapi call duration is outside the supported range." }, 400);
           }
 
-          // Charge the billing period that was active when the call began.
-          // This also handles a webhook arriving just after a renewal boundary.
-          const startedAtIso = startedAt.toISOString();
-          const { data: subscriptions, error: subscriptionError } = await supabase
-            .from("subscriptions")
-            .select("id,price_id,current_period_start,current_period_end")
-            .eq("user_id", business.owner_id)
-            .eq("business_id", business.id)
-            .not("paddle_subscription_id", "is", null)
-            .lte("current_period_start", startedAtIso)
-            .gt("current_period_end", startedAtIso)
-            .limit(2);
-
-          if (subscriptionError) throw subscriptionError;
-          if (!subscriptions?.length || subscriptions.length !== 1) {
-            console.error("[vapi-usage] Call has no unique Paddle billing period", {
-              callId,
-              businessId,
-              startedAt: startedAtIso,
-            });
-            return json({ error: "Could not match this call to one customer billing period." }, 409);
-          }
-
-          const subscription = subscriptions[0] as {
+          // Prefer the billing-period snapshot captured by the reservation.
+          // A call can end just after renewal, when subscriptions.current_period_*
+          // already points to the next period; the reservation is the authoritative
+          // period selected before the call started.
+          let subscription: {
             id: string;
             price_id: string | null;
             current_period_start: string;
             current_period_end: string;
           };
 
-          if (reservationRecord && reservationRecord.subscription_id !== subscription.id) {
-            console.error("[vapi-usage] Reservation subscription does not match the call's billing period", {
-              callId,
-              businessId,
-            });
-            return json({ error: "The voice-minute reservation does not match this billing period." }, 403);
-          }
+          if (reservationRecord) {
+            const periodStart = parseIsoDate(reservationRecord.billing_period_start);
+            const periodEnd = parseIsoDate(reservationRecord.billing_period_end);
+            if (
+              !periodStart ||
+              !periodEnd ||
+              startedAt < periodStart ||
+              startedAt >= periodEnd ||
+              periodEnd <= periodStart
+            ) {
+              return json({ error: "The call start time does not match its reserved billing period." }, 409);
+            }
 
-          if (!configuredFebilyPrice(subscription.price_id)) {
-            console.error("[vapi-usage] Call subscription price is not a configured Febily plan", {
-              callId,
-              businessId,
-            });
-            return json({ error: "The customer's Febily plan could not be identified." }, 409);
-          }
+            const { data: savedSubscription, error: savedSubscriptionError } = await supabase
+              .from("subscriptions")
+              .select("id,price_id,business_id")
+              .eq("id", reservationRecord.subscription_id)
+              .eq("business_id", business.id)
+              .maybeSingle();
 
-          if (reservationId) {
-            // If the start event was delayed or retried out of order, bind the
-            // reservation here before charging it.
-            const { data: activated, error: activateError } = await supabase.rpc(
-              "activate_vapi_call_reservation",
-              {
-                p_reservation_id: reservationId,
-                p_vapi_call_id: callId,
-              },
-            );
-            if (activateError) throw activateError;
-            if (activated !== true) {
-              console.error("[vapi-usage] Call reservation could not be verified at settlement", {
+            if (savedSubscriptionError) throw savedSubscriptionError;
+            if (!savedSubscription || !configuredFebilyPrice(savedSubscription.price_id)) {
+              console.error("[vapi-usage] Reservation subscription is missing or has an unrecognized plan", {
                 callId,
                 businessId,
               });
-              return json({ error: "The customer's minute reservation could not be verified." }, 409);
+              return json({ error: "The customer's Febily plan could not be identified." }, 409);
             }
+
+            subscription = {
+              id: savedSubscription.id,
+              price_id: savedSubscription.price_id,
+              current_period_start: reservationRecord.billing_period_start,
+              current_period_end: reservationRecord.billing_period_end,
+            };
           } else {
-            console.error("[vapi-usage] Completed call is missing its server-issued reservation", {
-              callId,
-              businessId,
-            });
+            // Compatibility path for a completed historical call without a
+            // reservation. New metered sessions should always have one.
+            const startedAtIso = startedAt.toISOString();
+            const { data: subscriptions, error: subscriptionError } = await supabase
+              .from("subscriptions")
+              .select("id,price_id,current_period_start,current_period_end")
+              .eq("user_id", business.owner_id)
+              .eq("business_id", business.id)
+              .not("paddle_subscription_id", "is", null)
+              .lte("current_period_start", startedAtIso)
+              .gt("current_period_end", startedAtIso)
+              .limit(2);
+
+            if (subscriptionError) throw subscriptionError;
+            if (!subscriptions?.length || subscriptions.length !== 1) {
+              console.error("[vapi-usage] Call has no unique Paddle billing period", {
+                callId,
+                businessId,
+                startedAt: startedAtIso,
+              });
+              return json({ error: "Could not match this call to one customer billing period." }, 409);
+            }
+
+            subscription = subscriptions[0] as {
+              id: string;
+              price_id: string | null;
+              current_period_start: string;
+              current_period_end: string;
+            };
+            if (!configuredFebilyPrice(subscription.price_id)) {
+              console.error("[vapi-usage] Call subscription price is not a configured Febily plan", {
+                callId,
+                businessId,
+              });
+              return json({ error: "The customer's Febily plan could not be identified." }, 409);
+            }
           }
 
+          const startedAtIso = startedAt.toISOString();
           const rawCost = message["cost"] ?? call["cost"];
           const providerCostUsd = typeof rawCost === "number" && Number.isFinite(rawCost) && rawCost >= 0
             ? rawCost
@@ -307,47 +324,41 @@ export const Route = createFileRoute("/api/vapi/usage")({
             ? call["type"].slice(0, 60)
             : null;
 
-          const { error: insertError } = await supabase
-            .from("vapi_call_usage")
-            .insert({
-              vapi_call_id: callId,
-              business_id: business.id,
-              subscription_id: subscription.id,
-              billing_period_start: subscription.current_period_start,
-              billing_period_end: subscription.current_period_end,
-              started_at: startedAtIso,
-              ended_at: endedAt.toISOString(),
-              duration_seconds: durationSeconds,
-              provider_cost_usd: providerCostUsd,
-              call_type: callType,
+          const { data: settlement, error: settlementError } = await supabase.rpc(
+            "record_vapi_call_usage_and_settle",
+            {
+              p_reservation_id: reservationId,
+              p_vapi_call_id: callId,
+              p_business_id: business.id,
+              p_subscription_id: subscription.id,
+              p_billing_period_start: subscription.current_period_start,
+              p_billing_period_end: subscription.current_period_end,
+              p_started_at: startedAtIso,
+              p_ended_at: endedAt.toISOString(),
+              p_duration_seconds: durationSeconds,
+              p_provider_cost_usd: providerCostUsd,
+              p_call_type: callType,
+            },
+          );
+
+          if (settlementError) throw settlementError;
+          if (
+            !isRecord(settlement) ||
+            (settlement["state"] !== "recorded" && settlement["state"] !== "duplicate")
+          ) {
+            console.error("[vapi-usage] Atomic call usage settlement was rejected", {
+              callId,
+              businessId,
+              state: isRecord(settlement) ? settlement["state"] : "invalid_response",
             });
-
-          if (insertError && insertError.code !== "23505") {
-            throw insertError;
-          }
-
-          if (reservationId) {
-            const { data: settled, error: settleError } = await supabase.rpc(
-              "settle_vapi_call_reservation",
-              {
-                p_reservation_id: reservationId,
-                p_vapi_call_id: callId,
-              },
-            );
-            if (settleError) throw settleError;
-            if (settled !== true) {
-              console.error("[vapi-usage] Usage recorded but minute reservation could not be settled", {
-                callId,
-                businessId,
-              });
-              return json({ error: "Usage was recorded but its reservation needs review." }, 500);
-            }
+            return json({ error: "The call usage or its minute reservation could not be settled." }, 409);
           }
 
           return json({
             received: true,
-            recorded: !insertError,
-            duplicate: insertError?.code === "23505",
+            recorded: settlement["state"] === "recorded",
+            duplicate: settlement["state"] === "duplicate",
+            reservationSettled: settlement["reservation_settled"] === true,
             durationSeconds,
           });
         } catch (error) {
