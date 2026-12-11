@@ -56,6 +56,7 @@ begin
     or p_billing_period_start is null
     or p_billing_period_end is null
     or p_billing_period_end <= p_billing_period_start
+    or p_included_minutes is null
     or p_included_minutes not in (150, 600, 1200)
   then
     return jsonb_build_object('state', 'invalid');
