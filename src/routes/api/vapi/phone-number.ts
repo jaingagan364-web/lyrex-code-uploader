@@ -335,6 +335,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
             {
               method: "PATCH",
               body: JSON.stringify({
+                provider,
                 assistantId: null,
                 squadId: null,
                 server,
