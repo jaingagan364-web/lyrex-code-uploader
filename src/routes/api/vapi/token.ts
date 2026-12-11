@@ -114,25 +114,6 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json({ error: usageResult.message }, usageResult.status);
           }
 
-          // Browser sessions are capped at the lesser of ten minutes or the
-          // customer's remaining included plan time. Vapi enforces this
-          // per-call maximum, so a nearly exhausted plan cannot start a
-          // full-length session and run far beyond its allowance.
-          const maxDurationSeconds = Math.min(
-            600,
-            Math.floor(usageResult.usage.remainingSeconds),
-          );
-          if (maxDurationSeconds < 10) {
-            return json(
-              {
-                error: "Your included Febily AI minutes are exhausted for this billing period. They will reset when your subscription renews.",
-                includedMinutes: usageResult.usage.includedMinutes,
-                remainingSeconds: usageResult.usage.remainingSeconds,
-              },
-              403,
-            );
-          }
-
           const business = businesses[0];
           if (
             business.vapi_provisioning_status !== "provisioned" ||
@@ -162,6 +143,53 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json({ error: "Receptionist access is temporarily unavailable." }, 503);
           }
 
+          const { data: reservationResult, error: reservationError } = await supabase.rpc(
+            "reserve_vapi_call_minutes",
+            {
+              p_subscription_id: usageResult.usage.subscriptionId,
+              p_business_id: business.id,
+              p_billing_period_start: usageResult.usage.billingPeriodStart,
+              p_billing_period_end: usageResult.usage.billingPeriodEnd,
+              p_included_minutes: usageResult.usage.includedMinutes,
+            },
+          );
+
+          if (reservationError) {
+            console.error("[vapi-token] Could not reserve customer minutes", reservationError.message);
+            return json(
+              { error: "Your included minutes could not be reserved. No voice session was started." },
+              503,
+            );
+          }
+
+          const reservation = reservationResult as {
+            state?: string;
+            reservation_id?: string;
+            max_duration_seconds?: number;
+            remaining_seconds?: number;
+          } | null;
+
+          if (
+            !reservation ||
+            reservation.state !== "reserved" ||
+            typeof reservation.reservation_id !== "string" ||
+            !Number.isInteger(reservation.max_duration_seconds) ||
+            (reservation.max_duration_seconds ?? 0) < 10 ||
+            (reservation.max_duration_seconds ?? 0) > 600
+          ) {
+            const exhausted = reservation?.state === "exhausted";
+            return json(
+              {
+                error: exhausted
+                  ? "Your included Febily AI minutes are exhausted or already reserved by another voice session. They reset when your subscription renews."
+                  : "Your customer-minute reservation could not be completed. No voice session was started.",
+                includedMinutes: usageResult.usage.includedMinutes,
+                remainingSeconds: reservation?.remaining_seconds ?? usageResult.usage.remainingSeconds,
+              },
+              exhausted ? 403 : 503,
+            );
+          }
+
           const assistantId = business.vapi_assistant_id;
           const token = await new SignJWT({
             orgId,
@@ -183,9 +211,10 @@ export const Route = createFileRoute("/api/vapi/token")({
           return json({
             token,
             assistantId,
-            maxDurationSeconds,
+            maxDurationSeconds: reservation.max_duration_seconds,
+            reservationId: reservation.reservation_id,
             includedMinutes: usageResult.usage.includedMinutes,
-            remainingSeconds: usageResult.usage.remainingSeconds,
+            remainingSeconds: reservation.remaining_seconds ?? 0,
           }, 200);
         } catch (error) {
           console.error("[vapi-token] Request failed", error);
