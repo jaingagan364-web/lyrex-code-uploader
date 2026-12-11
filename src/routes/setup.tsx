@@ -87,6 +87,9 @@ const [faqs, setFaqs] = useState("");
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
+  const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
+  const [phoneRoutingBusy, setPhoneRoutingBusy] = useState(false);
+  const [phoneRoutingMessage, setPhoneRoutingMessage] = useState("");
 
   async function loadCalendarConnection() {
     try {
@@ -165,6 +168,54 @@ const [faqs, setFaqs] = useState("");
     }
   }
 
+  async function connectVapiPhoneNumber() {
+    if (!businessId) {
+      setPhoneRoutingMessage("Save your business details first.");
+      return;
+    }
+    if (!vapiPhoneNumberId.trim()) {
+      setPhoneRoutingMessage("Enter the Vapi phone-number ID from the dedicated number in your Vapi organization.");
+      return;
+    }
+
+    setPhoneRoutingBusy(true);
+    setPhoneRoutingMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        window.location.href = "/account";
+        return;
+      }
+
+      const response = await fetch("/api/vapi/phone-number/connect", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ phoneNumberId: vapiPhoneNumberId.trim() }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        phoneNumberId?: string;
+        phoneNumber?: string | null;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || "Could not connect the Vapi phone number.");
+
+      setVapiPhoneNumberId(result.phoneNumberId ?? vapiPhoneNumberId.trim());
+      setPhoneRoutingMessage(
+        result.message || `Metered inbound routing connected${result.phoneNumber ? ` for ${result.phoneNumber}` : ""}.`,
+      );
+    } catch (error) {
+      setPhoneRoutingMessage(
+        error instanceof Error ? error.message : "Could not connect the Vapi phone number.",
+      );
+    } finally {
+      setPhoneRoutingBusy(false);
+    }
+  }
+
   async function selectGoogleCalendar(calendarId: string) {
     setCalendarBusy(true);
     setCalendarMessage("");
@@ -219,7 +270,7 @@ const [faqs, setFaqs] = useState("");
         const { data, error } = await supabase
           .from("businesses")
         .select(
-         "id,business_name,business_type,phone,email,address,timezone,receptionist_instructions,opening_hours,services,staff,faqs"
+         "id,business_name,business_type,phone,email,address,timezone,receptionist_instructions,opening_hours,services,staff,faqs,vapi_phone_number_id"
           )
           .eq("owner_id", auth.user.id)
           .limit(1)
@@ -230,6 +281,7 @@ const [faqs, setFaqs] = useState("");
 
         if (data) {
           setBusinessId(data.id);
+          setVapiPhoneNumberId(data.vapi_phone_number_id ?? "");
           setBusinessName(data.business_name ?? "");
           setBusinessType(data.business_type ?? "salon");
           setPhone(data.phone ?? "");
@@ -560,6 +612,38 @@ faqs: parseFaqsField(faqs),
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
                 Calendar connection allows Febily to read availability and create events only in the calendar you select. Appointment booking remains disabled until calendar access and booking safeguards are tested.
+              </p>
+            </section>
+
+            <section className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <h2 className="text-base font-semibold">Inbound phone number</h2>
+              <p className="mt-1 text-sm leading-6 text-white/60">
+                Connect a dedicated Vapi phone-number resource to this business. This is the AI number configured in Vapi, not the salon contact number above.
+              </p>
+              <label className="mt-4 block text-sm">
+                Vapi phone-number ID
+                <input
+                  value={vapiPhoneNumberId}
+                  onChange={(event) => setVapiPhoneNumberId(event.target.value)}
+                  className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
+                  placeholder="UUID from the dedicated Vapi phone number"
+                />
+              </label>
+              <button
+                type="button"
+                onClick={() => void connectVapiPhoneNumber()}
+                disabled={phoneRoutingBusy || !businessId}
+                className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
+              >
+                {phoneRoutingBusy ? "Connecting..." : "Connect metered phone number"}
+              </button>
+              {phoneRoutingMessage && (
+                <p role="status" className="mt-3 text-sm leading-6 text-emerald-300">
+                  {phoneRoutingMessage}
+                </p>
+              )}
+              <p className="mt-3 text-xs leading-5 text-white/45">
+                Only connect a number dedicated to this Febily business. Connection is separately feature-gated in Preview. When enabled, Vapi checks the business subscription and reserves up to 10 minutes before selecting its receptionist; calls are refused when minutes cannot be reserved. Do not connect a shared demo number.
               </p>
             </section>
 
