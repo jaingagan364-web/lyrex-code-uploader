@@ -8,6 +8,7 @@ import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import {
   buildCalendarFunctionDefinitions,
   buildCalendarFunctionTools,
+  getVapiUsageWebhookConfiguration,
 } from "@/lib/vapi-calendar-tools";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
@@ -266,6 +267,13 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             tools: updatedTools,
           };
 
+          const usageServer = getVapiUsageWebhookConfiguration();
+          if (!usageServer) {
+            return json({
+              error: "Vapi usage reporting is not configured on this Preview. Check the existing Vapi calendar webhook credential and APP_BASE_URL before syncing.",
+            }, 503);
+          }
+
           const currentServerMessages = Array.isArray(assistant.serverMessages)
             ? assistant.serverMessages.filter((item): item is string => typeof item === "string")
             : [];
@@ -284,7 +292,8 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
                 // to receive the associated tool-calls client message.
-                serverMessages: [...new Set([...currentServerMessages, "tool-calls"])],
+                serverMessages: [...new Set([...currentServerMessages, "tool-calls", "end-of-call-report"])],
+                server: usageServer,
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
             },
