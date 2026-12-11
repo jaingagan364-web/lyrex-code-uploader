@@ -153,6 +153,7 @@ export const Route = createFileRoute("/api/vapi/assistant-request")({
 
           const result = isRecord(reservation) ? reservation : null;
           const assistantId = safeString(result?.["assistant_id"], 200);
+          const reservationId = safeString(result?.["reservation_id"], 80);
           const state = result?.["state"];
           const maxDurationSeconds = Number(result?.["max_duration_seconds"]);
 
@@ -160,7 +161,11 @@ export const Route = createFileRoute("/api/vapi/assistant-request")({
             !result ||
             (state !== "reserved" && state !== "active") ||
             !assistantId ||
-            maxDurationSeconds !== 600
+            !reservationId ||
+            !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservationId) ||
+            !Number.isInteger(maxDurationSeconds) ||
+            maxDurationSeconds < 10 ||
+            maxDurationSeconds > 600
           ) {
             const messages: Record<string, string> = {
               phone_not_linked: "This phone number is not connected to an active Febily receptionist. Please contact the business directly.",
@@ -180,7 +185,15 @@ export const Route = createFileRoute("/api/vapi/assistant-request")({
             return spokenError(errorMessage);
           }
 
-          return json({ assistantId });
+          return json({
+            assistantId,
+            assistantOverrides: {
+              maxDurationSeconds,
+              variableValues: {
+                febilyUsageReservationId: reservationId,
+              },
+            },
+          });
         } catch (error) {
           console.error(
             "[vapi-assistant-request] Could not reserve inbound minutes",
