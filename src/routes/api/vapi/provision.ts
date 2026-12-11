@@ -135,6 +135,12 @@ function createAssistantPayload(
       febilyBusinessId: business.id,
       febilyProvisioningVersion: 1,
       febilyTemplateAssistantId: template.id ?? null,
+      febilyMaxDurationSeconds:
+        typeof template.maxDurationSeconds === "number" &&
+        Number.isFinite(template.maxDurationSeconds) &&
+        template.maxDurationSeconds > 0
+          ? Math.min(Math.floor(template.maxDurationSeconds), 900)
+          : 900,
     },
   };
 
