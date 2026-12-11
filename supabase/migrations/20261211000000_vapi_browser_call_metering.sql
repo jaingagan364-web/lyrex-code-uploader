@@ -174,7 +174,7 @@ begin
     'included_minutes', p_plan_limit_minutes,
     'used_minutes', v_used_minutes,
     'remaining_minutes', v_remaining_minutes,
-    'max_duration_seconds', least(v_remaining_minutes * 60, 900)
+    'max_duration_seconds', least(greatest(v_remaining_minutes * 60 - 1, 1), 900)
   );
 end;
 $$;
