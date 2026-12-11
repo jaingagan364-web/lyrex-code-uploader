@@ -238,7 +238,7 @@ Apply both migrations to the **Preview/staging Supabase project only**, in filen
 
 The first migration stores Vapi call durations once per call ID, creates a service-role-only usage ledger, and stores the Paddle billing-period start. Existing monthly subscription rows are backfilled from their stored period end; subsequent Paddle subscription webhooks persist the exact \`current_billing_period.starts_at\` value.
 
-The second migration creates short-lived, atomic voice-minute reservations. The token endpoint reserves up to 10 minutes before issuing a browser token. PostgreSQL locks the subscription row while counting completed usage and unexpired reservations, so two browser tabs cannot reserve the same remaining minutes. The Vapi browser call receives both the reservation ID and a \`maxDurationSeconds\` override no greater than the reservation. Abandoned reservations expire automatically.
+The second migration creates short-lived, atomic voice-minute reservations. The token endpoint reserves up to 10 minutes before issuing a browser token. PostgreSQL locks the subscription row while counting completed usage and unexpired reservations, so two browser tabs cannot reserve the same remaining minutes. The Vapi browser call receives both the reservation ID and a \`maxDurationSeconds\` override no greater than the reservation. Reservations that never reach `assistant.started` expire automatically. Once a call becomes active, its reservation remains held until the authenticated `end-of-call-report` is settled; a missing report is fail-closed and requires support reconciliation rather than silently returning minutes.
 
 New assistants are configured with the existing authenticated Vapi server credential and receive \`assistant.started\` plus \`end-of-call-report\` messages. Profile sync applies this configuration to an existing dedicated assistant. The usage endpoint validates the Vapi organization and the assistant's \`febilyBusinessId\` metadata, records call start/end/duration and provider cost without storing the transcript, and settles the reservation. The unique Vapi call ID prevents duplicate webhook deliveries from charging minutes twice.
 
@@ -265,7 +265,7 @@ Vapi requires an `assistant-request` response within 7.5 seconds. The endpoint u
 
 ### Required Preview migration
 
-Apply this migration to the **Preview/staging Supabase project only**, after the two existing browser metering migrations:
+Apply this migration to the **Preview/staging Supabase project only**, after all three existing browser metering migrations in filename order:
 
 `supabase/migrations/20261211000300_vapi_inbound_phone_metering.sql`
 
@@ -293,7 +293,7 @@ The first release permits one active Vapi phone number per business. Connecting 
 
 ### Limits and provider billing
 
-Phone calls are admitted only when at least 10 unreserved minutes remain and are capped by the assistant's saved 10-minute maximum. After the call, only the actual duration is recorded against the customer's current Paddle billing period; the unused part of the reservation is released back to the customer's available allowance. There is no overage billing.
+Phone calls are admitted only when at least 10 unreserved minutes remain and are capped by the assistant's saved 10-minute maximum. After the call, only the actual duration is recorded against the customer's current Paddle billing period; the unused part of the reservation is released back to the customer's available allowance. Unstarted reservations expire; active reservations remain held if the usage report is missing, so support must reconcile them before releasing minutes. There is no overage billing.
 
 **Provider-cost distinction:** this meters the customer's included Febily minutes; it does **not** move Vapi or telephony provider charges to a customer's own Vapi wallet. Vapi still bills the Febily Vapi organization/wallet for the underlying AI and phone usage. A rejected `assistant-request` prevents the AI assistant from starting, but the phone provider may still charge for call routing/telephony.
 
