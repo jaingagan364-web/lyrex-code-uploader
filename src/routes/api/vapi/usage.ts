@@ -129,10 +129,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
           };
 
           let reservationId = getReservationId(call, message["artifact"]);
-          if (messageType === "end-of-call-report" && !reservationId) {
-            // The call object in an end-of-call report can be abbreviated.
-            // assistant.started already bound the reservation to this verified
-            // Vapi call ID, so resolve it from the service-role ledger.
+          if (
+            (messageType === "assistant.started" || messageType === "end-of-call-report") &&
+            !reservationId
+          ) {
+            // Phone-number assistant-request calls are reserved before Vapi
+            // selects the assistant, so they do not carry browser variable
+            // overrides. Resolve both phone and browser reservations by the
+            // server-verified Vapi call ID.
             const { data: existingReservation, error: reservationLookupError } = await supabase
               .from("vapi_call_reservations")
               .select("id")
