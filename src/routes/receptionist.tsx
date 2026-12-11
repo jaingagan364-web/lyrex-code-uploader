@@ -25,6 +25,9 @@ type TokenResponse = {
     businessLinkMatches: boolean;
   }>;
   provisioningStatus?: string;
+  maxDurationSeconds?: number;
+  includedMinutes?: number;
+  remainingSeconds?: number;
 };
 
 type ProvisionResponse = {
@@ -248,7 +251,18 @@ function ReceptionistPage() {
       });
 
       setPhase("connecting");
-      const call = await client.start(result.assistantId);
+      if (
+        typeof result.maxDurationSeconds !== "number" ||
+        !Number.isInteger(result.maxDurationSeconds) ||
+        result.maxDurationSeconds < 10 ||
+        result.maxDurationSeconds > 600
+      ) {
+        throw new Error("Febily could not verify the remaining session allowance. No voice session was started.");
+      }
+
+      const call = await client.start(result.assistantId, {
+        maxDurationSeconds: result.maxDurationSeconds,
+      });
       if (!call && isMountedRef.current) {
         throw new Error(
           callStartFailureRef.current ||
