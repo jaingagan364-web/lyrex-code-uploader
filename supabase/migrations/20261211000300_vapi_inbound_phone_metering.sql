@@ -42,7 +42,7 @@ returns boolean
 language plpgsql
 security definer
 set search_path = pg_catalog, public
-as $
+as $$
 declare
   v_updated integer;
 begin
@@ -81,7 +81,7 @@ begin
       and status = 'recorded'
   );
 end;
-$;
+$$;
 
 revoke all on function public.activate_vapi_call_reservation(uuid, text)
   from public, anon, authenticated;
