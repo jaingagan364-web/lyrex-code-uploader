@@ -717,6 +717,13 @@ export function getVapiUsageWebhookConfiguration() {
   return {
     url: webhookUrl.toString(),
     credentialId: config.credentialId,
+    timeoutSeconds: 20,
+    backoffPlan: {
+      type: "exponential",
+      maxRetries: 3,
+      baseDelaySeconds: 1,
+      excludedStatusCodes: [400, 401, 403, 404],
+    },
   };
 }
 
