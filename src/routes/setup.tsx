@@ -87,6 +87,10 @@ const [faqs, setFaqs] = useState("");
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
+  const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
+  const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ phone_number: string; provider: string } | null>(null);
+  const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
+  const [vapiPhoneMessage, setVapiPhoneMessage] = useState("");
 
   async function loadCalendarConnection() {
     try {
@@ -130,6 +134,24 @@ const [faqs, setFaqs] = useState("");
     } catch (error) {
       setCalendarMessage(error instanceof Error ? error.message : "Could not load Google Calendar.");
       setCalendarStatus("not_connected");
+    }
+  }
+
+  async function loadVapiPhoneNumber() {
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) return;
+      const response = await fetch("/api/vapi/phone-number", {
+        headers: { authorization: "Bearer " + sessionData.session.access_token },
+      });
+      const result = await response.json().catch(() => ({})) as {
+        phoneNumber?: { phone_number: string; provider: string } | null;
+        error?: string;
+      };
+      if (!response.ok) throw new Error(result.error || "Could not check phone connection.");
+      setConnectedVapiPhone(result.phoneNumber ?? null);
+    } catch (error) {
+      setVapiPhoneMessage(error instanceof Error ? error.message : "Could not check Vapi phone connection.");
     }
   }
 
@@ -193,6 +215,54 @@ const [faqs, setFaqs] = useState("");
     }
   }
 
+  async function connectVapiPhoneNumber() {
+    if (connectedVapiPhone) {
+      setVapiPhoneMessage("This business already has an active Febily phone number.");
+      return;
+    }
+    const id = vapiPhoneNumberId.trim();
+    if (!id) {
+      setVapiPhoneMessage("Paste the Vapi Phone Number ID, not the public phone number.");
+      return;
+    }
+
+    setVapiPhoneBusy(true);
+    setVapiPhoneMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        window.location.href = "/account";
+        return;
+      }
+
+      const response = await fetch("/api/vapi/phone-number", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + sessionData.session.access_token,
+        },
+        body: JSON.stringify({ phoneNumberId: id }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        success?: boolean;
+        phoneNumber?: string;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok || !result.success || !result.phoneNumber) {
+        throw new Error(result.error || "Could not connect this Vapi phone number.");
+      }
+
+      setConnectedVapiPhone({ phone_number: result.phoneNumber, provider: "Vapi" });
+      setVapiPhoneNumberId("");
+      setVapiPhoneMessage(result.message || "Vapi phone number connected.");
+    } catch (error) {
+      setVapiPhoneMessage(error instanceof Error ? error.message : "Could not connect this Vapi phone number.");
+    } finally {
+      setVapiPhoneBusy(false);
+    }
+  }
+
   useEffect(() => {
     let cancelled = false;
 
@@ -205,6 +275,7 @@ const [faqs, setFaqs] = useState("");
       setCalendarMessage("Google Calendar connection was cancelled.");
     }
     void loadCalendarConnection();
+    void loadVapiPhoneNumber();
 
     async function loadBusiness() {
       try {
@@ -560,6 +631,57 @@ faqs: parseFaqsField(faqs),
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
                 Calendar connection allows Febily to read availability and create events only in the calendar you select. Appointment booking remains disabled until calendar access and booking safeguards are tested.
+              </p>
+            </section>
+
+            <section className="rounded-2xl border border-white/10 bg-black/20 p-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="text-base font-semibold">Vapi phone number</h2>
+                  <p className="mt-1 text-sm text-white/60">
+                    Connect one existing Vapi number to this business. Febily reserves the customer's included minutes before it starts the AI receptionist.
+                  </p>
+                </div>
+                <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/70">
+                  {connectedVapiPhone ? "Connected" : "Not connected"}
+                </span>
+              </div>
+
+              {connectedVapiPhone ? (
+                <div className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-3">
+                  <p className="text-sm font-medium text-emerald-200">{connectedVapiPhone.phone_number}</p>
+                  <p className="mt-1 text-xs text-white/50">Provider: {connectedVapiPhone.provider}</p>
+                </div>
+              ) : (
+                <>
+                  <label className="mt-4 block text-sm">
+                    Vapi Phone Number ID
+                    <input
+                      value={vapiPhoneNumberId}
+                      onChange={(event) => setVapiPhoneNumberId(event.target.value)}
+                      disabled={vapiPhoneBusy}
+                      className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400 disabled:opacity-50"
+                      placeholder="Paste the ID shown in Vapi → Phone Numbers"
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={() => void connectVapiPhoneNumber()}
+                    disabled={vapiPhoneBusy || !vapiPhoneNumberId.trim()}
+                    className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
+                  >
+                    {vapiPhoneBusy ? "Connecting..." : "Connect Vapi phone number"}
+                  </button>
+                </>
+              )}
+
+              {vapiPhoneMessage && (
+                <p role="status" className="mt-3 break-words text-sm leading-6 text-emerald-300">
+                  {vapiPhoneMessage}
+                </p>
+              )}
+              <p className="mt-3 text-xs leading-5 text-white/45">
+                Preview/staging only. This connects the number's routing automatically; do not paste your API key, token, or public business phone number here. A connected call can use up to 10 minutes from the business's current Febily allowance.
               </p>
             </section>
 
