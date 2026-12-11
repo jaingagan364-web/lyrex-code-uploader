@@ -320,3 +320,6 @@ This is the final integration check; database simulations and a Ready deployment
 Do not use the Vapi Dashboard **Test** button for this free Vapi number: that panel is for placing outbound calls, while free Vapi numbers support inbound calls only. Do not enable Production phone routing after a successful staging call; Production requires a separate release review.
 
 After the inbound-phone migration is applied and the Preview deployment is Ready, open the signed-in business's `/receptionist` page and click **Sync saved business details** once only if this assistant was provisioned before the usage webhook configuration was added. This updates the existing assistant's usage server settings. Do not place a phone test call as part of this setup; keep Production phone routing disabled.
+
+
+Webhook retry policy: transient 5xx/network failures use exponential backoff; 400, 401, 403, 404 and 409 are excluded because they indicate invalid payloads or terminal identity/billing conflicts.
