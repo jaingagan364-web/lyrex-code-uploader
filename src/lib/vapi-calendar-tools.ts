@@ -727,6 +727,24 @@ export function getVapiUsageWebhookConfiguration() {
   };
 }
 
+/**
+ * Phone-number server URL used to select a business assistant before an
+ * inbound call starts. Vapi requires an assistant-request response within
+ * 7.5 seconds, so this endpoint uses a short timeout and does no call setup.
+ */
+export function getVapiPhoneAssistantRequestConfiguration() {
+  const config = calendarToolConfiguration();
+  if (!config) return null;
+
+  const webhookUrl = new URL(config.webhookUrl);
+  webhookUrl.pathname = "/api/vapi/phone-assistant-request";
+  return {
+    url: webhookUrl.toString(),
+    credentialId: config.credentialId,
+    timeoutSeconds: 6,
+  };
+}
+
 function sameSecret(received: string, expected: string) {
   const left = Buffer.from(received);
   const right = Buffer.from(expected);
