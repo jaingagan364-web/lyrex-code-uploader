@@ -755,7 +755,7 @@ export async function fetchVapiAssistant(assistantId: string) {
 
   const response = await fetch(VAPI_API_BASE + "/assistant/" + encodeURIComponent(assistantId), {
     headers: { authorization: "Bearer " + privateKey },
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) throw new Error("Could not verify the Vapi assistant.");
   const assistant = await response.json() as JsonRecord;
@@ -781,7 +781,7 @@ export async function fetchVapiCall(callId: string) {
 
   const response = await fetch(VAPI_API_BASE + "/call/" + encodeURIComponent(callId), {
     headers: { authorization: "Bearer " + privateKey },
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(5_000),
   });
   if (!response.ok) throw new Error("Could not verify the full Vapi call record.");
 
