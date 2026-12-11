@@ -708,6 +708,18 @@ export function buildCalendarFunctionTools() {
   }));
 }
 
+export function getVapiUsageWebhookConfiguration() {
+  const config = calendarToolConfiguration();
+  if (!config) return null;
+
+  const webhookUrl = new URL(config.webhookUrl);
+  webhookUrl.pathname = "/api/vapi/usage";
+  return {
+    url: webhookUrl.toString(),
+    credentialId: config.credentialId,
+  };
+}
+
 function sameSecret(received: string, expected: string) {
   const left = Buffer.from(received);
   const right = Buffer.from(expected);
