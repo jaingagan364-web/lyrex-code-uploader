@@ -304,4 +304,18 @@ Phone calls are admitted only when at least 10 unreserved minutes remain and are
 
 Do not enable Production phone-number routing until the Preview migration, connection flow, call-start reservation, usage settlement, exhausted-balance rejection, duplicate webhook handling, and cross-business isolation have all been verified. Do not connect a real customer number for this staging test.
 
+### First controlled inbound verification (Preview only)
+
+This is the final integration check; database simulations and a Ready deployment do not replace it. Do not perform it until the operator explicitly accepts the carrier and Vapi call charges.
+
+1. In Vapi Dashboard, open **Logs → Webhooks** before the test so the delivery log is ready.
+2. Call the connected staging number from a phone controlled by the operator. Keep the first call brief and do not use a customer number.
+3. Confirm the `assistant-request` delivery is accepted and completes comfortably inside the fixed 7.5-second deadline. Its response must select the saved assistant for the mapped business; a denied call should return a spoken `error` and must not start the assistant.
+4. Confirm an `assistant.started` delivery returns 2xx and binds the call ID to the pre-call reservation.
+5. End the call, then confirm `end-of-call-report` returns 2xx. Vapi sends this report after post-call processing; retry deliveries must be harmless.
+6. In the Preview/staging Supabase project, look up that exact Vapi call ID in `vapi_call_usage` and `vapi_call_reservations`. There must be exactly one usage row and one reservation in `recorded` state, with business, subscription, and billing-period identifiers matching the reservation snapshot.
+7. Verify the Vapi Webhook Logs show no authentication, Vercel protection, or timeout errors. Inspect Vercel Preview function logs for any `[vapi-assistant-request]` or `[vapi-usage]` errors.
+
+Do not use the Vapi Dashboard **Test** button for this free Vapi number: that panel is for placing outbound calls, while free Vapi numbers support inbound calls only. Do not enable Production phone routing after a successful staging call; Production requires a separate release review.
+
 After the inbound-phone migration is applied and the Preview deployment is Ready, open the signed-in business's `/receptionist` page and click **Sync saved business details** once only if this assistant was provisioned before the usage webhook configuration was added. This updates the existing assistant's usage server settings. Do not place a phone test call as part of this setup; keep Production phone routing disabled.
