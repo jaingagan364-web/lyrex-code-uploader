@@ -26,6 +26,7 @@ type TokenResponse = {
   }>;
   provisioningStatus?: string;
   maxDurationSeconds?: number;
+  reservationId?: string;
   includedMinutes?: number;
   remainingSeconds?: number;
 };
@@ -255,13 +256,18 @@ function ReceptionistPage() {
         typeof result.maxDurationSeconds !== "number" ||
         !Number.isInteger(result.maxDurationSeconds) ||
         result.maxDurationSeconds < 10 ||
-        result.maxDurationSeconds > 600
+        result.maxDurationSeconds > 600 ||
+        typeof result.reservationId !== "string" ||
+        !/^[0-9a-f-]{36}$/i.test(result.reservationId)
       ) {
-        throw new Error("Febily could not verify the remaining session allowance. No voice session was started.");
+        throw new Error("Febily could not reserve the remaining session allowance. No voice session was started.");
       }
 
       const call = await client.start(result.assistantId, {
         maxDurationSeconds: result.maxDurationSeconds,
+        variableValues: {
+          febilyUsageReservationId: result.reservationId,
+        },
       });
       if (!call && isMountedRef.current) {
         throw new Error(
