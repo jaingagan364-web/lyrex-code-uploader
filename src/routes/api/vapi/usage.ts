@@ -4,6 +4,7 @@ import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
 import {
   authorizeCalendarToolRequest,
   fetchVapiAssistant,
+  fetchVapiCall,
 } from "@/lib/vapi-calendar-tools";
 
 type JsonRecord = Record<string, unknown>;
@@ -90,26 +91,43 @@ export const Route = createFileRoute("/api/vapi/usage")({
         if (!call) return json({ error: "Missing Vapi call context." }, 400);
 
         const callId = typeof call["id"] === "string" ? call["id"].trim() : "";
-        const assistantId = typeof call["assistantId"] === "string"
+        const callAssistantId = typeof call["assistantId"] === "string"
           ? call["assistantId"].trim()
           : "";
+        const reportedAssistant = isRecord(message["assistant"]) ? message["assistant"] : null;
+        const messageAssistantId = typeof reportedAssistant?.["id"] === "string"
+          ? reportedAssistant["id"].trim()
+          : "";
+        const assistantIdFromWebhook = callAssistantId || messageAssistantId;
         const callOrgId = typeof call["orgId"] === "string"
           ? call["orgId"].trim()
+          : "";
+        const messageOrgId = typeof reportedAssistant?.["orgId"] === "string"
+          ? reportedAssistant["orgId"].trim()
           : "";
         const expectedOrgId = process.env["VAPI_ORG_ID"];
 
         if (
           !callId ||
           callId.length > 200 ||
-          !assistantId ||
-          !callOrgId ||
           !expectedOrgId ||
-          callOrgId !== expectedOrgId
+          (callOrgId && callOrgId !== expectedOrgId) ||
+          (messageOrgId && messageOrgId !== expectedOrgId) ||
+          (callAssistantId && messageAssistantId && callAssistantId !== messageAssistantId)
         ) {
           return json({ error: "Vapi call identity could not be verified." }, 403);
         }
 
         try {
+          // End-of-call reports may contain an abbreviated call object. Prefer
+          // the assistant in the authenticated message, then fetch the full
+          // call from Vapi only if neither webhook object includes its ID.
+          let assistantId = assistantIdFromWebhook;
+          if (!assistantId) {
+            const verifiedCall = await fetchVapiCall(callId);
+            assistantId = verifiedCall.assistantId;
+          }
+
           // Resolve the tenant only from Vapi's verified assistant metadata.
           // Never accept a business or subscription ID from the webhook body.
           const { businessId } = await fetchVapiAssistant(assistantId);
