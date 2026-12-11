@@ -211,21 +211,28 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
           return json({ error: "Vapi did not return a valid E.164 phone number for this ID." }, 409);
         }
 
-        const assignedAssistantId = safeString(phone.assistantId, 200);
-        if (assignedAssistantId && assignedAssistantId !== businessAssistantId) {
-          return json({ error: "This phone number is already assigned to a different assistant." }, 409);
-        }
-        if (safeString(phone.squadId, 200) || safeString(phone.workflowId, 200)) {
-          return json({ error: "This phone number is assigned to a squad or workflow and cannot be claimed by Febily." }, 409);
+        if (
+          safeString(phone.assistantId, 200) ||
+          safeString(phone.squadId, 200) ||
+          safeString(phone.workflowId, 200)
+        ) {
+          return json({
+            error: "This Vapi number has a fixed assistant, squad, or workflow. Remove that assignment in Vapi first, then connect it to Febily.",
+          }, 409);
         }
 
         const previousServer = isRecord(phone.server) ? phone.server : null;
         const previousServerUrl = safeString(previousServer?.["url"], 1000);
-        if (
-          previousServerUrl &&
-          !previousServerUrl.includes("/api/vapi/assistant-request")
-        ) {
-          return json({ error: "This phone number already has a different server webhook configured. Review it in Vapi before connecting it to Febily." }, 409);
+        if (previousServerUrl) {
+          let previousPath = "";
+          try {
+            previousPath = new URL(previousServerUrl).pathname;
+          } catch {
+            previousPath = "";
+          }
+          if (previousPath !== "/api/vapi/assistant-request") {
+            return json({ error: "This phone number already has a different server webhook configured. Review it in Vapi before connecting it to Febily." }, 409);
+          }
         }
 
         const { data: existingById, error: existingIdError } = await supabase
@@ -289,9 +296,6 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
               method: "PATCH",
               body: JSON.stringify({
                 provider,
-                assistantId: null,
-                squadId: null,
-                workflowId: null,
                 server,
               }),
             },
