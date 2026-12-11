@@ -96,13 +96,18 @@ begin
     - v_used_seconds
     - v_reserved_seconds;
 
-  v_session_seconds := least(600, v_remaining_seconds)::integer;
-  if v_session_seconds < 10 then
+  -- Restricted Vapi browser JWTs only permit variableValues overrides.
+  -- To enforce this limit server-side, every browser session uses the assistant's
+  -- stored 10-minute maximum. Do not issue a token with less than 10 minutes
+  -- reserved; any unused seconds are returned after the actual call is settled.
+  if v_remaining_seconds < 600 then
     return jsonb_build_object(
       'state', 'exhausted',
       'remaining_seconds', greatest(0, v_remaining_seconds)
     );
   end if;
+
+  v_session_seconds := 600;
 
   insert into public.vapi_call_reservations (
     business_id,
