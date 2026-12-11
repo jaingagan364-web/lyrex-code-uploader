@@ -255,7 +255,7 @@ A missing or unknown plan price, billing period, usage ledger, or reservation RP
 
 The browser reservation gate does **not** protect inbound phone calls. An `end-of-call-report` arrives after the call and cannot stop an unmetered call from starting.
 
-This branch adds `POST /api/vapi/assistant-request` as a fail-closed phone-number webhook. It authenticates with the existing Vapi Custom Credential (`VAPI_CALENDAR_TOOL_CREDENTIAL_ID` / `VAPI_CALENDAR_TOOL_TOKEN`) and responds to every `assistant-request` with a spoken rejection. It does not return an assistant ID, so Vapi does not start the AI assistant. It does not make a Vapi call or consume AI call minutes.
+This branch adds `POST /api/vapi/assistant-request` as a fail-closed phone-number webhook. It authenticates with the existing Vapi Custom Credential (`VAPI_CALENDAR_TOOL_CREDENTIAL_ID` / `VAPI_CALENDAR_TOOL_TOKEN`) and responds to every `assistant-request` with a spoken rejection. It does not return an assistant ID, so Vapi does not start the AI assistant or its model. This is a pre-assistant rejection, not a guarantee of zero telephony/provider charges; a rejected inbound call may still incur charges from the phone provider or call routing.
 
 **Important:** Vapi only sends `assistant-request` when the inbound phone number has no fixed `assistantId`. A phone number that is statically assigned to an assistant bypasses this guard. Do not assign a customer phone number directly to a Febily assistant.
 
