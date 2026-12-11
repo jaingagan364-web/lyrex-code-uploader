@@ -263,8 +263,11 @@ function ReceptionistPage() {
         throw new Error("Febily could not reserve the remaining session allowance. No voice session was started.");
       }
 
+      // This is intentionally variableValues-only. Vapi rejects other
+      // assistantOverrides on restricted public JWTs. Each saved business
+      // assistant is capped server-side at 600 seconds, and the database
+      // reserves a full 600 seconds before a browser session can start.
       const call = await client.start(result.assistantId, {
-        maxDurationSeconds: result.maxDurationSeconds,
         variableValues: {
           febilyUsageReservationId: result.reservationId,
         },
