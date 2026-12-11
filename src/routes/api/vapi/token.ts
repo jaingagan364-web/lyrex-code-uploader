@@ -181,7 +181,7 @@ export const Route = createFileRoute("/api/vapi/token")({
             return json(
               {
                 error: exhausted
-                  ? "Your included Febily AI minutes are exhausted or already reserved by another voice session. They reset when your subscription renews."
+                  ? "A browser voice session requires at least 10 unused Febily minutes. Your remaining balance is below that minimum; it resets when your subscription renews."
                   : "Your customer-minute reservation could not be completed. No voice session was started.",
                 includedMinutes: usageResult.usage.includedMinutes,
                 remainingSeconds: reservation?.remaining_seconds ?? usageResult.usage.remainingSeconds,
