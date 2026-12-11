@@ -17,6 +17,11 @@ type Phase =
 type TokenResponse = {
   token?: string;
   assistantId?: string;
+  sessionId?: string;
+  includedMinutes?: number;
+  usedMinutes?: number;
+  remainingMinutes?: number;
+  maxDurationSeconds?: number;
   error?: string;
   databaseProjectRef?: string | null;
   subscriptionDiagnostics?: Array<{
@@ -57,6 +62,7 @@ function ReceptionistPage() {
   const [canProvision, setCanProvision] = useState(false);
   const [canSyncProfile, setCanSyncProfile] = useState(false);
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
+  const [minuteAllowance, setMinuteAllowance] = useState<{ remaining: number; included: number } | null>(null);
   const vapiRef = useRef<VapiClient | null>(null);
   const isMountedRef = useRef(true);
   const transcriptIdRef = useRef(0);
@@ -95,6 +101,27 @@ function ReceptionistPage() {
     setTranscript([]);
     setMuted(false);
 
+    let reservedSessionId: string | null = null;
+    let accessToken: string | null = null;
+    let callStarted = false;
+
+    const cancelReservation = async () => {
+      if (!reservedSessionId || !accessToken || callStarted) return;
+      try {
+        await fetch("/api/vapi/session-cancel", {
+          method: "POST",
+          headers: {
+            "content-type": "application/json",
+            authorization: "Bearer " + accessToken,
+          },
+          body: JSON.stringify({ sessionId: reservedSessionId }),
+        });
+      } catch (cancelError) {
+        console.error("[febily-vapi] Could not release an unused voice-minute reservation", cancelError);
+      }
+      reservedSessionId = null;
+    };
+
     try {
       const { data: sessionData, error: sessionError } =
         await supabase.auth.getSession();
@@ -104,6 +131,7 @@ function ReceptionistPage() {
         return;
       }
 
+      accessToken = sessionData.session.access_token;
       const response = await fetch("/api/vapi/token", {
         method: "POST",
         headers: {
@@ -140,8 +168,15 @@ function ReceptionistPage() {
           [result.error || "Your receptionist is not ready to launch yet.", ...databaseDetails, ...subscriptionDetails].join(" | "),
         );
       }
-      if (!result.token || !result.assistantId) {
-        throw new Error("The secure voice session response was incomplete.");
+      if (!result.token || !result.assistantId || !result.sessionId) {
+        throw new Error("The secure metered voice session response was incomplete.");
+      }
+      reservedSessionId = result.sessionId;
+      if (
+        typeof result.remainingMinutes === "number" &&
+        typeof result.includedMinutes === "number"
+      ) {
+        setMinuteAllowance({ remaining: result.remainingMinutes, included: result.includedMinutes });
       }
       setCanSyncProfile(true);
 
@@ -149,7 +184,10 @@ function ReceptionistPage() {
       // The browser receives a short-lived, assistant-restricted public JWT,
       // never the private Vapi API key.
       const { default: Vapi } = await import("@vapi-ai/web");
-      if (!isMountedRef.current) return;
+      if (!isMountedRef.current) {
+        await cancelReservation();
+        return;
+      }
 
       const client = new Vapi(result.token);
       vapiRef.current = client;
@@ -197,6 +235,7 @@ function ReceptionistPage() {
       });
 
       client.on("call-start", () => {
+        callStarted = true;
         if (!isMountedRef.current) return;
         setPhase("in-call");
         setMessage("Connected. You can speak with your Febily receptionist.");
@@ -209,7 +248,7 @@ function ReceptionistPage() {
         setPhase("idle");
         setMuted(false);
         setCanSyncProfile(true);
-        setMessage("The voice session has ended.");
+        setMessage("The voice session has ended. Its actual duration is being added to your plan usage.");
       });
 
       client.on("message", (event) => {
@@ -241,6 +280,7 @@ function ReceptionistPage() {
         client.removeAllListeners();
         if (vapiRef.current === client) vapiRef.current = null;
         void client.stop();
+        void cancelReservation();
         if (!isMountedRef.current) return;
         setMuted(false);
         setPhase("error");
@@ -248,7 +288,9 @@ function ReceptionistPage() {
       });
 
       setPhase("connecting");
-      const call = await client.start(result.assistantId);
+      const call = await client.start(result.assistantId, {
+        variableValues: { febilySessionId: result.sessionId },
+      });
       if (!call && isMountedRef.current) {
         throw new Error(
           callStartFailureRef.current ||
@@ -256,6 +298,7 @@ function ReceptionistPage() {
         );
       }
     } catch (error) {
+      await cancelReservation();
       const client = vapiRef.current;
       vapiRef.current = null;
       if (client) {
@@ -499,6 +542,12 @@ function ReceptionistPage() {
               </a>
             )}
           </div>
+
+          {minuteAllowance && (
+            <p className="mt-4 text-xs text-white/55" aria-live="polite">
+              Plan allowance: {minuteAllowance.remaining} of {minuteAllowance.included} AI minutes remaining before this session. Completed call time is rounded up to whole minutes.
+            </p>
+          )}
 
           {message && (
             <p
