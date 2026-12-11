@@ -198,7 +198,12 @@ begin
     for update;
 
   if found then
-    if v_existing.business_id = p_business_id and v_existing.status = 'active' then
+    if v_existing.business_id = p_business_id
+      and (
+        v_existing.status = 'active'
+        or (v_existing.status = 'reserved' and v_existing.expires_at > now())
+      )
+    then
       return jsonb_build_object(
         'state', 'reserved',
         'reservation_id', v_existing.id,
@@ -261,8 +266,8 @@ begin
     p_billing_period_start,
     p_billing_period_end,
     600,
-    'active',
-    now(),
+    'reserved',
+    null,
     now() + interval '20 minutes'
   )
   returning id into v_reservation_id;
@@ -285,7 +290,10 @@ exception
 
     if found
       and v_existing.business_id = p_business_id
-      and v_existing.status = 'active'
+      and (
+        v_existing.status = 'active'
+        or (v_existing.status = 'reserved' and v_existing.expires_at > now())
+      )
     then
       return jsonb_build_object(
         'state', 'reserved',
