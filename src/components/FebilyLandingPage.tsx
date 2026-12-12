@@ -17,8 +17,6 @@ import {
   Zap,
   Lock,
   MapPin,
-  Menu,
-  X,
 } from "lucide-react";
 import FebilyVideoPlayer from "@/components/FebilyVideoPlayer";
 import { supabase } from "@/lib/supabase";
@@ -264,13 +262,6 @@ function HeroChat() {
 export default function FebilyLandingPage() {
   const [formStatus, setFormStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [formError, setFormError] = useState<string | null>(null);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-
-  const handleMobileNavClick =
-    (id: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
-      setMobileMenuOpen(false);
-      scrollTo(id)(event);
-    };
 const paddleClientToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
 const paddleEnvironment = import.meta.env.VITE_PADDLE_ENVIRONMENT as string | undefined;
 const paddlePriceIds = {
@@ -443,7 +434,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
       <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#030306]/70 shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_8px_32px_-8px_rgba(0,0,0,0.6)] backdrop-blur-2xl backdrop-saturate-150 max-md:bg-[#030306]/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 max-md:px-4 max-md:py-3 sm:px-6 sm:py-4 lg:px-8">
-          <a href="#" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex items-center gap-2 rounded-full bg-white/[0.97] px-3.5 py-1.5 shadow-[0_2px_16px_-2px_rgba(255,255,255,0.15)] ring-1 ring-white/20 transition hover:bg-white sm:px-4 sm:py-2">
+          <a href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex items-center gap-2 rounded-full bg-white/[0.97] px-3.5 py-1.5 shadow-[0_2px_16px_-2px_rgba(255,255,255,0.15)] ring-1 ring-white/20 transition hover:bg-white sm:px-4 sm:py-2">
             <img
               src="/febily-logo.png"
               alt="Febily"
@@ -454,7 +445,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             />
           </a>
 
-          <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm text-white/60 md:flex">
+          <nav className="hidden items-center gap-8 text-sm text-white/60 md:flex">
             <a href="#demo" className="transition-colors duration-200 hover:text-white">Sample Call</a>
             <a href="#features" className="transition-colors duration-200 hover:text-white">Features</a>
             <a href="#pricing" className="transition-colors duration-200 hover:text-white">Pricing</a>
@@ -474,57 +465,8 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             >
               Get Started <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
-            <button
-              type="button"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-white/85 transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:hidden"
-              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-              aria-expanded={mobileMenuOpen}
-              aria-controls="febily-mobile-navigation"
-              onClick={() => setMobileMenuOpen((open) => !open)}
-            >
-              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
           </div>
         </div>
-
-        {mobileMenuOpen && (
-          <div
-            id="febily-mobile-navigation"
-            className="border-t border-white/[0.07] bg-[#07070b]/95 px-4 pb-4 pt-3 shadow-[0_18px_36px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl md:hidden"
-          >
-            <nav aria-label="Mobile navigation" className="mx-auto grid max-w-7xl grid-cols-2 gap-2">
-              {[
-                { label: "Sample Call", id: "demo" },
-                { label: "Features", id: "features" },
-                { label: "Pricing", id: "pricing" },
-                { label: "FAQ", id: "faq" },
-              ].map((item) => (
-                <a
-                  key={item.id}
-                  href={`#${item.id}`}
-                  onClick={handleMobileNavClick(item.id)}
-                  className="flex min-h-11 items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.035] px-3.5 text-sm font-medium text-white/80 transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-                >
-                  {item.label}
-                  <ChevronRight className="h-4 w-4 text-white/35" />
-                </a>
-              ))}
-            </nav>
-            <button
-              type="button"
-              onClick={() => {
-                setMobileMenuOpen(false);
-                document.getElementById("request-demo")?.scrollIntoView({
-                  behavior: "smooth",
-                  block: "start",
-                });
-              }}
-              className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
-            >
-              Contact Sales <ArrowRight className="ml-2 h-4 w-4" />
-            </button>
-          </div>
-        )}
       </header>
 
       <main className="relative z-10">
@@ -617,7 +559,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* AUDIO DEMO */}
-        <section id="demo" className="relative scroll-mt-24 overflow-hidden">
+        <section id="demo" className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-1/2 h-[600px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.12)_0%,rgba(99,102,241,0.05)_40%,transparent_70%)] blur-3xl max-md:h-[360px] max-md:w-[120%] max-md:bg-[radial-gradient(circle,rgba(139,92,246,0.1)_0%,transparent_65%)]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(3,3,6,0)_0%,rgba(3,3,6,0.3)_50%,rgba(3,3,6,0)_100%)]" />
@@ -644,7 +586,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* FEATURES */}
-        <section id="features" className="relative scroll-mt-24 overflow-hidden">
+        <section id="features" className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-10%] top-[20%] h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.1)_0%,transparent_65%)] blur-3xl max-md:left-[-30%] max-md:top-[10%] max-md:h-[280px] max-md:w-[280px]" />
             <div className="absolute right-[-5%] bottom-[10%] h-[450px] w-[450px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.08)_0%,transparent_65%)] blur-3xl max-md:right-[-25%] max-md:bottom-[5%] max-md:h-[240px] max-md:w-[240px]" />
@@ -756,7 +698,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="relative scroll-mt-24 overflow-hidden">
+        <section id="pricing" className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-[30%] h-[700px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.1)_0%,rgba(139,92,246,0.05)_35%,transparent_65%)] blur-3xl max-md:top-[20%] max-md:h-[400px] max-md:w-[120%]" />
             <div className="absolute right-[-8%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.07)_0%,transparent_65%)] blur-3xl max-md:right-[-20%] max-md:h-[200px] max-md:w-[200px]" />
@@ -988,7 +930,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="relative scroll-mt-24 overflow-hidden">
+        <section id="faq" className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 bottom-0 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(139,92,246,0.06)_0%,transparent_70%)] blur-3xl max-md:h-[240px] max-md:w-[110%]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.4)_100%)] max-md:bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.5)_100%)]" />
