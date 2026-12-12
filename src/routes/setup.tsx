@@ -429,9 +429,14 @@ faqs: parseFaqsField(faqs),
   return (
     <main className="min-h-screen bg-[#030306] px-5 py-12 text-white">
       <section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-7">
-        <a href="/" className="text-sm text-white/60 hover:text-white">
-          ← Back to Febily
-        </a>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <a href="/" className="text-sm text-white/60 hover:text-white">
+            ← Back to Febily
+          </a>
+          <a href="/dashboard" className="text-sm text-emerald-200 transition hover:text-white">
+            Business dashboard →
+          </a>
+        </div>
 
         <h1 className="mt-7 text-3xl font-semibold">
           Set up your salon
