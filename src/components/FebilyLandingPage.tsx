@@ -17,6 +17,8 @@ import {
   Zap,
   Lock,
   MapPin,
+  Menu,
+  X,
 } from "lucide-react";
 import FebilyVideoPlayer from "@/components/FebilyVideoPlayer";
 import { supabase } from "@/lib/supabase";
@@ -31,8 +33,8 @@ const fadeUp = {
 const features = [
   {
     icon: PhoneCall,
-    title: "24/7 Call Answering",
-    description: "Every call answered instantly — nights, weekends, and during your busiest hours.",
+    title: "Call Answering That Fits Your Plan",
+    description: "Starter covers business hours; Growth and Premium include 24/7 call handling.",
   },
   {
     icon: CalendarDays,
@@ -42,7 +44,7 @@ const features = [
   {
     icon: LayoutGrid,
     title: "Google Calendar Sync",
-    description: "Live two-way sync. Double-bookings become a thing of the past.",
+    description: "Checks availability and syncs confirmed appointments with your connected Google Calendar.",
   },
   {
     icon: Mic,
@@ -57,15 +59,15 @@ const features = [
   {
     icon: Bot,
     title: "Trained On Your Shop",
-    description: "Knows your services, stylists, prices, and policies from day one.",
+    description: "Uses the services, prices, and policies you provide during business setup.",
   },
 ];
 
 const steps = [
-  { title: "Customer Calls", description: "Your existing number rings — no new hardware." },
-  { title: "AI Answers Instantly", description: "Picked up in under a second with a friendly greeting." },
+  { title: "Customer Calls", description: "Your existing business number can be routed to Febily during setup." },
+  { title: "AI Answers", description: "Febily greets the caller and asks how it can help." },
   { title: "AI Checks Availability", description: "Pulls live openings from your Google Calendar." },
-  { title: "Appointment Booked", description: "Customer is confirmed on the call." },
+  { title: "Appointment Booked", description: "After the customer confirms, Febily creates the appointment." },
   { title: "Syncs To Your Calendar", description: "Booking appears in your calendar instantly." },
 ];
 
@@ -123,7 +125,7 @@ const pricing = [
 const faqs = [
   {
     q: "Does the AI really answer calls 24/7?",
-    a: "Yes. Febily picks up every call instantly, day or night, including weekends and holidays.",
+    a: "Coverage depends on your plan. Starter includes business-hours reception; Growth and Premium include 24/7 call handling.",
   },
   {
     q: "Will it book directly into my calendar?",
@@ -135,11 +137,11 @@ const faqs = [
   },
   {
     q: "How long does setup take?",
-    a: "Most shops go live in under 24 hours. We handle everything — training the AI and forwarding your number.",
+    a: "Setup time depends on your phone provider and how quickly your number can be routed. We'll guide you through connecting your existing business number and configuring your receptionist.",
   },
   {
     q: "What if the AI can't answer something?",
-    a: "Febily takes a message and forwards it to you by email or SMS — so you never lose the lead.",
+    a: "During onboarding, we'll help you decide how the receptionist should handle requests that need a person, such as taking a message or directing the caller to your team.",
   },
   {
     q: "Can I cancel anytime?",
@@ -148,7 +150,7 @@ const faqs = [
 ];
 
 const heroTrust = [
-  "Live in under 24 hours",
+  "Guided onboarding",
   "Google Calendar Sync",
   "No Contracts",
   "Human-like AI Receptionist",
@@ -262,6 +264,13 @@ function HeroChat() {
 export default function FebilyLandingPage() {
   const [formStatus, setFormStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [formError, setFormError] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const handleMobileNavClick =
+    (id: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+      setMobileMenuOpen(false);
+      scrollTo(id)(event);
+    };
 const paddleClientToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
 const paddleEnvironment = import.meta.env.VITE_PADDLE_ENVIRONMENT as string | undefined;
 const paddlePriceIds = {
@@ -394,7 +403,20 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
     if (!name || !business || !email || !phone) {
       setFormStatus("error");
-      setFormError("Please fill in all fields before submitting.");
+      setFormError("Please complete all four fields before submitting.");
+      return;
+    }
+
+    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+      setFormStatus("error");
+      setFormError("Enter a valid email address so we can reply to you.");
+      return;
+    }
+
+    const phoneDigits = phone.replace(/\\D/g, "");
+    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      setFormStatus("error");
+      setFormError("Enter a phone number with 7 to 15 digits, including your country code when needed.");
       return;
     }
 
@@ -434,7 +456,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
       <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#030306]/70 shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_8px_32px_-8px_rgba(0,0,0,0.6)] backdrop-blur-2xl backdrop-saturate-150 max-md:bg-[#030306]/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 max-md:px-4 max-md:py-3 sm:px-6 sm:py-4 lg:px-8">
-          <a href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex items-center gap-2 rounded-full bg-white/[0.97] px-3.5 py-1.5 shadow-[0_2px_16px_-2px_rgba(255,255,255,0.15)] ring-1 ring-white/20 transition hover:bg-white sm:px-4 sm:py-2">
+          <a href="#" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex items-center gap-2 rounded-full bg-white/[0.97] px-3.5 py-1.5 shadow-[0_2px_16px_-2px_rgba(255,255,255,0.15)] ring-1 ring-white/20 transition hover:bg-white sm:px-4 sm:py-2">
             <img
               src="/febily-logo.png"
               alt="Febily"
@@ -445,7 +467,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             />
           </a>
 
-          <nav className="hidden items-center gap-8 text-sm text-white/60 md:flex">
+          <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm text-white/60 md:flex">
             <a href="#demo" className="transition-colors duration-200 hover:text-white">Sample Call</a>
             <a href="#features" className="transition-colors duration-200 hover:text-white">Features</a>
             <a href="#pricing" className="transition-colors duration-200 hover:text-white">Pricing</a>
@@ -460,13 +482,66 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               Contact Sales
             </button>
             <button
-              onClick={scrollToForm}
+              onClick={(event) => {
+                setMobileMenuOpen(false);
+                scrollToForm(event);
+              }}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-[0_2px_20px_-2px_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_28px_-2px_rgba(255,255,255,0.35)] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm max-md:px-4 max-md:py-2.5 max-md:text-[13px] max-md:active:scale-[0.98]"
             >
               Get Started <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-white/85 transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:hidden"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="febily-mobile-navigation"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div
+            id="febily-mobile-navigation"
+            className="border-t border-white/[0.07] bg-[#07070b]/95 px-4 pb-4 pt-3 shadow-[0_18px_36px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl md:hidden"
+          >
+            <nav aria-label="Mobile navigation" className="mx-auto grid max-w-7xl grid-cols-2 gap-2">
+              {[
+                { label: "Sample Call", id: "demo" },
+                { label: "Features", id: "features" },
+                { label: "Pricing", id: "pricing" },
+                { label: "FAQ", id: "faq" },
+              ].map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={handleMobileNavClick(item.id)}
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.035] px-3.5 text-sm font-medium text-white/80 transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  {item.label}
+                  <ChevronRight className="h-4 w-4 text-white/35" />
+                </a>
+              ))}
+            </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                document.getElementById("request-demo")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }}
+              className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl bg-white px-4 text-sm font-semibold text-black transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Contact Sales
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </button>
+          </div>
+        )}
       </header>
 
       <main className="relative z-10">
@@ -486,7 +561,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                 Never Miss Another Booking.
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-8 text-white/70 max-md:mt-4 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/75 sm:text-xl">
-                Febily is a human-like AI receptionist that answers every call, books appointments directly into your Google Calendar, and turns missed calls into paying clients—24/7.
+                Febily answers incoming calls, helps customers book appointments, and syncs confirmed bookings with Google Calendar. Starter includes business-hours reception; Growth and Premium add 24/7 coverage.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row sm:gap-4">
@@ -527,13 +602,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                         <Headphones className="h-6 w-6 max-md:h-5 max-md:w-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-sm text-white/50 max-md:text-xs">Live call · Elite Fade Barbershop</div>
+                        <div className="truncate text-sm text-white/50 max-md:text-xs">Example conversation · Elite Fade Barbershop</div>
                         <div className="text-lg font-semibold max-md:text-base">Febily AI is on the line</div>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-1 text-xs font-medium text-emerald-300 shadow-[0_0_20px_-4px_rgba(52,211,153,0.3)]">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                      Live
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Example
                     </div>
                   </div>
 
@@ -541,9 +616,9 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
                   <div className="mt-8 grid grid-cols-3 gap-3 max-md:mt-5 max-md:gap-2 sm:grid-cols-3 sm:gap-4">
                     {[
-                      { label: "Calls answered", value: "100%" },
-                      { label: "Avg. pickup", value: "< 1s" },
-                      { label: "Lost bookings", value: "Zero" },
+                      { label: "Starter", value: "150 min/mo" },
+                      { label: "Growth", value: "600 min/mo" },
+                      { label: "Premium", value: "1,200 min/mo" },
                     ].map((stat) => (
                       <div key={stat.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] max-md:rounded-xl max-md:p-2.5">
                         <div className="text-sm text-white/45 max-md:text-[10px] max-md:leading-tight">{stat.label}</div>
@@ -567,19 +642,19 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           </div>
           <div className="relative z-10 mx-auto max-w-5xl px-4 py-28 max-md:px-5 max-md:py-16 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
           <motion.div {...fadeUp} className="text-center">
-            <SectionLabel>Sample Recording</SectionLabel>
+            <SectionLabel>Product Demo</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl lg:text-5xl">
-              Hear a Real Customer Call
+              See Febily in Action
             </h2>
             <p className="mx-auto mt-4 max-w-2xl leading-7 text-white/60 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/70">
-              Listen to an actual customer conversation handled by Febily.
+              Watch a short overview of how Febily handles customer calls and supports appointment booking.
             </p>
           </motion.div>
 
           <motion.div {...fadeUp} transition={{ duration: 0.8, ease: "easeOut" as const, delay: 0.1 }} className="mt-10 max-md:mt-8">
             <FebilyVideoPlayer />
             <p className="mt-5 text-center text-sm text-white/50 max-md:mt-4 max-md:text-[13px] max-md:text-white/60">
-              A real customer conversation demonstrating how Febily answers calls professionally.
+              A short product overview showing how Febily can support a salon or barbershop's front desk.
             </p>
           </motion.div>
           </div>
@@ -777,7 +852,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/50 max-md:mt-8 max-md:gap-x-4 max-md:gap-y-2.5 max-md:text-[13px] max-md:text-white/55">
             <span className="inline-flex items-center gap-2"><Lock className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Secure checkout</span>
             <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> No long-term contracts</span>
-            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Live in 24 hours</span>
+            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Guided onboarding</span>
           </div>
 
           <div className="mt-6 text-center text-sm text-white/50 max-md:mt-5 max-md:text-[13px] max-md:text-white/55">
@@ -810,11 +885,9 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
                   <div className="mt-8 space-y-3 max-md:mt-6 max-md:space-y-2">
                     {[
-                      "Setup guidance",
-                      "Pricing questions",
-                      "Existing business number support",
-                      "Google Calendar integration help",
-                      "Usually replies within one business day",
+                      "Setup and phone-number guidance",
+                      "Plan and pricing recommendations",
+                      "Google Calendar and integration support",
                     ].map((item) => (
                       <div
                         key={item}
@@ -853,7 +926,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                   ) : (
                     <form onSubmit={handleRequestDemo} noValidate className="space-y-3 max-md:space-y-4">
                       {formStatus === "error" && formError && (
-                        <div className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
+                        <div role="alert" aria-live="polite" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
                           {formError}
                         </div>
                       )}
@@ -863,6 +936,8 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                         <input
                           id="name"
                           name="name"
+                          type="text"
+                          autoComplete="name"
                           required
                           maxLength={100}
                           placeholder="Jordan Smith"
@@ -875,6 +950,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                         <input
                           id="business"
                           name="business"
+                          autoComplete="organization"
                           required
                           maxLength={120}
                           placeholder="Elite Fade Barbershop"
@@ -888,6 +964,9 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           id="email"
                           name="email"
                           type="email"
+                          autoComplete="email"
+                          inputMode="email"
+                          autoCapitalize="none"
                           required
                           maxLength={255}
                           placeholder="you@yourshop.com"
@@ -901,8 +980,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           id="phone"
                           name="phone"
                           type="tel"
+                          autoComplete="tel"
+                          inputMode="tel"
                           required
-                          maxLength={20}
+                          maxLength={25}
                           placeholder="(555) 123-4567"
                           className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
                         />
@@ -979,7 +1060,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                   Your next missed call could be your next best client.
                 </h2>
                 <p className="mx-auto mt-4 max-w-2xl leading-7 text-white/55 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-                  Set up Febily in under 24 hours and never miss another booking.
+                  Get guided onboarding and choose the call coverage that fits your business.
                 </p>
 
                 <div className="mt-8 flex flex-col items-center justify-center gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row">
