@@ -514,7 +514,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               type="button"
               onClick={() => {
                 setMobileMenuOpen(false);
-                scrollToForm({ preventDefault: () => undefined } as React.MouseEvent<HTMLButtonElement>);
+                document.getElementById("request-demo")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
               }}
               className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-white/[0.12] bg-white/[0.06] px-4 text-sm font-semibold text-white transition-colors hover:bg-white/[0.1] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
@@ -614,7 +617,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* AUDIO DEMO */}
-        <section id="demo" className="relative overflow-hidden">
+        <section id="demo" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-1/2 h-[600px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.12)_0%,rgba(99,102,241,0.05)_40%,transparent_70%)] blur-3xl max-md:h-[360px] max-md:w-[120%] max-md:bg-[radial-gradient(circle,rgba(139,92,246,0.1)_0%,transparent_65%)]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(3,3,6,0)_0%,rgba(3,3,6,0.3)_50%,rgba(3,3,6,0)_100%)]" />
@@ -641,7 +644,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* FEATURES */}
-        <section id="features" className="relative overflow-hidden">
+        <section id="features" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-10%] top-[20%] h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.1)_0%,transparent_65%)] blur-3xl max-md:left-[-30%] max-md:top-[10%] max-md:h-[280px] max-md:w-[280px]" />
             <div className="absolute right-[-5%] bottom-[10%] h-[450px] w-[450px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.08)_0%,transparent_65%)] blur-3xl max-md:right-[-25%] max-md:bottom-[5%] max-md:h-[240px] max-md:w-[240px]" />
@@ -753,7 +756,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="relative overflow-hidden">
+        <section id="pricing" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-[30%] h-[700px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.1)_0%,rgba(139,92,246,0.05)_35%,transparent_65%)] blur-3xl max-md:top-[20%] max-md:h-[400px] max-md:w-[120%]" />
             <div className="absolute right-[-8%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.07)_0%,transparent_65%)] blur-3xl max-md:right-[-20%] max-md:h-[200px] max-md:w-[200px]" />
@@ -985,7 +988,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="relative overflow-hidden">
+        <section id="faq" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 bottom-0 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(139,92,246,0.06)_0%,transparent_70%)] blur-3xl max-md:h-[240px] max-md:w-[110%]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.4)_100%)] max-md:bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.5)_100%)]" />
