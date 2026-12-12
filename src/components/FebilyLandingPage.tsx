@@ -23,6 +23,20 @@ import {
 import FebilyVideoPlayer from "@/components/FebilyVideoPlayer";
 import { supabase } from "@/lib/supabase";
 
+type PaddleCheckoutOptions = {
+  items: Array<{ priceId: string; quantity: number }>;
+  customData: { user_id: string; user_id_signature: string };
+  settings: { successUrl: string };
+};
+
+type PaddleClient = {
+  Environment: { set: (environment: "sandbox") => void };
+  Initialize: (options: { token: string }) => void;
+  Checkout: { open: (options: PaddleCheckoutOptions) => void };
+};
+
+type PaddleWindow = Window & { Paddle?: PaddleClient };
+
 const fadeUp = {
   initial: { opacity: 0, y: 28 },
   whileInView: { opacity: 1, y: 0 },
@@ -295,7 +309,7 @@ useEffect(() => {
   const initializePaddle = () => {
     if (!active) return;
 
-    const paddle = (window as Window & { Paddle?: any }).Paddle;
+    const paddle = (window as PaddleWindow).Paddle;
     if (!paddle) {
       console.error("[paddle] Paddle.js loaded without exposing window.Paddle");
       return;
@@ -313,7 +327,7 @@ useEffect(() => {
     'script[data-paddle-sdk="true"]',
   );
 
-  if ((window as Window & { Paddle?: any }).Paddle) {
+  if ((window as PaddleWindow).Paddle) {
     initializePaddle();
   } else if (existingScript) {
     existingScript.addEventListener("load", initializePaddle, { once: true });
@@ -366,14 +380,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       throw new Error(identity.error || "Could not securely verify your checkout identity.");
     }
 
-    // @ts-ignore
-    if (!window.Paddle) {
+    const paddle = (window as PaddleWindow).Paddle;
+    if (!paddle) {
       alert("Checkout is loading. Please try again.");
       return;
     }
 
-    // @ts-ignore
-    window.Paddle.Checkout.open({
+    paddle.Checkout.open({
       items: [{ priceId, quantity: 1 }],
       customData: {
         user_id: identity.userId,
