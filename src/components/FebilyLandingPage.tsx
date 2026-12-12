@@ -529,16 +529,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                 >
                   FAQ
                 </a>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileNavOpen(false);
-                    scrollToForm();
-                  }}
+                <a
+                  href="#request-demo"
+                  onClick={() => setMobileNavOpen(false)}
                   className="mt-2 inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-5 py-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
                 >
                   Contact Sales <ArrowRight className="h-4 w-4" />
-                </button>
+                </a>
               </div>
             </motion.nav>
           )}
