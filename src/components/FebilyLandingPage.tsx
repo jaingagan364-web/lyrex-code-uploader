@@ -407,13 +407,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       return;
     }
 
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       setFormStatus("error");
       setFormError("Enter a valid email address so we can reply to you.");
       return;
     }
 
-    const phoneDigits = phone.replace(/\\D/g, "");
+    const phoneDigits = phone.replace(/\D/g, "");
     if (phoneDigits.length < 7 || phoneDigits.length > 15) {
       setFormStatus("error");
       setFormError("Enter a phone number with 7 to 15 digits, including your country code when needed.");
@@ -634,7 +634,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* AUDIO DEMO */}
-        <section id="demo" className="relative overflow-hidden">
+        <section id="demo" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-1/2 h-[600px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.12)_0%,rgba(99,102,241,0.05)_40%,transparent_70%)] blur-3xl max-md:h-[360px] max-md:w-[120%] max-md:bg-[radial-gradient(circle,rgba(139,92,246,0.1)_0%,transparent_65%)]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(3,3,6,0)_0%,rgba(3,3,6,0.3)_50%,rgba(3,3,6,0)_100%)]" />
@@ -661,7 +661,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* FEATURES */}
-        <section id="features" className="relative overflow-hidden">
+        <section id="features" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-10%] top-[20%] h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.1)_0%,transparent_65%)] blur-3xl max-md:left-[-30%] max-md:top-[10%] max-md:h-[280px] max-md:w-[280px]" />
             <div className="absolute right-[-5%] bottom-[10%] h-[450px] w-[450px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.08)_0%,transparent_65%)] blur-3xl max-md:right-[-25%] max-md:bottom-[5%] max-md:h-[240px] max-md:w-[240px]" />
@@ -773,7 +773,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="relative overflow-hidden">
+        <section id="pricing" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-[30%] h-[700px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.1)_0%,rgba(139,92,246,0.05)_35%,transparent_65%)] blur-3xl max-md:top-[20%] max-md:h-[400px] max-md:w-[120%]" />
             <div className="absolute right-[-8%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.07)_0%,transparent_65%)] blur-3xl max-md:right-[-20%] max-md:h-[200px] max-md:w-[200px]" />
@@ -862,7 +862,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* CONTACT SALES */}
-        <section id="request-demo" className="relative overflow-hidden">
+        <section id="request-demo" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-5%] top-[20%] h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.1)_0%,transparent_65%)] blur-3xl max-md:left-[-25%] max-md:top-[10%] max-md:h-[280px] max-md:w-[280px]" />
             <div className="absolute right-[-5%] bottom-[10%] h-[450px] w-[450px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.08)_0%,transparent_65%)] blur-3xl max-md:right-[-25%] max-md:bottom-[5%] max-md:h-[240px] max-md:w-[240px]" />
@@ -941,7 +941,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           required
                           maxLength={100}
                           placeholder="Jordan Smith"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -954,7 +954,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           required
                           maxLength={120}
                           placeholder="Elite Fade Barbershop"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -970,7 +970,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           required
                           maxLength={255}
                           placeholder="you@yourshop.com"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -985,7 +985,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           required
                           maxLength={25}
                           placeholder="(555) 123-4567"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -1011,7 +1011,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="relative overflow-hidden">
+        <section id="faq" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 bottom-0 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(139,92,246,0.06)_0%,transparent_70%)] blur-3xl max-md:h-[240px] max-md:w-[110%]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.4)_100%)] max-md:bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.5)_100%)]" />
