@@ -722,9 +722,19 @@ export function getVapiUsageWebhookConfiguration() {
       type: "exponential",
       maxRetries: 3,
       baseDelaySeconds: 1,
-      excludedStatusCodes: [400, 401, 403, 404],
+      // Validation/identity conflicts cannot be repaired by delivery retry.
+      // Keep 5xx and network timeouts retryable for transient infrastructure faults.
+      excludedStatusCodes: [400, 401, 403, 404, 409],
     },
   };
+}
+
+export function getVapiAssistantRequestWebhookConfiguration() {
+  // Provisioned assistants already use /api/vapi/usage for assistant.started
+  // and end-of-call-report. Vapi gives an assistant-level server URL precedence
+  // over a phone-number URL, so both resources must target the same dispatcher.
+  // The dispatcher handles assistant-request before falling through to usage.
+  return getVapiUsageWebhookConfiguration();
 }
 
 function sameSecret(received: string, expected: string) {
@@ -747,7 +757,7 @@ export async function fetchVapiAssistant(assistantId: string) {
 
   const response = await fetch(VAPI_API_BASE + "/assistant/" + encodeURIComponent(assistantId), {
     headers: { authorization: "Bearer " + privateKey },
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) throw new Error("Could not verify the Vapi assistant.");
   const assistant = await response.json() as JsonRecord;
@@ -758,6 +768,33 @@ export async function fetchVapiAssistant(assistantId: string) {
   const businessId = safeString(metadata["febilyBusinessId"], 80);
   if (!businessId) throw new Error("The Vapi assistant is not linked to a Febily business.");
   return { assistant, businessId };
+}
+
+/**
+ * Fetch the authoritative call record when a server event includes an
+ * intentionally abbreviated call object. End-of-call reports may omit
+ * assistantId/orgId from message.call, so never infer tenant identity from
+ * caller-controlled or unverified webhook fields.
+ */
+export async function fetchVapiCall(callId: string) {
+  const privateKey = process.env["VAPI_PRIVATE_KEY"];
+  const orgId = process.env["VAPI_ORG_ID"];
+  if (!privateKey || !orgId) throw new Error("Vapi server configuration is incomplete.");
+
+  const response = await fetch(VAPI_API_BASE + "/call/" + encodeURIComponent(callId), {
+    headers: { authorization: "Bearer " + privateKey },
+    signal: AbortSignal.timeout(5_000),
+  });
+  if (!response.ok) throw new Error("Could not verify the full Vapi call record.");
+
+  const call = await response.json() as unknown;
+  if (!isRecord(call) || call.id !== callId || call.orgId !== orgId) {
+    throw new Error("The Vapi call organization check failed.");
+  }
+
+  const assistantId = safeString(call["assistantId"], 200);
+  if (!assistantId) throw new Error("The Vapi call has no saved assistant ID.");
+  return { call, assistantId, orgId };
 }
 
 export async function getCalendarBusiness(

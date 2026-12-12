@@ -1,0 +1,54 @@
+name: Quality checks
+
+on:
+  pull_request:
+    branches:
+      - feat/booking-customer-contact-capture
+      - main
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Typecheck, lint, and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # TanStack Router generates src/routeTree.gen.ts during the Vite build.
+      # Build first so typechecking sees the complete generated API route map.
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # The repository has legacy Prettier violations outside this feature.
+      # Lint the TypeScript files changed by this PR without mass-formatting the site.
+      - name: Lint inbound-phone implementation
+        run: >-
+          npx eslint
+          src/lib/vapi-calendar-tools.ts
+          src/lib/vapi-inbound-phone.ts
+          src/routes/api/vapi/assistant-request.ts
+          src/routes/api/vapi/phone-number.ts
+          src/routes/api/vapi/sync-profile.ts
+          src/routes/api/vapi/usage.ts
+          src/routes/setup.tsx
+          --rule 'prettier/prettier: off'
