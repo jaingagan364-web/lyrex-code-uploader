@@ -17,7 +17,6 @@ import { supabase } from "@/lib/supabase";
 type DashboardData = {
   business?: {
     name: string;
-    type: string | null;
     timezone: string | null;
   };
   subscription?: {
