@@ -190,7 +190,9 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
   e.preventDefault();
   const element = document.getElementById(id);
   if (element) {
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
+    const stickyHeaderOffset = 88;
+    const top = element.getBoundingClientRect().top + window.scrollY - stickyHeaderOffset;
+    window.scrollTo({ top: Math.max(0, top), behavior: "smooth" });
   }
 };
 
@@ -458,10 +460,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           </a>
 
           <nav className="hidden items-center gap-8 text-sm text-white/60 md:flex">
-            <a href="#demo" className="transition-colors duration-200 hover:text-white">Sample Call</a>
-            <a href="#features" className="transition-colors duration-200 hover:text-white">Features</a>
-            <a href="#pricing" className="transition-colors duration-200 hover:text-white">Pricing</a>
-            <a href="#faq" className="transition-colors duration-200 hover:text-white">FAQ</a>
+            <a href="#demo" onClick={scrollTo("demo")} className="transition-colors duration-200 hover:text-white">Sample Call</a>
+            <a href="#features" onClick={scrollTo("features")} className="transition-colors duration-200 hover:text-white">Features</a>
+            <a href="#pricing" onClick={scrollTo("pricing")} className="transition-colors duration-200 hover:text-white">Pricing</a>
+            <a href="#faq" onClick={scrollTo("faq")} className="transition-colors duration-200 hover:text-white">FAQ</a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
@@ -482,7 +484,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               onClick={() => setMobileNavOpen((open) => !open)}
               aria-label={mobileNavOpen ? "Close navigation menu" : "Open navigation menu"}
               aria-expanded={mobileNavOpen}
-              aria-controls="mobile-navigation"
+              aria-controls={mobileNavOpen ? "mobile-navigation" : undefined}
               className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-white/85 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70 md:hidden"
             >
               {mobileNavOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
@@ -503,35 +505,50 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               <div className="mx-auto grid max-w-7xl gap-1 px-4 py-3 sm:px-6">
                 <a
                   href="#demo"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={(event) => {
+                    setMobileNavOpen(false);
+                    scrollTo("demo")(event);
+                  }}
                   className="rounded-xl px-4 py-3 text-sm font-medium text-white/75 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
                 >
                   Sample Call
                 </a>
                 <a
                   href="#features"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={(event) => {
+                    setMobileNavOpen(false);
+                    scrollTo("features")(event);
+                  }}
                   className="rounded-xl px-4 py-3 text-sm font-medium text-white/75 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
                 >
                   Features
                 </a>
                 <a
                   href="#pricing"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={(event) => {
+                    setMobileNavOpen(false);
+                    scrollTo("pricing")(event);
+                  }}
                   className="rounded-xl px-4 py-3 text-sm font-medium text-white/75 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
                 >
                   Pricing
                 </a>
                 <a
                   href="#faq"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={(event) => {
+                    setMobileNavOpen(false);
+                    scrollTo("faq")(event);
+                  }}
                   className="rounded-xl px-4 py-3 text-sm font-medium text-white/75 transition-colors hover:bg-white/[0.06] hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
                 >
                   FAQ
                 </a>
                 <a
                   href="#request-demo"
-                  onClick={() => setMobileNavOpen(false)}
+                  onClick={(event) => {
+                    setMobileNavOpen(false);
+                    scrollTo("request-demo")(event);
+                  }}
                   className="mt-2 inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.05] px-5 py-3 text-sm font-semibold text-white/90 transition-colors hover:bg-white/[0.09] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-400/70"
                 >
                   Contact Sales <ArrowRight className="h-4 w-4" />
