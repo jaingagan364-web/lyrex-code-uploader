@@ -1,0 +1,413 @@
+import { createFileRoute } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import {
+  Activity,
+  ArrowRight,
+  CalendarDays,
+  Clock3,
+  LoaderCircle,
+  Phone,
+  RefreshCw,
+  Settings2,
+  ShieldAlert,
+  Sparkles,
+} from "lucide-react";
+import { supabase } from "@/lib/supabase";
+
+type DashboardData = {
+  business?: {
+    name: string;
+    timezone: string | null;
+  };
+  subscription?: {
+    state: "missing" | "ambiguous" | "active" | "unrecognized_plan";
+    planName: string | null;
+    periodEnd: string | null;
+  };
+  usage?: {
+    includedMinutes: number;
+    usedSeconds: number;
+    reservedSeconds: number;
+    remainingSeconds: number;
+    currentPeriodStart: string;
+    currentPeriodEnd: string;
+  } | null;
+  phoneNumber?: {
+    phone_number: string;
+    provider: string;
+    status: string;
+  } | null;
+  phoneNumberNeedsReview?: boolean;
+  calls?: Array<{
+    startedAt: string;
+    durationSeconds: number;
+    callType: string | null;
+  }>;
+  appointments?: Array<{
+    id: string;
+    customerName: string | null;
+    startsAt: string;
+    endsAt: string;
+  }>;
+  error?: string;
+};
+
+type LoadState = "loading" | "ready" | "signed-out" | "error";
+
+export const Route = createFileRoute("/dashboard")({
+  component: BusinessDashboardPage,
+});
+
+function secondsLabel(seconds: number) {
+  const safe = Math.max(0, Math.floor(seconds));
+  const minutes = Math.floor(safe / 60);
+  const remainder = safe % 60;
+  if (minutes === 0) return `${remainder}s`;
+  if (remainder === 0) return `${minutes}m`;
+  return `${minutes}m ${remainder}s`;
+}
+
+function minutesLabel(seconds: number) {
+  return (Math.max(0, seconds) / 60).toLocaleString("en-US", {
+    maximumFractionDigits: 1,
+  });
+}
+
+function dateLabel(value: string, timezone: string | null | undefined) {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Date unavailable";
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: timezone || "UTC",
+    }).format(date);
+  } catch {
+    return new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "UTC",
+    }).format(date);
+  }
+}
+
+function BusinessDashboardPage() {
+  const [data, setData] = useState<DashboardData | null>(null);
+  const [state, setState] = useState<LoadState>("loading");
+  const [error, setError] = useState("");
+
+  const loadDashboard = useCallback(async () => {
+    setState("loading");
+    setError("");
+
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        setData(null);
+        setState("signed-out");
+        return;
+      }
+
+      const response = await fetch("/api/business/dashboard", {
+        method: "GET",
+        headers: { authorization: `Bearer ${accessToken}` },
+        cache: "no-store",
+      });
+      const result = (await response.json().catch(() => ({}))) as DashboardData;
+      if (!response.ok) {
+        if (response.status === 401) {
+          setData(null);
+          setState("signed-out");
+          return;
+        }
+        throw new Error(result.error || "Could not load your business dashboard.");
+      }
+
+      setData(result);
+      setState("ready");
+    } catch (loadError) {
+      setError(
+        loadError instanceof Error
+          ? loadError.message
+          : "Your business dashboard is temporarily unavailable.",
+      );
+      setState("error");
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  const usage = data?.usage ?? null;
+  const includedSeconds = usage ? usage.includedMinutes * 60 : 0;
+  const accountedSeconds = usage ? usage.usedSeconds + usage.reservedSeconds : 0;
+  const percentUsed = includedSeconds > 0
+    ? Math.min(100, Math.round((accountedSeconds / includedSeconds) * 100))
+    : 0;
+  const planState = data?.subscription?.state;
+  const planMessage = planState === "missing"
+    ? "No active Febily subscription was found for this business."
+    : planState === "ambiguous"
+      ? "More than one active subscription is linked to this business. Contact support before using the receptionist."
+      : planState === "unrecognized_plan"
+        ? "The active Paddle price is not mapped to a Febily plan. Contact support before using the receptionist."
+        : "";
+
+  return (
+    <main className="min-h-screen bg-[#050509] px-4 py-8 text-white sm:px-6 sm:py-12">
+      <div className="mx-auto w-full max-w-6xl">
+        <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
+          <div>
+            <a href="/" className="text-sm text-white/50 transition hover:text-white">
+              ← Back to Febily
+            </a>
+            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-300">
+              Business overview
+            </p>
+            <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
+              {data?.business?.name || "Your dashboard"}
+            </h1>
+            <p className="mt-2 text-sm text-white/50">
+              Your appointments, receptionist calls, and included AI minutes in one place.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              disabled={state === "loading"}
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3.5 text-sm text-white/75 transition hover:bg-white/[0.06] disabled:opacity-50"
+            >
+              {state === "loading"
+                ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                : <RefreshCw className="h-4 w-4" />}
+              Refresh
+            </button>
+            <a
+              href="/setup"
+              className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold text-black transition hover:bg-white/90"
+            >
+              <Settings2 className="h-4 w-4" />
+              Business setup
+            </a>
+          </div>
+        </header>
+
+        {state === "loading" && (
+          <div className="mt-10 flex min-h-56 items-center justify-center gap-3 text-sm text-white/50">
+            <LoaderCircle className="h-5 w-5 animate-spin" />
+            Loading your business data...
+          </div>
+        )}
+
+        {state === "signed-out" && (
+          <section className="mt-10 rounded-2xl border border-white/10 bg-white/[0.035] p-7">
+            <h2 className="text-xl font-semibold">Sign in to view your dashboard</h2>
+            <p className="mt-2 text-sm text-white/55">
+              Your business information and call usage are only available to its signed-in owner.
+            </p>
+            <a href="/account" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-black">
+              Sign in <ArrowRight className="h-4 w-4" />
+            </a>
+          </section>
+        )}
+
+        {state === "error" && (
+          <section className="mt-10 rounded-2xl border border-rose-400/20 bg-rose-400/[0.06] p-6">
+            <div className="flex items-center gap-2 text-rose-200">
+              <ShieldAlert className="h-5 w-5" />
+              <h2 className="font-semibold">Dashboard unavailable</h2>
+            </div>
+            <p className="mt-2 text-sm text-white/60">{error}</p>
+            <button
+              type="button"
+              onClick={() => void loadDashboard()}
+              className="mt-5 rounded-xl border border-white/15 px-4 py-2.5 text-sm font-semibold hover:bg-white/[0.06]"
+            >
+              Try again
+            </button>
+          </section>
+        )}
+
+        {state === "ready" && data && (
+          <>
+            {planMessage && (
+              <section className="mt-8 flex gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100/90">
+                <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
+                <p>{planMessage}</p>
+              </section>
+            )}
+
+            <section className="mt-8 grid gap-4 md:grid-cols-3">
+              <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5">
+                <div className="flex items-center justify-between text-white/55">
+                  <span className="text-sm">Minutes remaining</span>
+                  <Clock3 className="h-4 w-4" />
+                </div>
+                <p className="mt-5 text-3xl font-semibold tabular-nums">
+                  {usage ? minutesLabel(usage.remainingSeconds) : "—"}
+                  <span className="ml-1 text-base font-medium text-white/40">min</span>
+                </p>
+                <p className="mt-2 text-xs text-white/40">
+                  {usage ? `Out of ${usage.includedMinutes} included this billing period` : "Available after plan verification"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5">
+                <div className="flex items-center justify-between text-white/55">
+                  <span className="text-sm">Minutes used</span>
+                  <Activity className="h-4 w-4" />
+                </div>
+                <p className="mt-5 text-3xl font-semibold tabular-nums">
+                  {usage ? minutesLabel(usage.usedSeconds) : "—"}
+                  <span className="ml-1 text-base font-medium text-white/40">min</span>
+                </p>
+                <p className="mt-2 text-xs text-white/40">
+                  {usage ? `${secondsLabel(usage.reservedSeconds)} currently reserved` : "Usage ledger"}
+                </p>
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5">
+                <div className="flex items-center justify-between text-white/55">
+                  <span className="text-sm">Phone receptionist</span>
+                  <Phone className="h-4 w-4" />
+                </div>
+                <p className="mt-5 truncate text-2xl font-semibold">
+                  {data.phoneNumber?.phone_number || "Not connected"}
+                </p>
+                <p className="mt-2 text-xs text-white/40">
+                  {data.phoneNumberNeedsReview
+                    ? "Multiple active numbers need support review"
+                    : data.phoneNumber
+                      ? `Connected · ${data.phoneNumber.provider}`
+                      : "Connect a number in business setup"}
+                </p>
+              </div>
+            </section>
+
+            {usage && (
+              <section className="mt-5 rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-sm font-semibold">{data.subscription?.planName || "Current plan"} usage</p>
+                    <p className="mt-1 text-xs text-white/45">
+                      {secondsLabel(usage.usedSeconds)} used · {secondsLabel(usage.reservedSeconds)} reserved
+                    </p>
+                  </div>
+                  <p className="text-sm tabular-nums text-white/60">{percentUsed}% accounted for</p>
+                </div>
+                <div
+                  className="mt-4 h-2 overflow-hidden rounded-full bg-white/10"
+                  role="progressbar"
+                  aria-label="Included AI minutes accounted for"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={percentUsed}
+                >
+                  <div
+                    className="h-full rounded-full bg-emerald-300 transition-[width]"
+                    style={{ width: `${percentUsed}%` }}
+                  />
+                </div>
+                <p className="mt-3 text-xs text-white/40">
+                  Billing period ends {usage.currentPeriodEnd
+                    ? dateLabel(usage.currentPeriodEnd, data.business?.timezone).replace(/^[^,]+, /, "")
+                    : "when your subscription renews"}
+                </p>
+              </section>
+            )}
+
+            <section className="mt-8 grid gap-5 lg:grid-cols-2">
+              <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-white/55">
+                      <CalendarDays className="h-4 w-4" />
+                      <span className="text-xs font-semibold uppercase tracking-[0.16em]">Upcoming appointments</span>
+                    </div>
+                    <h2 className="mt-2 text-xl font-semibold">Your calendar</h2>
+                  </div>
+                  <a href="/setup" className="text-xs text-white/50 transition hover:text-white">Manage setup</a>
+                </div>
+                {(data.appointments ?? []).length === 0 ? (
+                  <p className="mt-7 rounded-xl border border-dashed border-white/10 p-5 text-sm text-white/40">
+                    No upcoming confirmed Febily appointments were found.
+                  </p>
+                ) : (
+                  <ul className="mt-5 divide-y divide-white/[0.07]">
+                    {(data.appointments ?? []).map((appointment) => (
+                      <li key={appointment.id} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-medium text-white/90">
+                            {appointment.customerName || "Customer"}
+                          </p>
+                          <p className="mt-1 text-xs text-white/45">
+                            {dateLabel(appointment.startsAt, data.business?.timezone)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 rounded-full border border-emerald-300/20 bg-emerald-300/[0.06] px-2.5 py-1 text-[11px] text-emerald-200">
+                          Confirmed
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              <div className="rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5 sm:p-6">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-white/55">
+                      <Phone className="h-4 w-4" />
+                      <span className="text-xs font-semibold uppercase tracking-[0.16em]">Recent receptionist calls</span>
+                    </div>
+                    <h2 className="mt-2 text-xl font-semibold">Call activity</h2>
+                  </div>
+                  <Sparkles className="h-5 w-5 text-emerald-200/70" />
+                </div>
+                {(data.calls ?? []).length === 0 ? (
+                  <p className="mt-7 rounded-xl border border-dashed border-white/10 p-5 text-sm text-white/40">
+                    No completed calls have been recorded yet.
+                  </p>
+                ) : (
+                  <ul className="mt-5 divide-y divide-white/[0.07]">
+                    {(data.calls ?? []).map((call, index) => (
+                      <li key={`${call.startedAt}-${index}`} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-white/90">
+                            {call.callType === "inboundPhoneCall" ? "Inbound phone call" : "Receptionist session"}
+                          </p>
+                          <p className="mt-1 text-xs text-white/45">
+                            {dateLabel(call.startedAt, data.business?.timezone)}
+                          </p>
+                        </div>
+                        <span className="shrink-0 text-sm tabular-nums text-white/65">
+                          {secondsLabel(call.durationSeconds)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </section>
+
+            <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5 text-xs text-white/40">
+              <p>Business data is scoped to the signed-in owner account.</p>
+              <a href="/receptionist" className="inline-flex items-center gap-2 text-white/65 transition hover:text-white">
+                Open receptionist <ArrowRight className="h-3.5 w-3.5" />
+              </a>
+            </footer>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}

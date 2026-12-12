@@ -452,9 +452,17 @@ function ReceptionistPage() {
   return (
     <main className="min-h-screen bg-[#050509] px-5 py-12 text-white">
       <section className="mx-auto w-full max-w-3xl">
-        <a href="/" className="text-sm text-white/60 hover:text-white">
-          ← Back to Febily
-        </a>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <a href="/" className="text-sm text-white/60 hover:text-white">
+            ← Back to Febily
+          </a>
+          <a
+            href="/dashboard"
+            className="text-sm text-emerald-200 transition hover:text-white"
+          >
+            Business dashboard →
+          </a>
+        </div>
 
         <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.035] p-6 shadow-2xl sm:p-9">
           <div className="flex flex-wrap items-center justify-between gap-3">
