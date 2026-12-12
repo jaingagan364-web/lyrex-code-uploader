@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feat/booking-customer-contact-capture
+      - feat/inbound-phone-minute-reservations
       - main
 permissions:
   contents: read
@@ -50,5 +51,7 @@ jobs:
           src/routes/api/vapi/phone-number.ts
           src/routes/api/vapi/sync-profile.ts
           src/routes/api/vapi/usage.ts
+          src/routes/api/business/dashboard.ts
+          src/routes/dashboard.tsx
           src/routes/setup.tsx
           --rule 'prettier/prettier: off'
