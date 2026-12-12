@@ -6,7 +6,7 @@ export default function FebilyVideoPlayer() {
         controls
         playsInline
         preload="metadata"
-        aria-label="Febily customer call demonstration"
+        aria-label="Febily product demonstration video"
       >
         <source src="/lv_0_20260915124828.mp4" type="video/mp4" />
         Your browser does not support video playback.
