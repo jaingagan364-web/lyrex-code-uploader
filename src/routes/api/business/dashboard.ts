@@ -158,7 +158,6 @@ export const Route = createFileRoute("/api/business/dashboard")({
           return json({
             business: {
               name: business.business_name,
-              type: business.business_type,
               timezone: business.timezone,
             },
             subscription: {
