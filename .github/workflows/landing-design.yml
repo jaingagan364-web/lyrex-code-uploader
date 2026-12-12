@@ -5,17 +5,6 @@ on:
     branches:
       - feat/booking-customer-contact-capture
       - main
-    paths:
-      - "src/components/FebilyLandingPage.tsx"
-      - "src/styles.css"
-      - "package.json"
-      - "package-lock.json"
-      - "vite.config.ts"
-      - "tsconfig.json"
-      - ".github/workflows/landing-design.yml"
-  push:
-    branches:
-      - feat/landing-mobile-navigation
 
 permissions:
   contents: read
