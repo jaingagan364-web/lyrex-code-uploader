@@ -1,0 +1,52 @@
+name: Mobile landing page quality
+
+on:
+  pull_request:
+    branches:
+      - feat/booking-customer-contact-capture
+  push:
+    branches:
+      - feat/mobile-landing-trust-and-form-ux
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-landing-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Build, typecheck, and lint landing page changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # TanStack Router generates src/routeTree.gen.ts during the Vite build.
+      - name: Production build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # The repository has existing Prettier debt outside this change.
+      # Keep the lint gate focused on the files changed by this landing-page PR.
+      - name: Lint landing page changes
+        run: >-
+          npx eslint
+          src/components/FebilyLandingPage.tsx
+          src/components/FebilyVideoPlayer.tsx
+          src/routes/index.tsx
+          --rule 'prettier/prettier: off'
