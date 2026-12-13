@@ -394,9 +394,32 @@ export const Route = createFileRoute("/api/vapi/usage")({
             durationSeconds,
           });
         } catch (error) {
+          const errorMessage = error instanceof Error
+            ? error.message
+            : isRecord(error) && typeof error["message"] === "string"
+              ? error["message"]
+              : "";
+
+          // Migration 005 raises this exact error when an existing Vapi call ID
+          // is replayed with conflicting billing or usage details. This is a
+          // terminal identity conflict, not a transient provider/database fault:
+          // return 409 so Vapi's configured retry policy does not retry it.
+          if (
+            errorMessage ===
+            "Vapi call ID is already recorded for a different business or billing period"
+          ) {
+            console.warn("[vapi-usage] Rejected conflicting duplicate call report", {
+              callId: typeof message["call"] === "object" && message["call"] !== null &&
+                typeof (message["call"] as JsonRecord)["id"] === "string"
+                ? (message["call"] as JsonRecord)["id"]
+                : null,
+            });
+            return json({ error: "This Vapi call ID already has a different recorded usage report." }, 409);
+          }
+
           console.error(
             "[vapi-usage] Could not record end-of-call report",
-            error instanceof Error ? error.message : "Unknown error",
+            errorMessage || "Unknown error",
           );
           return json({ error: "Vapi usage report could not be recorded." }, 500);
         }
