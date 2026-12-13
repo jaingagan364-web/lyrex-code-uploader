@@ -38,6 +38,13 @@ begin
     where paddle_subscription_id is not null
       and user_id is not null
       and business_id is not null
+      and status in ('active', 'trialing', 'past_due')
+      and exists (
+        select 1
+        from public.businesses b
+        where b.id = public.subscriptions.business_id
+          and b.owner_id = public.subscriptions.user_id
+      )
     order by updated_at desc
     limit 1
     for update;
