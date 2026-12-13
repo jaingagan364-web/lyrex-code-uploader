@@ -265,6 +265,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               p_paddle_customer_id: data.customer_id ?? null,
               p_status: data.status,
               p_price_id: extractPriceId(data),
+              p_current_period_start: data.current_billing_period?.starts_at ?? null,
               p_current_period_end: data.current_billing_period?.ends_at ?? null,
               p_event_occurred_at: occurredAt.toISOString(),
             });
@@ -293,23 +294,10 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               return json({ received: true, quarantined: true }, 200);
             }
 
-            const periodStart = data.current_billing_period?.starts_at;
-            if (
-              !outcome?.stale &&
-              typeof periodStart === "string" &&
-              Number.isFinite(Date.parse(periodStart))
-            ) {
-              // Keep the exact Paddle renewal boundary for included-minute
-              // resets. Guard with the event timestamp so an older webhook
-              // cannot overwrite a newer subscription period.
-              const { error: periodStartError } = await supabase
-                .from("subscriptions")
-                .update({ current_period_start: new Date(periodStart).toISOString() })
-                .eq("paddle_subscription_id", data.id)
-                .eq("paddle_subscription_event_occurred_at", occurredAt.toISOString());
-
-              if (periodStartError) throw periodStartError;
-            }
+            // Status, plan, and both Paddle billing-period boundaries are saved
+            // atomically by apply_paddle_subscription_event. Do not update
+            // current_period_start in a second request: a failed second write
+            // followed by a stale replay could permanently miss the renewal.
           } else if (TRANSACTION_EVENTS.has(eventType)) {
             await updateTransactionReference(supabase, data, identitySigningSecret);
           }
