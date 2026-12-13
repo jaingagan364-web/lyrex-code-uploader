@@ -1,4 +1,21 @@
-# Febily Vapi browser launch
+# Febily Vapi receptionist launch and staging operations
+
+## Current staging status — 2026-12-13
+
+This document describes the cumulative receptionist, Google Calendar booking, Paddle metering, and inbound-phone implementation. Older phase notes below explain setup and migration history; the current controls and outstanding release checks are summarized here.
+
+Verified in **Febily-Staging**:
+- Calendar booking-hold lifecycle: duplicate idempotency, overlap rejection, owner isolation, explicit callback-consent storage, completion/release replay, and service-role-only RPC permissions.
+- Paddle webhook integrity: verified-owner enforcement, wrong-owner rejection, stale-event protection, duplicate/in-flight/processed delivery handling, failed-event reclaim, and service-role-only ledger/RPC access.
+- Future billing-period rejection: browser/inbound minute reservations and Calendar booking holds reject periods whose start is in the future.
+- Browser-call metering and the SQL reservation/settlement regression tests described below.
+
+The latest backend branch passed production build, TypeScript, expanded ESLint coverage, and Vercel Preview checks. The latest mobile landing branch passed its production build, typecheck, ESLint, and Vercel Preview checks.
+
+**Still outstanding:** a real Vapi inbound phone delivery through `assistant-request`, followed by `assistant.started`, `end-of-call-report`, and confirmation of exactly one settled usage row for that real Vapi call ID. SQL simulations and a browser call do not prove that inbound-phone path. A real Paddle webhook delivery has also not been claimed as verified by the SQL RPC tests.
+
+Keep Production separate and unchanged. Do not enable customer phone routing or apply Preview-only migrations to Production until the inbound delivery and release review are complete.
+
 
 ## What this change adds
 
@@ -13,16 +30,24 @@
 
 The secure token route must be deployed with:
 
-- `VAPI_LAUNCH_ENABLED=true` only for a deliberately enabled environment. Keep it false in Production until calendar isolation, timezone handling, booking enforcement, and phone routing are complete. Preview may be enabled for internal browser-call testing, but the assistant must clearly state that bookings are unavailable.
+- `VAPI_LAUNCH_ENABLED=true` only for a deliberately enabled environment. Keep it false in Production until the release review is complete. Preview may be enabled for internal browser-call testing. Calendar booking is controlled separately by `VAPI_CALENDAR_TOOLS_ENABLED` and is available only to a verified, synced business assistant with its own connected Google Calendar and configured services/hours.
 - `VAPI_PRIVATE_KEY` and `VAPI_ORG_ID` configured as server-side Vercel environment variables.
 - The migration `20261106000000_business_vapi_assistant.sql` applied.
 - Exactly one business owned by the signed-in user, exactly one active/unexpired Paddle subscription linked to that business, and a non-empty business-specific `vapi_assistant_id` with `vapi_provisioning_status='provisioned'`.
 
 The token route currently allows the production origins `https://febily.com` and `https://www.febily.com`. Preview deployments will not be accepted by Vapi until an exact preview origin is deliberately added to the allow-list.
 
-## Not included yet
+## Production release gates
 
-This change does not provision Vapi assistants, connect each salon's Google Calendar, implement tenant-aware calendar tools, or activate phone numbers. Do not set the launch feature flag to true for customers until those pieces and their staging tests are complete. The existing demo assistant must not be stored as every business's assistant ID.
+The cumulative Preview implementation includes dedicated per-business assistants, Google Calendar connections and tools, booking holds and callback-consent checks, customer minute reservations/settlement, and a Preview-only inbound phone-number connection path. These features are not thereby approved for customer-facing Production use.
+
+Before Production activation:
+- Complete a real inbound Vapi call and verify its complete webhook/usage settlement lifecycle.
+- Review the real Paddle webhook delivery path separately from the SQL RPC regression tests.
+- Complete privacy, support/reconciliation, Google OAuth verification, billing, and operational release review.
+- Keep Preview-only migrations and environment flags out of Production until an explicit release decision.
+
+The existing demo assistant must never be stored as every business's assistant ID.
 
 ## Test plan
 
@@ -56,14 +81,13 @@ The provisioning endpoint copies only the template's model provider/model, selec
 
 The generated assistant metadata contains the Febily business ID and template ID. Retries first search the authenticated Vapi organization for an assistant with matching metadata before creating another one.
 
-## Calendar and phone readiness
+## Calendar and phone activation controls
 
-Assistant provisioning is not the same as full receptionist activation. The generated assistant has no calendar tools and must not confirm or create appointments. Do not enable `VAPI_LAUNCH_ENABLED` or attach a customer phone number until:
-- the tenant-specific calendar connection and availability/booking service are implemented and tested;
-- timezone-safe conversion uses the business's saved IANA timezone;
-- booking operations enforce business ownership and prevent double-booking;
-- a real inbound phone number has been assigned to the correct business; and
-- staging isolation and subscription lifecycle tests pass.
+Assistant provisioning is not the same as full receptionist activation. A newly provisioned assistant is not allowed to book until its business has a connected calendar, valid business-local timezone and hours, configured service durations, one eligible subscription, and a successful profile sync that attaches the tenant-specific tools. The server resolves the business from verified Vapi assistant metadata; caller-supplied business or calendar IDs are never trusted.
+
+The Preview phone-number connection path is separately gated by `VERCEL_ENV=preview` and `VAPI_PHONE_LAUNCH_ENABLED=true`. It checks the existing assistant-level usage webhook, Vapi organization, assistant ownership, phone-number ownership, and active business mapping before enabling inbound routing. The pre-call reservation RPC reserves ten minutes before returning the saved assistant ID.
+
+The database and application tests for calendar isolation, booking holds, subscription ownership, billing-period boundaries, and minute reservations have passed in Febily-Staging. The **real inbound Vapi delivery and settlement check remains outstanding**; do not treat a connected number, browser call, or SQL simulation as proof of that path.
 
 The web token endpoint allows the two canonical production origins and adds exact Vercel Preview runtime hostnames only when `VERCEL_ENV=preview`. Production tokens never trust Preview origins.
 
@@ -91,7 +115,7 @@ The authenticated `POST /api/vapi/sync-profile` endpoint updates the existing bu
 
 ## Per-business Google Calendar connection
 
-This branch adds the first calendar-connection layer. It does **not** enable appointment booking yet.
+This phase adds the per-business Google Calendar connection layer used by the tenant-aware tools in the next section. The migration alone does not attach tools or activate booking; the profile-sync/provisioning checks described below control that step.
 
 Apply migration:
 `supabase/migrations/20261112000000_business_google_calendar_connections.sql`
@@ -141,15 +165,9 @@ Google recommends offline access and a state parameter for server-side authoriza
 
 Google classifies access to calendar event data as a sensitive-data use case for OAuth review. Google recommends a separate project for testing/staging; testing-stage apps can use allow-listed test accounts without completing public production verification. Before opening this connection to arbitrary salon customers, check the consent-screen scope classifications and complete any required Google brand/sensitive-scope verification. See [Google sensitive-scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification).
 
-### Not yet enabled
+### Connection-layer boundary
 
-- No Vapi calendar tools are attached by this connection step.
-- No free/busy or event creation endpoint is activated for callers.
-- No appointment is confirmed or submitted.
-- The existing demo n8n workflow is not reused for customer businesses.
-- A business must explicitly connect and select its own calendar before the next booking integration phase.
-
-The next development phase is to add server-side availability and booking endpoints, then attach authenticated Vapi function tools that resolve the business from the assistant ID and use only that business's stored calendar connection. Add conflict protection and end-to-end tenant-isolation tests before enabling booking.
+This migration creates and protects the per-business Google Calendar credential/selection records. It does not by itself attach tools to an assistant. The later tenant-aware tool integration attaches tools only after the business has connected and selected its own calendar, and the server has verified the assistant-to-business link. The legacy n8n demo workflow is not reused for customer businesses.
 
 
 ## Tenant-aware Google Calendar function tools (staging)
@@ -239,7 +257,7 @@ Apply all three migrations to the **Preview/staging Supabase project only**, in 
 
 The first migration stores Vapi call durations once per call ID, creates a service-role-only usage ledger, and stores the Paddle billing-period start. Existing monthly subscription rows are backfilled from their stored period end; subsequent Paddle subscription webhooks persist the exact \`current_billing_period.starts_at\` value.
 
-The second migration creates short-lived, atomic voice-minute reservations. The token endpoint reserves up to 10 minutes before issuing a browser token. PostgreSQL locks the subscription row while counting completed usage and unexpired reservations, so two browser tabs cannot reserve the same remaining minutes. The Vapi browser call receives both the reservation ID and a \`maxDurationSeconds\` override no greater than the reservation. Reservations that never reach `assistant.started` expire automatically. Once a call becomes active, its reservation remains held until the authenticated `end-of-call-report` is settled; a missing report is fail-closed and requires support reconciliation rather than silently returning minutes.
+The second migration creates short-lived, atomic voice-minute reservations. The token endpoint reserves up to 10 minutes before issuing a browser token. PostgreSQL locks the subscription row while counting completed usage and unexpired reservations, so two browser tabs cannot reserve the same remaining minutes. The token endpoint returns the reservation ID and its 600-second limit to the browser. The Web SDK call uses only the documented `assistantOverrides.variableValues` field to pass the reservation ID; it does not attempt to override `maxDurationSeconds` on the restricted public JWT. The saved business assistant itself is configured and verified with `maxDurationSeconds=600`. Reservations that never reach `assistant.started` expire automatically. Once a call becomes active, its reservation remains held until the authenticated `end-of-call-report` is settled; a missing report is fail-closed and requires support reconciliation rather than silently returning minutes.
 
 New assistants are configured with the existing authenticated Vapi server credential and receive \`assistant.started\` plus \`end-of-call-report\` messages. Profile sync applies this configuration to an existing dedicated assistant. The usage endpoint validates the Vapi organization and the assistant's \`febilyBusinessId\` metadata, records call start/end/duration and provider cost without storing the transcript, and settles the reservation. The unique Vapi call ID prevents duplicate webhook deliveries from charging minutes twice.
 
@@ -277,8 +295,9 @@ After migration 003, apply these in order:
 - `supabase/migrations/20261213000100_vapi_inbound_reservation_release.sql`
 - `supabase/migrations/20261213000200_atomic_paddle_billing_period.sql`
 - `supabase/migrations/20261213000300_require_current_billing_period_start.sql`
+- `supabase/migrations/20261213000400_require_current_period_for_booking_holds.sql`
 
-Do not apply these migrations to Production. Migration 003 creates the phone-number mapping table, a one-active-number-per-business constraint, and the service-role-only `reserve_vapi_inbound_call_minutes` RPC. The RPC derives plan minutes from the server-configured Paddle price IDs; it does not accept a customer-supplied business ID, subscription ID, assistant ID, or minute allowance. Migration 004 records the end-of-call usage row and settles the associated reservation in one database transaction, so a failure cannot leave only one of those two changes committed. The settlement uses the billing-period snapshot saved in the reservation, including when a call ends after a subscription renewal. Migration 005 preserves atomic settlement and rejects a duplicate call ID when its timestamps, duration, billing-period boundaries, provider cost, or call type differs from the first stored report. Migration 005 is a follow-up to migration 004, so it must be applied after 004 even if 004 has already been applied to staging. Migration 006 adds a service-role-only cleanup RPC for a reservation that was created but whose inbound assistant-request handler could not return a valid assistant response. It changes only reservations still in `reserved` state; active and recorded calls remain held for normal settlement. After applying migration 006, run the rollback-only verification script `supabase/tests/20261213000100_vapi_inbound_reservation_release_test.sql` in the Febily-Staging SQL Editor. It verifies that a `reserved` inbound call can be released once, a repeat release returns false, and an `active` call cannot be released. Migration 007 moves Paddle subscription status, price, event ordering, and both current billing-period boundaries into the same database RPC. This avoids a partial renewal update where the status/end commits but the separate period-start write fails and a retry is then classified as stale. A null period start preserves the last known start for paused/canceled events. After applying migration 007, run `supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql` in Febily-Staging. It verifies a renewal start/end commit together and a stale replay cannot overwrite those values. Migration 008 adds the `current_period_start <= now()` requirement to the browser reservation RPC, matching the inbound-phone path, so neither voice path can reserve against a billing period that has not started. After applying migration 008, run `supabase/tests/20261213000300_future_billing_period_reservation_test.sql` in Febily-Staging. It temporarily moves a staging subscription start into the future, verifies both browser and inbound reservations are rejected, confirms no reservation rows are created, and rolls the subscription update back. The duplicate-usage verification remains separate: `supabase/tests/20261211000500_vapi_duplicate_usage_integrity_test.sql` verifies the first report is recorded, an identical retry is classified as duplicate, a conflicting report is rejected, only one usage row remains, and settlement privileges are limited to `service_role`. The inbound reservation replay test is `supabase/tests/20261211000300_vapi_inbound_reservation_replay_test.sql`; it verifies the same call ID reuses one reservation and mismatched phone identity is rejected. All scripts roll back their temporary data.
+Do not apply these migrations to Production. Migration 003 creates the phone-number mapping table, a one-active-number-per-business constraint, and the service-role-only `reserve_vapi_inbound_call_minutes` RPC. The RPC derives plan minutes from the server-configured Paddle price IDs; it does not accept a customer-supplied business ID, subscription ID, assistant ID, or minute allowance. Migration 004 records the end-of-call usage row and settles the associated reservation in one database transaction, so a failure cannot leave only one of those two changes committed. The settlement uses the billing-period snapshot saved in the reservation, including when a call ends after a subscription renewal. Migration 005 preserves atomic settlement and rejects a duplicate call ID when its timestamps, duration, billing-period boundaries, provider cost, or call type differs from the first stored report. Migration 005 is a follow-up to migration 004, so it must be applied after 004 even if 004 has already been applied to staging. Migration 006 adds a service-role-only cleanup RPC for a reservation that was created but whose inbound assistant-request handler could not return a valid assistant response. It changes only reservations still in `reserved` state; active and recorded calls remain held for normal settlement. After applying migration 006, run the rollback-only verification script `supabase/tests/20261213000100_vapi_inbound_reservation_release_test.sql` in the Febily-Staging SQL Editor. It verifies that a `reserved` inbound call can be released once, a repeat release returns false, and an `active` call cannot be released. Migration 007 moves Paddle subscription status, price, event ordering, and both current billing-period boundaries into the same database RPC. This avoids a partial renewal update where the status/end commits but the separate period-start write fails and a retry is then classified as stale. A null period start preserves the last known start for paused/canceled events. After applying migration 007, run `supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql` in Febily-Staging. It verifies a renewal start/end commit together and a stale replay cannot overwrite those values. Migration 008 adds the `current_period_start <= now()` requirement to the browser reservation RPC, matching the inbound-phone path, so neither voice path can reserve against a billing period that has not started. After applying migration 008, run `supabase/tests/20261213000300_future_billing_period_reservation_test.sql` in Febily-Staging. It temporarily moves a staging subscription start into the future, verifies both browser and inbound reservations are rejected, confirms no reservation rows are created, and rolls the subscription update back. Migration 009, `20261213000400_require_current_period_for_booking_holds.sql`, adds the same already-started-period requirement to the Calendar booking-hold RPC itself. After applying it, run `supabase/tests/20261213000500_future_booking_period_rejection_test.sql`; it temporarily moves the staging period start into the future and verifies the Calendar RPC returns `subscription_not_eligible` without creating a hold, then rolls back. The duplicate-usage verification remains separate: `supabase/tests/20261211000500_vapi_duplicate_usage_integrity_test.sql` verifies the first report is recorded, an identical retry is classified as duplicate, a conflicting report is rejected, only one usage row remains, and settlement privileges are limited to `service_role`. The inbound reservation replay test is `supabase/tests/20261211000300_vapi_inbound_reservation_replay_test.sql`; it verifies the same call ID reuses one reservation and mismatched phone identity is rejected. The Calendar booking-hold lifecycle test is `supabase/tests/20261116000000_business_calendar_booking_holds_test.sql`; it verifies idempotency, overlap/owner rejection, consent-gated contact storage, completion/release replay, and RPC grants. The Paddle ownership/webhook test is `supabase/tests/20261213000400_paddle_webhook_idempotency_owner_test.sql`; it verifies verified-owner enforcement, stale and wrong-owner event handling, duplicate/retry claims, and ledger/RPC grants. All scripts roll back their temporary data.
 
 ### Required Preview flag
 
