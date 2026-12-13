@@ -150,11 +150,10 @@ begin
 end;
 $$;
 
--- Remove the old seven-argument entry point so all subsequent webhook updates
--- must provide the period start to the atomic implementation.
-drop function if exists public.apply_paddle_subscription_event(
-  text, uuid, text, text, text, timestamptz, timestamptz
-);
+-- Keep the previous seven-argument overload during the Preview deploy transition.
+-- The updated webhook supplies all eight named arguments and resolves to this
+-- atomic implementation; an already-running older serverless instance can finish
+-- in-flight requests with the original signature without a deployment gap.
 
 revoke all on function public.apply_paddle_subscription_event(
   text, uuid, text, text, text, timestamptz, timestamptz, timestamptz
