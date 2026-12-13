@@ -198,9 +198,7 @@ export const Route = createFileRoute("/api/vapi/token")({
             !reservation ||
             reservation.state !== "reserved" ||
             typeof reservation.reservation_id !== "string" ||
-            !Number.isInteger(reservation.max_duration_seconds) ||
-            (reservation.max_duration_seconds ?? 0) < 10 ||
-            (reservation.max_duration_seconds ?? 0) > 600
+            reservation.max_duration_seconds !== 600
           ) {
             const exhausted = reservation?.state === "exhausted";
             if (cleanupReservation) {
