@@ -285,6 +285,18 @@ export default function FebilyLandingPage() {
       setMobileMenuOpen(false);
       scrollTo(id)(event);
     };
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
 const paddleClientToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
 const paddleEnvironment = import.meta.env.VITE_PADDLE_ENVIRONMENT as string | undefined;
 const paddlePriceIds = {
