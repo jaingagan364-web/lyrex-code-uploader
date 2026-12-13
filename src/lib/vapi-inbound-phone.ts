@@ -117,8 +117,22 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
     return spokenError("This phone number is not configured for a Febily receptionist. Please contact the business directly.");
   }
 
+  let cleanupInboundReservation: (() => Promise<void>) | null = null;
+
   try {
     const supabase = createServerSupabase();
+    // assistant-request is not retried by Vapi. If this handler cannot return
+    // a valid assistant response after a reservation may have been committed,
+    // release only a still-unstarted reservation for this exact server call ID.
+    // Active/recorded reservations are never released by this cleanup path.
+    cleanupInboundReservation = async () => {
+      const { error } = await supabase.rpc(
+        "release_vapi_inbound_call_reservation",
+        { p_vapi_call_id: callId },
+      ).abortSignal(AbortSignal.timeout(900));
+      if (error) throw error;
+    };
+
     const { data: reservation, error: reservationError } = await supabase.rpc(
       "reserve_vapi_inbound_call_minutes",
       {
@@ -132,6 +146,18 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
     ).abortSignal(AbortSignal.timeout(5500));
 
     if (reservationError) {
+      // The reservation request may have completed server-side even if its
+      // response timed out or was interrupted. Best-effort cleanup is keyed by
+      // Vapi's call ID and only changes a reservation that is still "reserved".
+      try {
+        await cleanupInboundReservation();
+      } catch (cleanupError) {
+        console.error(
+          "[vapi-assistant-request] Could not release an ambiguous reservation",
+          cleanupError instanceof Error ? cleanupError.message : "Unknown error",
+        );
+      }
+      cleanupInboundReservation = null;
       // Do not leak database details to the caller. The route fails
       // closed, and the server log retains the actionable error.
       console.error("[vapi-assistant-request] Minute reservation RPC failed", reservationError.message);
@@ -168,6 +194,17 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
       const errorMessage = typeof state === "string"
         ? messages[state] ?? "This business's receptionist is temporarily unavailable. Please contact the business directly."
         : "This business's receptionist is temporarily unavailable. Please contact the business directly.";
+      if (state === "reserved") {
+        try {
+          await cleanupInboundReservation();
+        } catch (cleanupError) {
+          console.error(
+            "[vapi-assistant-request] Could not release an invalid reservation response",
+            cleanupError instanceof Error ? cleanupError.message : "Unknown error",
+          );
+        }
+      }
+      cleanupInboundReservation = null;
       console.warn("[vapi-assistant-request] Inbound call denied", { state });
       return spokenError(errorMessage);
     }
@@ -175,13 +212,28 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
     // Vapi supports assistantOverrides on assistant-request responses.
     // Bind this call to the exact server-reserved duration so the live call
     // cannot outlast the 600 seconds held in PostgreSQL.
-    return json({
+    const response = json({
       assistantId,
       assistantOverrides: {
         maxDurationSeconds,
       },
     });
+    // Keep the reservation once a valid assistant response is ready for Vapi.
+    // The authenticated assistant.started and end-of-call-report messages then
+    // own its activation and settlement lifecycle.
+    cleanupInboundReservation = null;
+    return response;
   } catch (error) {
+    if (cleanupInboundReservation) {
+      try {
+        await cleanupInboundReservation();
+      } catch (cleanupError) {
+        console.error(
+          "[vapi-assistant-request] Reservation cleanup failed",
+          cleanupError instanceof Error ? cleanupError.message : "Unknown error",
+        );
+      }
+    }
     console.error(
       "[vapi-assistant-request] Could not reserve inbound minutes",
       error instanceof Error ? error.message : "Unknown error",
