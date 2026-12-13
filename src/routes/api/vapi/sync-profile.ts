@@ -321,44 +321,53 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             },
           );
 
-          const updatedServer = isRecord(updated.server) ? updated.server : null;
-          const updatedBackoffPlan = updatedServer && isRecord(updatedServer["backoffPlan"])
-            ? updatedServer["backoffPlan"]
+          // Do not trust only the PATCH response: perform a fresh GET so
+          // the sync succeeds only if Vapi actually persisted the webhook
+          // configuration. This catches provider-side normalization or
+          // unsupported fields before the owner is told the sync succeeded.
+          const persisted = await vapiRequest<JsonRecord>(
+            `/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
+            privateKey,
+          );
+          const persistedServer = isRecord(persisted.server) ? persisted.server : null;
+          const persistedBackoffPlan = persistedServer && isRecord(persistedServer["backoffPlan"])
+            ? persistedServer["backoffPlan"]
             : null;
           const expectedExcludedCodes = usageServer.backoffPlan.excludedStatusCodes;
-          const actualExcludedCodes = Array.isArray(updatedBackoffPlan?.["excludedStatusCodes"])
-            ? updatedBackoffPlan["excludedStatusCodes"]
+          const actualExcludedCodes = Array.isArray(persistedBackoffPlan?.["excludedStatusCodes"])
+            ? persistedBackoffPlan["excludedStatusCodes"]
             : [];
           const backoffPlanMatches = Boolean(
-            updatedBackoffPlan &&
-            updatedBackoffPlan["type"] === usageServer.backoffPlan.type &&
-            updatedBackoffPlan["maxRetries"] === usageServer.backoffPlan.maxRetries &&
-            updatedBackoffPlan["baseDelaySeconds"] === usageServer.backoffPlan.baseDelaySeconds &&
+            persistedBackoffPlan &&
+            persistedBackoffPlan["type"] === usageServer.backoffPlan.type &&
+            persistedBackoffPlan["maxRetries"] === usageServer.backoffPlan.maxRetries &&
+            persistedBackoffPlan["baseDelaySeconds"] === usageServer.backoffPlan.baseDelaySeconds &&
             expectedExcludedCodes.length === actualExcludedCodes.length &&
             expectedExcludedCodes.every((code) => actualExcludedCodes.includes(code)),
           );
-          const updatedServerMessages = Array.isArray(updated.serverMessages)
-            ? updated.serverMessages.filter((item): item is string => typeof item === "string")
+          const persistedServerMessages = Array.isArray(persisted.serverMessages)
+            ? persisted.serverMessages.filter((item): item is string => typeof item === "string")
             : [];
           if (
             updated.id !== business.vapi_assistant_id ||
-            updated.maxDurationSeconds !== 600 ||
-            !updatedServer ||
-            updatedServer["url"] !== usageServer.url ||
-            updatedServer["credentialId"] !== usageServer.credentialId ||
-            updatedServer["timeoutSeconds"] !== usageServer.timeoutSeconds ||
+            persisted.id !== business.vapi_assistant_id ||
+            persisted.maxDurationSeconds !== 600 ||
+            !persistedServer ||
+            persistedServer["url"] !== usageServer.url ||
+            persistedServer["credentialId"] !== usageServer.credentialId ||
+            persistedServer["timeoutSeconds"] !== usageServer.timeoutSeconds ||
             !backoffPlanMatches ||
-            !updatedServerMessages.includes("assistant.started") ||
-            !updatedServerMessages.includes("end-of-call-report")
+            !persistedServerMessages.includes("assistant.started") ||
+            !persistedServerMessages.includes("end-of-call-report")
           ) {
-            throw new Error("Vapi did not confirm the expected assistant webhook, timeout, retry policy, and minute-metering event configuration. No live call test should be performed.");
+            throw new Error("Vapi did not persist the expected assistant webhook, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not publish or place a test call.");
           }
 
           return json({
             success: true,
             message: attachedCalendarTools
               ? "Your receptionist profile is synchronized and the three Febily Google Calendar tools are now attached to this business assistant."
-              : "Your receptionist profile and existing Febily booking tool schemas are synchronized. Existing calendar connections and credentials were preserved.",
+              : "Your receptionist profile is synchronized. Vapi confirmed the webhook URL, event subscriptions, timeout, retry policy, and existing calendar tool configuration.",
           });
         } catch (error) {
           console.error(
