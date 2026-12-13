@@ -26,6 +26,11 @@ declare
   v_paused_result jsonb;
   v_saved_start timestamptz;
   v_saved_end timestamptz;
+  v_period_start_persisted boolean;
+  v_period_end_persisted boolean;
+  v_stale_replay_preserved_period boolean;
+  v_null_period_start_preserved boolean;
+  v_paused_period_end_cleared boolean;
 begin
   select *
     into v_subscription
@@ -73,6 +78,9 @@ begin
       v_result, v_saved_start, v_saved_end, v_new_period_start, v_new_period_end;
   end if;
 
+  v_period_start_persisted := v_saved_start = v_new_period_start;
+  v_period_end_persisted := v_saved_end = v_new_period_end;
+
   -- Simulate Paddle retrying an older event after the newer event already
   -- committed. Its stale period must not overwrite the atomic saved boundary.
   v_stale_result := public.apply_paddle_subscription_event(
@@ -100,6 +108,9 @@ begin
       'Stale Paddle replay changed the billing period: result %, saved period % / %',
       v_stale_result, v_saved_start, v_saved_end;
   end if;
+
+  v_stale_replay_preserved_period :=
+    v_saved_start = v_new_period_start and v_saved_end = v_new_period_end;
 
   -- Paddle can omit current_billing_period for paused/canceled subscriptions.
   -- Such an event clears the active period end but must retain the last known
@@ -130,14 +141,17 @@ begin
       v_paused_result, v_saved_start, v_saved_end;
   end if;
 
+  v_null_period_start_preserved := v_saved_start = v_new_period_start;
+  v_paused_period_end_cleared := v_saved_end is null;
+
   insert into febily_paddle_period_atomicity_test values (
     (v_result->>'accepted')::boolean,
     (v_stale_result->>'stale')::boolean,
-    v_saved_start = v_new_period_start,
-    true,
-    v_saved_start = v_new_period_start,
-    v_saved_start = v_new_period_start,
-    v_saved_end is null
+    v_period_start_persisted,
+    v_period_end_persisted,
+    v_stale_replay_preserved_period,
+    v_null_period_start_preserved,
+    v_paused_period_end_cleared
   );
 end
 $$;
