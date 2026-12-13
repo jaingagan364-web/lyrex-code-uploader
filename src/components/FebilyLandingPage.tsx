@@ -209,6 +209,7 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
 };
 
 const scrollToForm = scrollTo("request-demo");
+const scrollToPricing = scrollTo("pricing");
 
 function HeroChat() {
   const [visible, setVisible] = useState(1);
@@ -509,7 +510,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <button
               onClick={(event) => {
                 setMobileMenuOpen(false);
-                scrollToForm(event);
+                scrollToPricing(event);
               }}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-[0_2px_20px_-2px_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_28px_-2px_rgba(255,255,255,0.35)] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm max-md:px-4 max-md:py-2.5 max-md:text-[13px] max-md:active:scale-[0.98]"
             >
@@ -591,7 +592,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
               <div className="mt-8 flex flex-col gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row sm:gap-4">
                 <button
-                  onClick={scrollToForm}
+                  onClick={scrollToPricing}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
                 >
                   Get Started <ArrowRight className="h-4 w-4" />
@@ -1090,7 +1091,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
                 <div className="mt-8 flex flex-col items-center justify-center gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row">
                   <button
-                    onClick={scrollToForm}
+                    onClick={scrollToPricing}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
                   >
                     Get Started <ArrowRight className="h-4 w-4" />
