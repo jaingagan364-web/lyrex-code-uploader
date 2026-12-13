@@ -1115,11 +1115,34 @@ export async function dispatchCalendarTool(
   } catch (error) {
     const responseStatus = isRecord(error) ? Number(error["status"]) : 0;
     if (responseStatus !== 409) {
-      await supabase.rpc("release_business_calendar_booking", {
-        p_business_id: business.id,
-        p_booking_id: bookingId,
+      // A definitive client rejection (for example invalid request, revoked
+      // authorization, or missing calendar) means Google did not create this
+      // event, so the hold can be released safely. A timeout, network failure,
+      // rate limit, or 5xx response is ambiguous: Google may have committed the
+      // event before the response was lost. Keep the hold so another booking
+      // cannot take this slot while the deterministic event ID is reconciled.
+      const definitiveRejection =
+        responseStatus >= 400 &&
+        responseStatus < 500 &&
+        ![408, 425, 429].includes(responseStatus);
+
+      if (definitiveRejection) {
+        await supabase.rpc("release_business_calendar_booking", {
+          p_business_id: business.id,
+          p_booking_id: bookingId,
+        });
+        return jsonError("Google Calendar rejected the appointment request. No confirmation was issued.");
+      }
+
+      console.error("[vapi-calendar-tools] Calendar create outcome is ambiguous; keeping booking hold", {
+        businessId: business.id,
+        bookingId,
+        responseStatus: responseStatus || null,
+        error: error instanceof Error ? error.message : "Unknown error",
       });
-      return jsonError("Google Calendar could not create the appointment. No confirmation was issued.");
+      return jsonError(
+        "Google Calendar may have accepted this appointment, but its response could not be verified. Keep this time reserved; do not submit a new booking. The owner must verify the calendar before retrying.",
+      );
     }
 
     // A 409 for our deterministic event ID means a prior attempt may already
