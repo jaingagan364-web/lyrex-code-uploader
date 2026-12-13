@@ -177,8 +177,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
       !reservationId ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservationId) ||
       !Number.isInteger(maxDurationSeconds) ||
-      maxDurationSeconds < 10 ||
-      maxDurationSeconds > 600
+      maxDurationSeconds !== 600
     ) {
       const messages: Record<string, string> = {
         phone_not_linked: "This phone number is not connected to an active Febily receptionist. Please contact the business directly.",
@@ -209,15 +208,12 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
       return spokenError(errorMessage);
     }
 
-    // Vapi supports assistantOverrides on assistant-request responses.
-    // Bind this call to the exact server-reserved duration so the live call
-    // cannot outlast the 600 seconds held in PostgreSQL.
-    const response = json({
-      assistantId,
-      assistantOverrides: {
-        maxDurationSeconds,
-      },
-    });
+    // Every Febily business assistant is provisioned and profile-synced
+    // with a saved maxDurationSeconds of exactly 600, and the inbound SQL RPC
+    // reserves exactly 600 seconds. Do not send maxDurationSeconds in
+    // assistantOverrides: it is not a documented per-call override field.
+    // The phone-number connection flow and profile sync verify the saved cap.
+    const response = json({ assistantId });
     // Keep the reservation once a valid assistant response is ready for Vapi.
     // The authenticated assistant.started and end-of-call-report messages then
     // own its activation and settlement lifecycle.
