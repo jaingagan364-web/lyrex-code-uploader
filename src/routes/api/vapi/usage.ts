@@ -125,17 +125,27 @@ export const Route = createFileRoute("/api/vapi/usage")({
           let assistantId = assistantIdFromWebhook;
           let resolvedCall = call;
           if (
+            !callOrgId && !messageOrgId ||
             !assistantId ||
             typeof call["type"] !== "string" ||
             !call["type"].trim()
           ) {
+            // When the webhook omits organization context, verify the call
+            // itself with Vapi rather than trusting an assistant ID supplied
+            // in an abbreviated payload. If an assistant ID was supplied, it
+            // must match the authoritative call record exactly.
             const verifiedCall = await fetchVapiCall(callId);
-            assistantId = assistantId || verifiedCall.assistantId;
-            // Prefer the authenticated, authoritative Vapi call record when
-            // the webhook's embedded call object omits identity or call type.
-            // Keep the event-level timestamps and cost as the billing source
-            // of truth below; this record supplies missing call metadata.
+            if (assistantId && assistantId !== verifiedCall.assistantId) {
+              return json({ error: "Vapi call assistant identity could not be verified." }, 403);
+            }
+            assistantId = verifiedCall.assistantId;
+            // Keep event-level timestamps and cost as the billing source of
+            // truth below; the Vapi call lookup supplies missing identity.
             resolvedCall = { ...call, ...verifiedCall.call };
+          }
+
+          if (!assistantId) {
+            return json({ error: "Vapi call assistant identity could not be verified." }, 403);
           }
 
           // Resolve the tenant only from Vapi's verified assistant metadata.
