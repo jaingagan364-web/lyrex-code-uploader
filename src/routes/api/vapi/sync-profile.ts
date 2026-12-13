@@ -291,6 +291,17 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             ? assistant.clientMessages.filter((item): item is string => typeof item === "string")
             : [];
 
+          // Preserve unrelated existing server settings while explicitly
+          // applying the Preview URL, credential, timeout, and retry policy.
+          // Vapi sends end-of-call reports once by default; keeping this
+          // backoff plan is important for transient delivery failures.
+          const existingServer = isRecord(assistant.server) ? assistant.server : {};
+          const nextServer: JsonRecord = {
+            ...existingServer,
+            ...usageServer,
+            backoffPlan: usageServer.backoffPlan,
+          };
+
           const updated = await vapiRequest<JsonRecord>(
             `/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
             privateKey,
@@ -304,13 +315,28 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 // Function tools to reach tool.server.url and for the Web SDK
                 // to receive the associated tool-calls client message.
                 serverMessages: [...new Set([...currentServerMessages, "tool-calls", "assistant.started", "end-of-call-report"])],
-                server: usageServer,
+                server: nextServer,
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
             },
           );
 
           const updatedServer = isRecord(updated.server) ? updated.server : null;
+          const updatedBackoffPlan = updatedServer && isRecord(updatedServer["backoffPlan"])
+            ? updatedServer["backoffPlan"]
+            : null;
+          const expectedExcludedCodes = usageServer.backoffPlan.excludedStatusCodes;
+          const actualExcludedCodes = Array.isArray(updatedBackoffPlan?.["excludedStatusCodes"])
+            ? updatedBackoffPlan["excludedStatusCodes"]
+            : [];
+          const backoffPlanMatches = Boolean(
+            updatedBackoffPlan &&
+            updatedBackoffPlan["type"] === usageServer.backoffPlan.type &&
+            updatedBackoffPlan["maxRetries"] === usageServer.backoffPlan.maxRetries &&
+            updatedBackoffPlan["baseDelaySeconds"] === usageServer.backoffPlan.baseDelaySeconds &&
+            expectedExcludedCodes.length === actualExcludedCodes.length &&
+            expectedExcludedCodes.every((code) => actualExcludedCodes.includes(code)),
+          );
           const updatedServerMessages = Array.isArray(updated.serverMessages)
             ? updated.serverMessages.filter((item): item is string => typeof item === "string")
             : [];
@@ -320,10 +346,12 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             !updatedServer ||
             updatedServer["url"] !== usageServer.url ||
             updatedServer["credentialId"] !== usageServer.credentialId ||
+            updatedServer["timeoutSeconds"] !== usageServer.timeoutSeconds ||
+            !backoffPlanMatches ||
             !updatedServerMessages.includes("assistant.started") ||
             !updatedServerMessages.includes("end-of-call-report")
           ) {
-            throw new Error("Vapi did not confirm the expected assistant webhook and minute-metering configuration.");
+            throw new Error("Vapi did not confirm the expected assistant webhook, timeout, retry policy, and minute-metering event configuration. No live call test should be performed.");
           }
 
           return json({
