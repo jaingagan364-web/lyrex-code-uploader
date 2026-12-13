@@ -364,17 +364,29 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
             },
           );
 
-          if (
-            updated.id !== phoneNumberId ||
-            updated.orgId !== orgId ||
-            updated.assistantId != null ||
-            updated.squadId != null ||
-            updated.workflowId != null ||
-            !isRecord(updated.server) ||
-            updated.server["url"] !== server.url ||
-            updated.server["credentialId"] !== server.credentialId
-          ) {
-            throw new Error("Vapi did not confirm the expected dynamic phone routing configuration.");
+          // Confirm the immediate PATCH response, then fetch the phone number
+          // again. Do not activate the Febily database mapping until Vapi's
+          // persisted routing state independently matches the intended setup.
+          const persisted = await vapiRequest<VapiPhoneNumber>(
+            "/phone-number/" + encodeURIComponent(phoneNumberId),
+            privateKey,
+          );
+
+          const matchesFebilyRouting = (candidate: VapiPhoneNumber) =>
+            candidate.id === phoneNumberId &&
+            candidate.orgId === orgId &&
+            candidate.provider === provider &&
+            candidate.assistantId == null &&
+            candidate.squadId == null &&
+            candidate.workflowId == null &&
+            isRecord(candidate.server) &&
+            candidate.server["url"] === server.url &&
+            candidate.server["credentialId"] === server.credentialId;
+
+          if (!matchesFebilyRouting(updated) || !matchesFebilyRouting(persisted)) {
+            throw new Error(
+              "Vapi did not persist the expected dynamic phone routing configuration. The Febily phone mapping was not activated.",
+            );
           }
 
           const { data: activated, error: activateError } = await supabase
