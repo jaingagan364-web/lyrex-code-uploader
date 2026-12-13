@@ -43,6 +43,7 @@ export async function getCurrentSubscriptionUsage(
     .eq("business_id", businessId)
     .eq("status", "active")
     .not("paddle_subscription_id", "is", null)
+    .lte("current_period_start", nowIso)
     .gt("current_period_end", nowIso)
     .limit(2);
 
