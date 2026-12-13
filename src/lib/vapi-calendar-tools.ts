@@ -176,9 +176,10 @@ function isClearAffirmativeConsent(text: string) {
     return false;
   }
 
-  // Accept natural affirmative replies such as "Yes, book it" while rejecting
-  // hesitant responses like "I guess" and any reply containing a negation.
-  return /^(?:yes|yeah|yep|yup|sure|absolutely|of course|okay|ok|that's fine|that is fine|that's okay|that is okay|go ahead|please do|i agree|you may|you can)\b/.test(normalized);
+  // Require a complete, unambiguous affirmative reply. Do not accept a
+  // positive prefix such as "okay" in hesitant or qualified answers like
+  // "okay, I guess" or "yes, but don't save it".
+  return /^(?:(?:yes|yeah|yep|yup|sure|absolutely|of course|okay|ok)(?:\s+(?:please|thanks|thank you|go ahead|do that|book it|save it|that's fine|that is fine|that's okay|that is okay|you may|you can))?|(?:that's fine|that is fine|that's okay|that is okay|go ahead|please do|i agree|you may|you can))$/.test(normalized);
 }
 
 function verifySpokenCallbackConsent(
