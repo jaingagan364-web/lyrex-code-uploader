@@ -47,9 +47,7 @@ export const Route = createFileRoute("/api/vapi/token")({
   server: {
     handlers: {
       POST: async ({ request }) => {
-        let cleanupSupabase: ReturnType<typeof createClient> | null = null;
-        let cleanupReservationId: string | null = null;
-        let cleanupOwnerId: string | null = null;
+        let cleanupReservation: (() => Promise<void>) | null = null;
 
         const authorization = request.headers.get("authorization");
         const bearerMatch = authorization?.match(/^Bearer\s+(\S+)$/i);
@@ -83,7 +81,6 @@ export const Route = createFileRoute("/api/vapi/token")({
               detectSessionInUrl: false,
             },
           });
-          cleanupSupabase = supabase;
 
           const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
           if (authError || !authData.user) {
@@ -91,7 +88,6 @@ export const Route = createFileRoute("/api/vapi/token")({
           }
 
           const userId = authData.user.id;
-          cleanupOwnerId = userId;
           const { data: businesses, error: businessError } = await supabase
             .from("businesses")
             .select("id,vapi_assistant_id,vapi_provisioning_status")
@@ -196,7 +192,21 @@ export const Route = createFileRoute("/api/vapi/token")({
             );
           }
 
-          cleanupReservationId = reservation.reservation_id;
+          cleanupReservation = async () => {
+            const { error: releaseError } = await supabase.rpc(
+              "release_vapi_call_reservation",
+              {
+                p_reservation_id: reservation.reservation_id as string,
+                p_owner_id: userId,
+              },
+            );
+            if (releaseError) {
+              console.error(
+                "[vapi-token] Could not release reservation after token creation failed",
+                releaseError.message,
+              );
+            }
+          };
 
           const assistantId = business.vapi_assistant_id;
           const token = await new SignJWT({
@@ -219,7 +229,7 @@ export const Route = createFileRoute("/api/vapi/token")({
           // The caller now owns the reservation ID and releases it if the SDK
           // fails before call-start. Clear server-side cleanup only after the
           // token has been created successfully.
-          cleanupReservationId = null;
+          cleanupReservation = null;
 
           return json({
             token,
@@ -230,21 +240,9 @@ export const Route = createFileRoute("/api/vapi/token")({
             remainingSeconds: reservation.remaining_seconds ?? 0,
           }, 200);
         } catch (error) {
-          if (cleanupSupabase && cleanupReservationId && cleanupOwnerId) {
+          if (cleanupReservation) {
             try {
-              const { error: releaseError } = await cleanupSupabase.rpc(
-                "release_vapi_call_reservation",
-                {
-                  p_reservation_id: cleanupReservationId,
-                  p_owner_id: cleanupOwnerId,
-                },
-              );
-              if (releaseError) {
-                console.error(
-                  "[vapi-token] Could not release reservation after token creation failed",
-                  releaseError.message,
-                );
-              }
+              await cleanupReservation();
             } catch (releaseError) {
               console.error(
                 "[vapi-token] Reservation cleanup failed",
