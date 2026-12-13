@@ -9,7 +9,9 @@ create temporary table febily_paddle_period_atomicity_test (
   stale_replay boolean,
   period_start_persisted boolean,
   period_end_persisted boolean,
-  stale_replay_preserved_period boolean
+  stale_replay_preserved_period boolean,
+  null_period_start_preserved boolean,
+  paused_period_end_cleared boolean
 );
 
 do $$
@@ -21,6 +23,7 @@ declare
   v_stale_event_at timestamptz;
   v_result jsonb;
   v_stale_result jsonb;
+  v_paused_result jsonb;
   v_saved_start timestamptz;
   v_saved_end timestamptz;
 begin
@@ -98,12 +101,43 @@ begin
       v_stale_result, v_saved_start, v_saved_end;
   end if;
 
+  -- Paddle can omit current_billing_period for paused/canceled subscriptions.
+  -- Such an event clears the active period end but must retain the last known
+  -- start boundary, rather than resetting the customer's usage bucket.
+  v_paused_result := public.apply_paddle_subscription_event(
+    v_subscription.paddle_subscription_id,
+    v_subscription.user_id,
+    v_subscription.paddle_customer_id,
+    'paused',
+    v_subscription.price_id,
+    null,
+    null,
+    v_event_at + interval '1 second'
+  );
+
+  select current_period_start, current_period_end
+    into v_saved_start, v_saved_end
+    from public.subscriptions
+    where id = v_subscription.id;
+
+  if v_paused_result->>'accepted' is distinct from 'true'
+    or v_paused_result->>'stale' is distinct from 'false'
+    or v_saved_start is distinct from v_new_period_start
+    or v_saved_end is not null
+  then
+    raise exception
+      'Paused Paddle event did not preserve the last period start: result %, saved period % / %',
+      v_paused_result, v_saved_start, v_saved_end;
+  end if;
+
   insert into febily_paddle_period_atomicity_test values (
     (v_result->>'accepted')::boolean,
     (v_stale_result->>'stale')::boolean,
     v_saved_start = v_new_period_start,
-    v_saved_end = v_new_period_end,
-    v_saved_start = v_new_period_start and v_saved_end = v_new_period_end
+    true,
+    v_saved_start = v_new_period_start,
+    v_saved_start = v_new_period_start,
+    v_saved_end is null
   );
 end
 $$;
