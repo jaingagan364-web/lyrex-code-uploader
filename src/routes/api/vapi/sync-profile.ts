@@ -6,7 +6,6 @@ import {
 } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import {
-  buildCalendarFunctionDefinitions,
   buildCalendarFunctionTools,
   getVapiUsageWebhookConfiguration,
 } from "@/lib/vapi-calendar-tools";
@@ -175,6 +174,28 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             "calendar_set_appointment",
           ]);
 
+          // Build the current Preview tool configuration once. Existing
+          // assistants may still point at an older Vercel deployment, so a
+          // profile sync must update both the function schemas and each tool's
+          // server URL/credential to the current Preview branch deployment.
+          const configuredTools = buildCalendarFunctionTools();
+          if (!configuredTools?.length) {
+            return json({
+              error: "Calendar tools are not configured on this Preview. Configure the Vapi calendar webhook credential and Preview server settings, then redeploy before syncing again.",
+            }, 503);
+          }
+
+          const configuredToolsByName = new Map<string, JsonRecord>();
+          for (const configuredTool of configuredTools) {
+            const configuredFunction = isRecord(configuredTool["function"])
+              ? configuredTool["function"]
+              : null;
+            const configuredName = typeof configuredFunction?.["name"] === "string"
+              ? configuredFunction["name"]
+              : "";
+            if (configuredName) configuredToolsByName.set(configuredName, configuredTool);
+          }
+
           let updatedTools: JsonRecord[];
           let attachedCalendarTools = false;
 
@@ -183,13 +204,6 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             // calendar webhook credential and Google Calendar connection
             // were ready. In that case, Sync is responsible for attaching
             // the three Febily tools for the first time.
-            const configuredTools = buildCalendarFunctionTools();
-            if (!configuredTools?.length) {
-              return json({
-                error: "Calendar tools are not configured on this Preview. Configure the Vapi calendar webhook credential and Preview server settings, then redeploy before syncing again.",
-              }, 503);
-            }
-
             try {
               // Fail closed: never attach live booking tools until this
               // business's own encrypted Google Calendar connection works.
@@ -217,22 +231,10 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
               }, 409);
             }
 
-            // Refresh only the three known Febily function schemas. Keep
-            // each existing server URL, credentialId, and tool ID intact.
-            const latestDefinitions = buildCalendarFunctionDefinitions();
-            const latestFunctions = new Map<string, JsonRecord>();
-            for (const definition of latestDefinitions) {
-              const definitionFunction = isRecord(definition["function"])
-                ? definition["function"]
-                : null;
-              const definitionName = typeof definitionFunction?.["name"] === "string"
-                ? definitionFunction["name"]
-                : "";
-              if (definitionName && definitionFunction) {
-                latestFunctions.set(definitionName, definitionFunction);
-              }
-            }
-
+            // Keep each existing function-tool ID and any Vapi-managed fields,
+            // but point its server at this Preview's current calendar webhook.
+            // This prevents an old branch deployment from continuing to book
+            // appointments with stale validation code after an owner sync.
             updatedTools = modelTools.map((tool) => {
               if (!isRecord(tool) || !isRecord(tool["function"])) {
                 throw new Error("An existing calendar tool has an invalid function schema. No assistant settings were changed.");
@@ -241,16 +243,23 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
               const functionName = typeof existingFunction["name"] === "string"
                 ? existingFunction["name"]
                 : "";
-              const latestFunction = latestFunctions.get(functionName);
-              if (!latestFunction) {
-                throw new Error("An existing calendar tool could not be matched to the current Febily schema. No assistant settings were changed.");
+              const configuredTool = configuredToolsByName.get(functionName);
+              const configuredFunction = configuredTool && isRecord(configuredTool["function"])
+                ? configuredTool["function"]
+                : null;
+              const configuredServer = configuredTool && isRecord(configuredTool["server"])
+                ? configuredTool["server"]
+                : null;
+              if (!configuredFunction || !configuredServer) {
+                throw new Error("An existing calendar tool could not be matched to the current Febily Preview configuration. No assistant settings were changed.");
               }
               return {
                 ...tool,
+                server: configuredServer,
                 function: {
                   ...existingFunction,
-                  description: latestFunction["description"],
-                  parameters: latestFunction["parameters"],
+                  description: configuredFunction["description"],
+                  parameters: configuredFunction["parameters"],
                 },
               };
             });
