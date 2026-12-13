@@ -172,6 +172,29 @@ export const Route = createFileRoute("/api/vapi/token")({
           } | null;
 
           if (
+            reservation?.state === "reserved" &&
+            typeof reservation.reservation_id === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.reservation_id)
+          ) {
+            const reservationId = reservation.reservation_id;
+            cleanupReservation = async () => {
+              const { error: releaseError } = await supabase.rpc(
+                "release_vapi_call_reservation",
+                {
+                  p_reservation_id: reservationId,
+                  p_owner_id: userId,
+                },
+              );
+              if (releaseError) {
+                console.error(
+                  "[vapi-token] Could not release an unused reservation",
+                  releaseError.message,
+                );
+              }
+            };
+          }
+
+          if (
             !reservation ||
             reservation.state !== "reserved" ||
             typeof reservation.reservation_id !== "string" ||
@@ -180,6 +203,10 @@ export const Route = createFileRoute("/api/vapi/token")({
             (reservation.max_duration_seconds ?? 0) > 600
           ) {
             const exhausted = reservation?.state === "exhausted";
+            if (cleanupReservation) {
+              await cleanupReservation();
+              cleanupReservation = null;
+            }
             return json(
               {
                 error: exhausted
@@ -191,22 +218,6 @@ export const Route = createFileRoute("/api/vapi/token")({
               exhausted ? 403 : 503,
             );
           }
-
-          cleanupReservation = async () => {
-            const { error: releaseError } = await supabase.rpc(
-              "release_vapi_call_reservation",
-              {
-                p_reservation_id: reservation.reservation_id as string,
-                p_owner_id: userId,
-              },
-            );
-            if (releaseError) {
-              console.error(
-                "[vapi-token] Could not release reservation after token creation failed",
-                releaseError.message,
-              );
-            }
-          };
 
           const assistantId = business.vapi_assistant_id;
           const token = await new SignJWT({
