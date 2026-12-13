@@ -989,9 +989,86 @@ export async function dispatchCalendarTool(
       (event) => event.extendedProperties?.private?.["febilyBookingKey"] === idempotencyKey,
     );
     if (existingEvent) {
+      const privateProperties = existingEvent.extendedProperties?.private;
+      const existingBookingId = privateProperties?.["febilyBookingId"];
+      if (
+        existingEvent.id !== idempotencyKey ||
+        privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
+        privateProperties?.["febilyBusinessId"] !== business.id ||
+        typeof existingBookingId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existingBookingId)
+      ) {
+        return jsonError(
+          "Google Calendar has an event matching this request, but Febily could not verify its business and booking ownership. Do not create another appointment; ask the business owner to review it.",
+        );
+      }
+
+      // A previous create request may have reached Google Calendar even if
+      // its response was lost. Verify the exact private event markers and
+      // reconcile the same database hold before reporting the booking as
+      // confirmed. Never turn an unverified calendar event into a success.
+      const { data: existingHold, error: existingHoldError } = await supabase
+        .from("business_calendar_booking_holds")
+        .select("id,status,google_event_id")
+        .eq("id", existingBookingId)
+        .eq("business_id", business.id)
+        .maybeSingle();
+
+      if (existingHoldError || !existingHold) {
+        return jsonError(
+          "The calendar event exists, but its Febily booking record could not be found. Do not create another appointment; ask the business owner to reconcile the booking.",
+        );
+      }
+
+      if (
+        existingHold.status === "confirmed" &&
+        existingHold.google_event_id === existingEvent.id
+      ) {
+        return {
+          ok: true as const,
+          message: "This appointment is already confirmed in the business calendar. Do not create another booking.",
+          data: {
+            confirmed: true,
+            date,
+            time: formatLocalTime(start, business.timezone as string),
+            service: service.name,
+            durationMinutes: service.durationMinutes,
+          },
+        };
+      }
+
+      if (existingHold.status !== "creating") {
+        return jsonError(
+          "The calendar event exists, but its Febily booking record is in an unexpected state. Do not create another appointment; ask the business owner to review it.",
+        );
+      }
+
+      const { data: reconciled, error: reconciliationError } = await supabase.rpc(
+        "complete_business_calendar_booking",
+        {
+          p_business_id: business.id,
+          p_owner_id: business.owner_id,
+          p_booking_id: existingHold.id,
+          p_google_event_id: existingEvent.id,
+        },
+      );
+
+      if (reconciliationError || reconciled !== true) {
+        return jsonError(
+          "The calendar event exists, but Febily could not reconcile its confirmation record. Do not create another appointment; ask the business owner to review it.",
+        );
+      }
+
       return {
         ok: true as const,
         message: "This appointment is already confirmed in the business calendar. Do not create another booking.",
+        data: {
+          confirmed: true,
+          date,
+          time: formatLocalTime(start, business.timezone as string),
+          service: service.name,
+          durationMinutes: service.durationMinutes,
+        },
       };
     }
   } catch {
