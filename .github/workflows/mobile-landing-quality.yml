@@ -4,9 +4,6 @@ on:
   pull_request:
     branches:
       - feat/booking-customer-contact-capture
-  push:
-    branches:
-      - feat/mobile-landing-trust-and-form-ux
 
 permissions:
   contents: read
