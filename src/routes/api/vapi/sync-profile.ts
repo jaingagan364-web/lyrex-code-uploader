@@ -187,13 +187,14 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
 
           const configuredToolsByName = new Map<string, JsonRecord>();
           for (const configuredTool of configuredTools) {
-            const configuredFunction = isRecord(configuredTool["function"])
-              ? configuredTool["function"]
+            const configuredToolRecord = configuredTool as JsonRecord;
+            const configuredFunction = isRecord(configuredToolRecord["function"])
+              ? configuredToolRecord["function"]
               : null;
             const configuredName = typeof configuredFunction?.["name"] === "string"
               ? configuredFunction["name"]
               : "";
-            if (configuredName) configuredToolsByName.set(configuredName, configuredTool);
+            if (configuredName) configuredToolsByName.set(configuredName, configuredToolRecord);
           }
 
           let updatedTools: JsonRecord[];
