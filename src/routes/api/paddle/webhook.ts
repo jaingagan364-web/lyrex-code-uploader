@@ -272,7 +272,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
 
             if (error) throw error;
 
-            const outcome = result as { accepted?: boolean; reason?: string; stale?: boolean } | null;
+            const outcome = result as { accepted?: boolean; reason?: string } | null;
             if (!outcome?.accepted) {
               const reason = outcome?.reason ?? "subscription_update_rejected";
               await supabase
