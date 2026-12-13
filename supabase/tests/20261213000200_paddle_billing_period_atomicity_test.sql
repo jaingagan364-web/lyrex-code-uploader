@@ -32,20 +32,20 @@ declare
   v_null_period_start_preserved boolean;
   v_paused_period_end_cleared boolean;
 begin
-  select *
+  select s.*
     into v_subscription
-    from public.subscriptions
-    where paddle_subscription_id is not null
-      and user_id is not null
-      and business_id is not null
-      and status in ('active', 'trialing', 'past_due')
+    from public.subscriptions s
+    where s.paddle_subscription_id is not null
+      and s.user_id is not null
+      and s.business_id is not null
+      and s.status in ('active', 'trialing', 'past_due')
       and exists (
         select 1
         from public.businesses b
-        where b.id = public.subscriptions.business_id
-          and b.owner_id = public.subscriptions.user_id
+        where b.id = s.business_id
+          and b.owner_id = s.user_id
       )
-    order by updated_at desc
+    order by s.updated_at desc
     limit 1
     for update;
 
