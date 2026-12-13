@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - feat/booking-customer-contact-capture
+      - feat/inbound-phone-minute-reservations
       - main
 permissions:
   contents: read
