@@ -1081,6 +1081,11 @@ export async function dispatchCalendarTool(
   }
 
   const event = {
+    // Google Calendar accepts caller-supplied base32hex event IDs. The
+    // SHA-256 idempotency key is lowercase hexadecimal, so retries after a
+    // lost POST response resolve to the same event instead of creating a
+    // second appointment.
+    id: idempotencyKey,
     summary: service.name + " appointment — " + customerName,
     description:
       "Appointment booked through the business's Febily receptionist.\n" +
@@ -1105,12 +1110,46 @@ export async function dispatchCalendarTool(
       calendarAccess.accessToken,
       { method: "POST", body: JSON.stringify(event) },
     );
-  } catch {
-    await supabase.rpc("release_business_calendar_booking", {
-      p_business_id: business.id,
-      p_booking_id: bookingId,
-    });
-    return jsonError("Google Calendar could not create the appointment. No confirmation was issued.");
+  } catch (error) {
+    const responseStatus = isRecord(error) ? Number(error["status"]) : 0;
+    if (responseStatus !== 409) {
+      await supabase.rpc("release_business_calendar_booking", {
+        p_business_id: business.id,
+        p_booking_id: bookingId,
+      });
+      return jsonError("Google Calendar could not create the appointment. No confirmation was issued.");
+    }
+
+    // A 409 for our deterministic event ID means a prior attempt may already
+    // have created the appointment. Fetch that exact ID and verify its private
+    // Febily markers before completing the same database hold.
+    try {
+      const existingEvent = await googleCalendarRequest<CalendarEvent>(
+        GOOGLE_EVENTS_BASE +
+          encodeURIComponent(calendarAccess.calendarId) +
+          "/events/" +
+          encodeURIComponent(idempotencyKey),
+        calendarAccess.accessToken,
+      );
+      const privateProperties = existingEvent.extendedProperties?.private;
+      if (
+        existingEvent.id !== idempotencyKey ||
+        privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
+        privateProperties?.["febilyBusinessId"] !== business.id ||
+        privateProperties?.["febilyBookingId"] !== bookingId
+      ) {
+        return jsonError(
+          "Google Calendar already has this event ID, but Febily could not verify that it belongs to this booking. Keep the slot reserved and ask the owner to review the calendar.",
+        );
+      }
+      createdEvent = existingEvent;
+    } catch {
+      // Keep the creating hold until its lease expires. Releasing it here could
+      // allow another booking while the first event's state remains uncertain.
+      return jsonError(
+        "Google Calendar may already have accepted this appointment. Febily could not verify it yet; do not create another booking until the owner checks the calendar.",
+      );
+    }
   }
 
   if (!createdEvent.id) {
