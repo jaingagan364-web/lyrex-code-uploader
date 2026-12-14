@@ -5,6 +5,7 @@ import {
   isCallbackConsentQuestion,
   isCallbackReadBackQuestion,
   isClearAffirmativeConsent,
+  verifySpokenCallbackConsent,
 } from "../src/lib/callback-consent.ts";
 
 test("accepts the standalone appointment-only callback consent question", () => {
@@ -58,4 +59,92 @@ test("rejects negative, hesitant, or qualified replies", () => {
   for (const reply of ["no", "not really", "I don't think so", "okay, I guess", "yes, but don't save it", "sure, maybe"]) {
     assert.equal(isClearAffirmativeConsent(reply), false, reply);
   }
+});
+
+const callbackNumber = "+14155551212";
+
+function transcript(...turns) {
+  return { messages: turns.map(([role, message]) => ({ role, message })) };
+}
+
+const validReadBack = ["assistant", "I have 415-555-1212. Is that correct?"];
+const validNumberReply = ["user", "Yes"];
+const validPermissionQuestion = [
+  "assistant",
+  "May I save this number only for appointment-related contact?",
+];
+const validPermissionReply = ["user", "Yes"];
+
+test("accepts the complete read-back and separate appointment-only permission sequence", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber), { ok: true });
+});
+
+test("rejects a permission question without a preceding callback-number read-back", () => {
+  const artifact = transcript(validPermissionQuestion, validPermissionReply);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+});
+
+test("rejects a read-back containing a different callback number", () => {
+  const artifact = transcript(
+    ["assistant", "I have 415-555-1213. Is that correct?"],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+});
+
+test("requires the caller's first reply to directly answer the number read-back", () => {
+  const artifact = transcript(
+    validReadBack,
+    ["assistant", "I can help with that."],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+});
+
+test("rejects a number confirmation that is later retracted", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    ["user", "Actually, that number is wrong."],
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+});
+
+test("requires the first reply after the separate permission question to be affirmative", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    ["user", "What will you use it for?"],
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+});
+
+test("rejects a permission that is later retracted", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+    ["user", "Actually, don't save it."],
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+});
+
+test("rejects missing or malformed transcript artifacts", () => {
+  assert.equal(verifySpokenCallbackConsent(null, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent({ messages: [{ role: "user", message: "Yes" }] }, callbackNumber).ok, false);
 });
