@@ -18,6 +18,7 @@ create temporary table febily_paddle_webhook_integrity_test (
   concurrent_duplicate_busy boolean,
   processed_event_deduplicated boolean,
   failed_event_reclaimed boolean,
+  stale_processing_event_reclaimed boolean,
   service_role_can_execute boolean,
   authenticated_cannot_execute boolean,
   anon_cannot_execute boolean,
@@ -31,6 +32,7 @@ declare
   v_fixture public.subscriptions%rowtype;
   v_subscription_id text := 'sub_febily_integrity_' || gen_random_uuid()::text;
   v_event_id text := 'evt_febily_integrity_' || gen_random_uuid()::text;
+  v_stale_processing_event_id text := 'evt_febily_stale_processing_' || gen_random_uuid()::text;
   v_event_at timestamptz := now() + interval '10 seconds';
   v_period_start timestamptz := now() - interval '30 seconds';
   v_period_end timestamptz := now() + interval '30 days';
@@ -45,6 +47,8 @@ declare
   v_event_claim_duplicate text;
   v_event_claim_processed text;
   v_event_claim_retry text;
+  v_stale_processing_first_claim text;
+  v_stale_processing_retry_claim text;
   v_missing_owner_not_inserted boolean;
   v_linked_business_preserved boolean;
   v_wrong_owner_did_not_mutate boolean;
@@ -243,6 +247,29 @@ begin
       v_event_claim_first, v_event_claim_duplicate, v_event_claim_processed, v_event_claim_retry;
   end if;
 
+  -- A worker can crash after claiming an event and before recording failure.
+  -- A redelivery after the five-minute claim lease must reclaim that stale
+  -- processing row rather than remain busy forever.
+  v_stale_processing_first_claim := public.claim_paddle_webhook_event(
+    v_stale_processing_event_id, 'subscription.updated', v_event_at
+  );
+
+  update public.paddle_webhook_events
+    set received_at = now() - interval '6 minutes'
+    where event_id = v_stale_processing_event_id
+      and processing_status = 'processing';
+
+  v_stale_processing_retry_claim := public.claim_paddle_webhook_event(
+    v_stale_processing_event_id, 'subscription.updated', v_event_at
+  );
+
+  if v_stale_processing_first_claim is distinct from 'claimed'
+    or v_stale_processing_retry_claim is distinct from 'claimed'
+  then
+    raise exception 'Stale processing Paddle event was not reclaimed: first %, retry %',
+      v_stale_processing_first_claim, v_stale_processing_retry_claim;
+  end if;
+
   v_service_role_can_execute :=
     has_function_privilege(
       'service_role',
@@ -311,6 +338,7 @@ begin
     v_event_claim_duplicate = 'busy',
     v_event_claim_processed = 'processed',
     v_event_claim_retry = 'claimed',
+    v_stale_processing_retry_claim = 'claimed',
     v_service_role_can_execute,
     v_authenticated_cannot_execute,
     v_anon_cannot_execute,
