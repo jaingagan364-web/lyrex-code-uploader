@@ -290,6 +290,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
             .eq("business_id", business.id)
             .eq("status", "active")
             .not("paddle_subscription_id", "is", null)
+            .lte("current_period_start", now)
             .gt("current_period_end", now)
             .limit(2);
 
