@@ -260,7 +260,10 @@ test("does not use a control URL when the authoritative call is not active", asy
     };
 
     try {
-      await endUnmeteredVapiCall(callId, "assistant-123", "Stop.");
+      await assert.rejects(
+        endUnmeteredVapiCall(callId, "assistant-123", "Stop."),
+        /not yet in a controllable active state/,
+      );
       assert.equal(calls, 1);
     } finally {
       globalThis.fetch = originalFetch;
