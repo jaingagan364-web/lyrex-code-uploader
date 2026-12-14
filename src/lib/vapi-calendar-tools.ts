@@ -22,6 +22,7 @@ type CalendarEvent = {
   id?: string;
   summary?: string;
   status?: string;
+  transparency?: string;
   start?: { dateTime?: string; date?: string; timeZone?: string };
   end?: { dateTime?: string; date?: string; timeZone?: string };
   extendedProperties?: { private?: Record<string, string> };
@@ -531,6 +532,13 @@ async function listEvents(
 }
 
 function eventRange(event: CalendarEvent, timeZone: string) {
+  // Cancelled events no longer occupy the calendar. Google also represents
+  // explicitly free events with transparency="transparent"; they must not
+  // hide appointment slots from Febily availability checks.
+  if (event.status === "cancelled" || event.transparency === "transparent") {
+    return null;
+  }
+
   if (event.start?.dateTime && event.end?.dateTime) {
     const start = new Date(event.start.dateTime);
     const end = new Date(event.end.dateTime);
