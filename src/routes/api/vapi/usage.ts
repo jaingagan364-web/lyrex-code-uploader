@@ -167,11 +167,13 @@ export const Route = createFileRoute("/api/vapi/usage")({
           return json({ error: "Vapi call identity could not be verified." }, 403);
         }
 
+        let verifiedAssistantId = assistantIdFromWebhook;
+
         try {
           // End-of-call reports may contain an abbreviated call object. Prefer
           // the assistant in the authenticated message, then fetch the full
           // call from Vapi only if neither webhook object includes its ID.
-          let assistantId = assistantIdFromWebhook;
+          let assistantId = verifiedAssistantId;
           let resolvedCall = call;
           if (
             !callOrgId && !messageOrgId ||
@@ -188,6 +190,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
               return json({ error: "Vapi call assistant identity could not be verified." }, 403);
             }
             assistantId = verifiedCall.assistantId;
+            verifiedAssistantId = assistantId;
             // Keep event-level timestamps and cost as the billing source of
             // truth below; the Vapi call lookup supplies missing identity.
             resolvedCall = { ...call, ...verifiedCall.call };
@@ -196,6 +199,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
           if (!assistantId) {
             return json({ error: "Vapi call assistant identity could not be verified." }, 403);
           }
+          verifiedAssistantId = assistantId;
 
           // Resolve the tenant only from Vapi's verified assistant metadata.
           // Never accept a business or subscription ID from the webhook body.
@@ -212,6 +216,18 @@ export const Route = createFileRoute("/api/vapi/usage")({
 
           if (businessError) throw businessError;
           if (!businesses || businesses.length !== 1) {
+            console.error("[vapi-usage] Assistant has no unique active Febily business", {
+              callId,
+              assistantId,
+              businessCount: businesses?.length ?? 0,
+            });
+            if (messageType === "assistant.started") {
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                "assistant_business_mapping_missing",
+              );
+            }
             return json({ error: "Vapi assistant is not linked to one active Febily business." }, 403);
           }
 
@@ -507,6 +523,19 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 : null,
             });
             return json({ error: "This Vapi call ID already has a different recorded usage report." }, 409);
+          }
+
+          if (messageType === "assistant.started" && verifiedAssistantId) {
+            console.error("[vapi-usage] Assistant start failed before reservation activation; stopping call", {
+              callId,
+              assistantId: verifiedAssistantId,
+              error: errorMessage || "Unknown error",
+            });
+            return await stopAssistantWithoutReservation(
+              callId,
+              verifiedAssistantId,
+              "assistant_started_handler_failure",
+            );
           }
 
           console.error(
