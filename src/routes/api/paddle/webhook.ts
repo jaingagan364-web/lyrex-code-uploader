@@ -156,6 +156,14 @@ async function updateTransactionReference(
 
   let resolvedUserId = existing.user_id ?? incomingUserId;
 
+  // A previously orphaned subscription must not receive transaction metadata
+  // from an event with no verifiable owner. Existing verified user/business
+  // links above are sufficient; otherwise the signed checkout identity is
+  // required before this transaction can be attached.
+  if (!resolvedUserId) {
+    throw new PermanentWebhookError("Transaction event has no verified subscription owner");
+  }
+
   // A subscription may already carry a business link even if its user_id
   // is missing. Never trust transaction custom_data to attach a different
   // owner to that existing business; validate both sides of the relationship
@@ -196,12 +204,31 @@ async function updateTransactionReference(
     if (businesses?.length === 1) update.business_id = businesses[0].id;
   }
 
-  const { error: updateError } = await supabase
+  // Compare-and-set the relationship we inspected. A subscription event
+  // may update owner/business links concurrently after the read above; never
+  // let this stale transaction handler overwrite that newer relationship.
+  let updateQuery = supabase
     .from("subscriptions")
     .update(update)
     .eq("id", existing.id);
 
+  updateQuery = existing.user_id
+    ? updateQuery.eq("user_id", existing.user_id)
+    : updateQuery.is("user_id", null);
+  updateQuery = existing.business_id
+    ? updateQuery.eq("business_id", existing.business_id)
+    : updateQuery.is("business_id", null);
+
+  const { data: updated, error: updateError } = await updateQuery
+    .select("id")
+    .maybeSingle();
+
   if (updateError) throw updateError;
+  if (!updated) {
+    throw new PermanentWebhookError(
+      "Subscription ownership changed during transaction event processing",
+    );
+  }
 }
 
 export const Route = createFileRoute("/api/paddle/webhook")({
