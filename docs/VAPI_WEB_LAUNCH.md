@@ -17,6 +17,19 @@ The latest backend branch passed production build, TypeScript, expanded ESLint c
 Keep Production separate and unchanged. Do not enable customer phone routing or apply Preview-only migrations to Production until the inbound delivery and release review are complete.
 
 
+## Stale Vapi reservation recovery
+
+The owner-dashboard backend branch adds a protected recovery endpoint:
+`GET /api/cron/reconcile-vapi-reservations`.
+
+- Configure a strong `CRON_SECRET` as a server-only Vercel environment variable. Use a separate value in Preview and Production; never commit or share it.
+- Vercel Cron authenticates with `Authorization: Bearer <CRON_SECRET>`. For a manually invoked, Deployment-Protection-protected Preview request, the endpoint also accepts `x-febily-cron-secret`.
+- Add `?dryRun=true` for a read-only Preview check. It inspects up to ten stale active reservations and, when candidates exist, checks the authoritative Vapi call and business/assistant identity. It does not acquire recovery leases, settle usage, or issue call-control commands.
+- Omit `dryRun=true` only for an intentionally authorized recovery run. That path may settle verified ended calls or request termination of a verified call that exceeded the hard duration. It does not release minutes when provider identity or status is uncertain.
+- The current `vercel.json` schedule is daily at 03:00 UTC. Vercel invokes scheduled Cron jobs on Production deployments only; Preview deployments must be tested by calling the protected endpoint manually. Before activating the Production schedule, configure a separate Production `CRON_SECRET` and complete the release review.
+
+**Preview verification — 2026-12-14:** the protected manual `dryRun=true` request returned HTTP 200 with `scanned=0` and all action/error counters at zero. This confirms Preview authentication and the empty-queue response only; it does not demonstrate settlement or termination against an actual stale call, and it does not activate the Production schedule.
+
 ## What this change adds
 
 - Adds the Vapi Web SDK to the website.
