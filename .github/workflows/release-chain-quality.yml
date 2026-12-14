@@ -1,0 +1,55 @@
+name: Release chain quality
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-chain-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Build, typecheck, and lint changed TypeScript
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      # TanStack Router generates the route tree during the build.
+      - name: Production build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # Existing unrelated files have legacy Prettier differences. Lint only
+      # TypeScript changed by this PR, while leaving the rest of ESLint active.
+      - name: Lint changed TypeScript files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mapfile -t changed_files < <(
+            git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" -- '*.ts' '*.tsx'
+          )
+          if (("${#changed_files[@]}" > 0)); then
+            npx eslint "${changed_files[@]}" --rule 'prettier/prettier: off'
+          else
+            echo "No changed TypeScript files to lint."
+          fi
