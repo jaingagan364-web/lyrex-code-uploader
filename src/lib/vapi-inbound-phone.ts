@@ -1,4 +1,5 @@
 import { createServerSupabase } from "@/lib/google-calendar-server";
+import { resolveVapiPhoneIdentity } from "@/lib/vapi-inbound-phone-identity";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -22,37 +23,6 @@ function json(body: JsonRecord, status = 200) {
 function spokenError(message: string) {
   // Vapi expects a JSON { error } response for a refused assistant-request.
   return json({ error: message });
-}
-
-function phoneIdentity(payload: JsonRecord, message: JsonRecord, call: JsonRecord) {
-  const topLevelPhone = isRecord(payload["phoneNumber"]) ? payload["phoneNumber"] : null;
-  const messagePhone = isRecord(message["phoneNumber"]) ? message["phoneNumber"] : null;
-  const callPhone = isRecord(call["phoneNumber"]) ? call["phoneNumber"] : null;
-
-  const ids = [
-    safeString(call["phoneNumberId"], 200),
-    safeString(callPhone?.["id"], 200),
-    safeString(messagePhone?.["id"], 200),
-    safeString(topLevelPhone?.["id"], 200),
-  ].filter((value): value is string => Boolean(value));
-
-  const uniqueIds = [...new Set(ids)];
-  if (uniqueIds.length > 1) return { ok: false as const };
-
-  const numbers = [
-    safeString(callPhone?.["number"], 40),
-    safeString(messagePhone?.["number"], 40),
-    safeString(topLevelPhone?.["number"], 40),
-  ].filter((value): value is string => Boolean(value));
-
-  const uniqueNumbers = [...new Set(numbers)];
-  if (uniqueNumbers.length > 1) return { ok: false as const };
-
-  const phoneNumberId = uniqueIds[0] ?? null;
-  const phoneNumber = uniqueNumbers[0] ?? null;
-  if (!phoneNumberId && !phoneNumber) return { ok: false as const };
-
-  return { ok: true as const, phoneNumberId, phoneNumber };
 }
 
 function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM") {
@@ -112,7 +82,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
     return spokenError("We cannot verify this business phone call. Please contact the business directly.");
   }
 
-  const identity = phoneIdentity(payload, message, call);
+  const identity = resolveVapiPhoneIdentity(payload, message, call);
   if (!identity.ok) {
     return spokenError("This phone number is not configured for a Febily receptionist. Please contact the business directly.");
   }
