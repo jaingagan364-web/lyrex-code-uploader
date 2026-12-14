@@ -138,6 +138,13 @@ function createAssistantPayload(
     ],
     serverMessages: ["tool-calls", "assistant.started", "end-of-call-report"],
     server: usageServer,
+    // Febily must be able to stop a call if assistant.started cannot verify
+    // its prepaid minute reservation. The control URL is kept server-side;
+    // no call-control URL is exposed through the browser API.
+    monitorPlan: {
+      controlEnabled: true,
+      controlAuthenticationEnabled: false,
+    },
     metadata: {
       febilyBusinessId: business.id,
       febilyProvisioningVersion: 1,
