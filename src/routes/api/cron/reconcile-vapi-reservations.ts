@@ -1,3 +1,4 @@
+import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { fetchVapiCall } from "@/lib/vapi-calendar-tools";
@@ -152,7 +153,38 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
   server: {
     handlers: {
       GET: async ({ request }) => {
-        const cronSecret = process.env["CRON_SECRET"];
+        const rawCronSecret = process.env["CRON_SECRET"] ?? "";
+        const cronSecret = rawCronSecret.trim();
+        const requestUrl = new URL(request.url);
+
+        // Preview-only fingerprint diagnostic. It compares a SHA-256 digest
+        // supplied by the tester without ever returning or logging either
+        // secret. Vercel Deployment Protection still guards the Preview URL.
+        if (
+          process.env["VERCEL_ENV"] === "preview" &&
+          requestUrl.searchParams.get("diagnoseAuth") === "true"
+        ) {
+          const suppliedFingerprint = request.headers
+            .get("x-febily-cron-secret-sha256")
+            ?.trim()
+            .toLowerCase() ?? "";
+          if (!/^[a-f0-9]{64}$/.test(suppliedFingerprint)) {
+            return json({ error: "A SHA-256 fingerprint header is required." }, 400);
+          }
+
+          const suppliedBytes = Buffer.from(suppliedFingerprint, "hex");
+          const rawFingerprint = createHash("sha256").update(rawCronSecret, "utf8").digest();
+          const trimmedFingerprint = createHash("sha256").update(cronSecret, "utf8").digest();
+          return json({
+            diagnostic: "preview-only",
+            cronSecretConfigured: rawCronSecret.length > 0,
+            configuredLength: rawCronSecret.length,
+            hasOuterWhitespace: rawCronSecret !== cronSecret,
+            matchesConfiguredValue: timingSafeEqual(suppliedBytes, rawFingerprint),
+            matchesTrimmedValue: timingSafeEqual(suppliedBytes, trimmedFingerprint),
+          });
+        }
+
         if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
           return json({ error: "Unauthorized." }, 401);
         }
@@ -164,7 +196,7 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
         }
 
         try {
-          const dryRun = new URL(request.url).searchParams.get("dryRun") === "true";
+          const dryRun = requestUrl.searchParams.get("dryRun") === "true";
           const supabase = createServerSupabase();
           const now = new Date();
           const nowIso = now.toISOString();
