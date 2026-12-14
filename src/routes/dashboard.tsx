@@ -149,8 +149,9 @@ function BusinessDashboardPage() {
   const usage = data?.usage ?? null;
   const includedSeconds = usage ? usage.includedMinutes * 60 : 0;
   const accountedSeconds = usage ? usage.usedSeconds + usage.reservedSeconds : 0;
+  // Keep small but real usage visible instead of rounding a sub-0.5% value to 0%.
   const percentUsed = includedSeconds > 0
-    ? Math.min(100, Math.round((accountedSeconds / includedSeconds) * 100))
+    ? Math.min(100, Number(((accountedSeconds / includedSeconds) * 100).toFixed(1)))
     : 0;
   const planState = data?.subscription?.state;
   const planMessage = planState === "missing"
