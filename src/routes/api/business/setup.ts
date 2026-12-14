@@ -165,6 +165,7 @@ export const Route = createFileRoute("/api/business/setup")({
             .eq("user_id", userId)
             .eq("status", "active")
             .not("paddle_subscription_id", "is", null)
+            .lte("current_period_start", now)
             .gt("current_period_end", now)
             .limit(2);
 
