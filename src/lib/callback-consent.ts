@@ -16,7 +16,10 @@ export function isCallbackReadBackQuestion(
   text: string,
   expectedPhoneDigits: string,
 ): boolean {
-  const includesNumber = text.replace(/\D/g, "").includes(expectedPhoneDigits);
+  const spokenDigits = text.replace(/\D/g, "");
+  const includesNumber =
+    spokenDigits === expectedPhoneDigits ||
+    spokenDigits === "1" + expectedPhoneDigits;
   const asksForConfirmation =
     /\b(?:correct|right|accurate|confirm|did\s+i\s+get|does\s+that\s+sound)\b/i.test(text);
   return includesNumber && asksForConfirmation;
