@@ -45,3 +45,139 @@ export function isClearAffirmativeConsent(text: string): boolean {
   // "okay, I guess" or "yes, but don't save it".
   return /^(?:(?:yes|yeah|yep|yup|sure|absolutely|of course|okay|ok)(?:\s+(?:please|thanks|thank you|go ahead|do that|book it|save it|that's fine|that is fine|that's okay|that is okay|you may|you can))?|(?:that's fine|that is fine|that's okay|that is okay|go ahead|please do|i agree|you may|you can))$/.test(normalized);
 }
+
+type ConversationTurn = {
+  role: "assistant" | "user";
+  text: string;
+};
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
+  if (!isRecord(artifact)) return [];
+
+  const candidates = [
+    artifact["messages"],
+    artifact["transcript"],
+    artifact["messagesOpenAIFormatted"],
+  ];
+  const rawMessages = candidates.find(
+    (candidate) => Array.isArray(candidate) && candidate.length > 0,
+  );
+
+  if (!Array.isArray(rawMessages)) return [];
+
+  return rawMessages.flatMap((entry): ConversationTurn[] => {
+    if (!isRecord(entry)) return [];
+
+    const rawRole = typeof entry["role"] === "string"
+      ? entry["role"].toLowerCase()
+      : "";
+    const role = rawRole === "assistant" || rawRole === "bot"
+      ? "assistant"
+      : rawRole === "user"
+        ? "user"
+        : null;
+    const rawText = entry["message"] ?? entry["content"] ?? entry["transcript"];
+    const text = typeof rawText === "string" ? rawText.trim() : "";
+
+    return role && text.length > 0 && text.length <= 4000
+      ? [{ role, text }]
+      : [];
+  });
+}
+
+export function verifySpokenCallbackConsent(
+  artifact: unknown,
+  customerPhoneE164: string,
+): { ok: true } | { ok: false; message: string } {
+  const turns = conversationTurnsFromArtifact(artifact);
+  if (!turns.length) {
+    return {
+      ok: false,
+      message: "The live conversation transcript was unavailable, so Febily could not verify permission to save the callback number. Do not book. Ask the caller to confirm the callback number and permission again.",
+    };
+  }
+
+  let consentQuestionIndex = -1;
+  for (let index = turns.length - 1; index >= 0; index -= 1) {
+    const turn = turns[index];
+    if (turn.role === "assistant" && isCallbackConsentQuestion(turn.text)) {
+      consentQuestionIndex = index;
+      break;
+    }
+  }
+
+  if (consentQuestionIndex < 0) {
+    return {
+      ok: false,
+      message: "Before booking, ask separately: 'May I save this number only for appointment-related contact?' Wait for the caller's clear yes. Do not combine this permission question with the booking recap.",
+    };
+  }
+
+  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
+  let readBackIndex = -1;
+  for (let index = consentQuestionIndex - 1; index >= 0; index -= 1) {
+    const turn = turns[index];
+    if (
+      turn.role === "assistant" &&
+      isCallbackReadBackQuestion(turn.text, expectedPhoneDigits)
+    ) {
+      readBackIndex = index;
+      break;
+    }
+  }
+
+  if (readBackIndex < 0 || consentQuestionIndex - readBackIndex > 8) {
+    return {
+      ok: false,
+      message: "The complete callback number was not read back and explicitly checked with the caller before permission was requested. Read the number back in natural US grouping, ask whether it is correct, wait for the caller's clear yes, then ask separately for permission to save it. Do not book yet.",
+    };
+  }
+
+  // The caller's first reply must directly answer the read-back question.
+  // Also require the last reply before the separate consent question to remain
+  // affirmative, so a later correction or retraction cannot be ignored.
+  const numberReplies = turns
+    .slice(readBackIndex + 1, consentQuestionIndex)
+    .filter((turn) => turn.role === "user");
+  const firstNumberConfirmation = turns[readBackIndex + 1];
+  const lastNumberConfirmation = numberReplies.at(-1);
+
+  if (
+    firstNumberConfirmation?.role !== "user" ||
+    !isClearAffirmativeConsent(firstNumberConfirmation.text) ||
+    !lastNumberConfirmation ||
+    !isClearAffirmativeConsent(lastNumberConfirmation.text)
+  ) {
+    return {
+      ok: false,
+      message: "The caller has not clearly confirmed the callback-number read-back. Ask whether the full number is correct and wait for a clear yes before asking permission to save it.",
+    };
+  }
+
+  // Match the first user reply directly to the standalone permission
+  // question, while keeping the last user reply affirmative as well so an
+  // explicit later retraction fails closed.
+  const consentReplies = turns
+    .slice(consentQuestionIndex + 1)
+    .filter((turn) => turn.role === "user");
+  const firstConsentConfirmation = turns[consentQuestionIndex + 1];
+  const lastConsentConfirmation = consentReplies.at(-1);
+
+  if (
+    firstConsentConfirmation?.role !== "user" ||
+    !isClearAffirmativeConsent(firstConsentConfirmation.text) ||
+    !lastConsentConfirmation ||
+    !isClearAffirmativeConsent(lastConsentConfirmation.text)
+  ) {
+    return {
+      ok: false,
+      message: "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
+    };
+  }
+
+  return { ok: true };
+}
