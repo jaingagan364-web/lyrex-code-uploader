@@ -50,6 +50,13 @@ test("rejects a control URL for another call or a non-control endpoint", () => {
     ),
     null,
   );
+  assert.equal(
+    getTrustedVapiCallControlUrl(
+      { monitor: { controlUrl: `https://phone-call-websocket.vapi.ai/extra/${callId}/control` } },
+      callId,
+    ),
+    null,
+  );
 });
 
 test("rejects credentials, custom ports, fragments, and malformed URLs", () => {
@@ -97,32 +104,43 @@ async function withVapiEnvironment(run) {
   }
 }
 
-test("ends an active unmetered call through its provider-issued control URL", async () => {
+test("fetches and verifies the authoritative active call before sending control", async () => {
   await withVapiEnvironment(async () => {
     const originalFetch = globalThis.fetch;
     const calls = [];
     globalThis.fetch = async (input, init) => {
       calls.push({ url: String(input), init });
+      if (String(input) === `https://api.vapi.ai/call/${callId}`) {
+        return new Response(JSON.stringify({
+          id: callId,
+          orgId: "test-org",
+          assistantId: "assistant-123",
+          status: "in-progress",
+          monitor: {
+            controlUrl: `https://phone-call-websocket.vapi.ai/${callId}/control`,
+          },
+        }), { status: 200 });
+      }
       return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
     };
 
     try {
-      const controlUrl = `https://phone-call-websocket.vapi.ai/${callId}/control`;
       await endUnmeteredVapiCall(
         callId,
         "assistant-123",
-        { id: callId, status: "in-progress", monitor: { controlUrl } },
         "Reservation unavailable. Goodbye.",
       );
 
-      assert.equal(calls.length, 1);
-      assert.equal(calls[0].url, controlUrl);
-      assert.equal(calls[0].init.method, "POST");
-      const payload = JSON.parse(calls[0].init.body);
+      assert.equal(calls.length, 2);
+      assert.equal(calls[0].url, `https://api.vapi.ai/call/${callId}`);
+      assert.equal(calls[0].init.headers.authorization, "Bearer test-private-key");
+      assert.equal(calls[1].url, `https://phone-call-websocket.vapi.ai/${callId}/control`);
+      assert.equal(calls[1].init.method, "POST");
+      const payload = JSON.parse(calls[1].init.body);
       assert.equal(payload.type, "say");
       assert.equal(payload.content, "Reservation unavailable. Goodbye.");
       assert.equal(payload.endCallAfterSpoken, true);
-      assert.equal(calls[0].init.headers.authorization, undefined);
+      assert.equal(calls[1].init.headers.authorization, undefined);
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -152,7 +170,6 @@ test("fetches the authoritative call before using a missing event control URL", 
       await endUnmeteredVapiCall(
         callId,
         "assistant-123",
-        { id: callId },
         "Reservation unavailable. Goodbye.",
       );
 
@@ -186,7 +203,7 @@ test("does not control a call whose authoritative owner does not match", async (
 
     try {
       await assert.rejects(
-        endUnmeteredVapiCall(callId, "assistant-123", {}, "Stop."),
+        endUnmeteredVapiCall(callId, "assistant-123", "Stop."),
         /ownership could not be verified/,
       );
       assert.equal(calls.length, 1);
@@ -214,7 +231,7 @@ test("does not send a control command for a call already ended", async () => {
     };
 
     try {
-      await endUnmeteredVapiCall(callId, "assistant-123", {}, "Stop.");
+      await endUnmeteredVapiCall(callId, "assistant-123", "Stop.");
       assert.equal(calls.length, 1);
     } finally {
       globalThis.fetch = originalFetch;
