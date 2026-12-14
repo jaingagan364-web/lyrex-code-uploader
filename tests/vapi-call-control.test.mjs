@@ -140,6 +140,8 @@ test("fetches and verifies the authoritative active call before sending control"
       assert.equal(payload.type, "say");
       assert.equal(payload.content, "Reservation unavailable. Goodbye.");
       assert.equal(payload.endCallAfterSpoken, true);
+      assert.equal(payload.interruptAssistantEnabled, true);
+      assert.equal(payload.interruptionsEnabled, false);
       assert.equal(calls[1].init.headers.authorization, undefined);
     } finally {
       globalThis.fetch = originalFetch;
