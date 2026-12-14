@@ -19,6 +19,7 @@ create temporary table febily_paddle_webhook_integrity_test (
   processed_event_deduplicated boolean,
   failed_event_reclaimed boolean,
   stale_processing_event_reclaimed boolean,
+  stale_worker_cannot_overwrite_reclaimed_claim boolean,
   service_role_can_execute boolean,
   authenticated_cannot_execute boolean,
   anon_cannot_execute boolean,
@@ -49,6 +50,11 @@ declare
   v_event_claim_retry text;
   v_stale_processing_first_claim text;
   v_stale_processing_retry_claim text;
+  v_stale_processing_old_claim_at timestamptz;
+  v_stale_processing_new_claim_at timestamptz;
+  v_stale_processing_stale_update_rows integer;
+  v_stale_processing_current_status text;
+  v_stale_worker_cannot_overwrite boolean;
   v_missing_owner_not_inserted boolean;
   v_linked_business_preserved boolean;
   v_wrong_owner_did_not_mutate boolean;
@@ -259,15 +265,54 @@ begin
     where event_id = v_stale_processing_event_id
       and processing_status = 'processing';
 
+  -- Capture the aged lease token as the original worker's ownership marker.
+  select received_at
+    into v_stale_processing_old_claim_at
+    from public.paddle_webhook_events
+    where event_id = v_stale_processing_event_id;
+
   v_stale_processing_retry_claim := public.claim_paddle_webhook_event(
     v_stale_processing_event_id, 'subscription.updated', v_event_at
   );
 
+  select received_at
+    into v_stale_processing_new_claim_at
+    from public.paddle_webhook_events
+    where event_id = v_stale_processing_event_id;
+
+  -- Simulate the original slow worker returning after a second delivery has
+  -- reclaimed the event. Its stale claim token must not change the new row.
+  update public.paddle_webhook_events
+    set processing_status = 'failed',
+        last_error = 'stale worker must not overwrite current claim'
+    where event_id = v_stale_processing_event_id
+      and processing_status = 'processing'
+      and received_at = v_stale_processing_old_claim_at;
+
+  get diagnostics v_stale_processing_stale_update_rows = row_count;
+
+  select processing_status
+    into v_stale_processing_current_status
+    from public.paddle_webhook_events
+    where event_id = v_stale_processing_event_id;
+
+  v_stale_worker_cannot_overwrite :=
+    v_stale_processing_stale_update_rows = 0
+    and v_stale_processing_new_claim_at > v_stale_processing_old_claim_at
+    and v_stale_processing_current_status = 'processing';
+
   if v_stale_processing_first_claim is distinct from 'claimed'
     or v_stale_processing_retry_claim is distinct from 'claimed'
+    or not v_stale_worker_cannot_overwrite
   then
-    raise exception 'Stale processing Paddle event was not reclaimed: first %, retry %',
-      v_stale_processing_first_claim, v_stale_processing_retry_claim;
+    raise exception
+      'Stale processing claim safety failed: first %, retry %, old %, new %, stale updates %, current status %',
+      v_stale_processing_first_claim,
+      v_stale_processing_retry_claim,
+      v_stale_processing_old_claim_at,
+      v_stale_processing_new_claim_at,
+      v_stale_processing_stale_update_rows,
+      v_stale_processing_current_status;
   end if;
 
   v_service_role_can_execute :=
@@ -339,6 +384,7 @@ begin
     v_event_claim_processed = 'processed',
     v_event_claim_retry = 'claimed',
     v_stale_processing_retry_claim = 'claimed',
+    v_stale_worker_cannot_overwrite,
     v_service_role_can_execute,
     v_authenticated_cannot_execute,
     v_anon_cannot_execute,
