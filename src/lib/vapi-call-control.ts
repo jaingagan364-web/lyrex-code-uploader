@@ -35,8 +35,9 @@ export function getTrustedVapiCallControlUrl(
       url.password ||
       url.port ||
       url.hash ||
-      !segments.includes(callId) ||
-      segments.at(-1) !== "control"
+      segments.length !== 2 ||
+      segments[0] !== callId ||
+      segments[1] !== "control"
     ) {
       return null;
     }
@@ -55,7 +56,6 @@ export function getTrustedVapiCallControlUrl(
 export async function endUnmeteredVapiCall(
   callId: string,
   assistantId: string,
-  eventCall: unknown,
   spokenMessage: string,
 ): Promise<void> {
   const privateKey = process.env["VAPI_PRIVATE_KEY"];
@@ -64,40 +64,36 @@ export async function endUnmeteredVapiCall(
     throw new Error("Vapi call-control configuration is incomplete.");
   }
 
-  let call = isRecord(eventCall) ? eventCall : null;
-  let controlUrl = getTrustedVapiCallControlUrl(call, callId);
-
-  if (!controlUrl || (typeof call?.["status"] === "string" && call["status"] !== "in-progress")) {
-    const callResponse = await fetch(
-      "https://api.vapi.ai/call/" + encodeURIComponent(callId),
-      {
-        headers: { authorization: "Bearer " + privateKey },
-        signal: AbortSignal.timeout(3500),
-      },
-    );
-    if (!callResponse.ok) {
-      throw new Error("Could not retrieve the active Vapi call-control URL.");
-    }
-
-    const authoritativeCall = await callResponse.json() as unknown;
-    if (
-      !isRecord(authoritativeCall) ||
-      authoritativeCall["id"] !== callId ||
-      authoritativeCall["orgId"] !== orgId ||
-      authoritativeCall["assistantId"] !== assistantId
-    ) {
-      throw new Error("Vapi call ownership could not be verified for call termination.");
-    }
-
-    if (authoritativeCall["status"] !== "in-progress") {
-      // The call has already ended; there is nothing left to terminate.
-      return;
-    }
-
-    call = authoritativeCall;
-    controlUrl = getTrustedVapiCallControlUrl(call, callId);
+  // Always read the authoritative call record first. A valid-looking URL
+  // from an event body is not sufficient to prove that the call is still
+  // active or belongs to this Vapi organization and assistant.
+  const callResponse = await fetch(
+    "https://api.vapi.ai/call/" + encodeURIComponent(callId),
+    {
+      headers: { authorization: "Bearer " + privateKey },
+      signal: AbortSignal.timeout(3500),
+    },
+  );
+  if (!callResponse.ok) {
+    throw new Error("Could not retrieve the active Vapi call-control URL.");
   }
 
+  const call = await callResponse.json() as unknown;
+  if (
+    !isRecord(call) ||
+    call["id"] !== callId ||
+    call["orgId"] !== orgId ||
+    call["assistantId"] !== assistantId
+  ) {
+    throw new Error("Vapi call ownership could not be verified for call termination.");
+  }
+
+  if (call["status"] !== "in-progress") {
+    // The call has already ended; there is nothing left to terminate.
+    return;
+  }
+
+  const controlUrl = getTrustedVapiCallControlUrl(call, callId);
   if (!controlUrl) {
     throw new Error("Vapi did not provide a trusted control URL for the active call.");
   }
