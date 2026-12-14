@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
+import { isCronRequestAuthorized } from "@/lib/cron-auth";
 import { fetchVapiCall } from "@/lib/vapi-calendar-tools";
 import { getTrustedVapiCallControlUrl } from "@/lib/vapi-call-control";
 import {
@@ -185,7 +186,7 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           });
         }
 
-        if (!cronSecret || request.headers.get("authorization") !== `Bearer ${cronSecret}`) {
+        if (!isCronRequestAuthorized(request.headers, cronSecret)) {
           return json({ error: "Unauthorized." }, 401);
         }
 
