@@ -44,6 +44,18 @@ test("requires the exact callback digits and an explicit read-back confirmation 
     false,
   );
   assert.equal(
+    isCallbackReadBackQuestion("I have +1 (415) 555-1212. Is that correct?", "4155551212"),
+    true,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("I have 1415-555-1212. Is that correct?", "4155551212"),
+    false,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("I have 415-555-1212 ext 9. Is that correct?", "4155551212"),
+    false,
+  );
+  assert.equal(
     isCallbackReadBackQuestion("Your number is 415-555-1212.", "4155551212"),
     false,
   );
