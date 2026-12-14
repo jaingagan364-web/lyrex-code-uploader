@@ -302,6 +302,17 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             ...usageServer,
             backoffPlan: usageServer.backoffPlan,
           };
+          const existingMonitorPlan = isRecord(assistant.monitorPlan)
+            ? assistant.monitorPlan
+            : {};
+          // Missing/invalid minute reservations must be enforceably stoppable
+          // on already-provisioned assistants too. The control URL is a
+          // server-side capability and is never returned to the browser.
+          const nextMonitorPlan: JsonRecord = {
+            ...existingMonitorPlan,
+            controlEnabled: true,
+            controlAuthenticationEnabled: false,
+          };
 
           const updated = await vapiRequest<JsonRecord>(
             `/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
@@ -317,6 +328,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 // to receive the associated tool-calls client message.
                 serverMessages: [...new Set([...currentServerMessages, "tool-calls", "assistant.started", "end-of-call-report"])],
                 server: nextServer,
+                monitorPlan: nextMonitorPlan,
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
             },
@@ -353,6 +365,9 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             updated.id !== business.vapi_assistant_id ||
             persisted.id !== business.vapi_assistant_id ||
             persisted.maxDurationSeconds !== 600 ||
+            !isRecord(persisted.monitorPlan) ||
+            persisted.monitorPlan["controlEnabled"] !== true ||
+            persisted.monitorPlan["controlAuthenticationEnabled"] !== false ||
             !persistedServer ||
             persistedServer["url"] !== usageServer.url ||
             persistedServer["credentialId"] !== usageServer.credentialId ||
