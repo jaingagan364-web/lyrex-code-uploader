@@ -25,7 +25,6 @@ function json(body: JsonRecord, status = 200) {
 async function stopAssistantWithoutReservation(
   callId: string,
   assistantId: string,
-  call: JsonRecord,
   reason: string,
 ) {
   try {
@@ -35,7 +34,6 @@ async function stopAssistantWithoutReservation(
     await endUnmeteredVapiCall(
       callId,
       assistantId,
-      call,
       "This receptionist could not verify the minutes reservation for your call. Please contact the business directly. Goodbye.",
     );
     return json({ received: true, reservation: "rejected", callEnded: true });
@@ -266,7 +264,6 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 return await stopAssistantWithoutReservation(
                   callId,
                   assistantId,
-                  resolvedCall,
                   "reservation_missing_or_wrong_business",
                 );
               }
@@ -282,7 +279,6 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 return await stopAssistantWithoutReservation(
                   callId,
                   assistantId,
-                  resolvedCall,
                   "reservation_bound_to_different_call",
                 );
               }
@@ -305,7 +301,6 @@ export const Route = createFileRoute("/api/vapi/usage")({
               return await stopAssistantWithoutReservation(
                 callId,
                 assistantId,
-                resolvedCall,
                 "reservation_missing",
               );
             }
@@ -326,7 +321,6 @@ export const Route = createFileRoute("/api/vapi/usage")({
               return await stopAssistantWithoutReservation(
                 callId,
                 assistantId,
-                resolvedCall,
                 "reservation_activation_failed",
               );
             }
@@ -338,8 +332,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
               return await stopAssistantWithoutReservation(
                 callId,
                 assistantId,
-                resolvedCall,
-                "reservation_activation_rejected",
+                "reservation_activation_rejected"
               );
             }
 
