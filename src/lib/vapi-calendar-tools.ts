@@ -1249,11 +1249,23 @@ export async function dispatchCalendarTool(
         calendarAccess.accessToken,
       );
       const privateProperties = existingEvent.extendedProperties?.private;
+      const existingStart = existingEvent.start?.dateTime
+        ? new Date(existingEvent.start.dateTime).getTime()
+        : Number.NaN;
+      const existingEnd = existingEvent.end?.dateTime
+        ? new Date(existingEvent.end.dateTime).getTime()
+        : Number.NaN;
       if (
         existingEvent.id !== idempotencyKey ||
+        existingEvent.status !== "confirmed" ||
+        existingStart !== start.getTime() ||
+        existingEnd !== end.getTime() ||
+        existingEvent.summary !== service.name + " appointment — " + customerName ||
         privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
         privateProperties?.["febilyBusinessId"] !== business.id ||
-        privateProperties?.["febilyBookingId"] !== bookingId
+        privateProperties?.["febilyBookingId"] !== bookingId ||
+        privateProperties?.["customerName"] !== customerName ||
+        privateProperties?.["customerPhoneE164"] !== customerPhone
       ) {
         return jsonError(
           "Google Calendar already has this event ID, but Febily could not verify that it belongs to this booking. Keep the slot reserved and ask the owner to review the calendar.",
