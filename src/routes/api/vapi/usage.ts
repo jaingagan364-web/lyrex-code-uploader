@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   authorizeCalendarToolRequest,
   fetchVapiAssistant,
@@ -64,15 +65,34 @@ export const Route = createFileRoute("/api/vapi/usage")({
           return json({ error: "Unauthorized Vapi usage report." }, 401);
         }
 
+        let rawBody: string;
+        try {
+          // Vapi call artifacts can be larger than other webhook payloads, but
+          // they must still have a hard bound so a signed request cannot exhaust
+          // the server by streaming an unbounded transcript into memory.
+          rawBody = await readRequestTextLimited(request, 2 * 1024 * 1024);
+        } catch (error) {
+          if (error instanceof RequestBodyTooLargeError) {
+            return json({ error: "Vapi webhook payload is too large." }, 413);
+          }
+          return json({ error: "Could not read Vapi webhook payload." }, 400);
+        }
+
+        const boundedRequest = new Request(request.url, {
+          method: "POST",
+          headers: request.headers,
+          body: rawBody,
+        });
+
         // Assistant-level server URLs take precedence over phone-number server URLs.
         // Dispatch assistant-request here too so the same URL safely handles both
         // pre-call minute reservation and post-call usage settlement.
-        const assistantRequestResponse = await handleVapiAssistantRequest(request);
+        const assistantRequestResponse = await handleVapiAssistantRequest(boundedRequest);
         if (assistantRequestResponse) return assistantRequestResponse;
 
         let payload: unknown;
         try {
-          payload = await request.json();
+          payload = JSON.parse(rawBody) as unknown;
         } catch {
           return json({ error: "Invalid Vapi usage report payload." }, 400);
         }
