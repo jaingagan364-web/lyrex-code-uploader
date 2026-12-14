@@ -105,6 +105,8 @@ export async function endUnmeteredVapiCall(
       type: "say",
       content: spokenMessage,
       endCallAfterSpoken: true,
+      interruptAssistantEnabled: true,
+      interruptionsEnabled: false,
     }),
     signal: AbortSignal.timeout(3500),
   });
