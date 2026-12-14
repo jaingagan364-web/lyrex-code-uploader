@@ -307,6 +307,40 @@ export const Route = createFileRoute("/api/paddle/webhook")({
           return json({ error: "Event is currently being processed" }, 503);
         }
 
+        const { data: claimRecord, error: claimReadError } = await supabase
+          .from("paddle_webhook_events")
+          .select("received_at,processing_status")
+          .eq("event_id", eventId)
+          .maybeSingle();
+
+        if (
+          claimReadError ||
+          !claimRecord ||
+          claimRecord.processing_status !== "processing" ||
+          typeof claimRecord.received_at !== "string"
+        ) {
+          console.error("[paddle-webhook] Could not verify event claim ownership", claimReadError);
+          return json({ error: "Webhook event claim could not be verified" }, 503);
+        }
+
+        // received_at is refreshed atomically whenever the five-minute claim
+        // lease is reclaimed. Every final status update compares this value,
+        // preventing an older slow worker from overwriting the newer worker.
+        const claimReceivedAt = claimRecord.received_at;
+        const updateClaimIfOwned = async (values: Record<string, unknown>) => {
+          const { data: updated, error } = await supabase
+            .from("paddle_webhook_events")
+            .update(values)
+            .eq("event_id", eventId)
+            .eq("received_at", claimReceivedAt)
+            .eq("processing_status", "processing")
+            .select("event_id")
+            .maybeSingle();
+
+          if (error) throw error;
+          return Boolean(updated?.event_id);
+        };
+
         try {
           const data = event.data ?? {};
 
@@ -331,13 +365,13 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             const outcome = result as { accepted?: boolean; reason?: string } | null;
             if (!outcome?.accepted) {
               const reason = outcome?.reason ?? "subscription_update_rejected";
-              await supabase
-                .from("paddle_webhook_events")
-                .update({
-                  processing_status: "failed",
-                  last_error: reason,
-                })
-                .eq("event_id", eventId);
+              const quarantined = await updateClaimIfOwned({
+                processing_status: "failed",
+                last_error: reason,
+              });
+              if (!quarantined) {
+                return json({ error: "Webhook event claim was reclaimed; retry delivery" }, 503);
+              }
 
               console.error("[paddle-webhook] Subscription event quarantined", {
                 event_id: eventId,
@@ -358,16 +392,15 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             await updateTransactionReference(supabase, data, identitySigningSecret);
           }
 
-          const { error: completeError } = await supabase
-            .from("paddle_webhook_events")
-            .update({
-              processing_status: "processed",
-              processed_at: new Date().toISOString(),
-              last_error: null,
-            })
-            .eq("event_id", eventId);
+          const completed = await updateClaimIfOwned({
+            processing_status: "processed",
+            processed_at: new Date().toISOString(),
+            last_error: null,
+          });
 
-          if (completeError) throw completeError;
+          if (!completed) {
+            return json({ error: "Webhook event claim was reclaimed; retry delivery" }, 503);
+          }
 
           return json({ received: true, processed: true });
         } catch (error) {
@@ -378,13 +411,35 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             error: message,
           });
 
-          await supabase
-            .from("paddle_webhook_events")
-            .update({
+          let markedFailed = false;
+          try {
+            markedFailed = await updateClaimIfOwned({
               processing_status: "failed",
               last_error: message.slice(0, 1000),
-            })
-            .eq("event_id", eventId);
+            });
+          } catch (ledgerError) {
+            console.error("[paddle-webhook] Could not finalize failed event claim", {
+              event_id: eventId,
+              error: ledgerError instanceof Error ? ledgerError.message : "Unknown error",
+            });
+          }
+
+          if (!markedFailed) {
+            const { data: latestEvent, error: latestEventError } = await supabase
+              .from("paddle_webhook_events")
+              .select("processing_status")
+              .eq("event_id", eventId)
+              .maybeSingle();
+
+            if (!latestEventError && latestEvent?.processing_status === "processed") {
+              return json({ received: true, duplicate: true });
+            }
+
+            // The five-minute lease may have been reclaimed while this worker
+            // was still running. Never downgrade or overwrite the newer claim;
+            // let Paddle retry while the current owner finishes processing.
+            return json({ error: "Webhook event claim changed during processing" }, 503);
+          }
 
           if (error instanceof PermanentWebhookError) {
             return json({ received: true, quarantined: true }, 200);
