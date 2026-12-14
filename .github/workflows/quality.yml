@@ -48,6 +48,7 @@ jobs:
       - name: Lint backend metering and booking implementation
         run: >-
           npx eslint
+          src/lib/callback-consent.ts
           src/lib/google-calendar-server.ts
           src/lib/request-body.ts
           src/lib/vapi-assistant-prompt.ts
