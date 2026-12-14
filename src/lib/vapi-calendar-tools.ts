@@ -143,13 +143,17 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
 }
 
 function isCallbackConsentQuestion(text: string) {
-  const asksPermission =
-    /\b(?:may\s+(?:i|we)|can\s+(?:i|we)|could\s+(?:i|we)|would\s+you|is\s+it\s+(?:okay|alright)|do\s+you\s+mind|do\s+you\s+want)\b/i.test(text);
-  const mentionsSaving = /\b(?:save|saving|store|keep)\b/i.test(text);
-  const mentionsNumber = /\b(?:number|phone|callback)\b/i.test(text);
-  const mentionsPurpose = /\b(?:appointment|contact)\b/i.test(text);
+  // Require the purpose-limited standalone question the assistant is
+  // instructed to ask. Merely mentioning "save", "phone", and "appointment"
+  // somewhere in a longer sentence could otherwise accept combined questions
+  // or consent that also covers marketing/unrelated contact.
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
 
-  return asksPermission && mentionsSaving && mentionsNumber && mentionsPurpose;
+  return /^(?:may|can|could)\s+(?:i|we)\s+(?:save|store|keep)\s+(?:(?:this|the)\s+)?(?:(?:callback|phone)\s+)?number\s+only\s+for\s+appointment(?:[- ]related)?\s+contact[?.!]*$/.test(normalized);
 }
 
 function isCallbackReadBackQuestion(text: string, expectedPhoneDigits: string) {
