@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
@@ -216,8 +217,13 @@ export const Route = createFileRoute("/api/paddle/webhook")({
 
         let rawBody: string;
         try {
-          rawBody = await request.text();
-        } catch {
+          // Paddle webhook bodies should be small. Bound memory use even when
+          // Content-Length is missing or a caller streams a chunked payload.
+          rawBody = await readRequestTextLimited(request, 1024 * 1024);
+        } catch (error) {
+          if (error instanceof RequestBodyTooLargeError) {
+            return json({ error: "Webhook payload is too large." }, 413);
+          }
           return json({ error: "Could not read request body" }, 400);
         }
 
