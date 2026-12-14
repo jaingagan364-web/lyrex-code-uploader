@@ -991,10 +991,22 @@ export async function dispatchCalendarTool(
     if (existingEvent) {
       const privateProperties = existingEvent.extendedProperties?.private;
       const existingBookingId = privateProperties?.["febilyBookingId"];
+      const existingStart = existingEvent.start?.dateTime
+        ? new Date(existingEvent.start.dateTime).getTime()
+        : Number.NaN;
+      const existingEnd = existingEvent.end?.dateTime
+        ? new Date(existingEvent.end.dateTime).getTime()
+        : Number.NaN;
       if (
         existingEvent.id !== idempotencyKey ||
+        existingEvent.status !== "confirmed" ||
+        existingStart !== start.getTime() ||
+        existingEnd !== end.getTime() ||
+        existingEvent.summary !== service.name + " appointment — " + customerName ||
         privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
         privateProperties?.["febilyBusinessId"] !== business.id ||
+        privateProperties?.["customerName"] !== customerName ||
+        privateProperties?.["customerPhoneE164"] !== customerPhone ||
         typeof existingBookingId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existingBookingId)
       ) {
@@ -1099,10 +1111,13 @@ export async function dispatchCalendarTool(
 
   const reservationState = reservation["state"];
   if (reservationState === "already_booked") {
-    return {
-      ok: true as const,
-      message: "This appointment has already been confirmed. Do not create another booking.",
-    };
+    // The Calendar lookup above did not find the deterministic event. A
+    // confirmed database hold alone is not proof that the event still exists:
+    // an owner may have deleted or moved it in Google Calendar. Fail closed
+    // rather than telling the caller this time is booked without verification.
+    return jsonError(
+      "Febily has a booking record for this request, but the matching Google Calendar event could not be verified. Do not create another appointment; ask the business owner to review the calendar.",
+    );
   }
   if (reservationState === "in_progress") {
     return {
