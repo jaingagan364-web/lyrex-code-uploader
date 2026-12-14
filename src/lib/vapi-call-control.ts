@@ -88,9 +88,14 @@ export async function endUnmeteredVapiCall(
     throw new Error("Vapi call ownership could not be verified for call termination.");
   }
 
-  if (call["status"] !== "in-progress") {
+  if (call["status"] === "ended") {
     // The call has already ended; there is nothing left to terminate.
     return;
+  }
+  if (call["status"] !== "in-progress") {
+    // A transient or unknown provider state is not proof that the call ended.
+    // Return a retryable error instead of acknowledging an unmetered session.
+    throw new Error("Vapi call is not yet in a controllable active state.");
   }
 
   const controlUrl = getTrustedVapiCallControlUrl(call, callId);
