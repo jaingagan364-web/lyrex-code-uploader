@@ -27,6 +27,15 @@ import { Route as GoogleCalendarStatusRouteImport } from './routes/api/calendar/
 import { Route as GoogleCalendarCallbackRouteImport } from './routes/api/calendar/google/callback'
 import { Route as GoogleCalendarConnectRouteImport } from './routes/api/calendar/google/connect'
 import { Route as ApiPaddleWebhookRouteImport } from './routes/api/paddle/webhook'
+import { Route as DashboardRouteImport } from './routes/dashboard'
+import { Route as ApiBusinessDashboardRouteImport } from './routes/api/business/dashboard'
+import { Route as ApiBusinessSetupRouteImport } from './routes/api/business/setup'
+import { Route as ApiCronReconcileVapiReservationsRouteImport } from './routes/api/cron/reconcile-vapi-reservations'
+import { Route as ApiPaddleCheckoutIdentityRouteImport } from './routes/api/paddle/checkout-identity'
+import { Route as ApiVapiAssistantRequestRouteImport } from './routes/api/vapi/assistant-request'
+import { Route as ApiVapiPhoneNumberRouteImport } from './routes/api/vapi/phone-number'
+import { Route as ApiVapiSessionCancelRouteImport } from './routes/api/vapi/session-cancel'
+import { Route as ApiVapiUsageRouteImport } from './routes/api/vapi/usage'
 
 const ThankYouRoute = ThankYouRouteImport.update({
   id: '/thank-you',
@@ -118,6 +127,51 @@ const ApiPaddleWebhookRoute = ApiPaddleWebhookRouteImport.update({
   path: '/api/paddle/webhook',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DashboardRoute = DashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBusinessDashboardRoute = ApiBusinessDashboardRouteImport.update({
+  id: '/api/business/dashboard',
+  path: '/api/business/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiBusinessSetupRoute = ApiBusinessSetupRouteImport.update({
+  id: '/api/business/setup',
+  path: '/api/business/setup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiCronReconcileVapiReservationsRoute = ApiCronReconcileVapiReservationsRouteImport.update({
+  id: '/api/cron/reconcile-vapi-reservations',
+  path: '/api/cron/reconcile-vapi-reservations',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPaddleCheckoutIdentityRoute = ApiPaddleCheckoutIdentityRouteImport.update({
+  id: '/api/paddle/checkout-identity',
+  path: '/api/paddle/checkout-identity',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVapiAssistantRequestRoute = ApiVapiAssistantRequestRouteImport.update({
+  id: '/api/vapi/assistant-request',
+  path: '/api/vapi/assistant-request',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVapiPhoneNumberRoute = ApiVapiPhoneNumberRouteImport.update({
+  id: '/api/vapi/phone-number',
+  path: '/api/vapi/phone-number',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVapiSessionCancelRoute = ApiVapiSessionCancelRouteImport.update({
+  id: '/api/vapi/session-cancel',
+  path: '/api/vapi/session-cancel',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVapiUsageRoute = ApiVapiUsageRouteImport.update({
+  id: '/api/vapi/usage',
+  path: '/api/vapi/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -128,6 +182,15 @@ export interface FileRoutesByFullPath {
   '/setup': typeof SetupRoute
   '/terms': typeof TermsRoute
   '/thank-you': typeof ThankYouRoute
+  '/api/vapi/usage': typeof ApiVapiUsageRoute
+  '/api/vapi/session-cancel': typeof ApiVapiSessionCancelRoute
+  '/api/vapi/phone-number': typeof ApiVapiPhoneNumberRoute
+  '/api/vapi/assistant-request': typeof ApiVapiAssistantRequestRoute
+  '/api/paddle/checkout-identity': typeof ApiPaddleCheckoutIdentityRoute
+  '/api/cron/reconcile-vapi-reservations': typeof ApiCronReconcileVapiReservationsRoute
+  '/api/business/setup': typeof ApiBusinessSetupRoute
+  '/api/business/dashboard': typeof ApiBusinessDashboardRoute
+  '/dashboard': typeof DashboardRoute
   '/api/paddle/webhook': typeof ApiPaddleWebhookRoute
   '/api/vapi/token': typeof ApiVapiTokenRoute
   '/api/vapi/provision': typeof ApiVapiProvisionRoute
@@ -143,6 +206,15 @@ export interface FileRoutesByTo {
   '/setup': typeof SetupRoute
   '/terms': typeof TermsRoute
   '/thank-you': typeof ThankYouRoute
+  '/api/vapi/usage': typeof ApiVapiUsageRoute
+  '/api/vapi/session-cancel': typeof ApiVapiSessionCancelRoute
+  '/api/vapi/phone-number': typeof ApiVapiPhoneNumberRoute
+  '/api/vapi/assistant-request': typeof ApiVapiAssistantRequestRoute
+  '/api/paddle/checkout-identity': typeof ApiPaddleCheckoutIdentityRoute
+  '/api/cron/reconcile-vapi-reservations': typeof ApiCronReconcileVapiReservationsRoute
+  '/api/business/setup': typeof ApiBusinessSetupRoute
+  '/api/business/dashboard': typeof ApiBusinessDashboardRoute
+  '/dashboard': typeof DashboardRoute
   '/api/paddle/webhook': typeof ApiPaddleWebhookRoute
   '/api/vapi/token': typeof ApiVapiTokenRoute
   '/api/vapi/provision': typeof ApiVapiProvisionRoute
@@ -159,6 +231,15 @@ export interface FileRoutesById {
   '/setup': typeof SetupRoute
   '/terms': typeof TermsRoute
   '/thank-you': typeof ThankYouRoute
+  '/api/vapi/usage': typeof ApiVapiUsageRoute
+  '/api/vapi/session-cancel': typeof ApiVapiSessionCancelRoute
+  '/api/vapi/phone-number': typeof ApiVapiPhoneNumberRoute
+  '/api/vapi/assistant-request': typeof ApiVapiAssistantRequestRoute
+  '/api/paddle/checkout-identity': typeof ApiPaddleCheckoutIdentityRoute
+  '/api/cron/reconcile-vapi-reservations': typeof ApiCronReconcileVapiReservationsRoute
+  '/api/business/setup': typeof ApiBusinessSetupRoute
+  '/api/business/dashboard': typeof ApiBusinessDashboardRoute
+  '/dashboard': typeof DashboardRoute
   '/api/paddle/webhook': typeof ApiPaddleWebhookRoute
   '/api/vapi/token': typeof ApiVapiTokenRoute
   '/api/vapi/provision': typeof ApiVapiProvisionRoute
@@ -176,6 +257,15 @@ export interface FileRouteTypes {
     | '/setup'
     | '/terms'
     | '/thank-you'
+    | '/dashboard'
+    | '/api/business/dashboard'
+    | '/api/business/setup'
+    | '/api/cron/reconcile-vapi-reservations'
+    | '/api/paddle/checkout-identity'
+    | '/api/vapi/assistant-request'
+    | '/api/vapi/phone-number'
+    | '/api/vapi/session-cancel'
+    | '/api/vapi/usage'
     | '/api/paddle/webhook'
     | '/api/vapi/token'
     | '/api/vapi/provision'
@@ -196,6 +286,15 @@ export interface FileRouteTypes {
     | '/setup'
     | '/terms'
     | '/thank-you'
+    | '/dashboard'
+    | '/api/business/dashboard'
+    | '/api/business/setup'
+    | '/api/cron/reconcile-vapi-reservations'
+    | '/api/paddle/checkout-identity'
+    | '/api/vapi/assistant-request'
+    | '/api/vapi/phone-number'
+    | '/api/vapi/session-cancel'
+    | '/api/vapi/usage'
     | '/api/paddle/webhook'
     | '/api/vapi/token'
     | '/api/vapi/provision'
@@ -211,6 +310,15 @@ export interface FileRouteTypes {
     | '/setup'
     | '/terms'
     | '/thank-you'
+    | '/dashboard'
+    | '/api/business/dashboard'
+    | '/api/business/setup'
+    | '/api/cron/reconcile-vapi-reservations'
+    | '/api/paddle/checkout-identity'
+    | '/api/vapi/assistant-request'
+    | '/api/vapi/phone-number'
+    | '/api/vapi/session-cancel'
+    | '/api/vapi/usage'
     | '/api/paddle/webhook'
     | '/api/vapi/token'
     | '/api/vapi/provision'
@@ -227,6 +335,15 @@ export interface RootRouteChildren {
   SetupRoute: typeof SetupRoute
   TermsRoute: typeof TermsRoute
   ThankYouRoute: typeof ThankYouRoute
+  DashboardRoute: typeof DashboardRoute
+  ApiBusinessDashboardRoute: typeof ApiBusinessDashboardRoute
+  ApiBusinessSetupRoute: typeof ApiBusinessSetupRoute
+  ApiCronReconcileVapiReservationsRoute: typeof ApiCronReconcileVapiReservationsRoute
+  ApiPaddleCheckoutIdentityRoute: typeof ApiPaddleCheckoutIdentityRoute
+  ApiVapiAssistantRequestRoute: typeof ApiVapiAssistantRequestRoute
+  ApiVapiPhoneNumberRoute: typeof ApiVapiPhoneNumberRoute
+  ApiVapiSessionCancelRoute: typeof ApiVapiSessionCancelRoute
+  ApiVapiUsageRoute: typeof ApiVapiUsageRoute
   ApiPaddleWebhookRoute: typeof ApiPaddleWebhookRoute
   ApiVapiTokenRoute: typeof ApiVapiTokenRoute
   ApiVapiProvisionRoute: typeof ApiVapiProvisionRoute
@@ -355,6 +472,69 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GoogleCalendarConnectRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/dashboard': {
+      id: '/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof DashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/business/dashboard': {
+      id: '/api/business/dashboard'
+      path: '/api/business/dashboard'
+      fullPath: '/api/business/dashboard'
+      preLoaderRoute: typeof ApiBusinessDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/business/setup': {
+      id: '/api/business/setup'
+      path: '/api/business/setup'
+      fullPath: '/api/business/setup'
+      preLoaderRoute: typeof ApiBusinessSetupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/cron/reconcile-vapi-reservations': {
+      id: '/api/cron/reconcile-vapi-reservations'
+      path: '/api/cron/reconcile-vapi-reservations'
+      fullPath: '/api/cron/reconcile-vapi-reservations'
+      preLoaderRoute: typeof ApiCronReconcileVapiReservationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/paddle/checkout-identity': {
+      id: '/api/paddle/checkout-identity'
+      path: '/api/paddle/checkout-identity'
+      fullPath: '/api/paddle/checkout-identity'
+      preLoaderRoute: typeof ApiPaddleCheckoutIdentityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vapi/assistant-request': {
+      id: '/api/vapi/assistant-request'
+      path: '/api/vapi/assistant-request'
+      fullPath: '/api/vapi/assistant-request'
+      preLoaderRoute: typeof ApiVapiAssistantRequestRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vapi/phone-number': {
+      id: '/api/vapi/phone-number'
+      path: '/api/vapi/phone-number'
+      fullPath: '/api/vapi/phone-number'
+      preLoaderRoute: typeof ApiVapiPhoneNumberRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vapi/session-cancel': {
+      id: '/api/vapi/session-cancel'
+      path: '/api/vapi/session-cancel'
+      fullPath: '/api/vapi/session-cancel'
+      preLoaderRoute: typeof ApiVapiSessionCancelRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/vapi/usage': {
+      id: '/api/vapi/usage'
+      path: '/api/vapi/usage'
+      fullPath: '/api/vapi/usage'
+      preLoaderRoute: typeof ApiVapiUsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/paddle/webhook': {
       id: '/api/paddle/webhook'
       path: '/api/paddle/webhook'
@@ -374,6 +554,15 @@ const rootRouteChildren: RootRouteChildren = {
   ReceptionistRoute: ReceptionistRoute,
   TermsRoute: TermsRoute,
   ThankYouRoute: ThankYouRoute,
+  DashboardRoute: DashboardRoute,
+  ApiBusinessDashboardRoute: ApiBusinessDashboardRoute,
+  ApiBusinessSetupRoute: ApiBusinessSetupRoute,
+  ApiCronReconcileVapiReservationsRoute: ApiCronReconcileVapiReservationsRoute,
+  ApiPaddleCheckoutIdentityRoute: ApiPaddleCheckoutIdentityRoute,
+  ApiVapiAssistantRequestRoute: ApiVapiAssistantRequestRoute,
+  ApiVapiPhoneNumberRoute: ApiVapiPhoneNumberRoute,
+  ApiVapiSessionCancelRoute: ApiVapiSessionCancelRoute,
+  ApiVapiUsageRoute: ApiVapiUsageRoute,
   ApiPaddleWebhookRoute: ApiPaddleWebhookRoute,
   ApiVapiTokenRoute: ApiVapiTokenRoute,
   ApiVapiProvisionRoute: ApiVapiProvisionRoute,
