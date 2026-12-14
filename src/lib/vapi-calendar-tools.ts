@@ -1281,11 +1281,37 @@ export async function dispatchCalendarTool(
     }
   }
 
-  if (!createdEvent.id) {
-    // Keep the overlap hold in place if Google may have created the event but
-    // returned an unexpected response. The private extended property lets a
-    // retry identify the event rather than create a duplicate.
-    return jsonError("Google Calendar may have accepted the appointment but did not return its event ID. Do not retry with a new booking; ask the owner to verify the calendar.");
+  const createdProperties = createdEvent.extendedProperties?.private;
+  const createdStart = createdEvent.start?.dateTime
+    ? new Date(createdEvent.start.dateTime).getTime()
+    : Number.NaN;
+  const createdEnd = createdEvent.end?.dateTime
+    ? new Date(createdEvent.end.dateTime).getTime()
+    : Number.NaN;
+  if (
+    createdEvent.id !== idempotencyKey ||
+    createdEvent.status !== "confirmed" ||
+    createdStart !== start.getTime() ||
+    createdEnd !== end.getTime() ||
+    createdEvent.summary !== service.name + " appointment — " + customerName ||
+    createdProperties?.["febilyBookingKey"] !== idempotencyKey ||
+    createdProperties?.["febilyBusinessId"] !== business.id ||
+    createdProperties?.["febilyBookingId"] !== bookingId ||
+    createdProperties?.["customerName"] !== customerName ||
+    createdProperties?.["customerPhoneE164"] !== customerPhone
+  ) {
+    // Keep the overlap hold if Google may have created the event but returned
+    // an incomplete or inconsistent response. A retry can reconcile the
+    // deterministic event ID; do not confirm an unverified external event.
+    console.error("[vapi-calendar-tools] Calendar create response failed event verification", {
+      businessId: business.id,
+      bookingId,
+      eventId: createdEvent.id ?? null,
+      eventStatus: createdEvent.status ?? null,
+    });
+    return jsonError(
+      "Google Calendar may have accepted the appointment, but Febily could not verify the exact event details. Keep this time reserved and ask the owner to review the calendar.",
+    );
   }
 
   const { data: completed, error: completionError } = await supabase.rpc(
