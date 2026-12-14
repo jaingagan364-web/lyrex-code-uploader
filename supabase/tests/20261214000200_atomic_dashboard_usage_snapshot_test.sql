@@ -24,7 +24,11 @@ declare
   v_started_at timestamptz;
   v_ended_at timestamptz;
   v_before jsonb;
-  v_after jsonb;
+  v_after_usage jsonb;
+  v_after_live_reserved jsonb;
+  v_after_expired_reserved jsonb;
+  v_after_expired_active jsonb;
+  v_after_recorded jsonb;
   v_used_delta bigint;
   v_reserved_delta bigint;
   v_expired_reserved_excluded boolean;
@@ -133,6 +137,11 @@ begin
     'rollback-dashboard-snapshot-test'
   );
 
+  v_after_usage := public.get_vapi_subscription_usage_snapshot(
+    v_subscription.id,
+    v_subscription.current_period_start
+  );
+
   -- One live reserved row: must be counted.
   insert into public.vapi_call_reservations (
     business_id, subscription_id, billing_period_start, billing_period_end,
@@ -142,6 +151,11 @@ begin
     v_phone.business_id, v_subscription.id,
     v_subscription.current_period_start, v_subscription.current_period_end,
     120, 'reserved', now() + interval '15 minutes'
+  );
+
+  v_after_live_reserved := public.get_vapi_subscription_usage_snapshot(
+    v_subscription.id,
+    v_subscription.current_period_start
   );
 
   -- Expired but never activated: must not be counted.
@@ -155,6 +169,11 @@ begin
     240, 'reserved', now() - interval '1 minute'
   );
 
+  v_after_expired_reserved := public.get_vapi_subscription_usage_snapshot(
+    v_subscription.id,
+    v_subscription.current_period_start
+  );
+
   -- Active call: retain its reservation even if its nominal expiry has passed.
   insert into public.vapi_call_reservations (
     business_id, subscription_id, billing_period_start, billing_period_end,
@@ -164,6 +183,11 @@ begin
     v_phone.business_id, v_subscription.id,
     v_subscription.current_period_start, v_subscription.current_period_end,
     360, 'active', now() - interval '1 minute'
+  );
+
+  v_after_expired_active := public.get_vapi_subscription_usage_snapshot(
+    v_subscription.id,
+    v_subscription.current_period_start
   );
 
   -- Settled calls are represented in usage, not in live reservations.
@@ -177,21 +201,28 @@ begin
     480, 'recorded', now() - interval '1 minute'
   );
 
-  v_after := public.get_vapi_subscription_usage_snapshot(
+  v_after_recorded := public.get_vapi_subscription_usage_snapshot(
     v_subscription.id,
     v_subscription.current_period_start
   );
 
   v_used_delta :=
-    (v_after->>'used_seconds')::bigint
+    (v_after_recorded->>'used_seconds')::bigint
     - (v_before->>'used_seconds')::bigint;
   v_reserved_delta :=
-    (v_after->>'reserved_seconds')::bigint
+    (v_after_recorded->>'reserved_seconds')::bigint
     - (v_before->>'reserved_seconds')::bigint;
 
-  v_expired_reserved_excluded := v_reserved_delta = 120 + 360;
-  v_expired_active_retained := v_reserved_delta >= 360;
-  v_recorded_reservation_excluded := v_reserved_delta = 480;
+  v_expired_reserved_excluded :=
+    (v_after_expired_reserved->>'reserved_seconds')::bigint
+    = (v_after_live_reserved->>'reserved_seconds')::bigint;
+  v_expired_active_retained :=
+    (v_after_expired_active->>'reserved_seconds')::bigint
+    - (v_after_expired_reserved->>'reserved_seconds')::bigint
+    = 360;
+  v_recorded_reservation_excluded :=
+    (v_after_recorded->>'reserved_seconds')::bigint
+    = (v_after_expired_active->>'reserved_seconds')::bigint;
 
   if v_used_delta <> 37
     or v_reserved_delta <> 480
