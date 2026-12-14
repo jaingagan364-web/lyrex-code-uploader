@@ -17,6 +17,22 @@ The latest backend branch passed production build, TypeScript, expanded ESLint c
 Keep Production separate and unchanged. Do not enable customer phone routing or apply Preview-only migrations to Production until the inbound delivery and release review are complete.
 
 
+## Business owner dashboard usage snapshot
+
+The owner-only `/dashboard` page reads its data from `GET /api/business/dashboard`. The API verifies the Supabase access token, resolves exactly one business owned by that user, scopes subscriptions/calls/phone mapping/appointments to that business, and obtains used plus reserved Vapi seconds from one SQL statement snapshot.
+
+Before testing this dashboard on the Preview branch, apply the following **Preview/Staging-only** migration in Supabase → **Febily-Staging** → SQL Editor:
+
+`supabase/migrations/20261214000100_atomic_dashboard_usage_snapshot.sql`
+
+Then run the rollback-only regression script:
+
+`supabase/tests/20261214000200_atomic_dashboard_usage_snapshot_test.sql`
+
+The test verifies the usage delta, live reservation inclusion, expired unstarted reservation exclusion, active reservation retention, recorded-reservation exclusion, and service-role-only function permissions. Its synthetic rows are inside a transaction ending in `ROLLBACK`; it makes no Vapi/Paddle requests.
+
+Do not apply this migration to Production as part of Preview testing. The migration is required by the dashboard API's `get_vapi_subscription_usage_snapshot` RPC; deploying the page without applying it will cause the dashboard usage request to fail closed.
+
 ## Stale Vapi reservation recovery
 
 The owner-dashboard backend branch adds a protected recovery endpoint:
