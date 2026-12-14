@@ -9,7 +9,7 @@
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test:webhooks": "node --experimental-strip-types --test tests/request-body.test.mjs",
+    "test:webhooks": "node --experimental-strip-types --test tests/*.test.mjs",
     "format": "prettier --write ."
   },
   "dependencies": {
