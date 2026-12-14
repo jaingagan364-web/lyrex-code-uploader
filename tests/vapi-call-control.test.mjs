@@ -215,6 +215,88 @@ test("does not control a call whose authoritative owner does not match", async (
   });
 });
 
+test("does not send a control command when the authoritative call has no control URL", async () => {
+  await withVapiEnvironment(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response(JSON.stringify({
+        id: callId,
+        orgId: "test-org",
+        assistantId: "assistant-123",
+        status: "in-progress",
+        monitor: {},
+      }), { status: 200 });
+    };
+
+    try {
+      await assert.rejects(
+        endUnmeteredVapiCall(callId, "assistant-123", "Stop."),
+        /trusted control URL/,
+      );
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("does not use a control URL when the authoritative call is not active", async () => {
+  await withVapiEnvironment(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response(JSON.stringify({
+        id: callId,
+        orgId: "test-org",
+        assistantId: "assistant-123",
+        status: "queued",
+        monitor: {
+          controlUrl: `https://phone-call-websocket.vapi.ai/${callId}/control`,
+        },
+      }), { status: 200 });
+    };
+
+    try {
+      await endUnmeteredVapiCall(callId, "assistant-123", "Stop.");
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("does not control a call assigned to a different assistant", async () => {
+  await withVapiEnvironment(async () => {
+    const originalFetch = globalThis.fetch;
+    let calls = 0;
+    globalThis.fetch = async () => {
+      calls += 1;
+      return new Response(JSON.stringify({
+        id: callId,
+        orgId: "test-org",
+        assistantId: "different-assistant",
+        status: "in-progress",
+        monitor: {
+          controlUrl: `https://phone-call-websocket.vapi.ai/${callId}/control`,
+        },
+      }), { status: 200 });
+    };
+
+    try {
+      await assert.rejects(
+        endUnmeteredVapiCall(callId, "assistant-123", "Stop."),
+        /ownership could not be verified/,
+      );
+      assert.equal(calls, 1);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 test("does not send a control command for a call already ended", async () => {
   await withVapiEnvironment(async () => {
     const originalFetch = globalThis.fetch;
