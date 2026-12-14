@@ -156,14 +156,6 @@ async function updateTransactionReference(
 
   let resolvedUserId = existing.user_id ?? incomingUserId;
 
-  // A previously orphaned subscription must not receive transaction metadata
-  // from an event with no verifiable owner. Existing verified user/business
-  // links above are sufficient; otherwise the signed checkout identity is
-  // required before this transaction can be attached.
-  if (!resolvedUserId) {
-    throw new PermanentWebhookError("Transaction event has no verified subscription owner");
-  }
-
   // A subscription may already carry a business link even if its user_id
   // is missing. Never trust transaction custom_data to attach a different
   // owner to that existing business; validate both sides of the relationship
@@ -183,6 +175,14 @@ async function updateTransactionReference(
       throw new PermanentWebhookError("Transaction custom_data does not match subscription business owner");
     }
     resolvedUserId = resolvedUserId ?? linkedBusiness.owner_id;
+  }
+
+  // A previously orphaned subscription must not receive transaction metadata
+  // from an event with no verifiable owner. Existing verified user/business
+  // links above are sufficient; otherwise the signed checkout identity is
+  // required before this transaction can be attached.
+  if (!resolvedUserId) {
+    throw new PermanentWebhookError("Transaction event has no verified subscription owner");
   }
 
   const update: Record<string, unknown> = {
