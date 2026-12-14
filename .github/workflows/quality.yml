@@ -52,6 +52,7 @@ jobs:
           src/lib/google-calendar-server.ts
           src/lib/request-body.ts
           src/lib/vapi-assistant-prompt.ts
+          src/lib/vapi-call-control.ts
           src/lib/vapi-calendar-tools.ts
           src/lib/vapi-inbound-phone.ts
           src/lib/vapi-usage.ts
