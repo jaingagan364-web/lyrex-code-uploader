@@ -235,24 +235,42 @@ function verifySpokenCallbackConsent(
     };
   }
 
-  const numberConfirmation = turns
+  // The caller's first reply must directly answer the read-back question.
+  // Also require the last reply before the separate consent question to remain
+  // affirmative, so a later correction or retraction cannot be ignored.
+  const numberReplies = turns
     .slice(readBackIndex + 1, consentQuestionIndex)
-    .filter((turn) => turn.role === "user")
-    .at(-1);
+    .filter((turn) => turn.role === "user");
+  const firstNumberConfirmation = turns[readBackIndex + 1];
+  const lastNumberConfirmation = numberReplies.at(-1);
 
-  if (!numberConfirmation || !isClearAffirmativeConsent(numberConfirmation.text)) {
+  if (
+    firstNumberConfirmation?.role !== "user" ||
+    !isClearAffirmativeConsent(firstNumberConfirmation.text) ||
+    !lastNumberConfirmation ||
+    !isClearAffirmativeConsent(lastNumberConfirmation.text)
+  ) {
     return {
       ok: false,
       message: "The caller has not clearly confirmed the callback-number read-back. Ask whether the full number is correct and wait for a clear yes before asking permission to save it.",
     };
   }
 
-  const consentConfirmation = turns
+  // Match the first user reply directly to the standalone permission
+  // question, while keeping the last user reply affirmative as well so an
+  // explicit later retraction fails closed.
+  const consentReplies = turns
     .slice(consentQuestionIndex + 1)
-    .filter((turn) => turn.role === "user")
-    .at(-1);
+    .filter((turn) => turn.role === "user");
+  const firstConsentConfirmation = turns[consentQuestionIndex + 1];
+  const lastConsentConfirmation = consentReplies.at(-1);
 
-  if (!consentConfirmation || !isClearAffirmativeConsent(consentConfirmation.text)) {
+  if (
+    firstConsentConfirmation?.role !== "user" ||
+    !isClearAffirmativeConsent(firstConsentConfirmation.text) ||
+    !lastConsentConfirmation ||
+    !isClearAffirmativeConsent(lastConsentConfirmation.text)
+  ) {
     return {
       ok: false,
       message: "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
