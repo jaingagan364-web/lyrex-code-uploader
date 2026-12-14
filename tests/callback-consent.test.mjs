@@ -48,7 +48,7 @@ test("requires the exact callback digits and an explicit read-back confirmation 
     true,
   );
   assert.equal(
-    isCallbackReadBackQuestion("I have 1415-555-1212. Is that correct?", "4155551212"),
+    isCallbackReadBackQuestion("I have 415-555-12120. Is that correct?", "4155551212"),
     false,
   );
   assert.equal(
