@@ -29,6 +29,7 @@ async function reconcileReservation(
   supabase: ReturnType<typeof createServerSupabase>,
   reservation: ReservationRow,
   expectedOrgId: string,
+  dryRun = false,
 ) {
   const { data: business, error: businessError } = await supabase
     .from("businesses")
@@ -71,6 +72,9 @@ async function reconcileReservation(
     if (!controlUrl) {
       throw new Error("The overdue Vapi call has no trusted live-call control URL.");
     }
+    if (dryRun) {
+      return { outcome: "would_terminate", reason: decision.reason };
+    }
 
     const response = await fetch(controlUrl, {
       method: "POST",
@@ -104,6 +108,12 @@ async function reconcileReservation(
   if (subscriptionError) throw subscriptionError;
   if (!subscription) {
     throw new Error("The reservation's original subscription/business link could not be verified.");
+  }
+  if (dryRun) {
+    return {
+      outcome: "would_settle",
+      durationSeconds: decision.durationSeconds,
+    };
   }
 
   const { data: settlement, error: settlementError } = await supabase.rpc(
@@ -154,6 +164,7 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
         }
 
         try {
+          const dryRun = new URL(request.url).searchParams.get("dryRun") === "true";
           const supabase = createServerSupabase();
           const now = new Date();
           const nowIso = now.toISOString();
@@ -172,10 +183,13 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           if (queryError) throw queryError;
 
           const summary = {
+            dryRun,
             scanned: candidates?.length ?? 0,
             settled: 0,
             alreadySettled: 0,
             terminationRequested: 0,
+            wouldSettle: 0,
+            wouldTerminate: 0,
             skipped: 0,
             failed: 0,
           };
@@ -185,6 +199,26 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           // send multiple live-call commands for the same reservation.
           const results = await Promise.all(
             ((candidates ?? []) as ReservationRow[]).map(async (candidate) => {
+              if (dryRun) {
+                // A dry run only reads the reservation/business/subscription
+                // and authoritative Vapi call. It does not acquire a lease,
+                // settle usage, or send a live-call command.
+                try {
+                  return await reconcileReservation(
+                    supabase,
+                    candidate,
+                    expectedOrgId,
+                    true,
+                  );
+                } catch (error) {
+                  console.error("[vapi-reservation-reconcile] Dry-run inspection failed", {
+                    reservationId: candidate.id,
+                    error: error instanceof Error ? error.message : "Unknown error",
+                  });
+                  return { outcome: "failed" as const };
+                }
+              }
+
               const claimTimestamp = new Date().toISOString();
               const { data: claimed, error: claimError } = await supabase
                 .from("vapi_call_reservations")
@@ -210,6 +244,7 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
                   supabase,
                   candidate,
                   expectedOrgId,
+                  false,
                 );
                 if (result.outcome === "skipped") {
                   console.warn("[vapi-reservation-reconcile] Reservation remains reserved", {
@@ -232,6 +267,8 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
             if (result.outcome === "settled") summary.settled += 1;
             else if (result.outcome === "already_settled") summary.alreadySettled += 1;
             else if (result.outcome === "termination_requested") summary.terminationRequested += 1;
+            else if (result.outcome === "would_settle") summary.wouldSettle += 1;
+            else if (result.outcome === "would_terminate") summary.wouldTerminate += 1;
             else if (result.outcome === "failed") summary.failed += 1;
             else summary.skipped += 1;
           }
