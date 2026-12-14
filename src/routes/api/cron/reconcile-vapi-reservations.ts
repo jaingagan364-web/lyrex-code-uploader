@@ -50,7 +50,7 @@ async function reconcileReservation(
   }
 
   // fetchVapiCall verifies both the provider-issued call ID and Vapi org ID.
-  const { call, assistantId } = await fetchVapiCall(reservation.vapi_call_id);
+  const { call, assistantId } = await fetchVapiCall(reservation.vapi_call_id, 2500);
   if (assistantId !== business.vapi_assistant_id) {
     return { outcome: "skipped", reason: "call_assistant_does_not_match_business" };
   }
@@ -82,7 +82,7 @@ async function reconcileReservation(
         interruptAssistantEnabled: true,
         interruptionsEnabled: false,
       }),
-      signal: AbortSignal.timeout(3500),
+      signal: AbortSignal.timeout(2500),
     });
 
     if (!response.ok) {
@@ -180,58 +180,60 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
             failed: 0,
           };
 
-          for (const candidate of (candidates ?? []) as ReservationRow[]) {
-            // Compare-and-set the existing updated_at timestamp as a short
-            // worker lease. Concurrent cron deliveries cannot both process
-            // the same stale active reservation.
-            const claimTimestamp = new Date().toISOString();
-            const { data: claimed, error: claimError } = await supabase
-              .from("vapi_call_reservations")
-              .update({ updated_at: claimTimestamp })
-              .eq("id", candidate.id)
-              .eq("status", "active")
-              .eq("updated_at", candidate.updated_at)
-              .lte("expires_at", nowIso)
-              .select("id")
-              .maybeSingle();
+          // Process a small batch concurrently. Every row is claimed with a
+          // compare-and-set lease first, so duplicate cron deliveries cannot
+          // send multiple live-call commands for the same reservation.
+          const results = await Promise.all(
+            ((candidates ?? []) as ReservationRow[]).map(async (candidate) => {
+              const claimTimestamp = new Date().toISOString();
+              const { data: claimed, error: claimError } = await supabase
+                .from("vapi_call_reservations")
+                .update({ updated_at: claimTimestamp })
+                .eq("id", candidate.id)
+                .eq("status", "active")
+                .eq("updated_at", candidate.updated_at)
+                .lte("expires_at", nowIso)
+                .select("id")
+                .maybeSingle();
 
-            if (claimError) {
-              summary.failed += 1;
-              console.error("[vapi-reservation-reconcile] Could not claim stale reservation", {
-                reservationId: candidate.id,
-                error: claimError.message,
-              });
-              continue;
-            }
-            if (!claimed) {
-              summary.skipped += 1;
-              continue;
-            }
-
-            try {
-              const result = await reconcileReservation(
-                supabase,
-                candidate,
-                expectedOrgId,
-              );
-              if (result.outcome === "settled") summary.settled += 1;
-              else if (result.outcome === "already_settled") summary.alreadySettled += 1;
-              else if (result.outcome === "termination_requested") summary.terminationRequested += 1;
-              else summary.skipped += 1;
-
-              if (result.outcome === "skipped") {
-                console.warn("[vapi-reservation-reconcile] Reservation remains reserved", {
+              if (claimError) {
+                console.error("[vapi-reservation-reconcile] Could not claim stale reservation", {
                   reservationId: candidate.id,
-                  reason: result.reason,
+                  error: claimError.message,
                 });
+                return { outcome: "failed" as const };
               }
-            } catch (error) {
-              summary.failed += 1;
-              console.error("[vapi-reservation-reconcile] Reservation remains reserved after recovery failure", {
-                reservationId: candidate.id,
-                error: error instanceof Error ? error.message : "Unknown error",
-              });
-            }
+              if (!claimed) return { outcome: "skipped" as const };
+
+              try {
+                const result = await reconcileReservation(
+                  supabase,
+                  candidate,
+                  expectedOrgId,
+                );
+                if (result.outcome === "skipped") {
+                  console.warn("[vapi-reservation-reconcile] Reservation remains reserved", {
+                    reservationId: candidate.id,
+                    reason: result.reason,
+                  });
+                }
+                return result;
+              } catch (error) {
+                console.error("[vapi-reservation-reconcile] Reservation remains reserved after recovery failure", {
+                  reservationId: candidate.id,
+                  error: error instanceof Error ? error.message : "Unknown error",
+                });
+                return { outcome: "failed" as const };
+              }
+            }),
+          );
+
+          for (const result of results) {
+            if (result.outcome === "settled") summary.settled += 1;
+            else if (result.outcome === "already_settled") summary.alreadySettled += 1;
+            else if (result.outcome === "termination_requested") summary.terminationRequested += 1;
+            else if (result.outcome === "failed") summary.failed += 1;
+            else summary.skipped += 1;
           }
 
           console.info("[vapi-reservation-reconcile] Run completed", summary);
