@@ -153,7 +153,29 @@ async function updateTransactionReference(
     throw new PermanentWebhookError("Transaction custom_data does not match subscription owner");
   }
 
-  const resolvedUserId = existing.user_id ?? incomingUserId;
+  let resolvedUserId = existing.user_id ?? incomingUserId;
+
+  // A subscription may already carry a business link even if its user_id
+  // is missing. Never trust transaction custom_data to attach a different
+  // owner to that existing business; validate both sides of the relationship
+  // before writing any Paddle transaction/customer metadata.
+  if (existing.business_id) {
+    const { data: linkedBusiness, error: linkedBusinessError } = await supabase
+      .from("businesses")
+      .select("owner_id")
+      .eq("id", existing.business_id)
+      .maybeSingle();
+
+    if (linkedBusinessError) throw linkedBusinessError;
+    if (!linkedBusiness?.owner_id) {
+      throw new PermanentWebhookError("Subscription is linked to a missing business");
+    }
+    if (resolvedUserId && linkedBusiness.owner_id !== resolvedUserId) {
+      throw new PermanentWebhookError("Transaction custom_data does not match subscription business owner");
+    }
+    resolvedUserId = resolvedUserId ?? linkedBusiness.owner_id;
+  }
+
   const update: Record<string, unknown> = {
     paddle_transaction_id: data.id,
     updated_at: new Date().toISOString(),
