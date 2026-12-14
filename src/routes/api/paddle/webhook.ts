@@ -225,9 +225,10 @@ async function updateTransactionReference(
 
   if (updateError) throw updateError;
   if (!updated) {
-    throw new PermanentWebhookError(
-      "Subscription ownership changed during transaction event processing",
-    );
+    // The row may have changed because a concurrent subscription/setup event
+    // won the compare-and-set. Ask Paddle to retry against the fresh row rather
+    // than permanently quarantining an otherwise valid transaction event.
+    throw new Error("Subscription changed during transaction event processing; retry delivery");
   }
 }
 
