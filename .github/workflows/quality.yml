@@ -55,7 +55,9 @@ jobs:
           src/lib/vapi-call-control.ts
           src/lib/vapi-calendar-tools.ts
           src/lib/vapi-inbound-phone.ts
+          src/lib/vapi-reservation-reconciliation.ts
           src/lib/vapi-usage.ts
+          src/routes/api/cron/reconcile-vapi-reservations.ts
           src/routes/api/business/dashboard.ts
           src/routes/api/business/setup.ts
           src/routes/api/paddle/checkout-identity.ts
