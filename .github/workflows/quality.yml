@@ -32,6 +32,9 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Test bounded webhook request bodies
+        run: npm run test:webhooks
+
       # TanStack Router generates src/routeTree.gen.ts during the Vite build.
       # Build first so typechecking sees the complete generated API route map.
       - name: Build
