@@ -121,29 +121,24 @@ export const Route = createFileRoute("/api/business/dashboard")({
           } | null = null;
 
           if (subscription && plan) {
-            const [usedResult, reservationsResult] = await Promise.all([
-              supabase.rpc("get_vapi_subscription_usage_seconds", {
+            // Read both totals from one SQL statement snapshot. Separate
+            // usage/reservation queries can straddle an atomic settlement
+            // commit and briefly double-count or omit the call.
+            const snapshotResult = await supabase.rpc(
+              "get_vapi_subscription_usage_snapshot",
+              {
                 p_subscription_id: subscription.id,
                 p_billing_period_start: subscription.current_period_start,
-              }),
-              supabase
-                .from("vapi_call_reservations")
-                .select("reserved_seconds,status,expires_at")
-                .eq("subscription_id", subscription.id)
-                .eq("billing_period_start", subscription.current_period_start)
-                .in("status", ["reserved", "active"]),
-            ]);
+              },
+            );
 
-            if (usedResult.error) throw usedResult.error;
-            if (reservationsResult.error) throw reservationsResult.error;
+            if (snapshotResult.error) throw snapshotResult.error;
 
-            const usedSeconds = safeSeconds(usedResult.data);
-            const reservedSeconds = (reservationsResult.data ?? []).reduce((total, reservation) => {
-              const isActive = reservation.status === "active";
-              const isUnexpired = typeof reservation.expires_at === "string" &&
-                Date.parse(reservation.expires_at) > now.getTime();
-              return total + (isActive || isUnexpired ? safeSeconds(reservation.reserved_seconds) : 0);
-            }, 0);
+            const snapshot = snapshotResult.data && typeof snapshotResult.data === "object"
+              ? snapshotResult.data as Record<string, unknown>
+              : {};
+            const usedSeconds = safeSeconds(snapshot["used_seconds"]);
+            const reservedSeconds = safeSeconds(snapshot["reserved_seconds"]);
 
             usage = {
               includedMinutes: plan.minutes,
