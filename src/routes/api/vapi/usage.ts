@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
+import { endUnmeteredVapiCall } from "@/lib/vapi-call-control";
 import {
   authorizeCalendarToolRequest,
   fetchVapiAssistant,
@@ -19,6 +20,36 @@ function json(body: JsonRecord, status = 200) {
     status,
     headers: { "cache-control": "no-store" },
   });
+}
+
+async function stopAssistantWithoutReservation(
+  callId: string,
+  assistantId: string,
+  call: JsonRecord,
+  reason: string,
+) {
+  try {
+    // assistant.started is informational: returning HTTP 4xx does not stop the
+    // live call. Use Vapi's provider-issued control URL to speak a short
+    // refusal and end the call when no valid minute reservation exists.
+    await endUnmeteredVapiCall(
+      callId,
+      assistantId,
+      call,
+      "This receptionist could not verify the minutes reservation for your call. Please contact the business directly. Goodbye.",
+    );
+    return json({ received: true, reservation: "rejected", callEnded: true });
+  } catch (error) {
+    console.error("[vapi-usage] Could not stop an unmetered assistant call", {
+      callId,
+      reason,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+    // The server event is configured for backoff retries. A 5xx gives the
+    // control action another opportunity without acknowledging a live call
+    // that has no verified reservation.
+    return json({ error: "The voice-minute reservation could not be verified and the call could not yet be stopped." }, 503);
+  }
 }
 
 function parseIsoDate(value: unknown): Date | null {
@@ -231,6 +262,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 callId,
                 businessId,
               });
+              if (messageType === "assistant.started") {
+                return await stopAssistantWithoutReservation(
+                  callId,
+                  assistantId,
+                  resolvedCall,
+                  "reservation_missing_or_wrong_business",
+                );
+              }
               return json({ error: "The voice-minute reservation does not belong to this business." }, 403);
             }
             if (savedReservation.vapi_call_id && savedReservation.vapi_call_id !== callId) {
@@ -239,6 +278,14 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 reservationCallId: savedReservation.vapi_call_id,
                 businessId,
               });
+              if (messageType === "assistant.started") {
+                return await stopAssistantWithoutReservation(
+                  callId,
+                  assistantId,
+                  resolvedCall,
+                  "reservation_bound_to_different_call",
+                );
+              }
               return json({ error: "The voice-minute reservation is already bound to a different call." }, 403);
             }
 
@@ -255,7 +302,12 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 callId,
                 businessId,
               });
-              return json({ received: true, reservation: "missing" });
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                resolvedCall,
+                "reservation_missing",
+              );
             }
 
             const { data: activated, error: activateError } = await supabase.rpc(
@@ -265,13 +317,30 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 p_vapi_call_id: callId,
               },
             );
-            if (activateError) throw activateError;
+            if (activateError) {
+              console.error("[vapi-usage] Reservation activation RPC failed", {
+                callId,
+                businessId,
+                error: activateError.message,
+              });
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                resolvedCall,
+                "reservation_activation_failed",
+              );
+            }
             if (activated !== true) {
               console.error("[vapi-usage] Could not activate the reserved minutes", {
                 callId,
                 businessId,
               });
-              return json({ error: "Voice session had no active minute reservation." }, 409);
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                resolvedCall,
+                "reservation_activation_rejected",
+              );
             }
 
             return json({ received: true, reservation: "active" });
