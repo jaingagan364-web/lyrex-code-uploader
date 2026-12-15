@@ -34,6 +34,17 @@ The test verifies the usage delta, live reservation inclusion, expired unstarted
 
 Do not apply this migration to Production as part of Preview testing. The migration is required by the dashboard API's `get_vapi_subscription_usage_snapshot` RPC; deploying the page without applying it will cause the dashboard usage request to fail closed.
 
+## Paddle webhook provider-delivery smoke test (Preview only)
+
+The database/RPC regression tests above do not prove that Paddle can reach the deployed webhook or that Paddle's request signature is accepted. Use Paddle's webhook simulator for a no-payment delivery check before attempting a real subscription lifecycle test.
+
+1. In Paddle, open **Events → Notifications** and confirm there is a notification destination whose URL targets the current Vercel **Preview** deployment at `/api/paddle/webhook`. Its signing secret must match the Preview-only `PADDLE_WEBHOOK_SECRET` value. Do not use or edit the Production destination. The Preview deployment-protection bypass, if present in the destination URL, is sensitive and must not be shared.
+2. Confirm that this destination explicitly permits simulation traffic. Paddle's simulator does not deliver to every destination type; use a destination configured for simulation traffic, not a Production-only destination.
+3. Open **Events → Simulations** and send a single `customer.created` event to the Preview destination. This event is intentionally selected because the current handler verifies the signature, claims the event in `paddle_webhook_events`, and marks the unhandled customer-only event processed without calling the subscription or transaction RPCs.
+4. Inspect the simulation run's Request and Response. Expected response: HTTP 200 with `received: true` and `processed: true`. Confirm the generated event ID appears once in the Preview `paddle_webhook_events` ledger with `processing_status = 'processed'`. No subscription row should be created or changed by this customer-only event.
+
+This proves Paddle's simulator can deliver a signed event to the Preview webhook and that signature verification plus event-ledger processing work. It does **not** prove a real checkout, subscription creation/renewal, or real inbound Vapi phone call. Paddle documents that simulations send test webhooks without triggering real transactions. See https://developer.paddle.com/webhooks/simulator/ and https://developer.paddle.com/webhooks/simulator/test-webhooks/.
+
 ## Stale Vapi reservation recovery
 
 The owner-dashboard backend branch adds a protected recovery endpoint:
