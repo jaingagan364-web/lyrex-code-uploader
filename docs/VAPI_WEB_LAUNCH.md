@@ -137,6 +137,10 @@ The Preview phone-number connection path is separately gated by `VERCEL_ENV=prev
 
 The database and application tests for calendar isolation, booking holds, subscription ownership, billing-period boundaries, and minute reservations have passed in Febily-Staging. The **real inbound Vapi delivery and settlement check remains outstanding**; do not treat a connected number, browser call, or SQL simulation as proof of that path.
 
+**Rollback-only inbound database lifecycle regression (PR #16):** the repository also includes `supabase/tests/20261214000100_vapi_inbound_full_lifecycle_test.sql`. Run it in **Febily-Staging only** after the inbound reservation, atomic settlement, and reservation-release migrations have been applied. It uses synthetic Vapi call IDs and the existing active staging phone mapping to exercise reservation, one-time release, rejection of activation after release, first and repeated activation, wrong-call-ID rejection, atomic usage settlement, duplicate settlement, recorded-reservation protection, and service-role-only RPC permissions. The script wraps its mutations in a transaction and ends with `ROLLBACK`; it makes no Vapi or Paddle API requests.
+
+This is a database/RPC regression only. It does **not** send an HTTP `assistant-request`, deliver `assistant.started` or `end-of-call-report` from Vapi, or prove a real inbound telephone call. The current launch-status summary does not separately record an execution result for this specific script; record its actual Febily-Staging result when confirmed. The real inbound Vapi delivery and settlement gate remains outstanding.
+
 The web token endpoint allows the two canonical production origins and adds exact Vercel Preview runtime hostnames only when `VERCEL_ENV=preview`. Production tokens never trust Preview origins.
 
 
