@@ -30,20 +30,33 @@ jobs:
         with:
           node-version: 22
 
-      # The current main branch carries a Bun lockfile. Prefer it whenever it is
-      # present so CI installs the exact dependency graph used by Vercel/Lovable.
-      # Earlier stacked branches without bun.lock continue to use npm ci.
+      # Prefer Bun's frozen lockfile when it matches the manifest. Some stacked
+      # feature branches also carry a synchronized npm lockfile; use that exact
+      # lockfile as a deterministic fallback when bun.lock predates a dependency.
       - name: Set up Bun
-        if: hashFiles('package-lock.json') == '' && hashFiles('bun.lock') != ''
+        if: hashFiles('bun.lock') != ''
         uses: oven-sh/setup-bun@v2
 
-      - name: Install locked dependencies with Bun
-        if: hashFiles('package-lock.json') == '' && hashFiles('bun.lock') != ''
-        run: bun install --frozen-lockfile
-
-      - name: Install locked dependencies with npm
-        if: hashFiles('package-lock.json') != ''
-        run: npm ci
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          if [[ -f bun.lock ]]; then
+            if bun install --frozen-lockfile; then
+              exit 0
+            fi
+            if [[ -f package-lock.json ]]; then
+              echo "Bun lockfile is not synchronized; falling back to npm ci with package-lock.json."
+              npm ci
+            else
+              echo "Bun frozen install failed and no package-lock.json is available."
+              exit 1
+            fi
+          elif [[ -f package-lock.json ]]; then
+            npm ci
+          else
+            echo "No supported dependency lockfile found."
+            exit 1
+          fi
 
       # TanStack Router generates the route tree during the build.
       - name: Production build
