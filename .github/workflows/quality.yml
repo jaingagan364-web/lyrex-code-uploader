@@ -31,6 +31,8 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
+      - name: Test webhook request and event ID validation
+        run: npm run test:webhooks
       # TanStack Router generates src/routeTree.gen.ts during the Vite build.
       # Build first so typechecking sees the complete generated API route map.
       - name: Build
@@ -44,6 +46,8 @@ jobs:
       - name: Lint inbound-phone implementation
         run: >-
           npx eslint
+          src/lib/paddle-event-id.ts
+          src/routes/api/paddle/webhook.ts
           src/lib/vapi-calendar-tools.ts
           src/lib/vapi-inbound-phone.ts
           src/routes/api/vapi/assistant-request.ts
