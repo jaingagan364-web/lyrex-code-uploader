@@ -2,6 +2,9 @@ name: Release chain quality
 
 on:
   pull_request:
+  push:
+    branches:
+      - fix/secure-paddle-subscription-linking
 
 permissions:
   contents: read
@@ -26,17 +29,41 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
+
+      # Prefer Bun's frozen lockfile when it matches the manifest. Some stacked
+      # feature branches also carry a synchronized npm lockfile; use that exact
+      # lockfile as a deterministic fallback when bun.lock predates a dependency.
+      - name: Set up Bun
+        if: hashFiles('bun.lock') != ''
+        uses: oven-sh/setup-bun@v2
 
       - name: Install locked dependencies
-        run: npm ci
+        shell: bash
+        run: |
+          if [[ -f bun.lock ]]; then
+            if bun install --frozen-lockfile; then
+              exit 0
+            fi
+            if [[ -f package-lock.json ]]; then
+              echo "Bun lockfile is not synchronized; falling back to npm ci with package-lock.json."
+              npm ci
+            else
+              echo "Bun frozen install failed and no package-lock.json is available."
+              exit 1
+            fi
+          elif [[ -f package-lock.json ]]; then
+            npm ci
+          else
+            echo "No supported dependency lockfile found."
+            exit 1
+          fi
 
       # TanStack Router generates the route tree during the build.
       - name: Production build
         run: npm run build
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm exec -- tsc --noEmit
 
       # Existing unrelated files have legacy Prettier differences. Lint only
       # TypeScript changed by this PR, while leaving the rest of ESLint active.
@@ -49,7 +76,7 @@ jobs:
             git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" -- '*.ts' '*.tsx'
           )
           if (("${#changed_files[@]}" > 0)); then
-            npx eslint "${changed_files[@]}" --rule 'prettier/prettier: off'
+            npm exec -- eslint "${changed_files[@]}" --rule 'prettier/prettier: off'
           else
             echo "No changed TypeScript files to lint."
           fi
