@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isValidPaddleEventId } from "@/lib/paddle-event-id";
 import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
+import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
@@ -25,7 +26,6 @@ type PaddleEvent = {
   data?: PaddleData;
 };
 
-import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
