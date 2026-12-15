@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isValidPaddleEventId } from "@/lib/paddle-event-id";
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
@@ -216,8 +217,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
         const occurredAt = event.occurred_at ? new Date(event.occurred_at) : null;
 
         if (
-          typeof eventId !== "string" ||
-          !eventId.startsWith("evt_") ||
+          !isValidPaddleEventId(eventId, process.env["VERCEL_ENV"] === "preview") ||
           typeof eventType !== "string" ||
           !occurredAt ||
           Number.isNaN(occurredAt.getTime())
