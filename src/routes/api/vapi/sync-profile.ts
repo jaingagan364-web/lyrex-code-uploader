@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  buildBusinessEndCallMessage,
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
 } from "@/lib/vapi-assistant-prompt";
@@ -323,6 +324,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 model: updatedModel,
                 maxDurationSeconds: 600,
                 firstMessage: buildBusinessFirstMessage(business.business_name),
+                endCallMessage: buildBusinessEndCallMessage(business.business_name),
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
                 // to receive the associated tool-calls client message.
@@ -365,6 +367,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             updated.id !== business.vapi_assistant_id ||
             persisted.id !== business.vapi_assistant_id ||
             persisted.maxDurationSeconds !== 600 ||
+            persisted.endCallMessage !== buildBusinessEndCallMessage(business.business_name) ||
             !isRecord(persisted.monitorPlan) ||
             persisted.monitorPlan["controlEnabled"] !== true ||
             persisted.monitorPlan["controlAuthenticationEnabled"] !== false ||
