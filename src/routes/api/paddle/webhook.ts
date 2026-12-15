@@ -25,21 +25,7 @@ type PaddleEvent = {
   data?: PaddleData;
 };
 
-const SUBSCRIPTION_EVENTS = new Set([
-  "subscription.created",
-  "subscription.activated",
-  "subscription.updated",
-  "subscription.past_due",
-  "subscription.paused",
-  "subscription.resumed",
-  "subscription.canceled",
-]);
-
-const TRANSACTION_EVENTS = new Set([
-  "transaction.completed",
-  "transaction.paid",
-  "transaction.payment_failed",
-]);
+import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -357,7 +343,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
         try {
           const data = event.data ?? {};
 
-          if (SUBSCRIPTION_EVENTS.has(eventType)) {
+          if (PADDLE_SUBSCRIPTION_EVENTS.has(eventType)) {
             if (!data.id || !data.status) {
               throw new Error("Subscription event is missing data.id or data.status");
             }
@@ -436,7 +422,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             // atomically by apply_paddle_subscription_event. Do not update
             // current_period_start in a second request: a failed second write
             // followed by a stale replay could permanently miss the renewal.
-          } else if (TRANSACTION_EVENTS.has(eventType)) {
+          } else if (PADDLE_TRANSACTION_EVENTS.has(eventType)) {
             await updateTransactionReference(supabase, data, identitySigningSecret);
           }
 
