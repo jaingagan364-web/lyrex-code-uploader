@@ -34,15 +34,15 @@ jobs:
       # present so CI installs the exact dependency graph used by Vercel/Lovable.
       # Earlier stacked branches without bun.lock continue to use npm ci.
       - name: Set up Bun
-        if: hashFiles('bun.lock') != ''
+        if: hashFiles('package-lock.json') == '' && hashFiles('bun.lock') != ''
         uses: oven-sh/setup-bun@v2
 
       - name: Install locked dependencies with Bun
-        if: hashFiles('bun.lock') != ''
+        if: hashFiles('package-lock.json') == '' && hashFiles('bun.lock') != ''
         run: bun install --frozen-lockfile
 
       - name: Install locked dependencies with npm
-        if: hashFiles('bun.lock') == ''
+        if: hashFiles('package-lock.json') != ''
         run: npm ci
 
       # TanStack Router generates the route tree during the build.
