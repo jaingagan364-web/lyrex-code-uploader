@@ -126,3 +126,10 @@ export function buildBusinessReceptionistPrompt(
 export function buildBusinessFirstMessage(businessName: string) {
   return `Thanks for calling ${businessName}. How can I help you today?`;
 }
+
+export function buildBusinessEndCallMessage(businessName: string) {
+  const name = businessName.trim().slice(0, 120);
+  return name
+    ? `Thank you for calling ${name}. We appreciate your call. Have a wonderful day!`
+    : "Thank you for calling. We appreciate your call. Have a wonderful day!";
+}
