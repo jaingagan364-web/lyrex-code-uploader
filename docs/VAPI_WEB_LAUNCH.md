@@ -7,6 +7,7 @@ This document describes the cumulative receptionist, Google Calendar booking, Pa
 Verified in **Febily-Staging**:
 - Calendar booking-hold lifecycle: duplicate idempotency, overlap rejection, owner isolation, explicit callback-consent storage, completion/release replay, and service-role-only RPC permissions.
 - Paddle webhook integrity: verified-owner enforcement, wrong-owner rejection, stale-event protection, duplicate/in-flight/processed delivery handling, failed-event reclaim, and service-role-only ledger/RPC access. The rollback-only `supabase/tests/20261213000400_paddle_webhook_idempotency_owner_test.sql` was run in Febily-Staging on 2026-12-15; all 20 returned assertions were `true`. This verifies the database/RPC behavior, not delivery from Paddle itself.
+- Paddle billing-period atomicity: the rollback-only `supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql` was run in Febily-Staging on 2026-12-15; all seven returned assertions were `true` (renewal accepted, stale replay ignored, both period boundaries preserved, null period start preserved, paused period end cleared). This verifies the subscription RPC behavior, not real provider delivery.
 - Future billing-period rejection: browser/inbound minute reservations and Calendar booking holds reject periods whose start is in the future.
 - Browser-call metering and the SQL reservation/settlement regression tests described below.
 
