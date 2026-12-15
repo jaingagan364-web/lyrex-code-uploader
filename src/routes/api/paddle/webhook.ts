@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isValidPaddleEventId } from "@/lib/paddle-event-id";
+import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
@@ -111,12 +112,6 @@ function extractUserId(data: PaddleData, signingSecret: string): string | null {
   return received.length === expected.length && timingSafeEqual(expected, received)
     ? candidate
     : null;
-}
-
-function extractPriceId(data: PaddleData): string | null {
-  const items = data.items ?? [];
-  const activeItem = items.find((item) => item.status === "active") ?? items[0];
-  return activeItem?.price?.id ?? activeItem?.price_id ?? null;
 }
 
 function createAdminClient(): SupabaseClient {
@@ -349,12 +344,25 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               throw new Error("Subscription event is missing data.id or data.status");
             }
 
+            const planPrice = resolvePaddlePlanPrice(
+              data.status,
+              data.items,
+              [
+                process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"],
+                process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"],
+                process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"],
+              ],
+            );
+            if (!planPrice.ok) {
+              throw new PermanentWebhookError("Subscription does not contain one unambiguous configured Febily plan price: " + planPrice.reason);
+            }
+
             const { data: result, error } = await supabase.rpc("apply_paddle_subscription_event", {
               p_paddle_subscription_id: data.id,
               p_user_id: extractUserId(data, identitySigningSecret),
               p_paddle_customer_id: data.customer_id ?? null,
               p_status: data.status,
-              p_price_id: extractPriceId(data),
+              p_price_id: planPrice.priceId,
               p_current_period_start: data.current_billing_period?.starts_at ?? null,
               p_current_period_end: data.current_billing_period?.ends_at ?? null,
               p_event_occurred_at: occurredAt.toISOString(),
