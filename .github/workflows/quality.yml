@@ -52,6 +52,7 @@ jobs:
           src/lib/cron-auth.ts
           src/lib/google-calendar-server.ts
           src/lib/paddle-event-id.ts
+          src/lib/paddle-plan-price.ts
           src/lib/request-body.ts
           src/lib/vapi-assistant-prompt.ts
           src/lib/vapi-call-control.ts
