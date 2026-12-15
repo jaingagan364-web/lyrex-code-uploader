@@ -11,6 +11,7 @@ type PaddleData = {
   id?: string;
   customer_id?: string | null;
   subscription_id?: string | null;
+  transaction_id?: string | null;
   status?: string;
   custom_data?: Record<string, unknown> | null;
   current_billing_period?: { starts_at?: string | null; ends_at?: string | null } | null;
@@ -131,19 +132,24 @@ async function updateTransactionReference(
   supabase: SupabaseClient,
   data: PaddleData,
   signingSecret: string,
+  onlyWhenMissing = false,
 ): Promise<void> {
   if (!data.id || !data.subscription_id) return;
 
   const { data: existing, error: selectError } = await supabase
     .from("subscriptions")
-    .select("id,user_id,business_id")
+    .select("id,user_id,business_id,paddle_transaction_id")
     .eq("paddle_subscription_id", data.subscription_id)
     .maybeSingle();
 
   if (selectError) throw selectError;
-  // transaction.paid can arrive before subscription.created. The later
-  // subscription event creates the subscription row and carries custom_data.
+  // A transaction event can arrive before the subscription row exists. In
+  // that case its event is acknowledged, but subscription.created carries the
+  // originating transaction_id and will attach it after the row is created.
   if (!existing) return;
+  // The creation event must never overwrite a transaction reference that a
+  // later renewal/payment event has already stored.
+  if (onlyWhenMissing && existing.paddle_transaction_id) return;
 
   const incomingUserId = extractUserId(data, signingSecret);
   if (existing.user_id && incomingUserId && existing.user_id !== incomingUserId) {
@@ -214,6 +220,7 @@ async function updateTransactionReference(
   updateQuery = existing.business_id
     ? updateQuery.eq("business_id", existing.business_id)
     : updateQuery.is("business_id", null);
+  if (onlyWhenMissing) updateQuery = updateQuery.is("paddle_transaction_id", null);
 
   const { data: updated, error: updateError } = await updateQuery
     .select("id")
@@ -221,6 +228,17 @@ async function updateTransactionReference(
 
   if (updateError) throw updateError;
   if (!updated) {
+    if (onlyWhenMissing) {
+      const { data: latest, error: latestError } = await supabase
+        .from("subscriptions")
+        .select("paddle_transaction_id")
+        .eq("id", existing.id)
+        .maybeSingle();
+      if (latestError) throw latestError;
+      // A concurrent transaction event has already filled this field. Preserve
+      // that newer reference instead of retrying with the older creation event.
+      if (latest?.paddle_transaction_id) return;
+    }
     // The row may have changed because a concurrent subscription/setup event
     // won the compare-and-set. Ask Paddle to retry against the fresh row rather
     // than permanently quarantining an otherwise valid transaction event.
@@ -370,7 +388,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
 
             if (error) throw error;
 
-            const outcome = result as { accepted?: boolean; reason?: string } | null;
+            const outcome = result as { accepted?: boolean; reason?: string; stale?: boolean } | null;
             if (!outcome?.accepted) {
               const reason = outcome?.reason ?? "subscription_update_rejected";
               const quarantined = await updateClaimIfOwned({
@@ -390,6 +408,28 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               // network failure. Acknowledge it to stop blind retries; the
               // failed event remains available for operator review/replay.
               return json({ received: true, quarantined: true }, 200);
+            }
+
+            // Paddle includes the transaction that created a subscription in
+            // subscription.created. Capture it here as well as from transaction
+            // webhooks, because a transaction webhook may arrive before the
+            // subscription row exists and be acknowledged without a write.
+            if (
+              eventType === "subscription.created" &&
+              typeof data.transaction_id === "string" &&
+              data.transaction_id.trim()
+            ) {
+              await updateTransactionReference(
+                supabase,
+                {
+                  id: data.transaction_id,
+                  subscription_id: data.id,
+                  customer_id: data.customer_id,
+                  custom_data: data.custom_data,
+                },
+                identitySigningSecret,
+                true,
+              );
             }
 
             // Status, plan, and both Paddle billing-period boundaries are saved
