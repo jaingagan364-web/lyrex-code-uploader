@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -117,9 +118,19 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const user = await requireUser(supabase, request);
         if (!user) return json({ error: "A signed-in business owner is required." }, 401);
 
+        let rawBody: string;
+        try {
+          rawBody = await readRequestTextLimited(request, 4 * 1024);
+        } catch (error) {
+          return json(
+            { error: error instanceof RequestBodyTooLargeError ? "Phone-number connection request is too large." : "Could not read phone-number connection request." },
+            error instanceof RequestBodyTooLargeError ? 413 : 400,
+          );
+        }
+
         let body: unknown;
         try {
-          body = await request.json();
+          body = JSON.parse(rawBody) as unknown;
         } catch {
           return json({ error: "Invalid phone-number connection request." }, 400);
         }
