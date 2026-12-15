@@ -60,7 +60,7 @@ jobs:
             git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" -- '*.ts' '*.tsx'
           )
           if (("${#changed_files[@]}" > 0)); then
-            npm exec -- eslint "${changed_files[@]}" -- --rule 'prettier/prettier: off'
+            npm exec -- eslint "${changed_files[@]}" --rule 'prettier/prettier: off'
           else
             echo "No changed TypeScript files to lint."
           fi
