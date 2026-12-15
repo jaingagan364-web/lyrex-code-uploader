@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
+import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import {
   buildCalendarFunctionTools,
@@ -123,6 +123,7 @@ function createAssistantPayload(
     transcriber: safeTranscriber,
     voice: safeVoice,
     firstMessage: buildBusinessFirstMessage(business.business_name),
+    endCallMessage: buildBusinessEndCallMessage(business.business_name),
     firstMessageMode:
       typeof template.firstMessageMode === "string"
         ? template.firstMessageMode
@@ -160,7 +161,6 @@ function createAssistantPayload(
     "artifactPlan",
     "backgroundSpeechDenoisingPlan",
     "voicemailDetection",
-    "endCallMessage",
     "endCallPhrases",
   ]) {
     copyIfDefined(template, payload, key);
