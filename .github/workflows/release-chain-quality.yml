@@ -26,9 +26,20 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
 
-      - name: Install locked dependencies
+      # The current main branch carries a Bun lockfile. Prefer it whenever it is
+      # present so CI installs the exact dependency graph used by Vercel/Lovable.
+      # Earlier stacked branches without bun.lock continue to use npm ci.
+      - name: Set up Bun
+        if: hashFiles('bun.lock') != ''
+        uses: oven-sh/setup-bun@v2
+
+      - name: Install locked dependencies with Bun
+        if: hashFiles('bun.lock') != ''
+        run: bun install --frozen-lockfile
+
+      - name: Install locked dependencies with npm
+        if: hashFiles('bun.lock') == ''
         run: npm ci
 
       # TanStack Router generates the route tree during the build.
@@ -36,7 +47,7 @@ jobs:
         run: npm run build
 
       - name: Typecheck
-        run: npx tsc --noEmit
+        run: npm exec -- tsc --noEmit
 
       # Existing unrelated files have legacy Prettier differences. Lint only
       # TypeScript changed by this PR, while leaving the rest of ESLint active.
@@ -49,7 +60,7 @@ jobs:
             git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" -- '*.ts' '*.tsx'
           )
           if (("${#changed_files[@]}" > 0)); then
-            npx eslint "${changed_files[@]}" --rule 'prettier/prettier: off'
+            npm exec -- eslint "${changed_files[@]}" -- --rule 'prettier/prettier: off'
           else
             echo "No changed TypeScript files to lint."
           fi
