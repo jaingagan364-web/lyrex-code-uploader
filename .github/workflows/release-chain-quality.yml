@@ -2,6 +2,9 @@ name: Release chain quality
 
 on:
   pull_request:
+  push:
+    branches:
+      - fix/secure-paddle-subscription-linking
 
 permissions:
   contents: read
