@@ -1,0 +1,104 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  dayBounds,
+  findService,
+  openingHoursForDate,
+  resolveLocalDateTime,
+  serviceFromText,
+  slotFitsOpeningHours,
+} from "../src/lib/calendar-time.ts";
+
+test("resolves a normal business-local time in Los Angeles", () => {
+  const result = resolveLocalDateTime("2026-07-01", "09:00", "America/Los_Angeles");
+
+  assert.equal(result.reason, null);
+  assert.equal(result.instant?.toISOString(), "2026-07-01T16:00:00.000Z");
+});
+
+test("rejects a nonexistent local time during the spring DST jump", () => {
+  const result = resolveLocalDateTime("2026-03-08", "02:30", "America/Los_Angeles");
+
+  assert.equal(result.instant, null);
+  assert.equal(result.reason, "nonexistent_local_time");
+});
+
+test("rejects an ambiguous local time during the fall DST repeat", () => {
+  const result = resolveLocalDateTime("2026-11-01", "01:30", "America/Los_Angeles");
+
+  assert.equal(result.instant, null);
+  assert.equal(result.reason, "ambiguous_local_time");
+});
+
+test("resolves a timezone with a non-hour UTC offset", () => {
+  const result = resolveLocalDateTime("2026-01-15", "09:00", "Asia/Kathmandu");
+
+  assert.equal(result.reason, null);
+  assert.equal(result.instant?.toISOString(), "2026-01-15T03:15:00.000Z");
+});
+
+test("rejects malformed dates and unknown timezones", () => {
+  assert.equal(
+    resolveLocalDateTime("2026-02-30", "09:00", "America/Los_Angeles").reason,
+    "invalid_format",
+  );
+  assert.equal(
+    resolveLocalDateTime("2026-02-28", "09:00", "Mars/Olympus_Mons").reason,
+    "invalid_timezone",
+  );
+});
+
+test("business-local day bounds follow 23-hour and 25-hour DST days", () => {
+  const spring = dayBounds("2026-03-08", "America/Los_Angeles");
+  const autumn = dayBounds("2026-11-01", "America/Los_Angeles");
+
+  assert.equal(spring.end.getTime() - spring.start.getTime(), 23 * 60 * 60 * 1000);
+  assert.equal(autumn.end.getTime() - autumn.start.getTime(), 25 * 60 * 60 * 1000);
+});
+
+test("service names retain internal hyphens and trailing prices are removed", () => {
+  assert.deepEqual(serviceFromText("Wash & Blow-Dry - $25 - 60 minutes"), {
+    name: "Wash & Blow-Dry",
+    durationMinutes: 60,
+  });
+  assert.deepEqual(serviceFromText("Men's Cut - Long Hair | ₹250 | 30 mins"), {
+    name: "Men's Cut - Long Hair",
+    durationMinutes: 30,
+  });
+  assert.deepEqual(serviceFromText("Haircut - 30 minutes"), {
+    name: "Haircut",
+    durationMinutes: 30,
+  });
+});
+
+test("service lookup uses the same complete configured name a caller requests", () => {
+  const service = findService(
+    ["Wash & Blow-Dry - $25 - 60 minutes", "Beard trim - $15 - 15 minutes"],
+    "wash & blow-dry",
+  );
+
+  assert.deepEqual(service, { name: "Wash & Blow-Dry", durationMinutes: 60 });
+});
+
+test("service lines without a valid explicit duration are not bookable", () => {
+  assert.equal(serviceFromText("Haircut - $25"), null);
+  assert.equal(serviceFromText("Haircut - 4 minutes"), null);
+  assert.equal(serviceFromText("Haircut - 500 minutes"), null);
+});
+
+test("opening hours are read using the date's weekday and slots must finish before closing", () => {
+  const hours = {
+    Monday: "9 AM - 5 PM",
+    Tuesday: "9 AM - 5 PM",
+    Wednesday: "Closed",
+  };
+
+  assert.deepEqual(openingHoursForDate(hours, "2026-06-01"), {
+    open: 9 * 60,
+    close: 17 * 60,
+  });
+  assert.equal(slotFitsOpeningHours("2026-06-01", "16:30", 30, "America/Los_Angeles", hours), true);
+  assert.equal(slotFitsOpeningHours("2026-06-01", "16:45", 30, "America/Los_Angeles", hours), false);
+  assert.equal(slotFitsOpeningHours("2026-06-03", "10:00", 30, "America/Los_Angeles", hours), false);
+});
