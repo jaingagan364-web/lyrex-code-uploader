@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
-import { isCronRequestAuthorized } from "@/lib/cron-auth";
+import { isCronRequestAuthorized, shouldSkipAutomaticVercelSchedule } from "@/lib/cron-auth";
 import { fetchVapiCall } from "@/lib/vapi-calendar-tools";
 import { getTrustedVapiCallControlUrl } from "@/lib/vapi-call-control";
 import {
@@ -157,6 +157,16 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
         const rawCronSecret = process.env["CRON_SECRET"] ?? "";
         const cronSecret = rawCronSecret.trim();
         const requestUrl = new URL(request.url);
+
+        // Vercel Schedules are deployed to Preview as well as Production. Do
+        // not let automatic Preview schedule deliveries touch staging data or
+        // control Vapi calls; manual authenticated Preview dry-runs stay usable.
+        if (shouldSkipAutomaticVercelSchedule(request.headers, process.env["VERCEL_ENV"])) {
+          return new Response(null, {
+            status: 204,
+            headers: { "cache-control": "no-store" },
+          });
+        }
 
         // Preview-only fingerprint diagnostic. It compares a SHA-256 digest
         // supplied by the tester without ever returning or logging either
