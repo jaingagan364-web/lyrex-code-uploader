@@ -29,7 +29,6 @@ export function buildBusinessReceptionistPrompt(
   const phone = business.phone?.trim() || "NOT CONFIGURED";
   const email = business.email?.trim() || "NOT CONFIGURED";
   const address = business.address?.trim() || "NOT CONFIGURED";
-  const timezone = business.timezone?.trim() || "NOT CONFIGURED";
   let runtimeTimezone: string | null = null;
   if (business.timezone?.trim()) {
     try {
@@ -42,6 +41,7 @@ export function buildBusinessReceptionistPrompt(
       runtimeTimezone = null;
     }
   }
+  const timezone = runtimeTimezone || "NOT CONFIGURED";
 
   return [
     "IDENTITY AND ROLE",
