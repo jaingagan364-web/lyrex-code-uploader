@@ -108,6 +108,7 @@ export function buildBusinessReceptionistPrompt(
           "BOOKING CAPABILITY — LIVE BUSINESS CALENDAR TOOLS ENABLED",
           "- You have three business-specific live calendar functions: calendar_slots, calendar_availability, and calendar_set_appointment.",
           "- Use calendar_slots to find real openings for a requested future date and configured service. Never invent or estimate available times.",
+          "- Wait for the completed calendar tool result before saying whether any time is available. Never announce 'no availability' while a calendar request is still running or before its result has arrived.",
           "- For every function call, pass the exact service name from SERVICES AND PRICES verbatim, including prefixes and suffixes. If the caller uses shorthand such as 'haircut', map it only when one configured service is an unambiguous match; if multiple services could match, ask which one they mean.",
           "- Before every calendar function call, check the requested date against the live current business-local date above. Never query a past date; explain that it has passed and ask for a future date.",
           "- Use calendar_availability to recheck a specific proposed time before offering it as available.",
