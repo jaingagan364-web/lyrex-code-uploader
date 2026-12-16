@@ -111,6 +111,7 @@ function normalizeSpokenPhrase(value: string) {
     .normalize("NFKD")
     .replace(/[\u0300-\u036f]/g, "")
     .replace(/[’]/g, "'")
+    .replace(/&/g, " and ")
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
     .replace(/\s+/g, " ");
@@ -130,12 +131,18 @@ function expectedDatePhrases(date: string) {
   const month = parsed.getUTCMonth() + 1;
   const day = parsed.getUTCDate();
   const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(parsed);
+  const monthAbbreviation = new Intl.DateTimeFormat("en-US", { month: "short", timeZone: "UTC" }).format(parsed);
   const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(parsed);
+  const weekdayAbbreviation = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(parsed);
   const monthDay = monthName + " " + day;
+  const abbreviatedMonthDay = monthAbbreviation + " " + day;
   return [
     weekday + ", " + monthDay,
+    weekdayAbbreviation + ", " + abbreviatedMonthDay,
     monthDay,
+    abbreviatedMonthDay,
     monthDay + ", " + year,
+    abbreviatedMonthDay + ", " + year,
     month + "/" + day + "/" + year,
     year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
   ];
