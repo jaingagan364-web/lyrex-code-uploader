@@ -10,6 +10,7 @@ import {
   resolveService,
   isPastBusinessLocalDate,
   isWithinBookingHorizon,
+  MAX_BOOKING_DAYS_AHEAD,
   formatLocalTime,
   openingHoursForDate,
   resolveLocalDateTime,
@@ -504,7 +505,11 @@ export async function dispatchCalendarTool(
       ":" +
       String(hours.open % 60).padStart(2, "0");
     const firstOpen = resolveLocalDateTime(date, firstOpenTime, business.timezone as string);
-    if (firstOpen.instant && !isWithinBookingHorizon(firstOpen.instant, now)) {
+    if (
+      firstOpen.instant &&
+      firstOpen.instant.getTime() >
+        now.getTime() + MAX_BOOKING_DAYS_AHEAD * 24 * 60 * 60_000
+    ) {
       return jsonError("Appointments can only be checked up to 120 days ahead.");
     }
 
