@@ -237,11 +237,33 @@ export function serviceFromText(value: string): ServiceInfo | null {
   return { name, durationMinutes };
 }
 
-export function findService(services: unknown, requestedName: string): ServiceInfo | null {
+export type ServiceResolution =
+  | { service: ServiceInfo; ambiguous: [] }
+  | { service: null; ambiguous: ServiceInfo[] };
+
+function normalizeServiceMatch(value: string) {
+  return value
+    .trim()
+    .replace(/^[\\s"'“”‘’]+|[\\s"'“”‘’]+$/gu, "")
+    .replace(/[.,!?;:]+$/u, "")
+    .replace(/\\s+/gu, " ")
+    .toLocaleLowerCase("en-US");
+}
+
+function containsWholePhrase(text: string, phrase: string) {
+  return (` ${text} `).includes(` ${phrase} `);
+}
+
+/**
+ * Resolve a service conservatively. Exact names are preferred; a caller's
+ * shorter or longer spoken form is accepted only when it identifies exactly
+ * one configured service. Multiple possible matches must be clarified.
+ */
+export function resolveService(services: unknown, requestedName: string): ServiceResolution {
   const entries = Array.isArray(services)
     ? services
     : typeof services === "string"
-      ? services.split(/\r?\n/).filter(Boolean)
+      ? services.split(/\\r?\\n/).filter(Boolean)
       : [];
   const found: ServiceInfo[] = [];
   for (const entry of entries) {
@@ -250,8 +272,27 @@ export function findService(services: unknown, requestedName: string): ServiceIn
       : serviceFromObject(entry);
     if (info) found.push(info);
   }
-  const normalized = requestedName.trim().toLocaleLowerCase("en-US");
-  return found.find((item) => item.name.trim().toLocaleLowerCase("en-US") === normalized) ?? null;
+
+  const requested = normalizeServiceMatch(requestedName);
+  if (!requested) return { service: null, ambiguous: [] };
+
+  const exact = found.filter((item) => normalizeServiceMatch(item.name) === requested);
+  if (exact.length === 1) return { service: exact[0], ambiguous: [] };
+  if (exact.length > 1) return { service: null, ambiguous: exact };
+
+  const partial = found.filter((item) => {
+    const configured = normalizeServiceMatch(item.name);
+    if (!configured) return false;
+    return containsWholePhrase(configured, requested) || containsWholePhrase(requested, configured);
+  });
+
+  if (partial.length === 1) return { service: partial[0], ambiguous: [] };
+  return { service: null, ambiguous: partial };
+}
+
+/** Backwards-compatible exact-or-unique service lookup for existing callers. */
+export function findService(services: unknown, requestedName: string): ServiceInfo | null {
+  return resolveService(services, requestedName).service;
 }
 
 function localDateAtOffset(date: string, days: number) {
