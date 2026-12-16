@@ -1,5 +1,5 @@
-import { createServerSupabase } from "@/lib/google-calendar-server";
-import { resolveVapiPhoneIdentity } from "@/lib/vapi-inbound-phone-identity";
+import { createServerSupabase } from "./google-calendar-server.ts";
+import { resolveVapiPhoneIdentity } from "./vapi-inbound-phone-identity.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -25,11 +25,22 @@ function spokenError(message: string) {
   return json({ error: message });
 }
 
-function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM") {
-  return process.env["VITE_PADDLE_PRICE_" + name] ??
-    process.env["PADDLE_PRICE_" + name] ??
+function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM", env: Record<string, string | undefined>) {
+  return env["VITE_PADDLE_PRICE_" + name] ??
+    env["PADDLE_PRICE_" + name] ??
     null;
 }
+
+type InboundRpcResult = { data: unknown; error: { message: string } | null };
+type InboundSupabaseClient = {
+  rpc(name: string, args: Record<string, unknown>): {
+    abortSignal(signal: AbortSignal): PromiseLike<InboundRpcResult>;
+  };
+};
+type InboundAssistantRequestDependencies = {
+  createSupabase?: () => unknown;
+  env?: Record<string, string | undefined>;
+};
 
 /**
  * Dispatch only Vapi assistant-request messages. The request is cloned so the
@@ -39,7 +50,8 @@ function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM") {
  * Vapi may route server messages to the assistant-level URL before the
  * phone-number URL. Both URLs therefore point to the same dispatcher endpoint.
  */
-export async function handleVapiAssistantRequest(request: Request): Promise<Response | null> {
+export async function handleVapiAssistantRequest(request: Request, dependencies: InboundAssistantRequestDependencies = {}): Promise<Response | null> {
+  const env = dependencies.env ?? process.env;
   let payload: unknown;
   try {
     payload = await request.clone().json();
@@ -58,8 +70,8 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
   // remains disabled until the full phone activation and support process
   // has been explicitly reviewed.
   if (
-    process.env["VERCEL_ENV"] !== "preview" ||
-    process.env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
+    env["VERCEL_ENV"] !== "preview" ||
+    env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
   ) {
     return spokenError("This Febily phone receptionist is not active yet. Please contact the business directly.");
   }
@@ -71,7 +83,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
 
   const callId = safeString(call["id"], 200);
   const callOrgId = safeString(call["orgId"], 200);
-  const expectedOrgId = safeString(process.env["VAPI_ORG_ID"], 200);
+  const expectedOrgId = safeString(env["VAPI_ORG_ID"], 200);
   if (
     !callId ||
     !callOrgId ||
@@ -90,7 +102,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
   let cleanupInboundReservation: (() => Promise<void>) | null = null;
 
   try {
-    const supabase = createServerSupabase();
+    const supabase = (dependencies.createSupabase?.() ?? createServerSupabase()) as InboundSupabaseClient;
     // assistant-request is not retried by Vapi. If this handler cannot return
     // a valid assistant response after a reservation may have been committed,
     // release only a still-unstarted reservation for this exact server call ID.
@@ -109,9 +121,9 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
         p_vapi_phone_number_id: identity.phoneNumberId,
         p_phone_number: identity.phoneNumber,
         p_vapi_call_id: callId,
-        p_starter_price_id: configuredPrice("STARTER"),
-        p_growth_price_id: configuredPrice("GROWTH"),
-        p_premium_price_id: configuredPrice("PREMIUM"),
+        p_starter_price_id: configuredPrice("STARTER", env),
+        p_growth_price_id: configuredPrice("GROWTH", env),
+        p_premium_price_id: configuredPrice("PREMIUM", env),
       },
     ).abortSignal(AbortSignal.timeout(5500));
 
