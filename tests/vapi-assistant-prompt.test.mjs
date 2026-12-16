@@ -62,6 +62,6 @@ test("does not inject a timezone-dependent clock when the saved timezone is inva
     timezone: "Not/A_Timezone",
   }, true);
 
-  assert.doesNotMatch(prompt, /Current date and time: \{\{/);
-  assert.match(prompt, /business timezone is NOT CONFIGURED/i);
+  assert.doesNotMatch(prompt, /CURRENT BUSINESS-LOCAL DATE AND TIME/);
+  assert.match(prompt, /business IANA timezone is NOT CONFIGURED/i);
 });
