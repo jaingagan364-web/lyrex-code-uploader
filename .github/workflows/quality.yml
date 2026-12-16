@@ -64,6 +64,7 @@ jobs:
           src/lib/calendar-time.ts
           src/lib/vapi-inbound-phone.ts
           src/lib/vapi-inbound-phone-identity.ts
+          src/lib/vapi-preview-webhook.ts
           src/lib/vapi-reservation-reconciliation.ts
           src/lib/vapi-usage.ts
           src/routes/api/cron/reconcile-vapi-reservations.ts

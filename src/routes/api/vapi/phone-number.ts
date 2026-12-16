@@ -11,6 +11,7 @@ import {
   getVapiAssistantRequestWebhookConfiguration,
 } from "@/lib/vapi-calendar-tools";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
+import { isCompatibleVapiPreviewWebhook } from "@/lib/vapi-preview-webhook";
 
 type JsonRecord = Record<string, unknown>;
 type VapiPhoneNumber = JsonRecord & {
@@ -257,24 +258,18 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const previousServer = isRecord(phone.server) ? phone.server : null;
         const previousServerUrl = safeString(previousServer?.["url"], 1000);
         const previousCredentialId = safeString(previousServer?.["credentialId"], 200);
-        if (previousServerUrl) {
-          let previousUrl: URL | null = null;
-          try {
-            previousUrl = new URL(previousServerUrl);
-          } catch {
-            previousUrl = null;
-          }
-          const expectedUrl = new URL(server.url);
-          if (
-            !previousUrl ||
-            previousUrl.origin !== expectedUrl.origin ||
-            previousUrl.pathname !== expectedUrl.pathname ||
-            previousUrl.search !== expectedUrl.search
-          ) {
-            return json({
-              error: "This phone number already has a different server webhook configured. Review it in Vapi before connecting it to Febily.",
-            }, 409);
-          }
+        if (
+          previousServerUrl &&
+          !isCompatibleVapiPreviewWebhook(
+            previousServerUrl,
+            server.url,
+            previousCredentialId,
+            server.credentialId,
+          )
+        ) {
+          return json({
+            error: "This phone number already has a different server webhook configured. Only the same Febily Preview project webhook and credential can be refreshed automatically; review other configurations in Vapi before connecting it.",
+          }, 409);
         }
         if (previousCredentialId && previousCredentialId !== server.credentialId) {
           return json({
