@@ -269,15 +269,26 @@ const [faqs, setFaqs] = useState("");
   useEffect(() => {
     let cancelled = false;
 
-    const calendarParam = new URLSearchParams(window.location.search).get("calendar");
-    if (calendarParam === "connected") {
-      setCalendarMessage("Google Calendar connected. Choose which calendar this business should use.");
-    } else if (calendarParam === "error") {
-      setCalendarMessage("Google Calendar could not be connected. Check the OAuth configuration and try again.");
-    } else if (calendarParam === "cancelled") {
-      setCalendarMessage("Google Calendar connection was cancelled.");
+    const calendarParams = new URLSearchParams(window.location.search);
+    const calendarParam = calendarParams.get("calendar");
+    const calendarReason = calendarParams.get("calendar_reason");
+    const returnedCalendarMessage = calendarParam === "connected"
+      ? "Google Calendar connected. Choose which calendar this business should use."
+      : calendarParam === "error" && calendarReason === "calendar_already_assigned"
+        ? "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business."
+        : calendarParam === "error"
+          ? "Google Calendar could not be connected. Check the OAuth configuration and try again."
+          : calendarParam === "cancelled"
+            ? "Google Calendar connection was cancelled."
+            : "";
+    if (returnedCalendarMessage) {
+      setCalendarMessage(returnedCalendarMessage);
     }
-    void loadCalendarConnection();
+    void loadCalendarConnection().then(() => {
+      // Loading the existing connection may clear transient status messages;
+      // preserve the actionable OAuth conflict after the connection refresh.
+      if (returnedCalendarMessage) setCalendarMessage(returnedCalendarMessage);
+    });
     void loadVapiPhoneNumber();
 
     async function loadBusiness() {
