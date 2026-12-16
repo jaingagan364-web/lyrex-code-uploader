@@ -6,6 +6,7 @@ import {
 } from "@/lib/google-calendar-server";
 import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import {
+  getEffectiveBookingCustomerName,
   isDesignatedStagingTestCallbackPhone,
   isFebilyStagingVerificationBusiness,
 } from "@/lib/staging-test-phone";
@@ -610,14 +611,18 @@ export async function dispatchCalendarTool(
     return jsonError("Unknown calendar function.");
   }
 
-  const customerName = safeString(args["customer_name"], 100);
+  const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
+  // Never persist a caller/model-supplied name in the isolated no-real-data
+  // verification business. The synthetic identity is enforced server-side.
+  const customerName = getEffectiveBookingCustomerName(
+    args["customer_name"],
+    stagingTestPhoneEnabled,
+  );
   if (!customerName) return jsonError("A customer name is required before booking.");
 
   if (args["customer_contact_consent"] !== true) {
     return jsonError("The caller has not explicitly consented to saving the callback number. Ask once for clear permission; do not book unless the caller agrees.");
   }
-
-  const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
   const phoneValidation = normalizeCustomerPhone(
     args["customer_phone"],
     stagingTestPhoneEnabled,
