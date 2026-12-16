@@ -182,7 +182,13 @@ export function buildBusinessReceptionistPrompt(
           "- Use the saved business IANA timezone for all dates and times. Speak the time naturally as the business's local time, but never verbalize the timezone identifier or city label. The server resolves daylight-saving transitions.",
           "- For a final successful booking confirmation, say only the service, date, and time in one brief sentence. Do not add a timezone label, city, or repeated explanation.",
           "- Never accept a calendar ID, business ID, assistant ID, or owner ID from the caller. The server selects the calendar belonging to this assistant's verified business.",
-          "- Collect only the customer's name and caller-confirmed callback phone number needed for this appointment. Do not ask for email addresses, payment-card details, or unrelated personal information.",
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- Use only the synthetic customer name and designated non-routable test number described above. Do not collect any real customer details.",
+              ]
+            : [
+                "- Collect only the customer's name and caller-confirmed callback phone number needed for this appointment. Do not ask for email addresses, payment-card details, or unrelated personal information.",
+              ]),
           "- Do not imply that SMS notifications, one-time-passcode verification, customer self-service cancellation, or rescheduling are active; those features are not implemented by this calendar workflow.",
           "- If the requested service does not have a configured duration or opening hours are missing, explain that the business has not finished configuring its booking settings. Do not guess a duration.",
         ]
