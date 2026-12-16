@@ -1,6 +1,25 @@
 # Febily Vapi receptionist launch and staging operations
 
-## Current staging status — 2026-12-13
+## Current staging status — 2026-12-16
+
+This is the current Preview/Staging verification snapshot. Older phase notes below retain the historical setup instructions and earlier test records.
+
+Verified in **Febily-Staging** and the current Vercel Preview:
+- Paddle Sandbox destination `Febily Sandbox - PR16 Preview` is Active, configured for Platform + Simulation, and subscribes to the eight subscription and three transaction events handled by the webhook. The old destination is Inactive.
+- One actual Paddle Sandbox Starter checkout ($29/month) completed for the isolated test business **Febily Sandbox QA Salon**, using a separate auth owner from Apex Style Studio.
+- The checkout produced `transaction.paid`, `subscription.created`, `subscription.activated`, and `transaction.completed`. Each provider notification was delivered once and returned HTTP 200 with `received: true` and `processed: true`.
+- The four corresponding `paddle_webhook_events` rows are all `processed` with `last_error IS NULL`.
+- The Staging subscription row is `active`, has the configured Starter price, matches `user_id` to the linked business's `owner_id`, links to **Febily Sandbox QA Salon** (not Apex Style Studio), and stores the Paddle transaction ID, transaction event-occurrence cursor, and billing-period start/end (December 16, 2026 to January 16, 2027).
+- The owner dashboard for **Febily Sandbox QA Salon** displays Starter, 150 included minutes, 0 used, 0 reserved, 150 remaining, and no connected phone number. This confirms the dashboard reads the isolated business's subscription and usage snapshot.
+- Landing-page header, hero, and lower-page **Get Started** CTAs now scroll to Pricing; Contact Sales CTAs continue to scroll to the contact form. Commit `8ed1ce078606a48dda595c6b3d3575eb22ad4069` passed Quality run #49763464968 and Vercel Preview.
+
+Previously verified database/RPC safeguards remain in place: Calendar booking-hold lifecycle, Paddle owner/idempotency handling, atomic billing-period updates, future-period rejection, browser-call metering, inbound reservation/settlement simulations, and Paddle transaction-reference ordering. See the dated execution notes below for their exact scope and rollback behavior.
+
+**Still outstanding:** a real inbound Vapi phone delivery through `assistant-request`, then `assistant.started` and `end-of-call-report`, with exactly one settled usage row for that real Vapi call ID. The SQL/RPC lifecycle test and the browser-call test do not prove this phone path. This requires a controlled inbound call and may incur Vapi/carrier costs; do not perform it until the operator explicitly accepts those charges. Per-business Google OAuth and the complete live Calendar booking test matrix also remain separate release checks.
+
+Paddle Sandbox delivery and its webhook-to-Staging subscription/transaction update are now verified. This is not a live Production Paddle verification: Production credentials, notifications, checkout, and live database remain separate and untested.
+
+Keep Production separate and unchanged. Do not enable customer phone routing or apply Preview-only migrations to Production before the remaining inbound delivery and release reviews are complete.
 
 This document describes the cumulative receptionist, Google Calendar booking, Paddle metering, and inbound-phone implementation. Older phase notes below explain setup and migration history; the current controls and outstanding release checks are summarized here.
 
@@ -33,6 +52,8 @@ Then run the rollback-only regression script:
 The test verifies the usage delta, live reservation inclusion, expired unstarted reservation exclusion, active reservation retention, recorded-reservation exclusion, and service-role-only function permissions. Its synthetic rows are inside a transaction ending in `ROLLBACK`; it makes no Vapi/Paddle requests.
 
 Do not apply this migration to Production as part of Preview testing. The migration is required by the dashboard API's `get_vapi_subscription_usage_snapshot` RPC; deploying the page without applying it will cause the dashboard usage request to fail closed.
+
+**Staging verification — 2026-12-16:** the owner dashboard was opened in the isolated Preview account for **Febily Sandbox QA Salon** after the completed Sandbox checkout. It displayed the Starter plan, 150 included/remaining minutes, 0 used, 0 reserved, no phone number, no upcoming appointments, and no completed calls. This is the owner-dashboard/UI confirmation for the same subscription and business link recorded in the current staging status above; no additional browser call was made.
 
 ## Paddle environment configuration
 
@@ -78,6 +99,8 @@ The `customer.created` smoke test only proves signature and event-ledger deliver
 
 This proves Paddle's simulator can deliver a signed event to the Preview webhook and that signature verification plus event-ledger processing work. It does **not** prove a real checkout, subscription creation/renewal, or real inbound Vapi phone call. Paddle documents that simulations send test webhooks without triggering real transactions. See https://developer.paddle.com/webhooks/simulator/ and https://developer.paddle.com/webhooks/simulator/test-webhooks/.
 
+**Full Sandbox checkout verification — 2026-12-16:** after the active destination's 11 event types were visually confirmed, one controlled Paddle Sandbox Starter checkout was completed by a separate Preview auth account for **Febily Sandbox QA Salon** (not Apex Style Studio). The destination delivered `transaction.paid`, `subscription.created`, `subscription.activated`, and `transaction.completed`; each row showed one delivery attempt. The `subscription.created` delivery detail showed HTTP 200 and `{"received":true,"processed":true}`. The other three deliveries also returned that same response. A read-only query in **Febily-Staging** confirmed all four matching ledger rows had `processing_status = 'processed'` and `last_error IS NULL`. A second read-only query by Paddle subscription ID confirmed one active Starter subscription linked to **Febily Sandbox QA Salon**, with matching owner/business IDs, the initial Paddle transaction reference and ordering cursor persisted, and billing period boundaries from December 16, 2026 through January 16, 2027. The owner dashboard then showed 150 minutes remaining, zero used/reserved, and no phone number. This proves one actual Sandbox checkout and webhook-to-Staging subscription/transaction lifecycle. It does not prove Production/live Paddle billing, renewal, cancellation, or refunds, and it does not prove inbound Vapi phone delivery. No Production settings or data were changed.
+
 ## Stale Vapi reservation recovery
 
 The owner-dashboard backend branch adds a protected recovery endpoint:
@@ -119,9 +142,9 @@ The token route currently allows the production origins `https://febily.com` and
 The cumulative Preview implementation includes dedicated per-business assistants, Google Calendar connections and tools, booking holds and callback-consent checks, customer minute reservations/settlement, and a Preview-only inbound phone-number connection path. These features are not thereby approved for customer-facing Production use.
 
 Before Production activation:
-- Complete a real inbound Vapi call and verify its complete webhook/usage settlement lifecycle.
-- Review the real Paddle webhook delivery path separately from the SQL RPC regression tests.
-- Complete privacy, support/reconciliation, Google OAuth verification, billing, and operational release review.
+- Complete a real inbound Vapi call and verify its complete webhook/usage settlement lifecycle. This still requires an explicitly approved controlled call because Vapi/carrier charges may apply.
+- Review and separately configure the live Paddle webhook/checkout path. The Preview Sandbox provider-delivery and Staging database lifecycle have passed once; this does not verify live credentials, live notification destination, live billing, renewals, cancellations, or refunds.
+- Complete the per-business Google OAuth connection and Calendar booking test matrix, privacy, support/reconciliation, billing, and operational release review.
 - Keep Preview-only migrations and environment flags out of Production until an explicit release decision.
 
 The existing demo assistant must never be stored as every business's assistant ID.
