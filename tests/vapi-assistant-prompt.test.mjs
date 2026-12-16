@@ -56,6 +56,25 @@ test("injects a live business-local date and exact service guidance into calenda
   assert.match(prompt, /map it only when one configured service is an unambiguous match/i);
 });
 
+test("uses only synthetic name and non-routable number in isolated staging test prompts", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true, true);
+
+  assert.match(prompt, /Staging Test Customer/);
+  assert.match(prompt, /202-555-0143/);
+  assert.match(prompt, /non-routable number that cannot receive calls/i);
+  assert.match(prompt, /May I save this test number only on the staging appointment record for verification\?/);
+  assert.doesNotMatch(prompt, /Ask for a real phone number/);
+  assert.doesNotMatch(prompt, /ask for a 10-digit US callback number/i);
+});
+
+test("does not include the staging callback fixture in normal business prompts", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
+
+  assert.doesNotMatch(prompt, /202-555-0143/);
+  assert.doesNotMatch(prompt, /Staging Test Customer/);
+  assert.match(prompt, /ask for a 10-digit US callback number/i);
+});
+
 test("does not inject a timezone-dependent clock when the saved timezone is invalid", () => {
   const prompt = buildBusinessReceptionistPrompt({
     ...businessProfile,
