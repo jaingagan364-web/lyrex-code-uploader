@@ -54,6 +54,7 @@ jobs:
           src/lib/paddle-event-id.ts
           src/lib/paddle-webhook-events.ts
           src/lib/paddle-plan-price.ts
+          src/lib/paddle-transaction-order.ts
           src/lib/request-body.ts
           src/lib/vapi-assistant-prompt.ts
           src/lib/vapi-call-control.ts
