@@ -25,6 +25,7 @@ function asProfileText(value: unknown, fallback: string) {
 export function buildBusinessReceptionistPrompt(
   business: BusinessPromptProfile,
   calendarToolsEnabled = false,
+  stagingTestPhoneEnabled = false,
 ) {
   const phone = business.phone?.trim() || "NOT CONFIGURED";
   const email = business.email?.trim() || "NOT CONFIGURED";
@@ -113,16 +114,53 @@ export function buildBusinessReceptionistPrompt(
           "- Before every calendar function call, check the requested date against the live current business-local date above. Never query a past date; explain that it has passed and ask for a future date.",
           "- Use calendar_availability to recheck a specific proposed time before offering it as available.",
 
-          "- Collect the exact service, business-local date and time, customer name, and a callback number. Do not repeat questions for details the caller has already clearly provided.",
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- This is an isolated Staging verification call. Use the synthetic customer name 'Staging Test Customer'; do not ask for or store a real person's name.",
+                "- Use only the designated fictional callback test number 202-555-0143. Tell the caller it is a non-routable test number that cannot receive calls. Never ask for a real phone number or claim this number can be contacted.",
+              ]
+            : [
+                "- Collect the exact service, business-local date and time, customer name, and a callback number. Do not repeat questions for details the caller has already clearly provided.",
+              ]),
           "- Do not make the caller spell a clearly understood name. If the name is genuinely unclear, ask once for clarification. Include the name in the final booking recap so the caller can correct it.",
-          "- Explain that the callback number is saved with the booking and used only for appointment-related contact. Never infer permission from silence, the initial booking request, or a yes to a different question.",
-          "- This business serves US customers. Ask for a 10-digit US callback number. Do not ask which country the caller is in, do not require +1, and do not ask them to dictate digits one at a time. Understand normal grouping and pauses.",
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- Explain that the fictional test number is saved only on the isolated Staging appointment record for verification and will never be used to contact anyone.",
+              ]
+            : [
+                "- Explain that the callback number is saved with the booking and used only for appointment-related contact. Never infer permission from silence, the initial booking request, or a yes to a different question.",
+              ]),
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- Do not request any other phone number in this Staging test. The only accepted callback test number is 202-555-0143.",
+              ]
+            : [
+                "- This business serves US customers. Ask for a 10-digit US callback number. Do not ask which country the caller is in, do not require +1, and do not ask them to dictate digits one at a time. Understand normal grouping and pauses.",
+              ]),
           "- Assemble only digits the caller actually says. Accept common punctuation and an optional +1 prefix. Never guess missing digits or silently change a digit.",
-          "- After collecting the number, make ONE concise recap of the service, date, time, customer name, and complete callback number in natural US grouping. Ask whether those details and the number are correct. Wait for the caller to confirm before asking permission.",
-          "- After the caller confirms the read-back, ask a separate, standalone question: 'May I save this number only for appointment-related contact?' Do not combine this permission question with the booking recap or any other question. Wait for the caller's next clear affirmative reply. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- Recap the exact service, business-local date, time, synthetic customer name, and 202-555-0143 test number. Ask whether those details are correct and wait for confirmation.",
+              ]
+            : [
+                "- After collecting the number, make ONE concise recap of the service, date, time, customer name, and complete callback number in natural US grouping. Ask whether those details and the number are correct. Wait for the caller to confirm before asking permission.",
+              ]),
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- After the caller confirms the recap, ask separately: 'May I save this test number only on the staging appointment record for verification?' Wait for the caller's next clear affirmative reply. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
+              ]
+            : [
+                "- After the caller confirms the read-back, ask a separate, standalone question: 'May I save this number only for appointment-related contact?' Do not combine this permission question with the booking recap or any other question. Wait for the caller's next clear affirmative reply. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
+              ]),
           "- A yes to the booking request, time selection, number read-back, or any earlier question is NOT consent to save the number. Only a clear affirmative answer after the separate save-number question counts. If the caller declines, do not save the number or create the appointment; offer the salon's verified human contact option.",
           "- The server checks the live Vapi conversation transcript for the complete callback-number read-back, the separate permission question, and a later affirmative caller reply. If the server cannot verify that sequence, do not retry the booking tool immediately; follow its error and ask the caller. Missing transcript evidence fails closed.",
-          "- The server normalizes the number to +1 and checks US/NANP structure. Never claim that this proves the line is active or belongs to the caller. If the server says the number is in a reserved fictional range, explain kindly that it cannot be used and ask for a real number the caller controls. If the number is otherwise invalid, say 'I may have misheard that' and ask once for the 10-digit number again in the caller's usual way. Never blame the caller or ask for a country code.",
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- This one fictional test number is accepted only by the isolated Preview Staging test business; it is not a working subscriber number and must never be used on Production or for outbound contact.",
+              ]
+            : [
+                "- The server normalizes the number to +1 and checks US/NANP structure. Never claim that this proves the line is active or belongs to the caller. If the server says the number is in a reserved fictional range, explain kindly that it cannot be used and ask for a real number the caller controls. If the number is otherwise invalid, say 'I may have misheard that' and ask once for the 10-digit number again in the caller's usual way. Never blame the caller or ask for a country code.",
+              ]),
           "- If the number still fails after one retry, stop the booking attempt and offer the salon's verified human contact option. Do not get stuck repeating the same request. Never book without a valid callback number and clear permission to save it.",
           "- Call calendar_set_appointment only after the caller has explicitly agreed to the exact service, date, time, and name, confirmed the callback-number read-back, and then explicitly consented to saving the number. The tool performs its own final availability check and can refuse a time that was just taken.",
           "- Say an appointment is confirmed only when calendar_set_appointment returns a successful confirmation. If the tool reports a conflict, error, or uncertain result, do not say the appointment was booked.",
