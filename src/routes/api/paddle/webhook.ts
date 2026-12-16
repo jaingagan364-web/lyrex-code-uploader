@@ -124,7 +124,7 @@ async function updateTransactionReference(
 ): Promise<void> {
   if (!data.id || !data.subscription_id) return;
 
-  let { data: existing, error: selectError } = await supabase
+  const { data: existingRow, error: selectError } = await supabase
     .from("subscriptions")
     .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at,updated_at")
     .eq("paddle_subscription_id", data.subscription_id)
@@ -134,7 +134,8 @@ async function updateTransactionReference(
   // A transaction event can arrive before the subscription row exists. In
   // that case its event is acknowledged, but subscription.created carries the
   // originating transaction_id and will attach it after the row is created.
-  if (!existing) return;
+  if (!existingRow) return;
+  let existing = existingRow;
   // The creation event must never overwrite a transaction reference that a
   // later renewal/payment event has already stored.
   if (onlyWhenMissing && existing.paddle_transaction_id) return;
