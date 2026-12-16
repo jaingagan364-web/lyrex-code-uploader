@@ -243,17 +243,17 @@ The OAuth callback rechecks business ownership and the active subscription after
 1. In Google Cloud Console, select/create a dedicated Febily staging project and enable **Google Calendar API**.
 2. Configure the OAuth consent screen. While the app is in Testing, add the exact Google account used for the first salon's test calendar as a test user.
 3. Create an OAuth client of type **Web application**.
-4. In Vercel, open the latest **Preview deployment for `feat/business-owner-dashboard-v2`** and identify its stable branch alias (the `VERCEL_BRANCH_URL` host), not a one-off deployment URL. Add this exact Authorized redirect URI using that host:
-   `https://<stable-preview-branch-host>/api/calendar/google/callback`
-5. Set `GOOGLE_OAUTH_REDIRECT_URI` to that identical full URI and `APP_BASE_URL` to the same stable branch-alias origin. The Google OAuth client URI and Vercel variable must match byte-for-byte. Replace the placeholder with the actual hostname shown by Vercel; do not reuse the old one-off deployment URL from earlier staging history.
+4. In Vercel, the `calendar-staging.febily.com` domain is assigned to the `feat/business-owner-dashboard-v2` Preview branch. Add this exact Authorized redirect URI:
+   `https://calendar-staging.febily.com/api/calendar/google/callback`
+5. Set `GOOGLE_OAUTH_REDIRECT_URI` to `https://calendar-staging.febily.com/api/calendar/google/callback` and `APP_BASE_URL` to `https://calendar-staging.febily.com`. The Google OAuth client URI and Vercel variable must match byte-for-byte. These values are for Preview only; do not use them in Production.
 6. Use the client credentials only in Vercel Preview variables. Do not put a client secret or token in browser code.
 
 Preview-only Vercel variables:
 - `GOOGLE_CALENDAR_CONNECT_ENABLED=true` (Config)
 - `GOOGLE_OAUTH_CLIENT_ID` (Config)
 - `GOOGLE_OAUTH_CLIENT_SECRET` (Secret)
-- `GOOGLE_OAUTH_REDIRECT_URI=https://<stable-preview-branch-host>/api/calendar/google/callback` (Config)
-- `APP_BASE_URL=https://<stable-preview-branch-host>` (Config)
+- `GOOGLE_OAUTH_REDIRECT_URI=https://calendar-staging.febily.com/api/calendar/google/callback` (Config)
+- `APP_BASE_URL=https://calendar-staging.febily.com` (Config)
 - `GOOGLE_TOKEN_ENCRYPTION_KEY` (Secret): Base64 encoding of exactly 32 cryptographically random bytes.
 
 Generate an encryption key locally in PowerShell:
