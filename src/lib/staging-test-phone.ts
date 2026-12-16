@@ -29,7 +29,7 @@ export function isDesignatedStagingTestCallbackPhone(value: unknown): boolean {
     : typeof value === "number" && Number.isSafeInteger(value) && value >= 0
       ? String(value)
       : "";
-  const compact = raw.replace(/[().\\s-]/g, "");
+  const compact = raw.replace(/[().\s-]/g, "");
   return (
     compact === "2025550143" ||
     compact === "12025550143" ||
