@@ -11,6 +11,7 @@ import {
   MAX_BOOKING_DAYS_AHEAD,
   openingHoursForDate,
   resolveLocalDateTime,
+  formatAvailableSlotLabels,
   serviceFromText,
   slotFitsOpeningHours,
 } from "../src/lib/calendar-time.ts";
@@ -111,6 +112,23 @@ test("service lines without a valid explicit duration are not bookable", () => {
   assert.equal(serviceFromText("Haircut - $25"), null);
   assert.equal(serviceFromText("Haircut - 4 minutes"), null);
   assert.equal(serviceFromText("Haircut - 500 minutes"), null);
+});
+
+test("availability text and structured slot labels use the same capped list", () => {
+  const labels = Array.from({ length: 20 }, (_, index) => `slot-${index + 1}`);
+  const formatted = formatAvailableSlotLabels(labels);
+
+  assert.equal(formatted.slots.length, 16);
+  assert.deepEqual(formatted.slots, labels.slice(0, 16));
+  assert.equal(formatted.message, "Available times: " + labels.slice(0, 16).join(", ") + ".");
+  assert.equal(formatted.message.includes("slot-17"), false);
+});
+
+test("availability with no matching slots returns an empty list and matching message", () => {
+  assert.deepEqual(formatAvailableSlotLabels([]), {
+    message: "No available appointment times were found for that date and service.",
+    slots: [],
+  });
 });
 
 test("opening hours are read using the date's weekday and slots must finish before closing", () => {
