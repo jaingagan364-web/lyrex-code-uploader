@@ -306,6 +306,9 @@ export function buildCalendarFunctionTools() {
   // Reuse the pure schemas for both initial provisioning and safe profile sync.
   return buildCalendarFunctionDefinitions().map((tool) => ({
     ...tool,
+    // Calendar lookups and bookings must wait for the server result. An async
+    // tool lets the assistant speak before availability has actually returned.
+    async: false,
     server,
   }));
 }
