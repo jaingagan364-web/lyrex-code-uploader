@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
+import { createFebilyArtifactPlan, hasFebilyPrivacyArtifactPlan } from "@/lib/vapi-artifact-policy";
 import {
   buildCalendarFunctionTools,
   getVapiUsageWebhookConfiguration,
@@ -145,6 +146,8 @@ function createAssistantPayload(
     ],
     serverMessages: ["tool-calls", "assistant.started", "end-of-call-report"],
     server: usageServer,
+    // Do not inherit template-level call artifact retention settings.
+    artifactPlan: createFebilyArtifactPlan(),
     // Febily must be able to stop a call if assistant.started cannot verify
     // its prepaid minute reservation. The control URL is kept server-side;
     // no call-control URL is exposed through the browser API.
@@ -164,7 +167,6 @@ function createAssistantPayload(
     "backgroundSound",
     "startSpeakingPlan",
     "stopSpeakingPlan",
-    "artifactPlan",
     "backgroundSpeechDenoisingPlan",
     "voicemailDetection",
     "endCallPhrases",
@@ -378,6 +380,26 @@ export const Route = createFileRoute("/api/vapi/provision")({
             }
 
             if (!assistant?.id) throw new Error("Vapi did not return an assistant ID.");
+
+            // Apply the privacy policy to both newly-created assistants and any
+            // recovered orphan assistant before linking it to the business.
+            await vapiRequest<JsonRecord>(
+              `/assistant/${encodeURIComponent(assistant.id)}`,
+              privateKey,
+              {
+                method: "PATCH",
+                body: JSON.stringify({ artifactPlan: createFebilyArtifactPlan() }),
+              },
+            );
+            const savedAssistant = await vapiRequest<JsonRecord>(
+              `/assistant/${encodeURIComponent(assistant.id)}`,
+              privateKey,
+            );
+            if (!hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"])) {
+              throw new Error(
+                "Vapi did not persist Febily's privacy settings. The assistant was not linked to the business; retry safely or contact support.",
+              );
+            }
 
             const { data: completion, error: completionError } = await supabase.rpc(
               "complete_vapi_assistant_provisioning",

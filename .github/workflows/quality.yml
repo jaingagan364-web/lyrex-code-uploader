@@ -67,6 +67,7 @@ jobs:
           src/lib/vapi-preview-webhook.ts
           src/lib/vapi-reservation-reconciliation.ts
           src/lib/vapi-usage.ts
+          src/lib/vapi-artifact-policy.ts
           src/routes/api/cron/reconcile-vapi-reservations.ts
           src/routes/api/business/dashboard.ts
           src/routes/api/business/setup.ts
@@ -76,6 +77,7 @@ jobs:
           src/routes/api/vapi/calendar-tools.ts
           src/routes/api/vapi/phone-number.ts
           src/routes/api/vapi/provision.ts
+          src/routes/api/vapi/sync-profile.ts
           src/routes/api/vapi/session-cancel.ts
           src/routes/api/vapi/sync-profile.ts
           src/routes/api/vapi/token.ts

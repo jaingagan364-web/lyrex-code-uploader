@@ -7,6 +7,7 @@ import {
 } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
+import { createFebilyArtifactPlan, hasFebilyPrivacyArtifactPlan } from "@/lib/vapi-artifact-policy";
 import { calendarToolSetMatches } from "@/lib/vapi-calendar-tool-verification";
 import {
   buildCalendarFunctionTools,
@@ -341,6 +342,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 serverMessages: [...new Set([...currentServerMessages, "tool-calls", "assistant.started", "end-of-call-report"])],
                 server: nextServer,
                 monitorPlan: nextMonitorPlan,
+                artifactPlan: createFebilyArtifactPlan(),
                 clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
               }),
             },
@@ -386,6 +388,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             !isRecord(persisted.monitorPlan) ||
             persisted.monitorPlan["controlEnabled"] !== true ||
             persisted.monitorPlan["controlAuthenticationEnabled"] !== false ||
+            !hasFebilyPrivacyArtifactPlan(persisted["artifactPlan"]) ||
             !persistedServer ||
             persistedServer["url"] !== usageServer.url ||
             persistedServer["credentialId"] !== usageServer.credentialId ||
@@ -395,7 +398,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             !persistedServerMessages.includes("end-of-call-report") ||
             !persistedToolsMatch
           ) {
-            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
+            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, privacy artifact policy, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
           }
 
           return json({

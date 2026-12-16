@@ -53,8 +53,11 @@ function TermsPage() {
 
       <h2>5. Call Recording & Consent</h2>
       <p>
-        You are responsible for complying with all applicable call-recording, notice, and consent
-        laws in your jurisdiction. Febily may record and transcribe calls to deliver the Service.
+        Febily's standard assistant configuration disables saved call recordings, generated
+        transcripts, detailed call logs, and SIP packet captures. Audio and speech are still
+        processed in real time by our telephony and AI providers to deliver the Service. If you
+        separately enable recording or other persistent call artifacts through a provider or
+        custom configuration, you are responsible for all required notices and consents.
       </p>
 
       <h2>6. Intellectual Property</h2>
