@@ -260,6 +260,32 @@ function localDateAtOffset(date: string, days: number) {
   return value.toISOString().slice(0, 10);
 }
 
+/**
+ * Return the current calendar date in a business's IANA timezone.
+ * The caller may pass a fixed instant in tests to avoid clock-dependent cases.
+ */
+export function businessLocalDate(instant: Date, timeZone: string) {
+  if (!Number.isFinite(instant.getTime())) throw new Error("A valid instant is required.");
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(instant);
+  const values: Record<string, string> = {};
+  for (const part of parts) {
+    if (part.type !== "literal") values[part.type] = part.value;
+  }
+  if (!values.year || !values.month || !values.day) {
+    throw new Error("Could not resolve the business-local date.");
+  }
+  return `${values.year.padStart(4, "0")}-${values.month}-${values.day}`;
+}
+
+export function isPastBusinessLocalDate(date: string, timeZone: string, now = new Date()) {
+  return date < businessLocalDate(now, timeZone);
+}
+
 export function dayBounds(date: string, timeZone: string) {
   const nextDate = localDateAtOffset(date, 1);
   const start = resolveLocalDateTime(date, "00:00", timeZone);
