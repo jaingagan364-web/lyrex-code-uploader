@@ -34,9 +34,10 @@ export function buildBusinessReceptionistPrompt(
   if (business.timezone?.trim()) {
     try {
       // Vapi's Liquid date filter accepts an IANA timezone. Validate the
-      // saved value before embedding it as a quoted template argument.
-      new Intl.DateTimeFormat("en-US", { timeZone: business.timezone }).format();
-      runtimeTimezone = business.timezone.trim();
+      // normalized saved value before embedding it as a quoted template argument.
+      const candidate = business.timezone.trim();
+      new Intl.DateTimeFormat("en-US", { timeZone: candidate }).format();
+      runtimeTimezone = candidate;
     } catch {
       runtimeTimezone = null;
     }
