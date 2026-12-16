@@ -467,6 +467,13 @@ export async function dispatchCalendarTool(
     return jsonError("That service or its appointment duration is not configured. Ask the business owner to add the exact service and its duration in minutes.");
   }
 
+  let day: { start: Date; end: Date };
+  try {
+    day = dayBounds(date, business.timezone as string);
+  } catch {
+    return jsonError("That business-local date could not be resolved.");
+  }
+
   if (isPastBusinessLocalDate(date, business.timezone as string)) {
     return jsonError("That date has already passed in this business's timezone. Please ask for a future date.");
   }
@@ -476,13 +483,6 @@ export async function dispatchCalendarTool(
     calendarAccess = await getBusinessCalendarAccess(supabase, business.id);
   } catch {
     return jsonError("This business's Google Calendar connection needs attention. The owner must reconnect it before checking appointments.");
-  }
-
-  let day: { start: Date; end: Date };
-  try {
-    day = dayBounds(date, business.timezone as string);
-  } catch {
-    return jsonError("That business-local date could not be resolved.");
   }
 
   if (name === "calendar_slots") {
