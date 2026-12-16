@@ -82,7 +82,7 @@ const [faqs, setFaqs] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required">("loading");
+  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
@@ -133,7 +133,9 @@ const [faqs, setFaqs] = useState("");
       setCalendarMessage("");
     } catch (error) {
       setCalendarMessage(error instanceof Error ? error.message : "Could not load Google Calendar.");
-      setCalendarStatus("not_connected");
+      // A failed status/list request is not proof that no connection exists.
+      // Keep it distinct so owners are offered Reconnect rather than Connect.
+      setCalendarStatus("error");
     }
   }
 
@@ -592,7 +594,9 @@ faqs: parseFaqsField(faqs),
                       ? "Connected"
                       : calendarStatus === "reconnect_required"
                         ? "Reconnect required"
-                        : "Not connected"}
+                        : calendarStatus === "error"
+                          ? "Connection error"
+                          : "Not connected"}
                 </span>
               </div>
               {calendarEmail && (
@@ -625,9 +629,9 @@ faqs: parseFaqsField(faqs),
                 >
                   {calendarBusy
                     ? "Please wait..."
-                    : calendarStatus === "connected"
-                      ? "Reconnect Google Calendar"
-                      : "Connect Google Calendar"}
+                    : calendarStatus === "not_connected"
+                      ? "Connect Google Calendar"
+                      : "Reconnect Google Calendar"}
                 </button>
               </div>
               {calendarMessage && (
