@@ -373,12 +373,9 @@ export function formatLocalTime(instant: Date, timeZone: string) {
   }).format(instant);
 }
 
-/** Limit and format the same slot list for both model-readable text and structured data. */
-export function formatAvailableSlotLabels(labels: string[], maxSlots = 16) {
-  const safeLimit = Number.isInteger(maxSlots) && maxSlots >= 0
-    ? Math.min(maxSlots, 64)
-    : 16;
-  const slots = labels.slice(0, safeLimit);
+/** Format one complete slot list for both model-readable text and structured data. */
+export function formatAvailableSlotLabels(labels: string[]) {
+  const slots = [...labels];
   return {
     message: slots.length === 0
       ? "No available appointment times were found for that date and service."
