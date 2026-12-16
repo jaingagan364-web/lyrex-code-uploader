@@ -59,6 +59,20 @@ test("requires the exact callback digits and an explicit read-back confirmation 
     isCallbackReadBackQuestion("Your number is 415-555-1212.", "4155551212"),
     false,
   );
+  assert.equal(
+    isCallbackReadBackQuestion(
+      "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+      "4155551212",
+    ),
+    true,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion(
+      "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212 ext 9. Is that correct?",
+      "4155551212",
+    ),
+    false,
+  );
 });
 
 test("accepts only clear, complete affirmative replies", () => {
