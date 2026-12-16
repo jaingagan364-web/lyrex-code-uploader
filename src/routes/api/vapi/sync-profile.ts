@@ -126,6 +126,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           }
 
           const business = businesses[0] as BusinessProfile;
+          const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
           if (
             business.vapi_provisioning_status !== "provisioned" ||
             typeof business.vapi_assistant_id !== "string" ||
@@ -182,7 +183,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           // assistants may still point at an older Vercel deployment, so a
           // profile sync must update both the function schemas and each tool's
           // server URL/credential to the current Preview branch deployment.
-          const configuredTools = buildCalendarFunctionTools();
+          const configuredTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
           if (!configuredTools?.length) {
             return json({
               error: "Calendar tools are not configured on this Preview. Configure the Vapi calendar webhook credential and Preview server settings, then redeploy before syncing again.",
@@ -281,7 +282,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 content: buildBusinessReceptionistPrompt(
                   business,
                   true,
-                  isFebilyStagingVerificationBusiness(business),
+                  stagingTestPhoneEnabled,
                 ),
               },
             ],
