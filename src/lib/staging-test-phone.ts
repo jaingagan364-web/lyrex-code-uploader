@@ -1,0 +1,38 @@
+export const STAGING_TEST_CALLBACK_PHONE = "+12025550143";
+export const STAGING_TEST_CALLBACK_PHONE_SPOKEN = "202-555-0143";
+
+type BusinessTestInstructions = {
+  receptionist_instructions?: unknown;
+};
+
+/**
+ * Only the isolated Preview business with its explicit sandbox instructions
+ * may use the single fictional callback fixture. Production never qualifies.
+ */
+export function isFebilyStagingVerificationBusiness(
+  business: BusinessTestInstructions,
+  vercelEnvironment = process.env["VERCEL_ENV"],
+): boolean {
+  if (vercelEnvironment !== "preview") return false;
+  if (typeof business.receptionist_instructions !== "string") return false;
+
+  const instructions = business.receptionist_instructions.toLowerCase();
+  return (
+    instructions.includes("this is a test business for febily sandbox billing verification.") &&
+    instructions.includes("do not initiate or receive real customer phone calls.")
+  );
+}
+
+export function isDesignatedStagingTestCallbackPhone(value: unknown): boolean {
+  const raw = typeof value === "string"
+    ? value.trim()
+    : typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+      ? String(value)
+      : "";
+  const compact = raw.replace(/[().\\s-]/g, "");
+  return (
+    compact === "2025550143" ||
+    compact === "12025550143" ||
+    compact === STAGING_TEST_CALLBACK_PHONE
+  );
+}
