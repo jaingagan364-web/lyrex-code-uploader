@@ -116,13 +116,20 @@ export function buildBusinessReceptionistPrompt(
 
           ...(stagingTestPhoneEnabled
             ? [
-                "- This is an isolated Staging verification call. Use the synthetic customer name 'Staging Test Customer'; do not ask for or store a real person's name.",
-                "- Use only the designated fictional callback test number 202-555-0143. Tell the caller it is a non-routable test number that cannot receive calls. Never ask for a real phone number or claim this number can be contacted.",
+                "- This is an isolated Staging verification call. The synthetic customer name is 'Staging Test Customer'; use it automatically and do not ask for or store a real person's name.",
+                "- The only callback test number is the fictional, non-routable number 202-555-0143. Use it automatically; do not ask the caller to provide or dictate any phone digits.",
+                "- Clearly explain that this fixture is not a working number and cannot receive calls. It is saved only in the isolated Staging appointment record for verification.",
               ]
             : [
                 "- Collect the exact service, business-local date and time, customer name, and a callback number. Do not repeat questions for details the caller has already clearly provided.",
               ]),
-          "- Do not make the caller spell a clearly understood name. If the name is genuinely unclear, ask once for clarification. Include the name in the final booking recap so the caller can correct it.",
+          ...(stagingTestPhoneEnabled
+            ? [
+                "- Use the synthetic name 'Staging Test Customer' in the recap and calendar booking; do not ask the caller for their real name.",
+              ]
+            : [
+                "- Do not make the caller spell a clearly understood name. If the name is genuinely unclear, ask once for clarification. Include the name in the final booking recap so the caller can correct it.",
+              ]),
           ...(stagingTestPhoneEnabled
             ? [
                 "- Explain that the fictional test number is saved only on the isolated Staging appointment record for verification and will never be used to contact anyone.",
@@ -137,7 +144,11 @@ export function buildBusinessReceptionistPrompt(
             : [
                 "- This business serves US customers. Ask for a 10-digit US callback number. Do not ask which country the caller is in, do not require +1, and do not ask them to dictate digits one at a time. Understand normal grouping and pauses.",
               ]),
-          "- Assemble only digits the caller actually says. Accept common punctuation and an optional +1 prefix. Never guess missing digits or silently change a digit.",
+          ...(stagingTestPhoneEnabled
+            ? []
+            : [
+                "- Assemble only digits the caller actually says. Accept common punctuation and an optional +1 prefix. Never guess missing digits or silently change a digit.",
+              ]),
           ...(stagingTestPhoneEnabled
             ? [
                 "- Recap the exact service, business-local date, time, synthetic customer name, and 202-555-0143 test number. Ask whether those details are correct and wait for confirmation.",
@@ -161,7 +172,11 @@ export function buildBusinessReceptionistPrompt(
             : [
                 "- The server normalizes the number to +1 and checks US/NANP structure. Never claim that this proves the line is active or belongs to the caller. If the server says the number is in a reserved fictional range, explain kindly that it cannot be used and ask for a real number the caller controls. If the number is otherwise invalid, say 'I may have misheard that' and ask once for the 10-digit number again in the caller's usual way. Never blame the caller or ask for a country code.",
               ]),
-          "- If the number still fails after one retry, stop the booking attempt and offer the salon's verified human contact option. Do not get stuck repeating the same request. Never book without a valid callback number and clear permission to save it.",
+          ...(stagingTestPhoneEnabled
+            ? []
+            : [
+                "- If the number still fails after one retry, stop the booking attempt and offer the salon's verified human contact option. Do not get stuck repeating the same request. Never book without a valid callback number and clear permission to save it.",
+              ]),
           "- Call calendar_set_appointment only after the caller has explicitly agreed to the exact service, date, time, and name, confirmed the callback-number read-back, and then explicitly consented to saving the number. The tool performs its own final availability check and can refuse a time that was just taken.",
           "- Say an appointment is confirmed only when calendar_set_appointment returns a successful confirmation. If the tool reports a conflict, error, or uncertain result, do not say the appointment was booked.",
           "- Use the saved business IANA timezone for all dates and times. Speak the time naturally as the business's local time, but never verbalize the timezone identifier or city label. The server resolves daylight-saving transitions.",
