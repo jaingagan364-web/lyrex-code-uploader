@@ -9,6 +9,7 @@ import {
 } from "../src/lib/staging-test-phone.ts";
 
 const testBusiness = {
+  business_name: "Febily Sandbox QA Salon",
   receptionist_instructions:
     "This is a test business for Febily Sandbox billing verification. Do not initiate or receive real customer phone calls.",
 };
@@ -18,7 +19,12 @@ test("enables the staging fixture only for the exact isolated Preview business m
   assert.equal(isFebilyStagingVerificationBusiness(testBusiness, "production"), false);
   assert.equal(isFebilyStagingVerificationBusiness(testBusiness, "development"), false);
   assert.equal(isFebilyStagingVerificationBusiness({
+    ...testBusiness,
+    business_name: "Another Salon",
+  }, "preview"), false);
+  assert.equal(isFebilyStagingVerificationBusiness({
     receptionist_instructions: "Do not initiate or receive real customer phone calls.",
+    business_name: "Febily Sandbox QA Salon",
   }, "preview"), false);
   assert.equal(isFebilyStagingVerificationBusiness({
     receptionist_instructions: "This is a test business for Febily Sandbox billing verification.",
