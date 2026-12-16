@@ -8,6 +8,7 @@ import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import {
   dayBounds,
   findService,
+  isPastBusinessLocalDate,
   formatLocalTime,
   openingHoursForDate,
   resolveLocalDateTime,
@@ -464,6 +465,10 @@ export async function dispatchCalendarTool(
   const service = findService(business.services, serviceName);
   if (!service) {
     return jsonError("That service or its appointment duration is not configured. Ask the business owner to add the exact service and its duration in minutes.");
+  }
+
+  if (isPastBusinessLocalDate(date, business.timezone as string)) {
+    return jsonError("That date has already passed in this business's timezone. Please ask for a future date.");
   }
 
   let calendarAccess: Awaited<ReturnType<typeof getBusinessCalendarAccess>>;
