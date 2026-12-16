@@ -1,4 +1,4 @@
-export function isCallbackConsentQuestion(text: string): boolean {
+export function isCallbackConsentQuestion(text: string, stagingTestMode = false): boolean {
   // Require the purpose-limited standalone question the assistant is
   // instructed to ask. Merely mentioning "save", "phone", and "appointment"
   // somewhere in a longer sentence could otherwise accept combined questions
@@ -8,6 +8,10 @@ export function isCallbackConsentQuestion(text: string): boolean {
     .replace(/[’]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
+
+  if (stagingTestMode) {
+    return /^(?:may|can|could)\s+(?:i|we)\s+save\s+(?:this\s+)?test\s+number\s+only\s+on\s+the\s+staging\s+appointment\s+record\s+for\s+verification[?.!]*$/.test(normalized);
+  }
 
   return /^(?:may|can|could)\s+(?:i|we)\s+(?:save|store|keep)\s+(?:(?:this|the)\s+)?(?:(?:callback|phone)\s+)?number\s+only\s+for\s+appointment(?:[- ]related)?\s+contact[?.!]*$/.test(normalized);
 }
@@ -165,6 +169,7 @@ export function verifySpokenCallbackConsent(
   artifact: unknown,
   customerPhoneE164: string,
   bookingDetails: SpokenBookingDetails,
+  stagingTestMode = false,
 ): { ok: true } | { ok: false; message: string } {
   const turns = conversationTurnsFromArtifact(artifact);
   if (!turns.length) {
@@ -177,7 +182,7 @@ export function verifySpokenCallbackConsent(
   let consentQuestionIndex = -1;
   for (let index = turns.length - 1; index >= 0; index -= 1) {
     const turn = turns[index];
-    if (turn.role === "assistant" && isCallbackConsentQuestion(turn.text)) {
+    if (turn.role === "assistant" && isCallbackConsentQuestion(turn.text, stagingTestMode)) {
       consentQuestionIndex = index;
       break;
     }
@@ -186,7 +191,9 @@ export function verifySpokenCallbackConsent(
   if (consentQuestionIndex < 0) {
     return {
       ok: false,
-      message: "Before booking, ask separately: 'May I save this number only for appointment-related contact?' Wait for the caller's clear yes. Do not combine this permission question with the booking recap.",
+      message: stagingTestMode
+        ? "Before booking this staging test, ask separately: 'May I save this test number only on the staging appointment record for verification?' Wait for the caller's clear yes."
+        : "Before booking, ask separately: 'May I save this number only for appointment-related contact?' Wait for the caller's clear yes. Do not combine this permission question with the booking recap.",
     };
   }
 
@@ -255,7 +262,9 @@ export function verifySpokenCallbackConsent(
   ) {
     return {
       ok: false,
-      message: "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
+      message: stagingTestMode
+        ? "The live conversation does not show a clear affirmative reply after the staging test-number question. Do not create the staging appointment until the caller clearly agrees."
+        : "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
     };
   }
 
