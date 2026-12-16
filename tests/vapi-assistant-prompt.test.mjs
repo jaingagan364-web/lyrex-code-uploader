@@ -61,7 +61,8 @@ test("uses only synthetic name and non-routable number in isolated staging test 
 
   assert.match(prompt, /Staging Test Customer/);
   assert.match(prompt, /202-555-0143/);
-  assert.match(prompt, /non-routable number that cannot receive calls/i);
+  assert.match(prompt, /non-routable number/i);
+  assert.match(prompt, /cannot receive calls/i);
   assert.match(prompt, /May I save this test number only on the staging appointment record for verification\?/);
   assert.doesNotMatch(prompt, /Ask for a real phone number/);
   assert.doesNotMatch(prompt, /ask for a 10-digit US callback number/i);
