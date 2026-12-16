@@ -5,6 +5,7 @@ import {
   businessLocalDate,
   dayBounds,
   findService,
+  resolveService,
   isPastBusinessLocalDate,
   openingHoursForDate,
   resolveLocalDateTime,
@@ -112,4 +113,47 @@ test("opening hours are read using the date's weekday and slots must finish befo
   assert.equal(slotFitsOpeningHours("2026-06-01", "16:30", 30, "America/Los_Angeles", hours), true);
   assert.equal(slotFitsOpeningHours("2026-06-01", "16:45", 30, "America/Los_Angeles", hours), false);
   assert.equal(slotFitsOpeningHours("2026-06-03", "10:00", 30, "America/Los_Angeles", hours), false);
+});
+
+test("parses the test profile service format with both a price and explicit duration", () => {
+  assert.deepEqual(serviceFromText("Test haircut - $1 - 30 minutes"), {
+    name: "Test haircut",
+    durationMinutes: 30,
+  });
+});
+
+test("maps a unique spoken service shorthand to the saved service", () => {
+  const result = resolveService(
+    ["Test haircut - $1 - 30 minutes", "Test consultation - $1 - 15 minutes"],
+    "haircut?",
+  );
+
+  assert.deepEqual(result, {
+    service: { name: "Test haircut", durationMinutes: 30 },
+    ambiguous: [],
+  });
+});
+
+test("refuses ambiguous service shorthand instead of choosing one", () => {
+  const result = resolveService(
+    ["Men's haircut - $20 - 30 minutes", "Women's haircut - $30 - 45 minutes"],
+    "haircut",
+  );
+
+  assert.equal(result.service, null);
+  assert.deepEqual(result.ambiguous.map((item) => item.name), [
+    "Men's haircut",
+    "Women's haircut",
+  ]);
+  assert.equal(findService(
+    ["Men's haircut - $20 - 30 minutes", "Women's haircut - $30 - 45 minutes"],
+    "haircut",
+  ), null);
+});
+
+test("accepts a complete configured service name with trailing speech punctuation", () => {
+  assert.deepEqual(findService(
+    ["Test haircut - $1 - 30 minutes"],
+    "Test haircut?",
+  ), { name: "Test haircut", durationMinutes: 30 });
 });
