@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  businessLocalDate,
   dayBounds,
   findService,
+  isPastBusinessLocalDate,
   openingHoursForDate,
   resolveLocalDateTime,
   serviceFromText,
@@ -47,6 +49,15 @@ test("rejects malformed dates and unknown timezones", () => {
     resolveLocalDateTime("2026-02-28", "09:00", "Mars/Olympus_Mons").reason,
     "invalid_timezone",
   );
+});
+
+test("business-local date follows the configured timezone, including UTC date boundaries", () => {
+  const instant = new Date("2026-12-16T07:30:00.000Z");
+
+  assert.equal(businessLocalDate(instant, "America/Los_Angeles"), "2026-12-15");
+  assert.equal(businessLocalDate(instant, "Asia/Kolkata"), "2026-12-16");
+  assert.equal(isPastBusinessLocalDate("2026-12-14", "America/Los_Angeles", instant), true);
+  assert.equal(isPastBusinessLocalDate("2026-12-15", "America/Los_Angeles", instant), false);
 });
 
 test("business-local day bounds follow 23-hour and 25-hour DST days", () => {
