@@ -13,7 +13,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="January 1, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 17, 2026">
       <p>
         Febily ("Febily," "we," "us," or "our") provides AI receptionist services for salons and
         barber shops. This Privacy Policy explains how we collect, use, share, and protect
@@ -33,7 +33,7 @@ function PrivacyPage() {
         <li>To provide, operate, and improve the Febily service.</li>
         <li>To answer calls, book appointments, and sync with your calendar.</li>
         <li>To communicate with you about your account, billing, support, and product updates.</li>
-        <li>To train and improve our AI models using de-identified or aggregated data.</li>
+        <li>To monitor service reliability, troubleshoot issues, protect the Service, and improve its operation.</li>
         <li>To comply with legal obligations and enforce our terms.</li>
       </ul>
 
@@ -46,9 +46,12 @@ function PrivacyPage() {
 
       <h2>4. Data Retention</h2>
       <p>
-        We retain personal information for as long as your account is active and as needed to
-        provide the service, resolve disputes, and comply with our legal obligations. Call
-        recordings may be retained on a rolling basis according to your plan.
+        We retain personal information for as long as needed to provide the Service, resolve
+        disputes, and comply with legal obligations. Call recordings and transcripts may also be
+        processed or stored by our telephony and AI service providers under their applicable
+        terms and configured retention settings. We are confirming the exact provider retention
+        settings and will publish the applicable retention periods before Production launch.
+        Contact support@febily.com to ask about current data handling or submit a deletion request.
       </p>
 
       <h2>5. Security</h2>
