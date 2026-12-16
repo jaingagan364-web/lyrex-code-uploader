@@ -172,6 +172,37 @@ test("rejects a callback-number confirmation that omits or changes booking detai
   }
 });
 
+test("accepts the complete isolated staging fixture recap and staging-only consent", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Test haircut",
+    date: "2026-12-18",
+    time: "9:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const stagingTranscript = transcript(
+    [
+      "assistant",
+      "I have a Test haircut appointment for Friday, December 18 at 9 AM for Staging Test Customer, using the non-routable test number 202-555-0143. Are those details correct?",
+    ],
+    ["user", "Yes"],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes"],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails, true),
+    { ok: true },
+  );
+  assert.equal(
+    verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails).ok,
+    false,
+  );
+});
+
 test("rejects a permission question without a preceding callback-number read-back", () => {
   const artifact = transcript(validPermissionQuestion, validPermissionReply);
   assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
