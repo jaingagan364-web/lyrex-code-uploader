@@ -1,0 +1,46 @@
+# Febily production release readiness
+
+**Last evidence review:** December 16, 2026  
+**Scope:** Backend release train and controlled Preview/Staging readiness.  
+**Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
+
+## Verified in Preview / Staging
+
+| Area | Evidence | Result |
+|---|---|---|
+| Calendar booking | One actual Febily Sandbox QA Salon booking was created and independently visible in its selected Google Calendar. | Verified once; do not repeat the same booking. |
+| Paddle Sandbox | Controlled Starter checkout for Febily Sandbox QA Salon; four relevant webhook deliveries returned HTTP 200 and Staging ledger rows were processed. | Verified; does not prove Live Paddle. |
+| Browser voice metering | One successful 32-second browser call; one usage row at `$0.034100`; matching 600-second reservation settled as `recorded`. The first pre-call attempt was released. | Verified; do not repeat. |
+| Inbound reservation SQL lifecycle | Rollback-only Staging test covers reserve/activate/release/replay/wrong-call-ID/duplicate settlement/role grants. | Passed; this is database logic, not a live Vapi delivery. |
+| Phone-number tenant isolation | Rollback-only Staging test returned all five assertions true; Apex's active mapping remained intact and a separate QA mapping was permitted only inside the rolled-back transaction. | Passed. |
+| Inbound `assistant-request` handler | 10 mocked automated cases cover valid and rejected request paths, idempotency and ambiguous-reservation cleanup. Quality run #49859124837 passed tests, build, TypeScript and backend ESLint. | Passed automated coverage; not live provider delivery. |
+| Phone mapping / assistant sync | Apex Style Studio shows `+15413200014` connected; owner ran **Sync saved business details**; Vapi confirmed webhook settings and all three tool schemas/Preview credentials. | Verified for Apex. |
+| CI / Preview | PR #16 head `17b5d0a2bcabe11c551f1c7fa5df073583d191a7`; latest Quality run #49859124837 succeeded; Vercel status succeeded. | Passed at inspected head. |
+
+## Remaining Staging verification
+
+1. **Live inbound PSTN delivery — outstanding.** One controlled call must prove the actual sequence `assistant-request → assistant.started → end-of-call-report` and exactly one settled usage row for the real Vapi call ID. Browser voice and SQL simulations do not prove this.
+2. **Google Calendar for Apex — currently disconnected.** The Apex Setup page showed `Not connected` and “Could not load calendars for this business.” Reconnect the correct owner Google account and confirm its calendar list before attempting any Apex availability or booking test.
+3. **Calendar safety matrix — incomplete.** Finish only the outstanding real integration checks for conflict/overlap, duplicate/replay, concurrent booking and cross-business isolation. Use existing SQL and prior successful booking evidence; do not rerun completed baseline booking tests.
+4. **Reconciliation against a real stale provider call — not yet demonstrated.** The protected Preview dry-run verified only authentication and an empty queue. A real stale-call recovery scenario remains operationally unproven; do not manufacture one using another paid call solely for a test.
+
+## Production release blockers
+
+- **Stacked PR merge train:** merge/review in order **#1 → #3 → #4 → #5 → #12 → #16**. All six were open Draft PRs and GitHub reported `mergeable=true` / `mergeable_state=clean` at the last inspection. Revalidate the next child after every parent merge. Do not merge #16 directly to `main`; do not force-push or retarget branches to hide drift. PR #2 is a separate older Paddle checkout UI change; PRs #13/#14 are separate landing-page work and are not backend dependencies.
+- **Live Paddle:** separately configure and verify Production client token, price IDs, webhook destination/signing secret, identity-signing secret, checkout, renewals, cancellations and refunds. Sandbox success is not evidence of Live billing.
+- **Google OAuth public readiness:** verify Cloud Console app publishing state, verified domains/branding, exact Calendar scopes and whether brand/sensitive-scope verification is required. Staging Testing-mode refresh-token expiry must not be mistaken for production readiness.
+- **Legal / privacy approval:** review actual call audio/transcript, caller number, appointment and retention/deletion flows, disclosures, subprocessors and consent. **Terms §3 currently says usage over the included AI minutes may incur overage or an automatic upgrade; current code instead refuses a new session when the included-minute reservation cannot be made and does not implement overage billing.** Product/legal owner must approve corrected public wording before launch. Do not silently change legal promises.
+- **Production environment gate:** inspect Vercel Production values and ensure all Vapi launch/provisioning/calendar flags remain disabled until sign-off. Confirm Production Supabase URL/key, Live Paddle values, Vapi organization/key, Google OAuth credentials and a distinct Production `CRON_SECRET` point only to Production resources. These values cannot be verified from GitHub.
+- **Database release:** prepare a migration-by-migration Production review. Preview-only test fixtures and Staging test migrations/data must not be copied into Production. Confirm backups, rollback plan and schema compatibility before production migrations.
+- **Operations:** assign support ownership, failed-webhook/reconciliation alerts, customer billing/refund handling, privacy requests, incident escalation and release rollback ownership. Confirm the Production schedule's secret and run budget before enabling it.
+
+## Cost controls and test discipline
+
+- Browser voice metering and SQL lifecycle/tenant tests are complete. Do not spend more Vapi credits repeating them.
+- The live inbound call is the only currently identified provider-cost-gated proof. Obtain explicit operator approval immediately before the call and keep it short.
+- For the US number `+1 541 320 0014`, Jio's published USA–Canada ISD Pack is listed at ₹38 for 30 minutes over 7 days; Jio's eligible-area-code PDF includes area code 541. The operator has said up to ₹40 may be used **only after the other launch checks are complete**. Confirm the pack is offered for the actual SIM in MyJio; do not recharge in advance or assume carrier routing is guaranteed.
+- No Production merge, deployment activation, billing charge, phone-number purchase, or paid provider action is authorized by this checklist.
+
+## Final go-live decision
+
+Production may be considered only after the Staging inbound PSTN proof, Apex OAuth/calendar fix and remaining calendar safety matrix, Live Paddle verification, Google OAuth public-readiness assessment, legal/privacy approval, Production environment review, operational ownership and ordered PR merges are complete. Require a separate explicit go-live approval after presenting the final evidence.
