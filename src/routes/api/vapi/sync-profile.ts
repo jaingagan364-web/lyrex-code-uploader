@@ -343,7 +343,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 server: nextServer,
                 monitorPlan: nextMonitorPlan,
                 artifactPlan: createFebilyArtifactPlan(),
-                clientMessages: [...new Set([...currentClientMessages, "tool-calls"])],
+                clientMessages: [...new Set([...currentClientMessages, "tool-calls", "transcript"])],
               }),
             },
           );
@@ -380,6 +380,9 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           const persistedServerMessages = Array.isArray(persisted.serverMessages)
             ? persisted.serverMessages.filter((item): item is string => typeof item === "string")
             : [];
+          const persistedClientMessages = Array.isArray(persisted.clientMessages)
+            ? persisted.clientMessages.filter((item): item is string => typeof item === "string")
+            : [];
           if (
             updated.id !== business.vapi_assistant_id ||
             persisted.id !== business.vapi_assistant_id ||
@@ -396,9 +399,10 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             !backoffPlanMatches ||
             !persistedServerMessages.includes("assistant.started") ||
             !persistedServerMessages.includes("end-of-call-report") ||
+            !persistedClientMessages.includes("transcript") ||
             !persistedToolsMatch
           ) {
-            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, privacy artifact policy, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
+            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, privacy artifact policy, live transcript client event, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
           }
 
           return json({
