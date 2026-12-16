@@ -259,6 +259,9 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
               }
               return {
                 ...tool,
+                // Override any old async:true flag on the persisted tool.
+                // Availability and booking must wait for the webhook result.
+                async: false,
                 server: configuredServer,
                 function: {
                   ...existingFunction,
