@@ -251,7 +251,7 @@ function normalizeServiceMatch(value: string) {
 }
 
 function containsWholePhrase(text: string, phrase: string) {
-  return (\` \${text} \`).includes(\` \${phrase} \`);
+  return (" " + text + " ").includes(" " + phrase + " ");
 }
 
 /**
