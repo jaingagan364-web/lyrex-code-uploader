@@ -7,6 +7,8 @@ import {
   findService,
   resolveService,
   isPastBusinessLocalDate,
+  isWithinBookingHorizon,
+  MAX_BOOKING_DAYS_AHEAD,
   openingHoursForDate,
   resolveLocalDateTime,
   serviceFromText,
@@ -59,6 +61,18 @@ test("business-local date follows the configured timezone, including UTC date bo
   assert.equal(businessLocalDate(instant, "Asia/Kolkata"), "2026-12-16");
   assert.equal(isPastBusinessLocalDate("2026-12-14", "America/Los_Angeles", instant), true);
   assert.equal(isPastBusinessLocalDate("2026-12-15", "America/Los_Angeles", instant), false);
+});
+
+test("availability and booking share an inclusive 120-day future appointment horizon", () => {
+  const now = new Date("2026-12-16T17:00:00.000Z");
+  const horizon = new Date(now.getTime() + MAX_BOOKING_DAYS_AHEAD * 24 * 60 * 60_000);
+
+  assert.equal(MAX_BOOKING_DAYS_AHEAD, 120);
+  assert.equal(isWithinBookingHorizon(new Date(now.getTime() - 1), now), false);
+  assert.equal(isWithinBookingHorizon(now, now), false);
+  assert.equal(isWithinBookingHorizon(new Date(now.getTime() + 119 * 24 * 60 * 60_000), now), true);
+  assert.equal(isWithinBookingHorizon(horizon, now), true);
+  assert.equal(isWithinBookingHorizon(new Date(horizon.getTime() + 1), now), false);
 });
 
 test("business-local day bounds follow 23-hour and 25-hour DST days", () => {
