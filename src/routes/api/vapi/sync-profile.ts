@@ -6,6 +6,7 @@ import {
   buildBusinessReceptionistPrompt,
 } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
+import { calendarToolSetMatches } from "@/lib/vapi-calendar-tool-verification";
 import {
   buildCalendarFunctionTools,
   getVapiUsageWebhookConfiguration,
@@ -344,6 +345,11 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             `/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
             privateKey,
           );
+          const persistedModel = isRecord(persisted.model) ? persisted.model : null;
+          const persistedToolsMatch = Boolean(
+            persistedModel &&
+            calendarToolSetMatches(persistedModel["tools"], updatedTools),
+          );
           const persistedServer = isRecord(persisted.server) ? persisted.server : null;
           const persistedBackoffPlan = persistedServer && isRecord(persistedServer["backoffPlan"])
             ? persistedServer["backoffPlan"]
@@ -377,16 +383,17 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             persistedServer["timeoutSeconds"] !== usageServer.timeoutSeconds ||
             !backoffPlanMatches ||
             !persistedServerMessages.includes("assistant.started") ||
-            !persistedServerMessages.includes("end-of-call-report")
+            !persistedServerMessages.includes("end-of-call-report") ||
+            !persistedToolsMatch
           ) {
-            throw new Error("Vapi did not persist the expected assistant webhook, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not publish or place a test call.");
+            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
           }
 
           return json({
             success: true,
             message: attachedCalendarTools
-              ? "Your receptionist profile is synchronized and the three Febily Google Calendar tools are now attached to this business assistant."
-              : "Your receptionist profile is synchronized. Vapi confirmed the webhook URL, event subscriptions, timeout, retry policy, and existing calendar tool configuration.",
+              ? "Your receptionist profile is synchronized and all three Febily Google Calendar tools are attached and verified."
+              : "Your receptionist profile is synchronized. Vapi verified the webhook settings and all three existing calendar tools, including their schemas and Preview credentials.",
           });
         } catch (error) {
           console.error(
