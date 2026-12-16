@@ -92,9 +92,66 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
   });
 }
 
+export type SpokenBookingDetails = {
+  serviceName: string;
+  date: string;
+  time: string;
+  customerName: string;
+};
+
+function normalizeSpokenPhrase(value: string) {
+  return value
+    .toLocaleLowerCase("en-US")
+    .normalize("NFKD")
+    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[’]/g, "'")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim()
+    .replace(/\\s+/g, " ");
+}
+
+function containsSpokenPhrase(text: string, phrase: string) {
+  const normalizedText = " " + normalizeSpokenPhrase(text) + " ";
+  const normalizedPhrase = normalizeSpokenPhrase(phrase);
+  return Boolean(normalizedPhrase && normalizedText.includes(" " + normalizedPhrase + " "));
+}
+
+function expectedDatePhrases(date: string) {
+  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return [];
+  const parsed = new Date(date + "T12:00:00.000Z");
+  if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return [];
+  const year = parsed.getUTCFullYear();
+  const month = parsed.getUTCMonth() + 1;
+  const day = parsed.getUTCDate();
+  const monthName = new Intl.DateTimeFormat("en-US", { month: "long", timeZone: "UTC" }).format(parsed);
+  const weekday = new Intl.DateTimeFormat("en-US", { weekday: "long", timeZone: "UTC" }).format(parsed);
+  const monthDay = monthName + " " + day;
+  return [
+    weekday + ", " + monthDay,
+    monthDay,
+    monthDay + ", " + year,
+    month + "/" + day + "/" + year,
+    year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
+  ];
+}
+
+function bookingDetailsWereReadBack(text: string, details: SpokenBookingDetails) {
+  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\\s)/, "");
+  return (
+    containsSpokenPhrase(text, details.serviceName) &&
+    expectedDatePhrases(details.date).some((phrase) => containsSpokenPhrase(text, phrase)) &&
+    (
+      containsSpokenPhrase(text, details.time) ||
+      containsSpokenPhrase(text, timeWithoutZeroMinutes)
+    ) &&
+    containsSpokenPhrase(text, details.customerName)
+  );
+}
+
 export function verifySpokenCallbackConsent(
   artifact: unknown,
   customerPhoneE164: string,
+  bookingDetails: SpokenBookingDetails,
 ): { ok: true } | { ok: false; message: string } {
   const turns = conversationTurnsFromArtifact(artifact);
   if (!turns.length) {
@@ -137,6 +194,13 @@ export function verifySpokenCallbackConsent(
     return {
       ok: false,
       message: "The complete callback number was not read back and explicitly checked with the caller before permission was requested. Read the number back in natural US grouping, ask whether it is correct, wait for the caller's clear yes, then ask separately for permission to save it. Do not book yet.",
+    };
+  }
+
+  if (!bookingDetailsWereReadBack(turns[readBackIndex].text, bookingDetails)) {
+    return {
+      ok: false,
+      message: "The exact service, date, time, and customer name were not all read back with the callback number. Recap those exact booking details and ask the caller to confirm before proceeding.",
     };
   }
 
