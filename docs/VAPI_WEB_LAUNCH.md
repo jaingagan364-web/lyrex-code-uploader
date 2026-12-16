@@ -438,6 +438,9 @@ Add the following Vercel environment variable in **Preview only**:
 
 Keep it unset or false in Production. The connection endpoint is Preview-only and requires the existing `VAPI_PRIVATE_KEY` / `VAPI_ORG_ID`, the existing calendar webhook credential settings, and a business whose dedicated assistant has already been provisioned. `VAPI_PROVISIONING_ENABLED` controls creation of new assistants; it is not a separate prerequisite for connecting an already-provisioned assistant. Redeploy the Preview branch after adding the flag.
 
+
+**Rollback-only phone mapping tenant-isolation test:** `supabase/tests/20261216000200_vapi_phone_mapping_tenant_isolation_test.sql` verifies that the existing Apex mapping cannot be claimed by the QA business using either the same Vapi phone ID or the same E.164 number; Apex cannot activate a second number; and the separate QA business can have its own active mapping at the same time. The test uses one synthetic QA mapping, does not call Vapi/Paddle, preserves the existing Apex mapping, and ends with `ROLLBACK`. Run in Febily-Staging only after migration 003; never run it in Production.
+
 ### Phone-number allocation and tenant ownership
 
 The current Staging phone ID `7e3c71ba-2e62-43f5-a923-fd12ac93c1cc` (`+15413200014`) is actively mapped to **Apex Style Studio**, not **Febily Sandbox QA Salon**. Keep that mapping intact. The connection API intentionally rejects reassignment to another business; do not bypass this with SQL updates or manual Vapi routing edits.
