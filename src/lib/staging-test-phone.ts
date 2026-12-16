@@ -1,5 +1,16 @@
 export const STAGING_TEST_CALLBACK_PHONE = "+12025550143";
 export const STAGING_TEST_CALLBACK_PHONE_SPOKEN = "202-555-0143";
+export const STAGING_TEST_CUSTOMER_NAME = "Staging Test Customer";
+
+export function getEffectiveBookingCustomerName(
+  value: unknown,
+  stagingTestPhoneEnabled: boolean,
+): string | null {
+  if (stagingTestPhoneEnabled) return STAGING_TEST_CUSTOMER_NAME;
+  if (typeof value !== "string") return null;
+  const normalized = value.trim();
+  return normalized.length > 0 && normalized.length <= 100 ? normalized : null;
+}
 
 type BusinessTestInstructions = {
   business_name?: unknown;
