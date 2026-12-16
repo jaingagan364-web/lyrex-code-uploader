@@ -3,6 +3,7 @@ import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isValidPaddleEventId } from "@/lib/paddle-event-id";
 import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
+import { getPaddleTransactionOrderingBaseline } from "@/lib/paddle-transaction-order";
 import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
@@ -125,7 +126,7 @@ async function updateTransactionReference(
 
   const { data: existing, error: selectError } = await supabase
     .from("subscriptions")
-    .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at")
+    .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at,updated_at")
     .eq("paddle_subscription_id", data.subscription_id)
     .maybeSingle();
 
@@ -137,6 +138,48 @@ async function updateTransactionReference(
   // The creation event must never overwrite a transaction reference that a
   // later renewal/payment event has already stored.
   if (onlyWhenMissing && existing.paddle_transaction_id) return;
+
+  // Rows that had a Paddle transaction reference before migration 010 have
+  // no event-occurrence timestamp yet. Seed a conservative ordering baseline
+  // from their existing updated_at before considering a new event. This keeps
+  // a delayed pre-migration webhook from replacing the legacy reference.
+  if (existing.paddle_transaction_id && !existing.paddle_transaction_event_occurred_at) {
+    const baseline = getPaddleTransactionOrderingBaseline(existing);
+    if (!baseline) {
+      throw new Error("Legacy Paddle transaction reference has no usable ordering baseline; retry after reconciliation");
+    }
+
+    const { data: initialized, error: initializeError } = await supabase
+      .from("subscriptions")
+      .update({ paddle_transaction_event_occurred_at: baseline })
+      .eq("id", existing.id)
+      .eq("paddle_transaction_id", existing.paddle_transaction_id)
+      .is("paddle_transaction_event_occurred_at", null)
+      .select("paddle_transaction_event_occurred_at")
+      .maybeSingle();
+
+    if (initializeError) throw initializeError;
+    if (initialized?.paddle_transaction_event_occurred_at) {
+      existing = {
+        ...existing,
+        paddle_transaction_event_occurred_at: initialized.paddle_transaction_event_occurred_at,
+      };
+    } else {
+      // Another webhook worker may have initialized or replaced the row.
+      // Re-read it instead of making an ordering decision from stale values.
+      const { data: latest, error: latestError } = await supabase
+        .from("subscriptions")
+        .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at,updated_at")
+        .eq("id", existing.id)
+        .maybeSingle();
+      if (latestError) throw latestError;
+      if (!latest) throw new Error("Subscription disappeared while initializing transaction ordering; retry delivery");
+      existing = latest;
+      if (existing.paddle_transaction_id && !existing.paddle_transaction_event_occurred_at) {
+        throw new Error("Could not initialize legacy Paddle transaction ordering; retry delivery");
+      }
+    }
+  }
 
   const incomingUserId = extractUserId(data, signingSecret);
   if (existing.user_id && incomingUserId && existing.user_id !== incomingUserId) {
