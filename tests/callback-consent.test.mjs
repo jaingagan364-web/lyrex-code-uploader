@@ -74,12 +74,21 @@ test("rejects negative, hesitant, or qualified replies", () => {
 });
 
 const callbackNumber = "+14155551212";
+const bookingDetails = {
+  serviceName: "Test haircut",
+  date: "2026-12-18",
+  time: "9:00 AM",
+  customerName: "Jordan Miles",
+};
 
 function transcript(...turns) {
   return { messages: turns.map(([role, message]) => ({ role, message })) };
 }
 
-const validReadBack = ["assistant", "I have 415-555-1212. Is that correct?"];
+const validReadBack = [
+  "assistant",
+  "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+];
 const validNumberReply = ["user", "Yes"];
 const validPermissionQuestion = [
   "assistant",
@@ -94,22 +103,41 @@ test("accepts the complete read-back and separate appointment-only permission se
     validPermissionQuestion,
     validPermissionReply,
   );
-  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber), { ok: true });
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
+});
+
+test("rejects a callback-number confirmation that omits or changes booking details", () => {
+  const incompleteOrChangedRecaps = [
+    "I have a Beard trim appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Saturday, December 19 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Friday, December 18 at 9:15 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Friday, December 18 at 9 AM with Taylor Smith, and the callback number is 415-555-1212. Are those details correct?",
+  ];
+
+  for (const recap of incompleteOrChangedRecaps) {
+    const artifact = transcript(
+      ["assistant", recap],
+      validNumberReply,
+      validPermissionQuestion,
+      validPermissionReply,
+    );
+    assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false, recap);
+  }
 });
 
 test("rejects a permission question without a preceding callback-number read-back", () => {
   const artifact = transcript(validPermissionQuestion, validPermissionReply);
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
 test("rejects a read-back containing a different callback number", () => {
   const artifact = transcript(
-    ["assistant", "I have 415-555-1213. Is that correct?"],
+    ["assistant", "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1213. Are those details correct?"],
     validNumberReply,
     validPermissionQuestion,
     validPermissionReply,
   );
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
 test("requires the caller's first reply to directly answer the number read-back", () => {
@@ -120,7 +148,7 @@ test("requires the caller's first reply to directly answer the number read-back"
     validPermissionQuestion,
     validPermissionReply,
   );
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
 test("rejects a number confirmation that is later retracted", () => {
@@ -131,7 +159,7 @@ test("rejects a number confirmation that is later retracted", () => {
     validPermissionQuestion,
     validPermissionReply,
   );
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
 test("requires the first reply after the separate permission question to be affirmative", () => {
@@ -142,7 +170,7 @@ test("requires the first reply after the separate permission question to be affi
     ["user", "What will you use it for?"],
     validPermissionReply,
   );
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
 test("rejects a permission that is later retracted", () => {
@@ -153,10 +181,10 @@ test("rejects a permission that is later retracted", () => {
     validPermissionReply,
     ["user", "Actually, don't save it."],
   );
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
 test("rejects missing or malformed transcript artifacts", () => {
-  assert.equal(verifySpokenCallbackConsent(null, callbackNumber).ok, false);
-  assert.equal(verifySpokenCallbackConsent({ messages: [{ role: "user", message: "Yes" }] }, callbackNumber).ok, false);
+  assert.equal(verifySpokenCallbackConsent(null, callbackNumber, bookingDetails).ok, false);
+  assert.equal(verifySpokenCallbackConsent({ messages: [{ role: "user", message: "Yes" }] }, callbackNumber, bookingDetails).ok, false);
 });
