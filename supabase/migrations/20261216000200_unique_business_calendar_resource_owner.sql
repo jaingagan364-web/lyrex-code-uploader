@@ -37,6 +37,16 @@ begin
 end
 $$;
 
+alter table public.business_calendar_connections
+  add constraint business_calendar_connections_calendar_resource_valid_check
+  check (
+    length(btrim(calendar_id)) > 0
+    and (
+      lower(btrim(calendar_id)) <> 'primary'
+      or nullif(btrim(account_email), '') is not null
+    )
+  );
+
 create unique index if not exists business_calendar_connections_resource_owner_uidx
   on public.business_calendar_connections (calendar_resource_key)
   where calendar_resource_key is not null;

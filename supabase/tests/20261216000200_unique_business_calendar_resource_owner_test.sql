@@ -64,6 +64,19 @@ begin
     raise exception 'Unique Google Calendar ownership migration is not installed';
   end if;
 
+  if not exists (
+    select 1
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'business_calendar_connections'
+      and c.conname = 'business_calendar_connections_calendar_resource_valid_check'
+      and c.contype = 'c'
+  ) then
+    raise exception 'Google Calendar resource identity validation constraint is missing';
+  end if;
+
   insert into febily_calendar_resource_owner_test (account_email, calendar_id)
   values ('owner-one@gmail.com', 'primary');
 
