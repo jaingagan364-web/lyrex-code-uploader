@@ -598,10 +598,19 @@ export async function dispatchCalendarTool(
   const customerPhone = phoneValidation.phone;
 
   // Never trust a model-generated consent boolean on its own. Verify the live
-  // Vapi conversation shows the number read-back, a separate permission
-  // question, and a later affirmative caller reply before any database or
-  // Google Calendar side effect occurs.
-  const consentEvidence = verifySpokenCallbackConsent(conversationArtifact, customerPhone);
+  // Vapi conversation reads back the exact service/date/time/name and callback
+  // number, then asks a separate permission question and receives a later
+  // affirmative reply before any database or Google Calendar side effect.
+  const consentEvidence = verifySpokenCallbackConsent(
+    conversationArtifact,
+    customerPhone,
+    {
+      serviceName: service.name,
+      date,
+      time: formatLocalTime(start, business.timezone as string),
+      customerName,
+    },
+  );
   if (!consentEvidence.ok) return jsonError(consentEvidence.message);
 
   const idempotencyKey = createHash("sha256")
