@@ -12,6 +12,7 @@ function fixtureTools() {
   return [
     {
       type: "function",
+      async: false,
       id: "tool_availability",
       function: {
         name: "calendar_availability",
@@ -31,6 +32,7 @@ function fixtureTools() {
     },
     {
       type: "function",
+      async: false,
       id: "tool_slots",
       function: {
         name: "calendar_slots",
@@ -49,6 +51,7 @@ function fixtureTools() {
     },
     {
       type: "function",
+      async: false,
       id: "tool_booking",
       function: {
         name: "calendar_set_appointment",
@@ -119,6 +122,17 @@ test("rejects a stale Preview webhook URL or credential", () => {
 
   assert.equal(calendarToolSetMatches(staleUrl, expected), false);
   assert.equal(calendarToolSetMatches(staleCredential, expected), false);
+});
+
+test("rejects calendar tools that are asynchronous or omit the explicit synchronous setting", () => {
+  const expected = fixtureTools();
+  const asynchronous = structuredClone(expected);
+  asynchronous[1].async = true;
+  const unspecified = structuredClone(expected);
+  delete unspecified[1].async;
+
+  assert.equal(calendarToolSetMatches(asynchronous, expected), false);
+  assert.equal(calendarToolSetMatches(unspecified, expected), false);
 });
 
 test("rejects an out-of-date calendar function schema", () => {
