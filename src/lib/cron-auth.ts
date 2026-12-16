@@ -27,3 +27,21 @@ export function isCronRequestAuthorized(
 
   return false;
 }
+
+
+/**
+ * Static Vercel Schedules are registered for Preview and Production
+ * environments. The reservation reconciler may mutate billing records or
+ * terminate a live call, so automatic schedule deliveries must run only in
+ * Production. Manually authenticated Preview dry-runs have no schedule event
+ * header and remain available for staging verification.
+ */
+export function shouldSkipAutomaticVercelSchedule(
+  headers: Headers,
+  vercelEnv: string | undefined,
+): boolean {
+  return (
+    headers.get("ce-type") === "com.vercel.schedule.v1beta" &&
+    vercelEnv !== "production"
+  );
+}
