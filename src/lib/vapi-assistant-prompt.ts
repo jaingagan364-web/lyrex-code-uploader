@@ -30,6 +30,17 @@ export function buildBusinessReceptionistPrompt(
   const email = business.email?.trim() || "NOT CONFIGURED";
   const address = business.address?.trim() || "NOT CONFIGURED";
   const timezone = business.timezone?.trim() || "NOT CONFIGURED";
+  let runtimeTimezone: string | null = null;
+  if (business.timezone?.trim()) {
+    try {
+      // Vapi's Liquid date filter accepts an IANA timezone. Validate the
+      // saved value before embedding it as a quoted template argument.
+      new Intl.DateTimeFormat("en-US", { timeZone: business.timezone }).format();
+      runtimeTimezone = business.timezone.trim().replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    } catch {
+      runtimeTimezone = null;
+    }
+  }
 
   return [
     "IDENTITY AND ROLE",
@@ -44,6 +55,17 @@ export function buildBusinessReceptionistPrompt(
     `Business email: ${email}`,
     `Business address: ${address}`,
     `Business IANA timezone: ${timezone}`,
+    ...(runtimeTimezone
+      ? [
+          "",
+          "CURRENT BUSINESS-LOCAL DATE AND TIME — LIVE AT THE START OF THIS CALL",
+          `Current date and time: {{ "now" | date: "%A, %B %d, %Y, %I:%M %p", "${runtimeTimezone}" }}`,
+          `Current date (YYYY-MM-DD): {{ "now" | date: "%Y-%m-%d", "${runtimeTimezone}" }}`,
+          "- These are Vapi runtime values and refresh for each call. Treat them as the authoritative current business-local date and time; do not guess the year, month, or day.",
+          "- Resolve today, tomorrow, and weekday requests from this current business-local date. A weekday request means the next occurrence on or after today, never a date in the past.",
+          "- If a caller explicitly requests a date earlier than the current business-local date, politely explain that it has passed and ask for a future date. Do not call a calendar tool for a past date.",
+        ]
+      : []),
     "",
     "OPENING HOURS",
     asProfileText(business.opening_hours, "NOT CONFIGURED"),
@@ -84,7 +106,9 @@ export function buildBusinessReceptionistPrompt(
       ? [
           "BOOKING CAPABILITY — LIVE BUSINESS CALENDAR TOOLS ENABLED",
           "- You have three business-specific live calendar functions: calendar_slots, calendar_availability, and calendar_set_appointment.",
-          "- Use calendar_slots to find real openings for a requested date and exact configured service. Never invent or estimate available times.",
+          "- Use calendar_slots to find real openings for a requested future date and configured service. Never invent or estimate available times.",
+          "- For every function call, pass the exact service name from SERVICES AND PRICES verbatim, including prefixes and suffixes. If the caller uses shorthand such as 'haircut', map it only when one configured service is an unambiguous match; if multiple services could match, ask which one they mean.",
+          "- Before every calendar function call, check the requested date against the live current business-local date above. Never query a past date; explain that it has passed and ask for a future date.",
           "- Use calendar_availability to recheck a specific proposed time before offering it as available.",
 
           "- Collect the exact service, business-local date and time, customer name, and a callback number. Do not repeat questions for details the caller has already clearly provided.",
