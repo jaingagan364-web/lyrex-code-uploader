@@ -34,6 +34,28 @@ The test verifies the usage delta, live reservation inclusion, expired unstarted
 
 Do not apply this migration to Production as part of Preview testing. The migration is required by the dashboard API's `get_vapi_subscription_usage_snapshot` RPC; deploying the page without applying it will cause the dashboard usage request to fail closed.
 
+## Paddle environment configuration
+
+The landing-page checkout, checkout-identity endpoint, and webhook handler use the following Vercel variables. Configure them separately for **Preview** and **Production**; Preview must use Paddle Sandbox values and the Preview Supabase project, while Production must use live Paddle values and the separate live Supabase project.
+
+| Variable | Vercel type | Preview | Production |
+|---|---|---|---|
+| `VITE_PADDLE_CLIENT_TOKEN` | Config (public Paddle.js client token) | Paddle Sandbox client-side token | Live Paddle client-side token |
+| `VITE_PADDLE_ENVIRONMENT` | Config | `sandbox` | `production` |
+| `VITE_PADDLE_PRICE_STARTER` | Config (public price ID) | Sandbox Starter price ID | Live Starter price ID |
+| `VITE_PADDLE_PRICE_GROWTH` | Config (public price ID) | Sandbox Growth price ID | Live Growth price ID |
+| `VITE_PADDLE_PRICE_PREMIUM` | Config (public price ID) | Sandbox Premium price ID | Live Premium price ID |
+| `PADDLE_WEBHOOK_SECRET` | Secret | Signing secret from the Preview notification destination | Signing secret from the Production notification destination |
+| `PADDLE_IDENTITY_SIGNING_SECRET` | Secret | Strong Preview-only random value (at least 32 characters) | Separate strong Production-only random value (at least 32 characters) |
+| `SUPABASE_URL` | Config | Febily-Staging project URL | Febily Production project URL |
+| `SUPABASE_SECRET_KEY` | Secret | Febily-Staging server-side secret key | Febily Production server-side secret key |
+
+The three `VITE_PADDLE_PRICE_*` IDs are used by the browser checkout and are also read by the webhook's server-side plan resolver. The resolver also accepts the corresponding non-prefixed `PADDLE_PRICE_STARTER`, `PADDLE_PRICE_GROWTH`, and `PADDLE_PRICE_PREMIUM` variables as a server-only fallback; if you set both forms, their values must match. Do not use a `VITE_*` prefix for either signing secret or any Supabase secret.
+
+`PADDLE_IDENTITY_SIGNING_SECRET` must match between `POST /api/paddle/checkout-identity` and `POST /api/paddle/webhook` within the same environment. Use different values for Preview and Production. The Preview webhook signing secret must match the Sandbox notification destination; the Production webhook signing secret must match the live notification destination. Never point a live Paddle notification destination at the Preview URL or use a Sandbox price ID in Production.
+
+Before Production checkout is enabled, verify that the live token, live price IDs, live webhook signing secret, live identity-signing secret, and live Supabase project URL/key are all scoped to Production and redeploy after changing them. This is a configuration checklist only; it does not authorize a Production deployment or payment test.
+
 ## Paddle webhook provider-delivery smoke test (Preview only)
 
 The database/RPC regression tests above do not prove that Paddle can reach the deployed webhook or that Paddle's request signature is accepted. Use Paddle's webhook simulator for a no-payment delivery check before attempting a real subscription lifecycle test.
