@@ -58,6 +58,7 @@ jobs:
           src/lib/request-body.ts
           src/lib/vapi-assistant-prompt.ts
           src/lib/staging-test-phone.ts
+          src/lib/vapi-tool-idempotency.ts
           src/lib/vapi-call-control.ts
           src/lib/vapi-calendar-tools.ts
           src/lib/calendar-time.ts
