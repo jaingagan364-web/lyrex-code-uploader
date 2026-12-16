@@ -6,6 +6,10 @@ import {
 } from "@/lib/google-calendar-server";
 import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import {
+  isDesignatedStagingTestCallbackPhone,
+  isFebilyStagingVerificationBusiness,
+} from "@/lib/staging-test-phone";
+import {
   dayBounds,
   resolveService,
   isPastBusinessLocalDate,
@@ -28,6 +32,7 @@ type BusinessCalendarProfile = {
   timezone: string | null;
   opening_hours: unknown;
   services: unknown;
+  receptionist_instructions: string | null;
   vapi_assistant_id: string | null;
   vapi_provisioning_status: string | null;
 };
@@ -69,6 +74,7 @@ function jsonError(message: string) {
  */
 function normalizeCustomerPhone(
   value: unknown,
+  allowDesignatedStagingTestPhone = false,
 ): { ok: true; phone: string } | { ok: false; reason: "invalid" | "reserved_example" } {
   const raw = typeof value === "string"
     ? value.trim()
@@ -103,6 +109,13 @@ function normalizeCustomerPhone(
 
   // NANPA reserves 555-0100 through 555-0199 as non-working fictional numbers.
   if (exchangeCode === "555" && lineNumber >= "0100" && lineNumber <= "0199") {
+    if (
+      allowDesignatedStagingTestPhone &&
+      nationalNumber === "2025550143" &&
+      isDesignatedStagingTestCallbackPhone(value)
+    ) {
+      return { ok: true, phone: "+1" + nationalNumber };
+    }
     return { ok: false, reason: "reserved_example" };
   }
 
@@ -407,7 +420,7 @@ export async function getCalendarBusiness(
 ) {
   const { data: businesses, error } = await supabase
     .from("businesses")
-    .select("id,owner_id,business_name,timezone,opening_hours,services,vapi_assistant_id,vapi_provisioning_status")
+    .select("id,owner_id,business_name,timezone,opening_hours,services,receptionist_instructions,vapi_assistant_id,vapi_provisioning_status")
     .eq("id", businessId)
     .eq("vapi_assistant_id", assistantId)
     .eq("vapi_provisioning_status", "provisioned")
@@ -587,7 +600,11 @@ export async function dispatchCalendarTool(
     return jsonError("The caller has not explicitly consented to saving the callback number. Ask once for clear permission; do not book unless the caller agrees.");
   }
 
-  const phoneValidation = normalizeCustomerPhone(args["customer_phone"]);
+  const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
+  const phoneValidation = normalizeCustomerPhone(
+    args["customer_phone"],
+    stagingTestPhoneEnabled,
+  );
   if (!phoneValidation.ok) {
     return jsonError(
       phoneValidation.reason === "reserved_example"
@@ -610,6 +627,7 @@ export async function dispatchCalendarTool(
       time: formatLocalTime(start, business.timezone as string),
       customerName,
     },
+    stagingTestPhoneEnabled && customerPhone === "+12025550143",
   );
   if (!consentEvidence.ok) return jsonError(consentEvidence.message);
 
