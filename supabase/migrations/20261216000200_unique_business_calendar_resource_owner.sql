@@ -37,15 +37,30 @@ begin
 end
 $$;
 
-alter table public.business_calendar_connections
-  add constraint business_calendar_connections_calendar_resource_valid_check
-  check (
-    length(btrim(calendar_id)) > 0
-    and (
-      lower(btrim(calendar_id)) <> 'primary'
-      or nullif(btrim(account_email), '') is not null
-    )
-  );
+do $
+begin
+  if not exists (
+    select 1
+    from pg_constraint c
+    join pg_class t on t.oid = c.conrelid
+    join pg_namespace n on n.oid = t.relnamespace
+    where n.nspname = 'public'
+      and t.relname = 'business_calendar_connections'
+      and c.conname = 'business_calendar_connections_calendar_resource_valid_check'
+      and c.contype = 'c'
+  ) then
+    alter table public.business_calendar_connections
+      add constraint business_calendar_connections_calendar_resource_valid_check
+      check (
+        length(btrim(calendar_id)) > 0
+        and (
+          lower(btrim(calendar_id)) <> 'primary'
+          or nullif(btrim(account_email), '') is not null
+        )
+      );
+  end if;
+end
+$;
 
 create unique index if not exists business_calendar_connections_resource_owner_uidx
   on public.business_calendar_connections (calendar_resource_key)
