@@ -5,6 +5,15 @@ import {
   type ServerSupabase,
 } from "@/lib/google-calendar-server";
 import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
+import {
+  dayBounds,
+  findService,
+  formatLocalTime,
+  openingHoursForDate,
+  resolveLocalDateTime,
+  slotFitsOpeningHours,
+  type CalendarEvent,
+} from "@/lib/calendar-time";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -17,16 +26,6 @@ type BusinessCalendarProfile = {
   services: unknown;
   vapi_assistant_id: string | null;
   vapi_provisioning_status: string | null;
-};
-
-type CalendarEvent = {
-  id?: string;
-  summary?: string;
-  status?: string;
-  transparency?: string;
-  start?: { dateTime?: string; date?: string; timeZone?: string };
-  end?: { dateTime?: string; date?: string; timeZone?: string };
-  extendedProperties?: { private?: Record<string, string> };
 };
 
 type CalendarEventsResponse = {
@@ -106,239 +105,6 @@ function normalizeCustomerPhone(
   return { ok: true, phone: "+1" + nationalNumber };
 }
 
-function localParts(instant: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(instant);
-  const values: Record<string, string> = {};
-  for (const part of parts) {
-    if (part.type !== "literal") values[part.type] = part.value;
-  }
-  return {
-    year: Number(values.year),
-    month: Number(values.month),
-    day: Number(values.day),
-    hour: Number(values.hour),
-    minute: Number(values.minute),
-    second: Number(values.second),
-  };
-}
-
-function sameLocalMinute(
-  instant: Date,
-  date: string,
-  time: string,
-  timeZone: string,
-) {
-  const parts = localParts(instant, timeZone);
-  const expectedDate = date.split("-").map(Number);
-  const expectedTime = time.split(":").map(Number);
-  return (
-    parts.year === expectedDate[0] &&
-    parts.month === expectedDate[1] &&
-    parts.day === expectedDate[2] &&
-    parts.hour === expectedTime[0] &&
-    parts.minute === expectedTime[1] &&
-    parts.second === 0
-  );
-}
-
-/**
- * Resolve a wall-clock time in an IANA timezone. DST gaps and folds are
- * rejected rather than silently shifting an appointment to another time.
- */
-function resolveLocalDateTime(date: string, time: string, timeZone: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
-    return { instant: null, reason: "invalid_format" as const };
-  }
-
-  const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  if (
-    !year || !month || !day ||
-    month < 1 || month > 12 ||
-    day < 1 || day > 31 ||
-    hour < 0 || hour > 23 ||
-    minute < 0 || minute > 59
-  ) {
-    return { instant: null, reason: "invalid_format" as const };
-  }
-
-  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
-  const normalized = new Date(desiredUtc);
-  if (
-    normalized.getUTCFullYear() !== year ||
-    normalized.getUTCMonth() !== month - 1 ||
-    normalized.getUTCDate() !== day
-  ) {
-    return { instant: null, reason: "invalid_format" as const };
-  }
-
-  let guess = desiredUtc;
-  try {
-    for (let i = 0; i < 5; i += 1) {
-      const seen = localParts(new Date(guess), timeZone);
-      const seenAsUtc = Date.UTC(
-        seen.year,
-        seen.month - 1,
-        seen.day,
-        seen.hour,
-        seen.minute,
-        seen.second,
-      );
-      const adjustment = desiredUtc - seenAsUtc;
-      if (adjustment === 0) break;
-      guess += adjustment;
-    }
-
-    const candidates: number[] = [];
-    // Searching around the converged instant detects repeated wall-clock
-    // times during DST fall-back without assuming a one-hour transition.
-    for (let offset = -180; offset <= 180; offset += 15) {
-      const candidate = guess + offset * 60_000;
-      if (sameLocalMinute(new Date(candidate), date, time, timeZone)) {
-        candidates.push(candidate);
-      }
-    }
-
-    const unique = [...new Set(candidates)];
-    if (unique.length === 0) {
-      return { instant: null, reason: "nonexistent_local_time" as const };
-    }
-    if (unique.length > 1) {
-      return { instant: null, reason: "ambiguous_local_time" as const };
-    }
-    return { instant: new Date(unique[0]), reason: null };
-  } catch {
-    return { instant: null, reason: "invalid_timezone" as const };
-  }
-}
-
-function parseClock(value: string): number | null {
-  const text = value.trim();
-  const match = text.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-  if (!match) return null;
-  let hour = Number(match[1]);
-  const minute = Number(match[2] ?? "0");
-  const suffix = match[3]?.toLowerCase();
-  if (minute > 59 || hour > 23) return null;
-  if (suffix) {
-    if (hour < 1 || hour > 12) return null;
-    if (suffix === "am" && hour === 12) hour = 0;
-    if (suffix === "pm" && hour !== 12) hour += 12;
-  }
-  return hour * 60 + minute;
-}
-
-function parseHoursRange(value: unknown): { open: number; close: number } | null {
-  if (typeof value !== "string") return null;
-  if (/^\s*(closed|off|none)\s*$/i.test(value)) return null;
-  const match = value.match(
-    /(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*(?:-|to|until)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i,
-  );
-  if (!match) return null;
-  const open = parseClock(match[1]);
-  const close = parseClock(match[2]);
-  if (open === null || close === null || close <= open) return null;
-  return { open, close };
-}
-
-function openingHoursForDate(openingHours: unknown, date: string, timeZone: string) {
-  if (!isRecord(openingHours)) return null;
-  const dayName = new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(date + "T12:00:00Z"));
-  const key = Object.keys(openingHours).find(
-    (item) => item.toLowerCase() === dayName.toLowerCase(),
-  );
-  if (!key) return null;
-  return parseHoursRange(openingHours[key]);
-}
-
-type ServiceInfo = {
-  name: string;
-  durationMinutes: number;
-};
-
-function serviceFromObject(value: unknown): ServiceInfo | null {
-  if (!isRecord(value)) return null;
-  const name =
-    safeString(value.name) ??
-    safeString(value.service) ??
-    safeString(value.title);
-  const durationValue =
-    value.durationMinutes ??
-    value.duration_minutes ??
-    value.duration;
-  const duration = typeof durationValue === "number"
-    ? durationValue
-    : typeof durationValue === "string" && /^\d+$/.test(durationValue)
-      ? Number(durationValue)
-      : null;
-  if (!name || duration === null || !Number.isInteger(duration) || duration < 5 || duration > 480) {
-    return null;
-  }
-  return { name, durationMinutes: duration };
-}
-
-function serviceFromText(value: string): ServiceInfo | null {
-  const durationMatch = value.match(/(\d{1,3})\s*(?:min|mins|minutes)\b/i);
-  if (!durationMatch) return null;
-  const durationMinutes = Number(durationMatch[1]);
-  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
-    return null;
-  }
-  // Business owners commonly paste service lists using typographic
-  // dashes (en/em dashes) as separators. Normalize those as separators too,
-  // so "Haircut — $25 — 30 minutes" resolves to the configured name "Haircut".
-  const name = value
-    .split(/\s*[-‐‑‒–—―|]\s*/u)
-    .map((item) => item.trim())
-    .find(Boolean);
-  if (!name) return null;
-  return { name, durationMinutes };
-}
-
-function findService(services: unknown, requestedName: string): ServiceInfo | null {
-  const entries = Array.isArray(services)
-    ? services
-    : typeof services === "string"
-      ? services.split(/\r?\n/).filter(Boolean)
-      : [];
-  const found: ServiceInfo[] = [];
-  for (const entry of entries) {
-    const info = typeof entry === "string"
-      ? serviceFromText(entry)
-      : serviceFromObject(entry);
-    if (info) found.push(info);
-  }
-  const normalized = requestedName.trim().toLocaleLowerCase("en-US");
-  return found.find((item) => item.name.trim().toLocaleLowerCase("en-US") === normalized) ?? null;
-}
-
-function localDateAtOffset(date: string, days: number) {
-  const [year, month, day] = date.split("-").map(Number);
-  const value = new Date(Date.UTC(year, month - 1, day + days, 12, 0, 0));
-  return value.toISOString().slice(0, 10);
-}
-
-function formatLocalTime(instant: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(instant);
-}
-
 async function listEvents(
   accessToken: string,
   calendarId: string,
@@ -412,28 +178,6 @@ function hasOverlap(
     const range = eventRange(event, timeZone);
     return Boolean(range && range.start < end && range.end > start);
   });
-}
-
-function dayBounds(date: string, timeZone: string) {
-  const nextDate = localDateAtOffset(date, 1);
-  const start = resolveLocalDateTime(date, "00:00", timeZone);
-  const end = resolveLocalDateTime(nextDate, "00:00", timeZone);
-  if (!start.instant || !end.instant) throw new Error("Could not resolve this business-local date.");
-  return { start: start.instant, end: end.instant };
-}
-
-function slotFitsOpeningHours(
-  date: string,
-  time: string,
-  durationMinutes: number,
-  timeZone: string,
-  openingHours: unknown,
-) {
-  const hours = openingHoursForDate(openingHours, date, timeZone);
-  if (!hours) return false;
-  const minute = parseClock(time);
-  if (minute === null) return false;
-  return minute >= hours.open && minute + durationMinutes <= hours.close;
 }
 
 function formatSlots(slots: Array<{ time: string; label: string }>) {
