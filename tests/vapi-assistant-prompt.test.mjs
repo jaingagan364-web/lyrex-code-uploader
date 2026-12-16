@@ -1,7 +1,24 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { buildBusinessEndCallMessage } from "../src/lib/vapi-assistant-prompt.ts";
+import {
+  buildBusinessEndCallMessage,
+  buildBusinessReceptionistPrompt,
+} from "../src/lib/vapi-assistant-prompt.ts";
+
+const businessProfile = {
+  business_name: "Febily QA Salon",
+  business_type: "Salon",
+  phone: null,
+  email: null,
+  address: null,
+  timezone: "America/Los_Angeles",
+  receptionist_instructions: null,
+  opening_hours: { Friday: "9 AM - 5 PM" },
+  services: ["Test haircut - $1 - 30 minutes"],
+  staff: [],
+  faqs: [],
+};
 
 test("builds an end-of-call message using the saved business name", () => {
   assert.equal(
@@ -27,4 +44,24 @@ test("never implies that an appointment was booked or confirmed", () => {
   const message = buildBusinessEndCallMessage("Apex Style Studio");
   assert.doesNotMatch(message, /appointment|scheduled|confirmed|booked/i);
   assert.doesNotMatch(message, /Wellness Partners/i);
+});
+test("injects a live business-local date and exact service guidance into calendar-enabled prompts", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
+
+  assert.ok(prompt.includes('{{ "now" | date: "%A, %B %d, %Y, %I:%M %p", "America/Los_Angeles" }}'));
+  assert.ok(prompt.includes('{{ "now" | date: "%Y-%m-%d", "America/Los_Angeles" }}'));
+  assert.match(prompt, /weekday requests from this current business-local date/i);
+  assert.match(prompt, /never query a past date/i);
+  assert.match(prompt, /pass the exact service name.*verbatim/i);
+  assert.match(prompt, /map it only when one configured service is an unambiguous match/i);
+});
+
+test("does not inject a timezone-dependent clock when the saved timezone is invalid", () => {
+  const prompt = buildBusinessReceptionistPrompt({
+    ...businessProfile,
+    timezone: "Not/A_Timezone",
+  }, true);
+
+  assert.doesNotMatch(prompt, /Current date and time: \{\{/);
+  assert.match(prompt, /business timezone is NOT CONFIGURED/i);
 });
