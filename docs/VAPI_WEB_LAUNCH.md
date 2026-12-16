@@ -62,6 +62,13 @@ The database/RPC regression tests above do not prove that Paddle can reach the d
 
 1. In Paddle, open **Events → Notifications** and confirm there is a notification destination whose URL targets the current Vercel **Preview** deployment at `/api/paddle/webhook`. Its signing secret must match the Preview-only `PADDLE_WEBHOOK_SECRET` value. Do not use or edit the Production destination. The Preview deployment-protection bypass, if present in the destination URL, is sensitive and must not be shared.
 2. Confirm that this destination explicitly permits simulation traffic. Paddle's simulator does not deliver to every destination type; use a destination configured for simulation traffic, not a Production-only destination.
+
+For the full subscription lifecycle test (separate from the existing `customer.created` smoke test), verify that this Preview destination subscribes to all event types handled by the current webhook:
+
+- Subscription: `subscription.created`, `subscription.trialing`, `subscription.activated`, `subscription.updated`, `subscription.past_due`, `subscription.paused`, `subscription.resumed`, `subscription.canceled`.
+- Transactions: `transaction.paid`, `transaction.completed`, `transaction.payment_failed`.
+
+The `customer.created` smoke test only proves signature and event-ledger delivery. It does not prove any subscription or transaction event is enabled on the destination. Do not start a Sandbox checkout until the Preview destination's event selection is confirmed.
 3. Open **Events → Simulations** and send a single `customer.created` event to the Preview destination. This event is intentionally selected because the current handler verifies the signature, claims the event in `paddle_webhook_events`, and marks the unhandled customer-only event processed without calling the subscription or transaction RPCs.
 4. Inspect the simulation run's Request and Response. Expected response: HTTP 200 with `received: true` and `processed: true`. Confirm the generated event ID appears once in the Preview `paddle_webhook_events` ledger with `processing_status = 'processed'`. No subscription row should be created or changed by this customer-only event.
 
