@@ -124,7 +124,7 @@ async function updateTransactionReference(
 ): Promise<void> {
   if (!data.id || !data.subscription_id) return;
 
-  const { data: existing, error: selectError } = await supabase
+  let { data: existing, error: selectError } = await supabase
     .from("subscriptions")
     .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at,updated_at")
     .eq("paddle_subscription_id", data.subscription_id)
