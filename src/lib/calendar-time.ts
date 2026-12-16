@@ -273,11 +273,22 @@ export function resolveService(services: unknown, requestedName: string): Servic
     if (info) found.push(info);
   }
 
-  const requested = normalizeServiceMatch(requestedName);
+  // Vapi may return the full visible service line (name + price + duration),
+  // while saved entries are parsed to their canonical service name. Normalize
+  // both sides identically, and reject a spoken duration that conflicts with
+  // the duration saved by the business.
+  const requestedDetails = serviceFromText(requestedName);
+  const requested = normalizeServiceMatch(requestedDetails?.name ?? requestedName);
   if (!requested) return { service: null, ambiguous: [] };
+  const durationMatches = (item: ServiceInfo) =>
+    !requestedDetails || item.durationMinutes === requestedDetails.durationMinutes;
 
   const exact = found.filter((item) => normalizeServiceMatch(item.name) === requested);
-  if (exact.length === 1) return { service: exact[0], ambiguous: [] };
+  if (exact.length === 1) {
+    return durationMatches(exact[0])
+      ? { service: exact[0], ambiguous: [] }
+      : { service: null, ambiguous: [] };
+  }
   if (exact.length > 1) return { service: null, ambiguous: exact };
 
   const partial = found.filter((item) => {
@@ -286,7 +297,11 @@ export function resolveService(services: unknown, requestedName: string): Servic
     return containsWholePhrase(configured, requested) || containsWholePhrase(requested, configured);
   });
 
-  if (partial.length === 1) return { service: partial[0], ambiguous: [] };
+  if (partial.length === 1) {
+    return durationMatches(partial[0])
+      ? { service: partial[0], ambiguous: [] }
+      : { service: null, ambiguous: [] };
+  }
   return { service: null, ambiguous: partial };
 }
 
