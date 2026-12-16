@@ -46,6 +46,7 @@ export function calendarToolSetMatches(
     if (
       typeof name !== "string" ||
       !name ||
+      expected.async !== false ||
       expectedByName.has(name) ||
       typeof serverUrl !== "string" ||
       !serverUrl ||
@@ -68,7 +69,7 @@ export function calendarToolSetMatches(
     if (typeof name !== "string" || actualNames.has(name)) return false;
 
     const expected = expectedByName.get(name);
-    if (!expected || actual.type !== expected.type) return false;
+    if (!expected || actual.type !== expected.type || actual.async !== false) return false;
     actualNames.add(name);
 
     const expectedFunction = expected.function as JsonRecord;
