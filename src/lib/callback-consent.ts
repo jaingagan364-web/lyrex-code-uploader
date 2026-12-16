@@ -16,13 +16,19 @@ export function isCallbackReadBackQuestion(
   text: string,
   expectedPhoneDigits: string,
 ): boolean {
-  const spokenDigits = text.replace(/\D/g, "");
-  const includesNumber =
-    spokenDigits === expectedPhoneDigits ||
-    spokenDigits === "1" + expectedPhoneDigits;
+  // The booking recap also contains numeric date/time details, so match the
+  // exact callback number as a contiguous digit sequence with common grouping.
+  const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
+  const includesNumber = new RegExp(
+    "(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)",
+  ).test(text);
+  const includesExtension = new RegExp(
+    phonePattern + "\\s*(?:ext\\.?|x)\\s*\\d",
+    "i",
+  ).test(text);
   const asksForConfirmation =
     /\b(?:correct|right|accurate|confirm|did\s+i\s+get|does\s+that\s+sound)\b/i.test(text);
-  return includesNumber && asksForConfirmation;
+  return includesNumber && !includesExtension && asksForConfirmation;
 }
 
 export function isClearAffirmativeConsent(text: string): boolean {
@@ -103,11 +109,11 @@ function normalizeSpokenPhrase(value: string) {
   return value
     .toLocaleLowerCase("en-US")
     .normalize("NFKD")
-    .replace(/[\\u0300-\\u036f]/g, "")
+    .replace(/[\u0300-\u036f]/g, "")
     .replace(/[’]/g, "'")
     .replace(/[^a-z0-9]+/g, " ")
     .trim()
-    .replace(/\\s+/g, " ");
+    .replace(/\s+/g, " ");
 }
 
 function containsSpokenPhrase(text: string, phrase: string) {
@@ -117,7 +123,7 @@ function containsSpokenPhrase(text: string, phrase: string) {
 }
 
 function expectedDatePhrases(date: string) {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) return [];
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return [];
   const parsed = new Date(date + "T12:00:00.000Z");
   if (!Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) return [];
   const year = parsed.getUTCFullYear();
@@ -136,7 +142,7 @@ function expectedDatePhrases(date: string) {
 }
 
 function bookingDetailsWereReadBack(text: string, details: SpokenBookingDetails) {
-  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\\s)/, "");
+  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\s)/, "");
   return (
     containsSpokenPhrase(text, details.serviceName) &&
     expectedDatePhrases(details.date).some((phrase) => containsSpokenPhrase(text, phrase)) &&
