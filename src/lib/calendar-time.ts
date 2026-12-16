@@ -244,14 +244,14 @@ export type ServiceResolution =
 function normalizeServiceMatch(value: string) {
   return value
     .trim()
-    .replace(/^[\\s"'“”‘’]+|[\\s"'“”‘’]+$/gu, "")
+    .replace(/^[\s"'“”‘’]+|[\s"'“”‘’]+$/gu, "")
     .replace(/[.,!?;:]+$/u, "")
-    .replace(/\\s+/gu, " ")
+    .replace(/\s+/gu, " ")
     .toLocaleLowerCase("en-US");
 }
 
 function containsWholePhrase(text: string, phrase: string) {
-  return (` ${text} `).includes(` ${phrase} `);
+  return (\` \${text} \`).includes(\` \${phrase} \`);
 }
 
 /**
@@ -263,7 +263,7 @@ export function resolveService(services: unknown, requestedName: string): Servic
   const entries = Array.isArray(services)
     ? services
     : typeof services === "string"
-      ? services.split(/\\r?\\n/).filter(Boolean)
+      ? services.split(/\r?\n/).filter(Boolean)
       : [];
   const found: ServiceInfo[] = [];
   for (const entry of entries) {
