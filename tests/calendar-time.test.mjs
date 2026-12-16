@@ -148,6 +148,30 @@ test("maps a unique spoken service shorthand to the saved service", () => {
   });
 });
 
+test("matches the full displayed service label returned by the voice tool", () => {
+  const result = resolveService(
+    ["Test haircut - ₹1 - 30 minutes"],
+    "Test haircut - ₹1 - 30 minutes",
+  );
+
+  assert.deepEqual(result, {
+    service: { name: "Test haircut", durationMinutes: 30 },
+    ambiguous: [],
+  });
+});
+
+test("rejects a duration in the requested service label that differs from the saved duration", () => {
+  const result = resolveService(
+    ["Test haircut - ₹1 - 30 minutes"],
+    "Test haircut - ₹1 - 45 minutes",
+  );
+
+  assert.deepEqual(result, {
+    service: null,
+    ambiguous: [],
+  });
+});
+
 test("refuses ambiguous service shorthand instead of choosing one", () => {
   const result = resolveService(
     ["Men's haircut - $20 - 30 minutes", "Women's haircut - $30 - 45 minutes"],
