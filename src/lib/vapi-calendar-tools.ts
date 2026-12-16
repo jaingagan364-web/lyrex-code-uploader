@@ -737,7 +737,7 @@ export async function dispatchCalendarTool(
   }
 
   if (name === "calendar_slots") {
-    const hours = openingHoursForDate(business.opening_hours, date, business.timezone as string);
+    const hours = openingHoursForDate(business.opening_hours, date);
     if (!hours) return { ok: true as const, message: "The business is closed or its opening hours are not configured for that date." };
 
     let events: CalendarEvent[];
