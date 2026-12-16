@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  getEffectiveBookingCustomerName,
   isDesignatedStagingTestCallbackPhone,
   isFebilyStagingVerificationBusiness,
   STAGING_TEST_CALLBACK_PHONE,
@@ -43,4 +44,23 @@ test("recognizes only the designated fictional staging callback number", () => {
   assert.equal(isDesignatedStagingTestCallbackPhone("202-555-0144"), false);
   assert.equal(isDesignatedStagingTestCallbackPhone("not a phone number"), false);
   assert.equal(isDesignatedStagingTestCallbackPhone(null), false);
+});
+
+
+test("forces the synthetic customer identity only for the isolated staging booking", () => {
+  assert.equal(
+    getEffectiveBookingCustomerName("A real person", true),
+    "Staging Test Customer",
+  );
+  assert.equal(
+    getEffectiveBookingCustomerName("", true),
+    "Staging Test Customer",
+  );
+  assert.equal(
+    getEffectiveBookingCustomerName("  Jordan Vale  ", false),
+    "Jordan Vale",
+  );
+  assert.equal(getEffectiveBookingCustomerName("", false), null);
+  assert.equal(getEffectiveBookingCustomerName("x".repeat(101), false), null);
+  assert.equal(getEffectiveBookingCustomerName(null, false), null);
 });
