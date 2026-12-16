@@ -1,9 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "crons": [
-    {
+  "schedules": {
+    "vapi-reservation-reconciliation": {
+      "schedule": "*/15 * * * *",
       "path": "/api/cron/reconcile-vapi-reservations",
-      "schedule": "0 3 * * *"
+      "requestMethod": "GET"
     }
-  ]
+  }
 }
