@@ -268,7 +268,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
           )
         ) {
           return json({
-            error: "This phone number already has a different server webhook configured. Only the same Febily Preview project webhook and credential can be refreshed automatically; review other configurations in Vapi before connecting it.",
+            error: "This phone number already has a different server webhook URL or credential configured. Febily will not replace it automatically; review the existing settings in Vapi before connecting this number.",
           }, 409);
         }
         if (previousCredentialId && previousCredentialId !== server.credentialId) {
