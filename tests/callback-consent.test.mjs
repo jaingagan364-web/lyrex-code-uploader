@@ -120,6 +120,23 @@ test("accepts the complete read-back and separate appointment-only permission se
   assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
 });
 
+test("accepts natural month abbreviations and spoken ampersand service names", () => {
+  const details = {
+    serviceName: "Wash & Blow-Dry",
+    date: "2026-12-18",
+    time: "9:30 AM",
+    customerName: "Avery O'Neil",
+  };
+  const artifact = transcript(
+    ["assistant", "For Fri, Dec 18 at 9:30 AM, I've got Wash and Blow-Dry for Avery O'Neil, callback 415-555-1212. Are those details correct?"],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, details), { ok: true });
+});
+
 test("rejects a callback-number confirmation that omits or changes booking details", () => {
   const incompleteOrChangedRecaps = [
     "I have a Beard trim appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
