@@ -2,6 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
+import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
 import {
   buildCalendarFunctionTools,
   getVapiUsageWebhookConfiguration,
@@ -75,6 +76,7 @@ function createAssistantPayload(
   template: VapiAssistant,
   business: BusinessForProvisioning,
   calendarTools: JsonRecord[] | null,
+  stagingTestPhoneEnabled = false,
 ) {
   const templateModel = isRecord(template.model) ? template.model : {};
   if (
@@ -96,7 +98,11 @@ function createAssistantPayload(
     model: templateModel.model,
     messages: [{
       role: "system",
-      content: buildBusinessReceptionistPrompt(business, Boolean(calendarTools?.length)),
+      content: buildBusinessReceptionistPrompt(
+        business,
+        Boolean(calendarTools?.length),
+        stagingTestPhoneEnabled,
+      ),
     }],
   };
 
@@ -335,6 +341,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
             const existing = await findExistingProvisionedAssistant(business.id, privateKey, orgId);
             let assistant = existing;
             let calendarToolsEnabled = false;
+            const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
 
             if (!assistant) {
               const template = await vapiRequest<VapiAssistant>(
@@ -345,7 +352,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
                 throw new Error("The Vapi template belongs to a different organization.");
               }
 
-              let calendarTools = buildCalendarFunctionTools();
+              let calendarTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
               if (calendarTools) {
                 try {
                   // Confirm the encrypted refresh token can actually be
@@ -358,7 +365,12 @@ export const Route = createFileRoute("/api/vapi/provision")({
               }
 
               calendarToolsEnabled = Boolean(calendarTools?.length);
-              const payload = createAssistantPayload(template, business, calendarTools);
+              const payload = createAssistantPayload(
+                template,
+                business,
+                calendarTools,
+                stagingTestPhoneEnabled,
+              );
               assistant = await vapiRequest<VapiAssistant>("/assistant", privateKey, {
                 method: "POST",
                 body: JSON.stringify(payload),
