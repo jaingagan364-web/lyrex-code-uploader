@@ -295,14 +295,24 @@ export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false
             date: { type: "string", description: "Agreed business-local date, YYYY-MM-DD." },
             time: { type: "string", description: "Agreed business-local start time, HH:mm in 24-hour format." },
             service_name: { type: "string", description: "Exact service name as configured by the business." },
-            customer_name: { type: "string", description: "Customer name to identify the calendar appointment." },
+            customer_name: {
+              type: "string",
+              description: stagingTestPhoneEnabled
+                ? "Use only the synthetic Staging Test Customer name."
+                : "Customer name to identify the calendar appointment.",
+            },
             customer_phone: {
               type: "string",
               description: stagingTestPhoneEnabled
                 ? "Use only the isolated Staging test fixture 202-555-0143. This fictional, non-routable number is accepted only for the explicitly marked Preview verification business."
                 : "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers.",
             },
-            customer_contact_consent: { type: "boolean", description: "Must be true only after the caller clearly says yes to a separate permission question asked after the full callback number was read back. The server verifies this sequence from the live Vapi conversation transcript; never infer consent." },
+            customer_contact_consent: {
+              type: "boolean",
+              description: stagingTestPhoneEnabled
+                ? "Must be true only after the caller says yes to the separate Staging test-number storage question. The server verifies the staging-specific question and affirmative reply from the live transcript."
+                : "Must be true only after the caller clearly says yes to a separate permission question asked after the full callback number was read back. The server verifies this sequence from the live Vapi conversation transcript; never infer consent.",
+            },
           },
           required: ["date", "time", "service_name", "customer_name", "customer_phone", "customer_contact_consent"],
         },
