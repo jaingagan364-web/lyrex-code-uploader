@@ -9,6 +9,7 @@ import {
   dayBounds,
   resolveService,
   isPastBusinessLocalDate,
+  isWithinBookingHorizon,
   formatLocalTime,
   openingHoursForDate,
   resolveLocalDateTime,
@@ -497,6 +498,16 @@ export async function dispatchCalendarTool(
     const hours = openingHoursForDate(business.opening_hours, date);
     if (!hours) return { ok: true as const, message: "The business is closed or its opening hours are not configured for that date." };
 
+    const now = new Date();
+    const firstOpenTime =
+      String(Math.floor(hours.open / 60)).padStart(2, "0") +
+      ":" +
+      String(hours.open % 60).padStart(2, "0");
+    const firstOpen = resolveLocalDateTime(date, firstOpenTime, business.timezone as string);
+    if (firstOpen.instant && !isWithinBookingHorizon(firstOpen.instant, now)) {
+      return jsonError("Appointments can only be checked up to 120 days ahead.");
+    }
+
     let events: CalendarEvent[];
     try {
       events = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end);
@@ -512,7 +523,7 @@ export async function dispatchCalendarTool(
     ) {
       const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
       const resolved = resolveLocalDateTime(date, time, business.timezone as string);
-      if (!resolved.instant || resolved.instant <= new Date()) continue;
+      if (!resolved.instant || !isWithinBookingHorizon(resolved.instant, now)) continue;
       const end = new Date(resolved.instant.getTime() + service.durationMinutes * 60_000);
       if (!hasOverlap(events, resolved.instant, end, business.timezone as string)) {
         slots.push({ time, label: formatLocalTime(resolved.instant, business.timezone as string) });
@@ -538,8 +549,9 @@ export async function dispatchCalendarTool(
 
   const start = resolved.instant;
   const end = new Date(start.getTime() + service.durationMinutes * 60_000);
-  if (start <= new Date()) return jsonError("That appointment time is in the past.");
-  if (start > new Date(Date.now() + 120 * 24 * 60 * 60_000)) {
+  const now = new Date();
+  if (start <= now) return jsonError("That appointment time is in the past.");
+  if (!isWithinBookingHorizon(start, now)) {
     return jsonError("Appointments can only be scheduled up to 120 days ahead.");
   }
   if (!slotFitsOpeningHours(date, time, service.durationMinutes, business.timezone as string, business.opening_hours)) {
