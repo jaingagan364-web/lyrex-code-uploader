@@ -19,6 +19,22 @@ test("accepts the standalone appointment-only callback consent question", () => 
   );
 });
 
+test("uses a separate staging-only test-number consent question without changing production wording", () => {
+  const stagingQuestion =
+    "May I save this test number only on the staging appointment record for verification?";
+
+  assert.equal(isCallbackConsentQuestion(stagingQuestion, true), true);
+  assert.equal(isCallbackConsentQuestion(stagingQuestion), false);
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number only for appointment-related contact?", true),
+    false,
+  );
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number only for appointment-related contact?"),
+    true,
+  );
+});
+
 test("rejects combined questions and broader or unrelated consent purposes", () => {
   assert.equal(
     isCallbackConsentQuestion("May I save this number only for appointment-related contact, and what time works?"),
