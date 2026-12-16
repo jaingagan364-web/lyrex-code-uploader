@@ -184,11 +184,6 @@ function hasOverlap(
   });
 }
 
-function formatSlots(slots: Array<{ time: string; label: string }>) {
-  if (slots.length === 0) return "No available appointment times were found for that date and service.";
-  return "Available times: " + slots.map((slot) => slot.label).join(", ") + ".";
-}
-
 export function calendarToolConfiguration() {
   if (process.env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true") return null;
   const credentialId = safeString(process.env["VAPI_CALENDAR_TOOL_CREDENTIAL_ID"], 200);
