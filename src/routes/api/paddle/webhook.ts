@@ -118,13 +118,14 @@ async function updateTransactionReference(
   supabase: SupabaseClient,
   data: PaddleData,
   signingSecret: string,
+  eventOccurredAt: string,
   onlyWhenMissing = false,
 ): Promise<void> {
   if (!data.id || !data.subscription_id) return;
 
   const { data: existing, error: selectError } = await supabase
     .from("subscriptions")
-    .select("id,user_id,business_id,paddle_transaction_id")
+    .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at")
     .eq("paddle_subscription_id", data.subscription_id)
     .maybeSingle();
 
@@ -175,6 +176,7 @@ async function updateTransactionReference(
 
   const update: Record<string, unknown> = {
     paddle_transaction_id: data.id,
+    paddle_transaction_event_occurred_at: eventOccurredAt,
     updated_at: new Date().toISOString(),
   };
 
@@ -206,6 +208,11 @@ async function updateTransactionReference(
   updateQuery = existing.business_id
     ? updateQuery.eq("business_id", existing.business_id)
     : updateQuery.is("business_id", null);
+  // Paddle does not guarantee delivery order. Only move the stored transaction
+  // reference forward by event occurrence time, never by webhook arrival time.
+  updateQuery = existing.paddle_transaction_event_occurred_at
+    ? updateQuery.lt("paddle_transaction_event_occurred_at", eventOccurredAt)
+    : updateQuery.is("paddle_transaction_event_occurred_at", null);
   if (onlyWhenMissing) updateQuery = updateQuery.is("paddle_transaction_id", null);
 
   const { data: updated, error: updateError } = await updateQuery
@@ -214,20 +221,25 @@ async function updateTransactionReference(
 
   if (updateError) throw updateError;
   if (!updated) {
-    if (onlyWhenMissing) {
-      const { data: latest, error: latestError } = await supabase
-        .from("subscriptions")
-        .select("paddle_transaction_id")
-        .eq("id", existing.id)
-        .maybeSingle();
-      if (latestError) throw latestError;
-      // A concurrent transaction event has already filled this field. Preserve
-      // that newer reference instead of retrying with the older creation event.
-      if (latest?.paddle_transaction_id) return;
+    const { data: latest, error: latestError } = await supabase
+      .from("subscriptions")
+      .select("paddle_transaction_id,paddle_transaction_event_occurred_at")
+      .eq("id", existing.id)
+      .maybeSingle();
+    if (latestError) throw latestError;
+
+    // A concurrent event already stored the same or a newer transaction, or a
+    // later transaction event won while this older creation/payment event ran.
+    if (
+      (onlyWhenMissing && latest?.paddle_transaction_id) ||
+      (latest?.paddle_transaction_event_occurred_at &&
+        Date.parse(latest.paddle_transaction_event_occurred_at) >= Date.parse(eventOccurredAt))
+    ) {
+      return;
     }
-    // The row may have changed because a concurrent subscription/setup event
-    // won the compare-and-set. Ask Paddle to retry against the fresh row rather
-    // than permanently quarantining an otherwise valid transaction event.
+
+    // The row changed for another reason. Ask Paddle to retry against the fresh
+    // relationship rather than silently dropping a potentially newer event.
     throw new Error("Subscription changed during transaction event processing; retry delivery");
   }
 }
@@ -414,6 +426,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
                   custom_data: data.custom_data,
                 },
                 identitySigningSecret,
+                occurredAt.toISOString(),
                 true,
               );
             }
@@ -423,7 +436,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             // current_period_start in a second request: a failed second write
             // followed by a stale replay could permanently miss the renewal.
           } else if (PADDLE_TRANSACTION_EVENTS.has(eventType)) {
-            await updateTransactionReference(supabase, data, identitySigningSecret);
+            await updateTransactionReference(supabase, data, identitySigningSecret, occurredAt.toISOString());
           }
 
           const completed = await updateClaimIfOwned({
