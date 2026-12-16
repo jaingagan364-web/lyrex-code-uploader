@@ -114,14 +114,14 @@ test("service lines without a valid explicit duration are not bookable", () => {
   assert.equal(serviceFromText("Haircut - 500 minutes"), null);
 });
 
-test("availability text and structured slot labels use the same capped list", () => {
-  const labels = Array.from({ length: 20 }, (_, index) => `slot-${index + 1}`);
+test("availability text and structured slot labels contain the same complete list", () => {
+  const labels = Array.from({ length: 32 }, (_, index) => `slot-${index + 1}`);
   const formatted = formatAvailableSlotLabels(labels);
 
-  assert.equal(formatted.slots.length, 16);
-  assert.deepEqual(formatted.slots, labels.slice(0, 16));
-  assert.equal(formatted.message, "Available times: " + labels.slice(0, 16).join(", ") + ".");
-  assert.equal(formatted.message.includes("slot-17"), false);
+  assert.equal(formatted.slots.length, 32);
+  assert.deepEqual(formatted.slots, labels);
+  assert.equal(formatted.message, "Available times: " + labels.join(", ") + ".");
+  assert.equal(formatted.message.includes("slot-32"), true);
 });
 
 test("availability with no matching slots returns an empty list and matching message", () => {
