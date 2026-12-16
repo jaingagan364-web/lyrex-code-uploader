@@ -246,7 +246,7 @@ export function calendarToolConfiguration() {
   }
 }
 
-export function buildCalendarFunctionDefinitions(): JsonRecord[] {
+export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false): JsonRecord[] {
   return [
     {
       type: "function",
@@ -285,7 +285,9 @@ export function buildCalendarFunctionDefinitions(): JsonRecord[] {
       type: "function",
       function: {
         name: "calendar_set_appointment",
-        description: "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, then answered yes to a separate question asking permission to save that number only for appointment-related contact. The server independently checks the live Vapi conversation transcript for the read-back, permission question, and later affirmative reply; the boolean argument alone is not sufficient. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
+        description: stagingTestPhoneEnabled
+          ? "Book a confirmed appointment in the isolated Staging verification calendar. Only use the synthetic customer name Staging Test Customer and the fictional, non-routable callback fixture 202-555-0143. Read back the exact service, date, time, name, and test number; then ask separately whether the test number may be saved only on the Staging appointment record for verification. The server verifies the transcript and Preview test-business marker before creating the event. This fixture cannot receive calls and must never be used outside this Staging test."
+          : "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, then answered yes to a separate question asking permission to save that number only for appointment-related contact. The server independently checks the live Vapi conversation transcript for the read-back, permission question, and later affirmative reply; the boolean argument alone is not sufficient. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
         parameters: {
           type: "object",
           additionalProperties: false,
@@ -294,7 +296,12 @@ export function buildCalendarFunctionDefinitions(): JsonRecord[] {
             time: { type: "string", description: "Agreed business-local start time, HH:mm in 24-hour format." },
             service_name: { type: "string", description: "Exact service name as configured by the business." },
             customer_name: { type: "string", description: "Customer name to identify the calendar appointment." },
-            customer_phone: { type: "string", description: "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers." },
+            customer_phone: {
+              type: "string",
+              description: stagingTestPhoneEnabled
+                ? "Use only the isolated Staging test fixture 202-555-0143. This fictional, non-routable number is accepted only for the explicitly marked Preview verification business."
+                : "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers.",
+            },
             customer_contact_consent: { type: "boolean", description: "Must be true only after the caller clearly says yes to a separate permission question asked after the full callback number was read back. The server verifies this sequence from the live Vapi conversation transcript; never infer consent." },
           },
           required: ["date", "time", "service_name", "customer_name", "customer_phone", "customer_contact_consent"],
@@ -305,7 +312,7 @@ export function buildCalendarFunctionDefinitions(): JsonRecord[] {
   ] as JsonRecord[];
 }
 
-export function buildCalendarFunctionTools() {
+export function buildCalendarFunctionTools(stagingTestPhoneEnabled = false) {
   const config = calendarToolConfiguration();
   if (!config) return null;
 
@@ -315,7 +322,7 @@ export function buildCalendarFunctionTools() {
   };
 
   // Reuse the pure schemas for both initial provisioning and safe profile sync.
-  return buildCalendarFunctionDefinitions().map((tool) => ({
+  return buildCalendarFunctionDefinitions(stagingTestPhoneEnabled).map((tool) => ({
     ...tool,
     // Calendar lookups and bookings must wait for the server result. An async
     // tool lets the assistant speak before availability has actually returned.
