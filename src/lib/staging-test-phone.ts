@@ -2,6 +2,7 @@ export const STAGING_TEST_CALLBACK_PHONE = "+12025550143";
 export const STAGING_TEST_CALLBACK_PHONE_SPOKEN = "202-555-0143";
 
 type BusinessTestInstructions = {
+  business_name?: unknown;
   receptionist_instructions?: unknown;
 };
 
@@ -14,6 +15,7 @@ export function isFebilyStagingVerificationBusiness(
   vercelEnvironment = process.env["VERCEL_ENV"],
 ): boolean {
   if (vercelEnvironment !== "preview") return false;
+  if (business.business_name !== "Febily Sandbox QA Salon") return false;
   if (typeof business.receptionist_instructions !== "string") return false;
 
   const instructions = business.receptionist_instructions.toLowerCase();
