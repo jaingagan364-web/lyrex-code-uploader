@@ -1,4 +1,6 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
+import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
+export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
   googleCalendarRequest,
@@ -653,9 +655,10 @@ export async function dispatchCalendarTool(
   );
   if (!consentEvidence.ok) return jsonError(consentEvidence.message);
 
-  const idempotencyKey = createHash("sha256")
-    .update(callId + ":" + callToolId)
-    .digest("hex");
+  const idempotencyKey = vapiToolCallIdempotency(callId, callToolId);
+  if (!idempotencyKey) {
+    return jsonError("This booking request is missing a stable tool-call identity. No appointment was created.");
+  }
 
   try {
     const dayEvents = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end, {
@@ -1020,9 +1023,3 @@ export async function dispatchCalendarTool(
   };
 }
 
-export function vapiToolCallIdempotency(callId: unknown, toolCallId: unknown) {
-  const call = safeString(callId, 200);
-  const tool = safeString(toolCallId, 200);
-  if (!call || !tool) return null;
-  return createHash("sha256").update(call + ":" + tool).digest("hex");
-}
