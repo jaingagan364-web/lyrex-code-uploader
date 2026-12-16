@@ -7,7 +7,7 @@ import {
 import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import {
   dayBounds,
-  findService,
+  resolveService,
   isPastBusinessLocalDate,
   formatLocalTime,
   openingHoursForDate,
@@ -465,10 +465,15 @@ export async function dispatchCalendarTool(
     return jsonError("Please provide a valid date and an exact configured service name.");
   }
 
-  const service = findService(business.services, serviceName);
-  if (!service) {
+  const serviceResolution = resolveService(business.services, serviceName);
+  if (!serviceResolution.service) {
+    if (serviceResolution.ambiguous.length > 1) {
+      const names = serviceResolution.ambiguous.map((item) => item.name).join(", ");
+      return jsonError(`That description matches multiple services: ${names}. Ask which exact service the caller wants.`);
+    }
     return jsonError("That service or its appointment duration is not configured. Ask the business owner to add the exact service and its duration in minutes.");
   }
+  const service = serviceResolution.service;
 
   let day: { start: Date; end: Date };
   try {
