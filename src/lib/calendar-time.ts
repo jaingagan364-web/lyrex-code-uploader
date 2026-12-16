@@ -327,6 +327,20 @@ export function isPastBusinessLocalDate(date: string, timeZone: string, now = ne
   return date < businessLocalDate(now, timeZone);
 }
 
+/** Maximum appointment lead time shared by availability, slot listing, and booking. */
+export const MAX_BOOKING_DAYS_AHEAD = 120;
+
+export function isWithinBookingHorizon(instant: Date, now = new Date()) {
+  const instantTime = instant.getTime();
+  const nowTime = now.getTime();
+  return (
+    Number.isFinite(instantTime) &&
+    Number.isFinite(nowTime) &&
+    instantTime > nowTime &&
+    instantTime <= nowTime + MAX_BOOKING_DAYS_AHEAD * 24 * 60 * 60_000
+  );
+}
+
 export function dayBounds(date: string, timeZone: string) {
   const nextDate = localDateAtOffset(date, 1);
   const start = resolveLocalDateTime(date, "00:00", timeZone);
