@@ -6,6 +6,7 @@ import {
   buildBusinessReceptionistPrompt,
 } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
+import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
 import { calendarToolSetMatches } from "@/lib/vapi-calendar-tool-verification";
 import {
   buildCalendarFunctionTools,
@@ -277,7 +278,11 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             messages: [
               {
                 role: "system",
-                content: buildBusinessReceptionistPrompt(business, true),
+                content: buildBusinessReceptionistPrompt(
+                  business,
+                  true,
+                  isFebilyStagingVerificationBusiness(business),
+                ),
               },
             ],
             tools: updatedTools,
