@@ -14,6 +14,7 @@ import {
   formatLocalTime,
   openingHoursForDate,
   resolveLocalDateTime,
+  formatAvailableSlotLabels,
   slotFitsOpeningHours,
   type CalendarEvent,
 } from "@/lib/calendar-time";
@@ -534,10 +535,11 @@ export async function dispatchCalendarTool(
         slots.push({ time, label: formatLocalTime(resolved.instant, business.timezone as string) });
       }
     }
+    const formattedSlots = formatAvailableSlotLabels(slots.map((slot) => slot.label));
     return {
       ok: true as const,
-      message: formatSlots(slots),
-      data: { date, service: service.name, slots: slots.slice(0, 16).map((slot) => slot.label) },
+      message: formattedSlots.message,
+      data: { date, service: service.name, slots: formattedSlots.slots },
     };
   }
 
