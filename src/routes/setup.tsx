@@ -88,7 +88,7 @@ const [faqs, setFaqs] = useState("");
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
   const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
-  const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ phone_number: string; provider: string } | null>(null);
+  const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ vapi_phone_number_id: string; phone_number: string; provider: string } | null>(null);
   const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
   const [vapiPhoneMessage, setVapiPhoneMessage] = useState("");
 
@@ -147,7 +147,7 @@ const [faqs, setFaqs] = useState("");
         headers: { authorization: "Bearer " + sessionData.session.access_token },
       });
       const result = await response.json().catch(() => ({})) as {
-        phoneNumber?: { phone_number: string; provider: string } | null;
+        phoneNumber?: { vapi_phone_number_id: string; phone_number: string; provider: string } | null;
         error?: string;
       };
       if (!response.ok) throw new Error(result.error || "Could not check phone connection.");
@@ -217,12 +217,12 @@ const [faqs, setFaqs] = useState("");
     }
   }
 
-  async function connectVapiPhoneNumber() {
-    if (connectedVapiPhone) {
+  async function connectVapiPhoneNumber(phoneNumberIdOverride?: string) {
+    if (connectedVapiPhone && !phoneNumberIdOverride) {
       setVapiPhoneMessage("This business already has an active Febily phone number.");
       return;
     }
-    const id = vapiPhoneNumberId.trim();
+    const id = (phoneNumberIdOverride ?? vapiPhoneNumberId).trim();
     if (!id) {
       setVapiPhoneMessage("Paste the Vapi Phone Number ID, not the public phone number.");
       return;
@@ -256,11 +256,18 @@ const [faqs, setFaqs] = useState("");
         throw new Error(result.error || "Could not connect this Vapi phone number.");
       }
 
-      setConnectedVapiPhone({ phone_number: result.phoneNumber, provider: result.provider ?? "Unknown" });
+      setConnectedVapiPhone({
+        vapi_phone_number_id: id,
+        phone_number: result.phoneNumber,
+        provider: result.provider ?? "Unknown",
+      });
       setVapiPhoneNumberId("");
       setVapiPhoneMessage(result.message || "Vapi phone number connected.");
     } catch (error) {
       setVapiPhoneMessage(error instanceof Error ? error.message : "Could not connect this Vapi phone number.");
+      // A failed repair may have safely disabled a mapping after an upstream
+      // verification failure. Refresh the authoritative active mapping state.
+      await loadVapiPhoneNumber();
     } finally {
       setVapiPhoneBusy(false);
     }
@@ -672,6 +679,17 @@ faqs: parseFaqsField(faqs),
                 <div className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-3">
                   <p className="text-sm font-medium text-emerald-200">{connectedVapiPhone.phone_number}</p>
                   <p className="mt-1 text-xs text-white/50">Provider: {connectedVapiPhone.provider}</p>
+                  <button
+                    type="button"
+                    onClick={() => void connectVapiPhoneNumber(connectedVapiPhone.vapi_phone_number_id)}
+                    disabled={vapiPhoneBusy}
+                    className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
+                  >
+                    {vapiPhoneBusy ? "Verifying routing..." : "Repair inbound routing"}
+                  </button>
+                  <p className="mt-2 text-xs leading-5 text-white/45">
+                    Re-check this number and restore Febily-managed dynamic assistant selection. This does not place a call.
+                  </p>
                 </div>
               ) : (
                 <>
