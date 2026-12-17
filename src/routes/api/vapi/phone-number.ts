@@ -268,6 +268,8 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
           !isCompatibleVapiPreviewWebhook(
             previousServerUrl,
             server.url,
+            previousCredentialId,
+            server.credentialId,
           )
         ) {
           return json({
