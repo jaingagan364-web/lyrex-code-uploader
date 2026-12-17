@@ -109,6 +109,31 @@ test("returns the verified saved assistant for a valid inbound request", async (
   });
 });
 
+test("allows the Production inbound dispatcher only with both explicit opt-ins", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: false,
+    },
+  });
+  const response = await handleVapiAssistantRequest(
+    makeRequest(),
+    makeDependencies(supabase, {
+      VERCEL_ENV: "production",
+      VAPI_PHONE_LAUNCH_ENABLED: "true",
+      VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED: "true",
+    }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await responseBody(response), { assistantId });
+  assert.equal(supabase.calls.length, 1);
+  assert.equal(supabase.calls[0].name, "reserve_vapi_inbound_call_minutes");
+});
+
 test("accepts an idempotent active reservation for the same inbound call", async () => {
   const supabase = makeSupabase({
     reserveData: {
@@ -158,6 +183,10 @@ test("rejects a wrong Vapi organization or non-inbound call before reserving min
 test("fails closed outside Preview or when phone launch is disabled", async () => {
   for (const overrides of [
     { VERCEL_ENV: "production" },
+    {
+      VERCEL_ENV: "production",
+      VAPI_PHONE_LAUNCH_ENABLED: "true",
+    },
     { VAPI_PHONE_LAUNCH_ENABLED: "false" },
   ]) {
     const supabase = makeSupabase({ reserveData: null });

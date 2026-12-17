@@ -1,5 +1,6 @@
 import { createServerSupabase } from "./google-calendar-server.ts";
 import { resolveVapiPhoneIdentity } from "./vapi-inbound-phone-identity.ts";
+import { isVapiPhoneLaunchEnabled } from "./vapi-phone-launch.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -66,12 +67,14 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
   const message = payload["message"];
   if (message["type"] !== "assistant-request") return null;
 
-  // This route is deliberately Preview-only. Production phone routing
-  // remains disabled until the full phone activation and support process
-  // has been explicitly reviewed.
+  // Preview uses its existing launch switch. Production inbound dispatch
+  // requires an additional explicit opt-in after PSTN proof and go-live approval.
   if (
-    env["VERCEL_ENV"] !== "preview" ||
-    env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
+    !isVapiPhoneLaunchEnabled(
+      env["VERCEL_ENV"],
+      env["VAPI_PHONE_LAUNCH_ENABLED"],
+      env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+    )
   ) {
     return spokenError("This Febily phone receptionist is not active yet. Please contact the business directly.");
   }
