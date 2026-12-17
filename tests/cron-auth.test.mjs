@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { isCronRequestAuthorized } from "../src/lib/cron-auth.ts";
+import {
+  isCronRequestAuthorized,
+  shouldSkipAutomaticVercelSchedule,
+} from "../src/lib/cron-auth.ts";
 
 const secret = "a".repeat(64);
 
@@ -57,6 +60,31 @@ test("trims harmless surrounding whitespace but never weakens the secret compari
       new Headers({ "x-febily-cron-secret": "not-the-secret" }),
       secret,
     ),
+    false,
+  );
+});
+
+
+test("skips automatic Vercel Schedule deliveries in Preview only", () => {
+  const scheduleHeaders = new Headers({
+    "ce-type": "com.vercel.schedule.v1beta",
+  });
+
+  assert.equal(shouldSkipAutomaticVercelSchedule(scheduleHeaders, "preview"), true);
+  assert.equal(shouldSkipAutomaticVercelSchedule(scheduleHeaders, "production"), false);
+  assert.equal(shouldSkipAutomaticVercelSchedule(scheduleHeaders, "development"), true);
+});
+
+test("keeps manually authenticated Preview reconciliation requests available", () => {
+  assert.equal(
+    shouldSkipAutomaticVercelSchedule(
+      new Headers({ authorization: `Bearer ${secret}` }),
+      "preview",
+    ),
+    false,
+  );
+  assert.equal(
+    shouldSkipAutomaticVercelSchedule(new Headers(), "preview"),
     false,
   );
 });
