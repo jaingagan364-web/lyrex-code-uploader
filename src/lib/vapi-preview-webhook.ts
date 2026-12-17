@@ -28,31 +28,25 @@ function parseWebhookUrl(value: string): URL | null {
 }
 
 /**
- * Reuse an already-configured Febily webhook only when its address and
- * credential are unchanged. Vercel branch URLs contain both a branch slug
- * and a scope slug, which can both contain hyphens; their hostname alone is
- * not sufficient proof that two different URLs belong to the same project
- * and team. A different existing URL must be reviewed explicitly rather than
- * being overwritten automatically. New/unconfigured phone numbers are
- * handled separately by the caller and can still be connected normally.
+ * An already-configured phone webhook may be refreshed when it targets the
+ * exact same HTTPS origin and Febily usage path. The only accepted query key
+ * is Vercel's deployment protection bypass; its token can rotate between
+ * Preview deployments, so compare the endpoint rather than the token value.
+ * The caller independently verifies the Vapi credential ID before updating
+ * the phone number, and the PATCH writes the current canonical URL.
+ *
+ * Do not accept another host, path, protocol, or arbitrary query parameter.
  */
 export function isCompatibleVapiPreviewWebhook(
   previousUrlValue: string,
   expectedUrlValue: string,
-  previousCredentialId: string | null,
-  expectedCredentialId: string,
 ): boolean {
   const previousUrl = parseWebhookUrl(previousUrlValue);
   const expectedUrl = parseWebhookUrl(expectedUrlValue);
   if (!previousUrl || !expectedUrl) return false;
 
-  const sameAddress =
-    previousUrl.origin === expectedUrl.origin &&
-    previousUrl.pathname === expectedUrl.pathname &&
-    previousUrl.search === expectedUrl.search;
-
   return (
-    sameAddress &&
-    (!previousCredentialId || previousCredentialId === expectedCredentialId)
+    previousUrl.origin === expectedUrl.origin &&
+    previousUrl.pathname === expectedUrl.pathname
   );
 }
