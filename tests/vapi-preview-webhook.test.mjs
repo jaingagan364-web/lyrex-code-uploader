@@ -8,27 +8,33 @@ import {
 const credentialId = "febily-calendar-tools-credential";
 const oldBranchUrl =
   "https://febily-code-uploader-git-feat-inbound-phone-minut-2aabc8-febily.vercel.app/api/vapi/usage?x-vercel-protection-bypass=old";
+const previousAssistantUrl =
+  "https://febily-code-uploader-git-feat-business-owner-dash-bbce26-febily.vercel.app/api/vapi/usage?x-vercel-protection-bypass=previous";
 const currentBranchUrl =
-  "https://febily-code-uploader-git-feat-business-owner-das-bbce26-febily.vercel.app/api/vapi/usage?x-vercel-protection-bypass=new";
+  "https://febily-code-uploader-git-fix-secure-paddle-subscr-05a050-febily.vercel.app/api/vapi/usage?x-vercel-protection-bypass=current";
 
-test("allows reusing the exact existing webhook address and credential", () => {
+test("allows the exact same Febily preview URL and credential", () => {
   assert.equal(
     isCompatibleVapiPreviewWebhook(currentBranchUrl, currentBranchUrl, credentialId, credentialId),
     true,
   );
 });
 
-test("preserves exact-address setup when the previous URL has no credential yet", () => {
+test("allows refresh across branch deployments of the same Febily Vercel project", () => {
   assert.equal(
-    isCompatibleVapiPreviewWebhook(currentBranchUrl, currentBranchUrl, null, credentialId),
+    isCompatibleVapiPreviewWebhook(previousAssistantUrl, currentBranchUrl, credentialId, credentialId),
+    true,
+  );
+  assert.equal(
+    isCompatibleVapiPreviewWebhook(oldBranchUrl, currentBranchUrl, credentialId, credentialId),
     true,
   );
 });
 
-test("rejects a different branch URL even when its project and apparent scope look similar", () => {
+test("allows an existing Febily project URL without a credential only when endpoint identity is safe", () => {
   assert.equal(
-    isCompatibleVapiPreviewWebhook(oldBranchUrl, currentBranchUrl, credentialId, credentialId),
-    false,
+    isCompatibleVapiPreviewWebhook(previousAssistantUrl, currentBranchUrl, null, credentialId),
+    true,
   );
 });
 
@@ -39,11 +45,11 @@ test("rejects a different webhook credential", () => {
   );
 });
 
-test("rejects a different endpoint path", () => {
+test("rejects a different Vercel project", () => {
   assert.equal(
     isCompatibleVapiPreviewWebhook(
+      "https://other-project-git-feature-febily.vercel.app/api/vapi/usage",
       currentBranchUrl,
-      currentBranchUrl.replace("/api/vapi/usage", "/api/vapi/calendar-tools"),
       credentialId,
       credentialId,
     ),
@@ -51,7 +57,31 @@ test("rejects a different endpoint path", () => {
   );
 });
 
-test("rejects cross-domain refreshes, including the staging custom domain", () => {
+test("rejects a different Vercel team scope", () => {
+  assert.equal(
+    isCompatibleVapiPreviewWebhook(
+      "https://febily-code-uploader-git-feature-otherteam.vercel.app/api/vapi/usage",
+      currentBranchUrl,
+      credentialId,
+      credentialId,
+    ),
+    false,
+  );
+});
+
+test("rejects a different endpoint path", () => {
+  assert.equal(
+    isCompatibleVapiPreviewWebhook(
+      currentBranchUrl.replace("/api/vapi/usage", "/api/vapi/calendar-tools"),
+      currentBranchUrl,
+      credentialId,
+      credentialId,
+    ),
+    false,
+  );
+});
+
+test("rejects the staging custom domain as a Preview deployment", () => {
   assert.equal(
     isCompatibleVapiPreviewWebhook(
       "https://calendar-staging.febily.com/api/vapi/usage",
