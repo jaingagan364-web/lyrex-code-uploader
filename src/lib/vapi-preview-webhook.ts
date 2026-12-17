@@ -52,7 +52,7 @@ export function isCompatibleVapiPreviewWebhook(
   const expectedUrl = parseWebhookUrl(expectedUrlValue);
   if (!previousUrl || !expectedUrl) return false;
 
-  const projectHost = /^febily-code-uploader-git-[a-z0-9-]+-febily\\.vercel\\.app$/i;
+  const projectHost = /^febily-code-uploader-git-[a-z0-9-]+-febily\.vercel\.app$/i;
   const sameFebilyProject =
     projectHost.test(previousUrl.hostname) &&
     projectHost.test(expectedUrl.hostname);
