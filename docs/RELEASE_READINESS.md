@@ -15,7 +15,7 @@
 | Phone-number tenant isolation | Rollback-only Staging test returned all five assertions true; Apex's active mapping remained intact and a separate QA mapping was permitted only inside the rolled-back transaction. | Passed. |
 | Inbound `assistant-request` handler | 10 mocked automated cases cover valid and rejected request paths, idempotency and ambiguous-reservation cleanup. Quality run #49859124837 passed tests, build, TypeScript and backend ESLint. | Passed automated coverage; not live provider delivery. |
 | Phone mapping / assistant sync | Apex Style Studio shows `+15413200014` connected; owner ran **Sync saved business details**; Vapi confirmed webhook settings and all three tool schemas/Preview credentials. | Verified for Apex. |
-| CI / Preview | PR #16 head `eb0ed1c836df8d2886e794e3b5df2412e4a941bf`; Quality run #49990832770 succeeded (all test files, production build, TypeScript and backend ESLint); Vercel Preview succeeded. | Passed at inspected head. |
+| CI / Preview | PR #16 head `231ae44fbe0172a1bbd57c4b7d822caf1fac5780`; Quality run #49991297723 completed successfully (locked dependency installation, all `tests/*.test.mjs`, production build, TypeScript and backend ESLint); the commit's Vercel status is successful. | Passed on the current PR head. |
 
 ## Remaining Staging verification
 
