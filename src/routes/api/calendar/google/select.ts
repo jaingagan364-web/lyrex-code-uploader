@@ -55,6 +55,11 @@ export const Route = createFileRoute("/api/calendar/google/select")({
         } catch (error) {
           const code = error instanceof Error && "code" in error ? String(error.code) : "calendar_select_failed";
           if (code === "reconnect_required") return json({ error: "Reconnect Google Calendar to continue.", reconnectRequired: true }, 409);
+          if (code === "23505") {
+            return json({
+              error: "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business.",
+            }, 409);
+          }
           console.error("[google-calendar-select] Failed", error instanceof Error ? error.message : "unknown");
           return json({ error: "Could not save the selected calendar." }, 500);
         }

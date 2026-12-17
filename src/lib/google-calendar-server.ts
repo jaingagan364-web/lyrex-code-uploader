@@ -53,6 +53,7 @@ export async function requireOneActiveSubscription(
     .eq("business_id", businessId)
     .eq("status", "active")
     .not("paddle_subscription_id", "is", null)
+    .lte("current_period_start", now)
     .gt("current_period_end", now)
     .limit(2);
   if (error) throw error;

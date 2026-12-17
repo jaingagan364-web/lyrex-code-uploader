@@ -1,8 +1,13 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
+import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
-import { buildCalendarFunctionTools } from "@/lib/vapi-calendar-tools";
+import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
+import { createFebilyArtifactPlan, hasFebilyPrivacyArtifactPlan } from "@/lib/vapi-artifact-policy";
+import {
+  buildCalendarFunctionTools,
+  getVapiUsageWebhookConfiguration,
+} from "@/lib/vapi-calendar-tools";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const VAPI_API_BASE = "https://api.vapi.ai";
@@ -72,6 +77,7 @@ function createAssistantPayload(
   template: VapiAssistant,
   business: BusinessForProvisioning,
   calendarTools: JsonRecord[] | null,
+  stagingTestPhoneEnabled = false,
 ) {
   const templateModel = isRecord(template.model) ? template.model : {};
   if (
@@ -81,6 +87,11 @@ function createAssistantPayload(
     throw new Error("The Vapi template is missing its model provider or model name.");
   }
 
+  const usageServer = getVapiUsageWebhookConfiguration();
+  if (!usageServer) {
+    throw new Error("Vapi usage reporting is not configured. Configure the existing Vapi calendar webhook credential and Preview URL before provisioning.");
+  }
+
   // Explicit allow-list: deliberately do not copy model.tools, assistant.server,
   // phone-number bindings, tool credentials, credential IDs, or the demo prompt.
   const model: JsonRecord = {
@@ -88,7 +99,11 @@ function createAssistantPayload(
     model: templateModel.model,
     messages: [{
       role: "system",
-      content: buildBusinessReceptionistPrompt(business, Boolean(calendarTools?.length)),
+      content: buildBusinessReceptionistPrompt(
+        business,
+        Boolean(calendarTools?.length),
+        stagingTestPhoneEnabled,
+      ),
     }],
   };
 
@@ -115,6 +130,7 @@ function createAssistantPayload(
     transcriber: safeTranscriber,
     voice: safeVoice,
     firstMessage: buildBusinessFirstMessage(business.business_name),
+    endCallMessage: buildBusinessEndCallMessage(business.business_name),
     firstMessageMode:
       typeof template.firstMessageMode === "string"
         ? template.firstMessageMode
@@ -128,7 +144,17 @@ function createAssistantPayload(
       "tool-calls",
       "user-interrupted",
     ],
-    serverMessages: ["tool-calls"],
+    serverMessages: ["tool-calls", "assistant.started", "end-of-call-report"],
+    server: usageServer,
+    // Do not inherit template-level call artifact retention settings.
+    artifactPlan: createFebilyArtifactPlan(),
+    // Febily must be able to stop a call if assistant.started cannot verify
+    // its prepaid minute reservation. The control URL is kept server-side;
+    // no call-control URL is exposed through the browser API.
+    monitorPlan: {
+      controlEnabled: true,
+      controlAuthenticationEnabled: false,
+    },
     metadata: {
       febilyBusinessId: business.id,
       febilyProvisioningVersion: 1,
@@ -141,14 +167,16 @@ function createAssistantPayload(
     "backgroundSound",
     "startSpeakingPlan",
     "stopSpeakingPlan",
-    "artifactPlan",
     "backgroundSpeechDenoisingPlan",
     "voicemailDetection",
-    "endCallMessage",
     "endCallPhrases",
   ]) {
     copyIfDefined(template, payload, key);
   }
+
+  // Restricted browser JWTs cannot override maxDurationSeconds per call.
+  // Enforce a fixed 10-minute ceiling on the saved business assistant instead.
+  payload["maxDurationSeconds"] = 600;
 
   return payload;
 }
@@ -277,7 +305,8 @@ export const Route = createFileRoute("/api/vapi/provision")({
             .eq("business_id", business.id)
             .eq("status", "active")
             .not("paddle_subscription_id", "is", null)
-            .gt("current_period_end", now)
+            .lte("current_period_start", now)
+    .gt("current_period_end", now)
             .limit(2);
 
           if (subscriptionError) throw subscriptionError;
@@ -314,6 +343,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
             const existing = await findExistingProvisionedAssistant(business.id, privateKey, orgId);
             let assistant = existing;
             let calendarToolsEnabled = false;
+            const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
 
             if (!assistant) {
               const template = await vapiRequest<VapiAssistant>(
@@ -324,7 +354,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
                 throw new Error("The Vapi template belongs to a different organization.");
               }
 
-              let calendarTools = buildCalendarFunctionTools();
+              let calendarTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
               if (calendarTools) {
                 try {
                   // Confirm the encrypted refresh token can actually be
@@ -337,7 +367,12 @@ export const Route = createFileRoute("/api/vapi/provision")({
               }
 
               calendarToolsEnabled = Boolean(calendarTools?.length);
-              const payload = createAssistantPayload(template, business, calendarTools);
+              const payload = createAssistantPayload(
+                template,
+                business,
+                calendarTools,
+                stagingTestPhoneEnabled,
+              );
               assistant = await vapiRequest<VapiAssistant>("/assistant", privateKey, {
                 method: "POST",
                 body: JSON.stringify(payload),
@@ -345,6 +380,26 @@ export const Route = createFileRoute("/api/vapi/provision")({
             }
 
             if (!assistant?.id) throw new Error("Vapi did not return an assistant ID.");
+
+            // Apply the privacy policy to both newly-created assistants and any
+            // recovered orphan assistant before linking it to the business.
+            await vapiRequest<JsonRecord>(
+              `/assistant/${encodeURIComponent(assistant.id)}`,
+              privateKey,
+              {
+                method: "PATCH",
+                body: JSON.stringify({ artifactPlan: createFebilyArtifactPlan() }),
+              },
+            );
+            const savedAssistant = await vapiRequest<JsonRecord>(
+              `/assistant/${encodeURIComponent(assistant.id)}`,
+              privateKey,
+            );
+            if (!hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"])) {
+              throw new Error(
+                "Vapi did not persist Febily's privacy settings. The assistant was not linked to the business; retry safely or contact support.",
+              );
+            }
 
             const { data: completion, error: completionError } = await supabase.rpc(
               "complete_vapi_assistant_provisioning",

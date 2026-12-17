@@ -1,9 +1,31 @@
-import { createHash, timingSafeEqual } from "node:crypto";
+import { timingSafeEqual } from "node:crypto";
+import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
+import { isAllowedVapiWebhookBaseUrl } from "@/lib/vapi-webhook-base-url";
+export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
   googleCalendarRequest,
   type ServerSupabase,
 } from "@/lib/google-calendar-server";
+import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
+import {
+  getEffectiveBookingCustomerName,
+  isDesignatedStagingTestCallbackPhone,
+  isFebilyStagingVerificationBusiness,
+} from "@/lib/staging-test-phone";
+import {
+  dayBounds,
+  resolveService,
+  isPastBusinessLocalDate,
+  isWithinBookingHorizon,
+  MAX_BOOKING_DAYS_AHEAD,
+  formatLocalTime,
+  openingHoursForDate,
+  resolveLocalDateTime,
+  formatAvailableSlotLabels,
+  slotFitsOpeningHours,
+  type CalendarEvent,
+} from "@/lib/calendar-time";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -14,17 +36,9 @@ type BusinessCalendarProfile = {
   timezone: string | null;
   opening_hours: unknown;
   services: unknown;
+  receptionist_instructions: string | null;
   vapi_assistant_id: string | null;
   vapi_provisioning_status: string | null;
-};
-
-type CalendarEvent = {
-  id?: string;
-  summary?: string;
-  status?: string;
-  start?: { dateTime?: string; date?: string; timeZone?: string };
-  end?: { dateTime?: string; date?: string; timeZone?: string };
-  extendedProperties?: { private?: Record<string, string> };
 };
 
 type CalendarEventsResponse = {
@@ -56,234 +70,60 @@ function jsonError(message: string) {
   return { ok: false as const, message };
 }
 
-function localParts(instant: Date, timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-CA", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hourCycle: "h23",
-  }).formatToParts(instant);
-  const values: Record<string, string> = {};
-  for (const part of parts) {
-    if (part.type !== "literal") values[part.type] = part.value;
-  }
-  return {
-    year: Number(values.year),
-    month: Number(values.month),
-    day: Number(values.day),
-    hour: Number(values.hour),
-    minute: Number(values.minute),
-    second: Number(values.second),
-  };
-}
-
-function sameLocalMinute(
-  instant: Date,
-  date: string,
-  time: string,
-  timeZone: string,
-) {
-  const parts = localParts(instant, timeZone);
-  const expectedDate = date.split("-").map(Number);
-  const expectedTime = time.split(":").map(Number);
-  return (
-    parts.year === expectedDate[0] &&
-    parts.month === expectedDate[1] &&
-    parts.day === expectedDate[2] &&
-    parts.hour === expectedTime[0] &&
-    parts.minute === expectedTime[1] &&
-    parts.second === 0
-  );
-}
-
 /**
- * Resolve a wall-clock time in an IANA timezone. DST gaps and folds are
- * rejected rather than silently shifting an appointment to another time.
+ * Validate a caller-confirmed US/NANP callback number and normalize it to E.164.
+ * Numeric JSON values are accepted defensively, although the Vapi schema is string.
+ * This checks numbering-plan structure and known reserved fictional ranges, not
+ * whether a subscriber has actually been assigned the number.
  */
-function resolveLocalDateTime(date: string, time: string, timeZone: string) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
-    return { instant: null, reason: "invalid_format" as const };
+function normalizeCustomerPhone(
+  value: unknown,
+  allowDesignatedStagingTestPhone = false,
+): { ok: true; phone: string } | { ok: false; reason: "invalid" | "reserved_example" } {
+  const raw = typeof value === "string"
+    ? value.trim()
+    : typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+      ? String(value)
+      : "";
+  if (!raw || raw.length > 40) return { ok: false, reason: "invalid" };
+
+  const compact = raw.replace(/[().\s-]/g, "");
+  if (!/^\+?\d+$/.test(compact)) return { ok: false, reason: "invalid" };
+
+  let nationalNumber: string;
+  if (compact.startsWith("+")) {
+    if (!compact.startsWith("+1")) return { ok: false, reason: "invalid" };
+    nationalNumber = compact.slice(2);
+  } else if (compact.length === 11 && compact.startsWith("1")) {
+    nationalNumber = compact.slice(1);
+  } else {
+    nationalNumber = compact;
   }
 
-  const [year, month, day] = date.split("-").map(Number);
-  const [hour, minute] = time.split(":").map(Number);
-  if (
-    !year || !month || !day ||
-    month < 1 || month > 12 ||
-    day < 1 || day > 31 ||
-    hour < 0 || hour > 23 ||
-    minute < 0 || minute > 59
-  ) {
-    return { instant: null, reason: "invalid_format" as const };
+  if (nationalNumber.length !== 10) return { ok: false, reason: "invalid" };
+
+  const areaCode = nationalNumber.slice(0, 3);
+  const exchangeCode = nationalNumber.slice(3, 6);
+  const lineNumber = nationalNumber.slice(6);
+  const isValidNanpCode = (code: string) => /^[2-9](?!11)\d{2}$/.test(code);
+
+  if (!isValidNanpCode(areaCode) || !isValidNanpCode(exchangeCode) || areaCode === "555") {
+    return { ok: false, reason: "invalid" };
   }
 
-  const desiredUtc = Date.UTC(year, month - 1, day, hour, minute, 0);
-  const normalized = new Date(desiredUtc);
-  if (
-    normalized.getUTCFullYear() !== year ||
-    normalized.getUTCMonth() !== month - 1 ||
-    normalized.getUTCDate() !== day
-  ) {
-    return { instant: null, reason: "invalid_format" as const };
-  }
-
-  let guess = desiredUtc;
-  try {
-    for (let i = 0; i < 5; i += 1) {
-      const seen = localParts(new Date(guess), timeZone);
-      const seenAsUtc = Date.UTC(
-        seen.year,
-        seen.month - 1,
-        seen.day,
-        seen.hour,
-        seen.minute,
-        seen.second,
-      );
-      const adjustment = desiredUtc - seenAsUtc;
-      if (adjustment === 0) break;
-      guess += adjustment;
+  // NANPA reserves 555-0100 through 555-0199 as non-working fictional numbers.
+  if (exchangeCode === "555" && lineNumber >= "0100" && lineNumber <= "0199") {
+    if (
+      allowDesignatedStagingTestPhone &&
+      nationalNumber === "2025550143" &&
+      isDesignatedStagingTestCallbackPhone(value)
+    ) {
+      return { ok: true, phone: "+1" + nationalNumber };
     }
-
-    const candidates: number[] = [];
-    // Searching around the converged instant detects repeated wall-clock
-    // times during DST fall-back without assuming a one-hour transition.
-    for (let offset = -180; offset <= 180; offset += 15) {
-      const candidate = guess + offset * 60_000;
-      if (sameLocalMinute(new Date(candidate), date, time, timeZone)) {
-        candidates.push(candidate);
-      }
-    }
-
-    const unique = [...new Set(candidates)];
-    if (unique.length === 0) {
-      return { instant: null, reason: "nonexistent_local_time" as const };
-    }
-    if (unique.length > 1) {
-      return { instant: null, reason: "ambiguous_local_time" as const };
-    }
-    return { instant: new Date(unique[0]), reason: null };
-  } catch {
-    return { instant: null, reason: "invalid_timezone" as const };
+    return { ok: false, reason: "reserved_example" };
   }
-}
 
-function parseClock(value: string): number | null {
-  const text = value.trim();
-  const match = text.match(/^(\d{1,2})(?::(\d{2}))?\s*(am|pm)?$/i);
-  if (!match) return null;
-  let hour = Number(match[1]);
-  const minute = Number(match[2] ?? "0");
-  const suffix = match[3]?.toLowerCase();
-  if (minute > 59 || hour > 23) return null;
-  if (suffix) {
-    if (hour < 1 || hour > 12) return null;
-    if (suffix === "am" && hour === 12) hour = 0;
-    if (suffix === "pm" && hour !== 12) hour += 12;
-  }
-  return hour * 60 + minute;
-}
-
-function parseHoursRange(value: unknown): { open: number; close: number } | null {
-  if (typeof value !== "string") return null;
-  if (/^\s*(closed|off|none)\s*$/i.test(value)) return null;
-  const match = value.match(
-    /(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*(?:-|to|until)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i,
-  );
-  if (!match) return null;
-  const open = parseClock(match[1]);
-  const close = parseClock(match[2]);
-  if (open === null || close === null || close <= open) return null;
-  return { open, close };
-}
-
-function openingHoursForDate(openingHours: unknown, date: string, timeZone: string) {
-  if (!isRecord(openingHours)) return null;
-  const dayName = new Intl.DateTimeFormat("en-US", {
-    timeZone: "UTC",
-    weekday: "long",
-  }).format(new Date(date + "T12:00:00Z"));
-  const key = Object.keys(openingHours).find(
-    (item) => item.toLowerCase() === dayName.toLowerCase(),
-  );
-  if (!key) return null;
-  return parseHoursRange(openingHours[key]);
-}
-
-type ServiceInfo = {
-  name: string;
-  durationMinutes: number;
-};
-
-function serviceFromObject(value: unknown): ServiceInfo | null {
-  if (!isRecord(value)) return null;
-  const name =
-    safeString(value.name) ??
-    safeString(value.service) ??
-    safeString(value.title);
-  const durationValue =
-    value.durationMinutes ??
-    value.duration_minutes ??
-    value.duration;
-  const duration = typeof durationValue === "number"
-    ? durationValue
-    : typeof durationValue === "string" && /^\d+$/.test(durationValue)
-      ? Number(durationValue)
-      : null;
-  if (!name || duration === null || !Number.isInteger(duration) || duration < 5 || duration > 480) {
-    return null;
-  }
-  return { name, durationMinutes: duration };
-}
-
-function serviceFromText(value: string): ServiceInfo | null {
-  const durationMatch = value.match(/(\d{1,3})\s*(?:min|mins|minutes)\b/i);
-  if (!durationMatch) return null;
-  const durationMinutes = Number(durationMatch[1]);
-  if (!Number.isInteger(durationMinutes) || durationMinutes < 5 || durationMinutes > 480) {
-    return null;
-  }
-  const name = value
-    .split(/\s*[-|]\s*/)
-    .map((item) => item.trim())
-    .find(Boolean);
-  if (!name) return null;
-  return { name, durationMinutes };
-}
-
-function findService(services: unknown, requestedName: string): ServiceInfo | null {
-  const entries = Array.isArray(services)
-    ? services
-    : typeof services === "string"
-      ? services.split(/\r?\n/).filter(Boolean)
-      : [];
-  const found: ServiceInfo[] = [];
-  for (const entry of entries) {
-    const info = typeof entry === "string"
-      ? serviceFromText(entry)
-      : serviceFromObject(entry);
-    if (info) found.push(info);
-  }
-  const normalized = requestedName.trim().toLocaleLowerCase("en-US");
-  return found.find((item) => item.name.trim().toLocaleLowerCase("en-US") === normalized) ?? null;
-}
-
-function localDateAtOffset(date: string, days: number) {
-  const [year, month, day] = date.split("-").map(Number);
-  const value = new Date(Date.UTC(year, month - 1, day + days, 12, 0, 0));
-  return value.toISOString().slice(0, 10);
-}
-
-function formatLocalTime(instant: Date, timeZone: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    hour: "numeric",
-    minute: "2-digit",
-    hour12: true,
-  }).format(instant);
+  return { ok: true, phone: "+1" + nationalNumber };
 }
 
 async function listEvents(
@@ -327,6 +167,13 @@ async function listEvents(
 }
 
 function eventRange(event: CalendarEvent, timeZone: string) {
+  // Cancelled events no longer occupy the calendar. Google also represents
+  // explicitly free events with transparency="transparent"; they must not
+  // hide appointment slots from Febily availability checks.
+  if (event.status === "cancelled" || event.transparency === "transparent") {
+    return null;
+  }
+
   if (event.start?.dateTime && event.end?.dateTime) {
     const start = new Date(event.start.dateTime);
     const end = new Date(event.end.dateTime);
@@ -354,33 +201,6 @@ function hasOverlap(
   });
 }
 
-function dayBounds(date: string, timeZone: string) {
-  const nextDate = localDateAtOffset(date, 1);
-  const start = resolveLocalDateTime(date, "00:00", timeZone);
-  const end = resolveLocalDateTime(nextDate, "00:00", timeZone);
-  if (!start.instant || !end.instant) throw new Error("Could not resolve this business-local date.");
-  return { start: start.instant, end: end.instant };
-}
-
-function slotFitsOpeningHours(
-  date: string,
-  time: string,
-  durationMinutes: number,
-  timeZone: string,
-  openingHours: unknown,
-) {
-  const hours = openingHoursForDate(openingHours, date, timeZone);
-  if (!hours) return false;
-  const minute = parseClock(time);
-  if (minute === null) return false;
-  return minute >= hours.open && minute + durationMinutes <= hours.close;
-}
-
-function formatSlots(slots: Array<{ time: string; label: string }>) {
-  if (slots.length === 0) return "No available appointment times were found for that date and service.";
-  return "Available times: " + slots.map((slot) => slot.label).join(", ") + ".";
-}
-
 export function calendarToolConfiguration() {
   if (process.env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true") return null;
   const credentialId = safeString(process.env["VAPI_CALENDAR_TOOL_CREDENTIAL_ID"], 200);
@@ -406,7 +226,7 @@ export function calendarToolConfiguration() {
 
   try {
     const parsed = new URL(baseUrl);
-    if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".vercel.app") && parsed.hostname !== "febily.com" && parsed.hostname !== "www.febily.com") {
+    if (!isAllowedVapiWebhookBaseUrl(baseUrl, process.env["VERCEL_ENV"])) {
       return null;
     }
 
@@ -430,15 +250,7 @@ export function calendarToolConfiguration() {
   }
 }
 
-export function buildCalendarFunctionTools() {
-  const config = calendarToolConfiguration();
-  if (!config) return null;
-
-  const server = {
-    url: config.webhookUrl,
-    credentialId: config.credentialId,
-  };
-
+export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false): JsonRecord[] {
   return [
     {
       type: "function",
@@ -456,7 +268,6 @@ export function buildCalendarFunctionTools() {
           required: ["date", "time", "service_name"],
         },
       },
-      server,
     },
     {
       type: "function",
@@ -473,13 +284,14 @@ export function buildCalendarFunctionTools() {
           required: ["date", "service_name"],
         },
       },
-      server,
     },
     {
       type: "function",
       function: {
         name: "calendar_set_appointment",
-        description: "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has agreed to the exact date and time and supplied their name. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
+        description: stagingTestPhoneEnabled
+          ? "Book a confirmed appointment in the isolated Staging verification calendar. Only use the synthetic customer name Staging Test Customer and the fictional, non-routable callback fixture 202-555-0143. Read back the exact service, date, time, name, and test number; then ask separately whether the test number may be saved only on the Staging appointment record for verification. The server verifies the transcript and Preview test-business marker before creating the event. This fixture cannot receive calls and must never be used outside this Staging test."
+          : "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, then answered yes to a separate question asking permission to save that number only for appointment-related contact. The server independently checks the live Vapi conversation transcript for the read-back, permission question, and later affirmative reply; the boolean argument alone is not sufficient. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
         parameters: {
           type: "object",
           additionalProperties: false,
@@ -487,14 +299,79 @@ export function buildCalendarFunctionTools() {
             date: { type: "string", description: "Agreed business-local date, YYYY-MM-DD." },
             time: { type: "string", description: "Agreed business-local start time, HH:mm in 24-hour format." },
             service_name: { type: "string", description: "Exact service name as configured by the business." },
-            customer_name: { type: "string", description: "Customer name to identify the calendar appointment." },
+            customer_name: {
+              type: "string",
+              description: stagingTestPhoneEnabled
+                ? "Use only the synthetic Staging Test Customer name."
+                : "Customer name to identify the calendar appointment.",
+            },
+            customer_phone: {
+              type: "string",
+              description: stagingTestPhoneEnabled
+                ? "Use only the isolated Staging test fixture 202-555-0143. This fictional, non-routable number is accepted only for the explicitly marked Preview verification business."
+                : "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers.",
+            },
+            customer_contact_consent: {
+              type: "boolean",
+              description: stagingTestPhoneEnabled
+                ? "Must be true only after the caller says yes to the separate Staging test-number storage question. The server verifies the staging-specific question and affirmative reply from the live transcript."
+                : "Must be true only after the caller clearly says yes to a separate permission question asked after the full callback number was read back. The server verifies this sequence from the live Vapi conversation transcript; never infer consent.",
+            },
           },
-          required: ["date", "time", "service_name", "customer_name"],
+          required: ["date", "time", "service_name", "customer_name", "customer_phone", "customer_contact_consent"],
         },
       },
-      server,
     },
+
   ] as JsonRecord[];
+}
+
+export function buildCalendarFunctionTools(stagingTestPhoneEnabled = false) {
+  const config = calendarToolConfiguration();
+  if (!config) return null;
+
+  const server = {
+    url: config.webhookUrl,
+    credentialId: config.credentialId,
+  };
+
+  // Reuse the pure schemas for both initial provisioning and safe profile sync.
+  return buildCalendarFunctionDefinitions(stagingTestPhoneEnabled).map((tool) => ({
+    ...tool,
+    // Calendar lookups and bookings must wait for the server result. An async
+    // tool lets the assistant speak before availability has actually returned.
+    async: false,
+    server,
+  }));
+}
+
+export function getVapiUsageWebhookConfiguration() {
+  const config = calendarToolConfiguration();
+  if (!config) return null;
+
+  const webhookUrl = new URL(config.webhookUrl);
+  webhookUrl.pathname = "/api/vapi/usage";
+  return {
+    url: webhookUrl.toString(),
+    credentialId: config.credentialId,
+    timeoutSeconds: 20,
+    backoffPlan: {
+      type: "exponential",
+      maxRetries: 3,
+      baseDelaySeconds: 1,
+      // Validation/identity conflicts cannot be repaired by delivery retry.
+      // Keep 5xx and network timeouts retryable for transient infrastructure faults.
+      excludedStatusCodes: [400, 401, 403, 404, 409],
+    },
+  };
+}
+
+export function getVapiAssistantRequestWebhookConfiguration() {
+  // Provisioned assistants already use /api/vapi/usage for assistant.started
+  // and end-of-call-report. Vapi gives an assistant-level server URL precedence
+  // over a phone-number URL, so both resources must target the same dispatcher.
+  // The dispatcher handles assistant-request before falling through to usage.
+  return getVapiUsageWebhookConfiguration();
 }
 
 function sameSecret(received: string, expected: string) {
@@ -517,7 +394,7 @@ export async function fetchVapiAssistant(assistantId: string) {
 
   const response = await fetch(VAPI_API_BASE + "/assistant/" + encodeURIComponent(assistantId), {
     headers: { authorization: "Bearer " + privateKey },
-    signal: AbortSignal.timeout(12_000),
+    signal: AbortSignal.timeout(8_000),
   });
   if (!response.ok) throw new Error("Could not verify the Vapi assistant.");
   const assistant = await response.json() as JsonRecord;
@@ -530,6 +407,33 @@ export async function fetchVapiAssistant(assistantId: string) {
   return { assistant, businessId };
 }
 
+/**
+ * Fetch the authoritative call record when a server event includes an
+ * intentionally abbreviated call object. End-of-call reports may omit
+ * assistantId/orgId from message.call, so never infer tenant identity from
+ * caller-controlled or unverified webhook fields.
+ */
+export async function fetchVapiCall(callId: string, timeoutMs = 5_000) {
+  const privateKey = process.env["VAPI_PRIVATE_KEY"];
+  const orgId = process.env["VAPI_ORG_ID"];
+  if (!privateKey || !orgId) throw new Error("Vapi server configuration is incomplete.");
+
+  const response = await fetch(VAPI_API_BASE + "/call/" + encodeURIComponent(callId), {
+    headers: { authorization: "Bearer " + privateKey },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) throw new Error("Could not verify the full Vapi call record.");
+
+  const call = await response.json() as unknown;
+  if (!isRecord(call) || call.id !== callId || call.orgId !== orgId) {
+    throw new Error("The Vapi call organization check failed.");
+  }
+
+  const assistantId = safeString(call["assistantId"], 200);
+  if (!assistantId) throw new Error("The Vapi call has no saved assistant ID.");
+  return { call, assistantId, orgId };
+}
+
 export async function getCalendarBusiness(
   supabase: ServerSupabase,
   businessId: string,
@@ -537,7 +441,7 @@ export async function getCalendarBusiness(
 ) {
   const { data: businesses, error } = await supabase
     .from("businesses")
-    .select("id,owner_id,business_name,timezone,opening_hours,services,vapi_assistant_id,vapi_provisioning_status")
+    .select("id,owner_id,business_name,timezone,opening_hours,services,receptionist_instructions,vapi_assistant_id,vapi_provisioning_status")
     .eq("id", businessId)
     .eq("vapi_assistant_id", assistantId)
     .eq("vapi_provisioning_status", "provisioned")
@@ -556,6 +460,7 @@ export async function getCalendarBusiness(
     .eq("business_id", business.id)
     .eq("status", "active")
     .not("paddle_subscription_id", "is", null)
+    .lte("current_period_start", now)
     .gt("current_period_end", now)
     .limit(2);
   if (subscriptionError) throw subscriptionError;
@@ -578,6 +483,7 @@ export async function dispatchCalendarTool(
   business: BusinessCalendarProfile,
   call: CalendarFunctionCall,
   callId: string,
+  conversationArtifact?: unknown,
 ) {
   const name = safeString(call.name, 100);
   const callToolId = safeString(call.id, 200);
@@ -591,9 +497,25 @@ export async function dispatchCalendarTool(
     return jsonError("Please provide a valid date and an exact configured service name.");
   }
 
-  const service = findService(business.services, serviceName);
-  if (!service) {
+  const serviceResolution = resolveService(business.services, serviceName);
+  if (!serviceResolution.service) {
+    if (serviceResolution.ambiguous.length > 1) {
+      const names = serviceResolution.ambiguous.map((item) => item.name).join(", ");
+      return jsonError(`That description matches multiple services: ${names}. Ask which exact service the caller wants.`);
+    }
     return jsonError("That service or its appointment duration is not configured. Ask the business owner to add the exact service and its duration in minutes.");
+  }
+  const service = serviceResolution.service;
+
+  let day: { start: Date; end: Date };
+  try {
+    day = dayBounds(date, business.timezone as string);
+  } catch {
+    return jsonError("That business-local date could not be resolved.");
+  }
+
+  if (isPastBusinessLocalDate(date, business.timezone as string)) {
+    return jsonError("That date has already passed in this business's timezone. Please ask for a future date.");
   }
 
   let calendarAccess: Awaited<ReturnType<typeof getBusinessCalendarAccess>>;
@@ -603,16 +525,23 @@ export async function dispatchCalendarTool(
     return jsonError("This business's Google Calendar connection needs attention. The owner must reconnect it before checking appointments.");
   }
 
-  let day: { start: Date; end: Date };
-  try {
-    day = dayBounds(date, business.timezone as string);
-  } catch {
-    return jsonError("That business-local date could not be resolved.");
-  }
-
   if (name === "calendar_slots") {
-    const hours = openingHoursForDate(business.opening_hours, date, business.timezone as string);
+    const hours = openingHoursForDate(business.opening_hours, date);
     if (!hours) return { ok: true as const, message: "The business is closed or its opening hours are not configured for that date." };
+
+    const now = new Date();
+    const firstOpenTime =
+      String(Math.floor(hours.open / 60)).padStart(2, "0") +
+      ":" +
+      String(hours.open % 60).padStart(2, "0");
+    const firstOpen = resolveLocalDateTime(date, firstOpenTime, business.timezone as string);
+    if (
+      firstOpen.instant &&
+      firstOpen.instant.getTime() >
+        now.getTime() + MAX_BOOKING_DAYS_AHEAD * 24 * 60 * 60_000
+    ) {
+      return jsonError("Appointments can only be checked up to 120 days ahead.");
+    }
 
     let events: CalendarEvent[];
     try {
@@ -629,16 +558,17 @@ export async function dispatchCalendarTool(
     ) {
       const time = String(Math.floor(minute / 60)).padStart(2, "0") + ":" + String(minute % 60).padStart(2, "0");
       const resolved = resolveLocalDateTime(date, time, business.timezone as string);
-      if (!resolved.instant || resolved.instant <= new Date()) continue;
+      if (!resolved.instant || !isWithinBookingHorizon(resolved.instant, now)) continue;
       const end = new Date(resolved.instant.getTime() + service.durationMinutes * 60_000);
       if (!hasOverlap(events, resolved.instant, end, business.timezone as string)) {
         slots.push({ time, label: formatLocalTime(resolved.instant, business.timezone as string) });
       }
     }
+    const formattedSlots = formatAvailableSlotLabels(slots.map((slot) => slot.label));
     return {
       ok: true as const,
-      message: formatSlots(slots),
-      data: { date, service: service.name, slots: slots.slice(0, 16).map((slot) => slot.label) },
+      message: formattedSlots.message,
+      data: { date, service: service.name, slots: formattedSlots.slots },
     };
   }
 
@@ -655,8 +585,9 @@ export async function dispatchCalendarTool(
 
   const start = resolved.instant;
   const end = new Date(start.getTime() + service.durationMinutes * 60_000);
-  if (start <= new Date()) return jsonError("That appointment time is in the past.");
-  if (start > new Date(Date.now() + 120 * 24 * 60 * 60_000)) {
+  const now = new Date();
+  if (start <= now) return jsonError("That appointment time is in the past.");
+  if (!isWithinBookingHorizon(start, now)) {
     return jsonError("Appointments can only be scheduled up to 120 days ahead.");
   }
   if (!slotFitsOpeningHours(date, time, service.durationMinutes, business.timezone as string, business.opening_hours)) {
@@ -683,12 +614,52 @@ export async function dispatchCalendarTool(
     return jsonError("Unknown calendar function.");
   }
 
-  const customerName = safeString(args["customer_name"], 100);
+  const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
+  // Never persist a caller/model-supplied name in the isolated no-real-data
+  // verification business. The synthetic identity is enforced server-side.
+  const customerName = getEffectiveBookingCustomerName(
+    args["customer_name"],
+    stagingTestPhoneEnabled,
+  );
   if (!customerName) return jsonError("A customer name is required before booking.");
 
-  const idempotencyKey = createHash("sha256")
-    .update(callId + ":" + callToolId)
-    .digest("hex");
+  if (args["customer_contact_consent"] !== true) {
+    return jsonError("The caller has not explicitly consented to saving the callback number. Ask once for clear permission; do not book unless the caller agrees.");
+  }
+  const phoneValidation = normalizeCustomerPhone(
+    args["customer_phone"],
+    stagingTestPhoneEnabled,
+  );
+  if (!phoneValidation.ok) {
+    return jsonError(
+      phoneValidation.reason === "reserved_example"
+        ? "That is a reserved fictional example number and cannot receive calls. Kindly ask the caller for a real 10-digit US callback number they control. Do not ask for +1 or dictate digits one at a time."
+        : "I may have misheard the callback number. Kindly ask the caller to repeat their 10-digit US number once in their usual way. Do not ask for +1 or dictate digits one at a time. If it is still invalid, stop and offer human assistance.",
+    );
+  }
+  const customerPhone = phoneValidation.phone;
+
+  // Never trust a model-generated consent boolean on its own. Verify the live
+  // Vapi conversation reads back the exact service/date/time/name and callback
+  // number, then asks a separate permission question and receives a later
+  // affirmative reply before any database or Google Calendar side effect.
+  const consentEvidence = verifySpokenCallbackConsent(
+    conversationArtifact,
+    customerPhone,
+    {
+      serviceName: service.name,
+      date,
+      time: formatLocalTime(start, business.timezone as string),
+      customerName,
+    },
+    stagingTestPhoneEnabled && customerPhone === "+12025550143",
+  );
+  if (!consentEvidence.ok) return jsonError(consentEvidence.message);
+
+  const idempotencyKey = vapiToolCallIdempotency(callId, callToolId);
+  if (!idempotencyKey) {
+    return jsonError("This booking request is missing a stable tool-call identity. No appointment was created.");
+  }
 
   try {
     const dayEvents = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end, {
@@ -698,9 +669,98 @@ export async function dispatchCalendarTool(
       (event) => event.extendedProperties?.private?.["febilyBookingKey"] === idempotencyKey,
     );
     if (existingEvent) {
+      const privateProperties = existingEvent.extendedProperties?.private;
+      const existingBookingId = privateProperties?.["febilyBookingId"];
+      const existingStart = existingEvent.start?.dateTime
+        ? new Date(existingEvent.start.dateTime).getTime()
+        : Number.NaN;
+      const existingEnd = existingEvent.end?.dateTime
+        ? new Date(existingEvent.end.dateTime).getTime()
+        : Number.NaN;
+      if (
+        existingEvent.id !== idempotencyKey ||
+        existingEvent.status !== "confirmed" ||
+        existingStart !== start.getTime() ||
+        existingEnd !== end.getTime() ||
+        existingEvent.summary !== service.name + " appointment — " + customerName ||
+        privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
+        privateProperties?.["febilyBusinessId"] !== business.id ||
+        privateProperties?.["customerName"] !== customerName ||
+        privateProperties?.["customerPhoneE164"] !== customerPhone ||
+        typeof existingBookingId !== "string" ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existingBookingId)
+      ) {
+        return jsonError(
+          "Google Calendar has an event matching this request, but Febily could not verify its business and booking ownership. Do not create another appointment; ask the business owner to review it.",
+        );
+      }
+
+      // A previous create request may have reached Google Calendar even if
+      // its response was lost. Verify the exact private event markers and
+      // reconcile the same database hold before reporting the booking as
+      // confirmed. Never turn an unverified calendar event into a success.
+      const { data: existingHold, error: existingHoldError } = await supabase
+        .from("business_calendar_booking_holds")
+        .select("id,status,google_event_id")
+        .eq("id", existingBookingId)
+        .eq("business_id", business.id)
+        .maybeSingle();
+
+      if (existingHoldError || !existingHold) {
+        return jsonError(
+          "The calendar event exists, but its Febily booking record could not be found. Do not create another appointment; ask the business owner to reconcile the booking.",
+        );
+      }
+
+      if (
+        existingHold.status === "confirmed" &&
+        existingHold.google_event_id === existingEvent.id
+      ) {
+        return {
+          ok: true as const,
+          message: "This appointment is already confirmed in the business calendar. Do not create another booking.",
+          data: {
+            confirmed: true,
+            date,
+            time: formatLocalTime(start, business.timezone as string),
+            service: service.name,
+            durationMinutes: service.durationMinutes,
+          },
+        };
+      }
+
+      if (existingHold.status !== "creating") {
+        return jsonError(
+          "The calendar event exists, but its Febily booking record is in an unexpected state. Do not create another appointment; ask the business owner to review it.",
+        );
+      }
+
+      const { data: reconciled, error: reconciliationError } = await supabase.rpc(
+        "complete_business_calendar_booking",
+        {
+          p_business_id: business.id,
+          p_owner_id: business.owner_id,
+          p_booking_id: existingHold.id,
+          p_google_event_id: existingEvent.id,
+        },
+      );
+
+      if (reconciliationError || reconciled !== true) {
+        return jsonError(
+          "The calendar event exists, but Febily could not reconcile its confirmation record. Do not create another appointment; ask the business owner to review it.",
+        );
+      }
+
       return {
         ok: true as const,
         message: "This appointment is already confirmed in the business calendar. Do not create another booking.",
+        data: {
+          confirmed: true,
+          date,
+          time: formatLocalTime(start, business.timezone as string),
+          service: service.name,
+          durationMinutes: service.durationMinutes,
+        },
       };
     }
   } catch {
@@ -731,10 +791,13 @@ export async function dispatchCalendarTool(
 
   const reservationState = reservation["state"];
   if (reservationState === "already_booked") {
-    return {
-      ok: true as const,
-      message: "This appointment has already been confirmed. Do not create another booking.",
-    };
+    // The Calendar lookup above did not find the deterministic event. A
+    // confirmed database hold alone is not proof that the event still exists:
+    // an owner may have deleted or moved it in Google Calendar. Fail closed
+    // rather than telling the caller this time is booked without verification.
+    return jsonError(
+      "Febily has a booking record for this request, but the matching Google Calendar event could not be verified. Do not create another appointment; ask the business owner to review the calendar.",
+    );
   }
   if (reservationState === "in_progress") {
     return {
@@ -750,6 +813,28 @@ export async function dispatchCalendarTool(
   }
 
   const bookingId = reservation["bookingId"];
+
+  // Persist the caller-confirmed contact details in the server-only booking
+  // ledger before creating the external calendar event. Never create an event
+  // when the customer contact record could not be saved.
+  const { data: contactSaved, error: contactSaveError } = await supabase.rpc(
+    "set_business_calendar_booking_contact",
+    {
+      p_business_id: business.id,
+      p_booking_id: bookingId,
+      p_customer_name: customerName,
+      p_customer_phone_e164: customerPhone,
+      p_customer_contact_consent: true,
+    },
+  );
+
+  if (contactSaveError || contactSaved !== true) {
+    await supabase.rpc("release_business_calendar_booking", {
+      p_business_id: business.id,
+      p_booking_id: bookingId,
+    });
+    return jsonError("Customer contact details could not be saved securely. No appointment was created.");
+  }
 
   // Re-read Google Calendar after the database hold is secured. This narrows
   // the race with appointments created outside Febily.
@@ -770,8 +855,15 @@ export async function dispatchCalendarTool(
   }
 
   const event = {
+    // Google Calendar accepts caller-supplied base32hex event IDs. The
+    // SHA-256 idempotency key is lowercase hexadecimal, so retries after a
+    // lost POST response resolve to the same event instead of creating a
+    // second appointment.
+    id: idempotencyKey,
     summary: service.name + " appointment — " + customerName,
-    description: "Appointment booked through the business's Febily receptionist.",
+    description:
+      "Appointment booked through the business's Febily receptionist.\n" +
+      "Customer phone: " + customerPhone,
     start: { dateTime: start.toISOString(), timeZone: business.timezone },
     end: { dateTime: end.toISOString(), timeZone: business.timezone },
     extendedProperties: {
@@ -779,6 +871,8 @@ export async function dispatchCalendarTool(
         febilyBookingKey: idempotencyKey,
         febilyBusinessId: business.id,
         febilyBookingId: bookingId,
+        customerName,
+        customerPhoneE164: customerPhone,
       },
     },
   };
@@ -790,19 +884,114 @@ export async function dispatchCalendarTool(
       calendarAccess.accessToken,
       { method: "POST", body: JSON.stringify(event) },
     );
-  } catch {
-    await supabase.rpc("release_business_calendar_booking", {
-      p_business_id: business.id,
-      p_booking_id: bookingId,
-    });
-    return jsonError("Google Calendar could not create the appointment. No confirmation was issued.");
+  } catch (error) {
+    const responseStatus = isRecord(error) ? Number(error["status"]) : 0;
+    if (responseStatus !== 409) {
+      // A definitive client rejection (for example invalid request, revoked
+      // authorization, or missing calendar) means Google did not create this
+      // event, so the hold can be released safely. A timeout, network failure,
+      // rate limit, or 5xx response is ambiguous: Google may have committed the
+      // event before the response was lost. Keep the hold so another booking
+      // cannot take this slot while the deterministic event ID is reconciled.
+      const definitiveRejection =
+        responseStatus >= 400 &&
+        responseStatus < 500 &&
+        ![408, 425, 429].includes(responseStatus);
+
+      if (definitiveRejection) {
+        await supabase.rpc("release_business_calendar_booking", {
+          p_business_id: business.id,
+          p_booking_id: bookingId,
+        });
+        return jsonError("Google Calendar rejected the appointment request. No confirmation was issued.");
+      }
+
+      console.error("[vapi-calendar-tools] Calendar create outcome is ambiguous; keeping booking hold", {
+        businessId: business.id,
+        bookingId,
+        responseStatus: responseStatus || null,
+        error: error instanceof Error ? error.message : "Unknown error",
+      });
+      return jsonError(
+        "Google Calendar may have accepted this appointment, but its response could not be verified. Keep this time reserved; do not submit a new booking. The owner must verify the calendar before retrying.",
+      );
+    }
+
+    // A 409 for our deterministic event ID means a prior attempt may already
+    // have created the appointment. Fetch that exact ID and verify its private
+    // Febily markers before completing the same database hold.
+    try {
+      const existingEvent = await googleCalendarRequest<CalendarEvent>(
+        GOOGLE_EVENTS_BASE +
+          encodeURIComponent(calendarAccess.calendarId) +
+          "/events/" +
+          encodeURIComponent(idempotencyKey),
+        calendarAccess.accessToken,
+      );
+      const privateProperties = existingEvent.extendedProperties?.private;
+      const existingStart = existingEvent.start?.dateTime
+        ? new Date(existingEvent.start.dateTime).getTime()
+        : Number.NaN;
+      const existingEnd = existingEvent.end?.dateTime
+        ? new Date(existingEvent.end.dateTime).getTime()
+        : Number.NaN;
+      if (
+        existingEvent.id !== idempotencyKey ||
+        existingEvent.status !== "confirmed" ||
+        existingStart !== start.getTime() ||
+        existingEnd !== end.getTime() ||
+        existingEvent.summary !== service.name + " appointment — " + customerName ||
+        privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
+        privateProperties?.["febilyBusinessId"] !== business.id ||
+        privateProperties?.["febilyBookingId"] !== bookingId ||
+        privateProperties?.["customerName"] !== customerName ||
+        privateProperties?.["customerPhoneE164"] !== customerPhone
+      ) {
+        return jsonError(
+          "Google Calendar already has this event ID, but Febily could not verify that it belongs to this booking. Keep the slot reserved and ask the owner to review the calendar.",
+        );
+      }
+      createdEvent = existingEvent;
+    } catch {
+      // Keep the creating hold until its lease expires. Releasing it here could
+      // allow another booking while the first event's state remains uncertain.
+      return jsonError(
+        "Google Calendar may already have accepted this appointment. Febily could not verify it yet; do not create another booking until the owner checks the calendar.",
+      );
+    }
   }
 
-  if (!createdEvent.id) {
-    // Keep the overlap hold in place if Google may have created the event but
-    // returned an unexpected response. The private extended property lets a
-    // retry identify the event rather than create a duplicate.
-    return jsonError("Google Calendar may have accepted the appointment but did not return its event ID. Do not retry with a new booking; ask the owner to verify the calendar.");
+  const createdProperties = createdEvent.extendedProperties?.private;
+  const createdStart = createdEvent.start?.dateTime
+    ? new Date(createdEvent.start.dateTime).getTime()
+    : Number.NaN;
+  const createdEnd = createdEvent.end?.dateTime
+    ? new Date(createdEvent.end.dateTime).getTime()
+    : Number.NaN;
+  if (
+    createdEvent.id !== idempotencyKey ||
+    createdEvent.status !== "confirmed" ||
+    createdStart !== start.getTime() ||
+    createdEnd !== end.getTime() ||
+    createdEvent.summary !== service.name + " appointment — " + customerName ||
+    createdProperties?.["febilyBookingKey"] !== idempotencyKey ||
+    createdProperties?.["febilyBusinessId"] !== business.id ||
+    createdProperties?.["febilyBookingId"] !== bookingId ||
+    createdProperties?.["customerName"] !== customerName ||
+    createdProperties?.["customerPhoneE164"] !== customerPhone
+  ) {
+    // Keep the overlap hold if Google may have created the event but returned
+    // an incomplete or inconsistent response. A retry can reconcile the
+    // deterministic event ID; do not confirm an unverified external event.
+    console.error("[vapi-calendar-tools] Calendar create response failed event verification", {
+      businessId: business.id,
+      bookingId,
+      eventId: createdEvent.id ?? null,
+      eventStatus: createdEvent.status ?? null,
+    });
+    return jsonError(
+      "Google Calendar may have accepted the appointment, but Febily could not verify the exact event details. Keep this time reserved and ask the owner to review the calendar.",
+    );
   }
 
   const { data: completed, error: completionError } = await supabase.rpc(
@@ -835,9 +1024,3 @@ export async function dispatchCalendarTool(
   };
 }
 
-export function vapiToolCallIdempotency(callId: unknown, toolCallId: unknown) {
-  const call = safeString(callId, 200);
-  const tool = safeString(toolCallId, 200);
-  if (!call || !tool) return null;
-  return createHash("sha256").update(call + ":" + tool).digest("hex");
-}
