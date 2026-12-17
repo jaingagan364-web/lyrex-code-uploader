@@ -1,6 +1,6 @@
 # Febily production release readiness
 
-**Last evidence review:** December 16, 2026  
+**Last evidence review:** December 17, 2026  
 **Scope:** Backend release train and controlled Preview/Staging readiness.  
 **Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
 
@@ -15,7 +15,7 @@
 | Phone-number tenant isolation | Rollback-only Staging test returned all five assertions true; Apex's active mapping remained intact and a separate QA mapping was permitted only inside the rolled-back transaction. | Passed. |
 | Inbound `assistant-request` handler | 10 mocked automated cases cover valid and rejected request paths, idempotency and ambiguous-reservation cleanup. Quality run #49859124837 passed tests, build, TypeScript and backend ESLint. | Passed automated coverage; not live provider delivery. |
 | Phone mapping / assistant sync | Apex Style Studio shows `+15413200014` connected; owner ran **Sync saved business details**; Vapi confirmed webhook settings and all three tool schemas/Preview credentials. | Verified for Apex. |
-| CI / Preview | PR #16 head `ffa85e358946bffef55fe3f6fd092e5b74d8046c`; Quality run #49988094655 succeeded (all test files, production build, TypeScript and backend ESLint); Vercel Preview succeeded. | Passed at inspected head. |
+| CI / Preview | PR #16 head `eb0ed1c836df8d2886e794e3b5df2412e4a941bf`; Quality run #49990832770 succeeded (all test files, production build, TypeScript and backend ESLint); Vercel Preview succeeded. | Passed at inspected head. |
 
 ## Remaining Staging verification
 
@@ -29,7 +29,7 @@
 
 - **Vapi artifact-retention configuration — enforce privacy-first defaults.** Standard assistant provisioning and profile sync now explicitly disable persistent recordings, generated transcript artifacts, detailed logs, retained full message histories, SIP packet captures, and video recording, and verify the saved assistant configuration. Before public Production launch, sync the existing Staging assistants and verify the settings in Vapi; inspect organization-level data-retention settings and document provider-retained operational metadata/deletion procedures. Vapi Zero Data Retention is an additional organization-wide option with cross-assistant impact; do not enable it without reviewing its effect on every assistant in the Vapi organization.
 
-- **Existing Apex Staging assistant privacy sync — passed — December 17, 2026.** After the privacy-first Preview deployed, the owner used **Sync saved business details** on `/receptionist`. The page showed the existing successful sync confirmation. The current sync endpoint returns success only after PATCH + fresh GET verify the persisted `artifactPlan` has recordings, retained transcript artifacts, detailed logs, SIP packet capture and video recording disabled, and that the live `transcript` client event remains enabled. This verifies the existing Staging assistant was updated without placing a call. No Vapi call minutes were used. Do not repeat unless the privacy settings are deliberately changed.
+- **Existing Apex Staging assistant privacy sync — passed — December 17, 2026.** After the privacy-first Preview deployed, the owner used **Sync saved business details** on `/receptionist`. The page showed the existing successful sync confirmation. The current sync endpoint returns success only after PATCH + fresh GET verify the persisted `artifactPlan` has recordings, retained transcript artifacts, detailed logs, SIP packet capture, video recording, and full message history disabled, and that the live `transcript` client event remains enabled. This verifies the existing Staging assistant was updated without placing a call. No Vapi call minutes were used. Do not repeat unless the privacy settings are deliberately changed.
 
 ## Production release blockers
 
