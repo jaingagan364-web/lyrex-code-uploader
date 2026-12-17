@@ -68,6 +68,7 @@ jobs:
           src/lib/vapi-reservation-reconciliation.ts
           src/lib/vapi-usage.ts
           src/lib/vapi-artifact-policy.ts
+          src/lib/vapi-phone-launch.ts
           src/routes/api/cron/reconcile-vapi-reservations.ts
           src/routes/api/business/dashboard.ts
           src/routes/api/business/setup.ts

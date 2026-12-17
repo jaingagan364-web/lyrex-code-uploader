@@ -702,7 +702,7 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
-                Preview/staging only. This connects the number's routing automatically; do not paste your API key, token, or public business phone number here. A connected call can use up to 10 minutes from the business's current Febily allowance.
+                Connect an existing number from Febily's configured Vapi organization. Febily verifies the number's organization, current assignment, routing webhook, and business ownership before activating it. Never paste an API key or token here. A connected call can use up to 10 minutes from the business's current Febily allowance.
               </p>
             </section>
 

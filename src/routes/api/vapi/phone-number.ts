@@ -12,6 +12,7 @@ import {
 } from "@/lib/vapi-calendar-tools";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 import { isCompatibleVapiPreviewWebhook } from "@/lib/vapi-preview-webhook";
+import { isVapiPhoneLaunchEnabled } from "@/lib/vapi-phone-launch";
 
 type JsonRecord = Record<string, unknown>;
 type VapiPhoneNumber = JsonRecord & {
@@ -106,11 +107,15 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
       },
 
       POST: async ({ request }) => {
-        // Customer phone routing is a Preview-only feature until the complete
-        // inbound metering and tenant-isolation test matrix is approved.
+        // Preview keeps its existing launch switch. Production requires a
+        // second explicit opt-in after inbound PSTN proof, number-capacity review,
+        // and final release approval. All non-Preview/Production environments fail closed.
         if (
-          process.env["VERCEL_ENV"] !== "preview" ||
-          process.env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
+          !isVapiPhoneLaunchEnabled(
+            process.env["VERCEL_ENV"],
+            process.env["VAPI_PHONE_LAUNCH_ENABLED"],
+            process.env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+          )
         ) {
           return json({ error: "Phone-number connection is not enabled in this environment." }, 503);
         }
@@ -147,7 +152,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const server = getVapiAssistantRequestWebhookConfiguration();
         if (!privateKey || !orgId || !server) {
           return json({
-            error: "Vapi phone routing is not configured on this Preview. Check the existing Vapi private key, organization, calendar webhook credential, and Preview settings.",
+            error: "Vapi phone routing is not configured in this deployment. Check the Vapi private key, organization, calendar webhook credential, APP_BASE_URL, and deployment settings.",
           }, 503);
         }
 
