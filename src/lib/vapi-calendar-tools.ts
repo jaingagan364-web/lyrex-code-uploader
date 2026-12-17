@@ -1,5 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
+import { isAllowedVapiWebhookBaseUrl } from "@/lib/vapi-webhook-base-url";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
@@ -225,7 +226,7 @@ export function calendarToolConfiguration() {
 
   try {
     const parsed = new URL(baseUrl);
-    if (parsed.protocol !== "https:" || !parsed.hostname.endsWith(".vercel.app") && parsed.hostname !== "febily.com" && parsed.hostname !== "www.febily.com") {
+    if (!isAllowedVapiWebhookBaseUrl(baseUrl, process.env["VERCEL_ENV"])) {
       return null;
     }
 
