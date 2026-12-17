@@ -1,9 +1,18 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import {
+  buildBusinessEndCallMessage,
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
 } from "@/lib/vapi-assistant-prompt";
+import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
+import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
+import { createFebilyArtifactPlan, hasFebilyPrivacyArtifactPlan } from "@/lib/vapi-artifact-policy";
+import { calendarToolSetMatches } from "@/lib/vapi-calendar-tool-verification";
+import {
+  buildCalendarFunctionTools,
+  getVapiUsageWebhookConfiguration,
+} from "@/lib/vapi-calendar-tools";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 const VAPI_API_BASE = "https://api.vapi.ai";
@@ -118,6 +127,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           }
 
           const business = businesses[0] as BusinessProfile;
+          const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
           if (
             business.vapi_provisioning_status !== "provisioned" ||
             typeof business.vapi_assistant_id !== "string" ||
@@ -134,7 +144,8 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             .eq("business_id", business.id)
             .eq("status", "active")
             .not("paddle_subscription_id", "is", null)
-            .gt("current_period_end", now)
+            .lte("current_period_start", now)
+    .gt("current_period_end", now)
             .limit(2);
 
           if (subscriptionError) throw subscriptionError;
@@ -163,18 +174,105 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           }
 
           const modelTools = Array.isArray(model.tools) ? model.tools : [];
-          const modelToolIds = Array.isArray(model.toolIds) ? model.toolIds : [];
-          const server = assistant.server;
-          const credentialIds = Array.isArray(assistant.credentialIds) ? assistant.credentialIds : [];
-          if (
-            modelTools.length > 0 ||
-            modelToolIds.length > 0 ||
-            (server !== null && server !== undefined) ||
-            credentialIds.length > 0
-          ) {
+          const febilyCalendarToolNames = new Set([
+            "calendar_availability",
+            "calendar_slots",
+            "calendar_set_appointment",
+          ]);
+
+          // Build the current Preview tool configuration once. Existing
+          // assistants may still point at an older Vercel deployment, so a
+          // profile sync must update both the function schemas and each tool's
+          // server URL/credential to the current Preview branch deployment.
+          const configuredTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
+          if (!configuredTools?.length) {
             return json({
-              error: "This assistant has tools or server credentials attached. Automatic profile sync was stopped to protect calendar and business isolation.",
-            }, 409);
+              error: "Calendar tools are not configured on this Preview. Configure the Vapi calendar webhook credential and Preview server settings, then redeploy before syncing again.",
+            }, 503);
+          }
+
+          const configuredToolsByName = new Map<string, JsonRecord>();
+          for (const configuredTool of configuredTools) {
+            const configuredToolRecord = configuredTool as JsonRecord;
+            const configuredFunction = isRecord(configuredToolRecord["function"])
+              ? configuredToolRecord["function"]
+              : null;
+            const configuredName = typeof configuredFunction?.["name"] === "string"
+              ? configuredFunction["name"]
+              : "";
+            if (configuredName) configuredToolsByName.set(configuredName, configuredToolRecord);
+          }
+
+          let updatedTools: JsonRecord[];
+          let attachedCalendarTools = false;
+
+          if (modelTools.length === 0) {
+            // A business assistant may have been provisioned before the
+            // calendar webhook credential and Google Calendar connection
+            // were ready. In that case, Sync is responsible for attaching
+            // the three Febily tools for the first time.
+            try {
+              // Fail closed: never attach live booking tools until this
+              // business's own encrypted Google Calendar connection works.
+              await getBusinessCalendarAccess(supabase, business.id);
+            } catch {
+              return json({
+                error: "This business's Google Calendar connection is not ready. Reconnect and select its calendar in Business Setup before syncing.",
+              }, 409);
+            }
+
+            updatedTools = configuredTools;
+            attachedCalendarTools = true;
+          } else {
+            const existingToolNames = modelTools.map((tool) => {
+              if (!isRecord(tool) || !isRecord(tool.function)) return "";
+              return typeof tool.function.name === "string" ? tool.function.name : "";
+            });
+            const hasOnlyFebilyCalendarTools =
+              modelTools.length === 3 &&
+              existingToolNames.every((name) => febilyCalendarToolNames.has(name)) &&
+              febilyCalendarToolNames.size === new Set(existingToolNames).size;
+            if (!hasOnlyFebilyCalendarTools) {
+              return json({
+                error: "The assistant has tools that Febily cannot safely modify. No assistant settings were changed.",
+              }, 409);
+            }
+
+            // Keep each existing function-tool ID and any Vapi-managed fields,
+            // but point its server at this Preview's current calendar webhook.
+            // This prevents an old branch deployment from continuing to book
+            // appointments with stale validation code after an owner sync.
+            updatedTools = modelTools.map((tool) => {
+              if (!isRecord(tool) || !isRecord(tool["function"])) {
+                throw new Error("An existing calendar tool has an invalid function schema. No assistant settings were changed.");
+              }
+              const existingFunction = tool["function"];
+              const functionName = typeof existingFunction["name"] === "string"
+                ? existingFunction["name"]
+                : "";
+              const configuredTool = configuredToolsByName.get(functionName);
+              const configuredFunction = configuredTool && isRecord(configuredTool["function"])
+                ? configuredTool["function"]
+                : null;
+              const configuredServer = configuredTool && isRecord(configuredTool["server"])
+                ? configuredTool["server"]
+                : null;
+              if (!configuredFunction || !configuredServer) {
+                throw new Error("An existing calendar tool could not be matched to the current Febily Preview configuration. No assistant settings were changed.");
+              }
+              return {
+                ...tool,
+                // Override any old async:true flag on the persisted tool.
+                // Availability and booking must wait for the webhook result.
+                async: false,
+                server: configuredServer,
+                function: {
+                  ...existingFunction,
+                  description: configuredFunction["description"],
+                  parameters: configuredFunction["parameters"],
+                },
+              };
+            });
           }
 
           const updatedModel: JsonRecord = {
@@ -182,9 +280,50 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             messages: [
               {
                 role: "system",
-                content: buildBusinessReceptionistPrompt(business),
+                content: buildBusinessReceptionistPrompt(
+                  business,
+                  true,
+                  stagingTestPhoneEnabled,
+                ),
               },
             ],
+            tools: updatedTools,
+          };
+
+          const usageServer = getVapiUsageWebhookConfiguration();
+          if (!usageServer) {
+            return json({
+              error: "Vapi usage reporting is not configured on this Preview. Check the existing Vapi calendar webhook credential and APP_BASE_URL before syncing.",
+            }, 503);
+          }
+
+          const currentServerMessages = Array.isArray(assistant.serverMessages)
+            ? assistant.serverMessages.filter((item): item is string => typeof item === "string")
+            : [];
+          const currentClientMessages = Array.isArray(assistant.clientMessages)
+            ? assistant.clientMessages.filter((item): item is string => typeof item === "string")
+            : [];
+
+          // Preserve unrelated existing server settings while explicitly
+          // applying the Preview URL, credential, timeout, and retry policy.
+          // Vapi sends end-of-call reports once by default; keeping this
+          // backoff plan is important for transient delivery failures.
+          const existingServer = isRecord(assistant.server) ? assistant.server : {};
+          const nextServer: JsonRecord = {
+            ...existingServer,
+            ...usageServer,
+            backoffPlan: usageServer.backoffPlan,
+          };
+          const existingMonitorPlan = isRecord(assistant.monitorPlan)
+            ? assistant.monitorPlan
+            : {};
+          // Missing/invalid minute reservations must be enforceably stoppable
+          // on already-provisioned assistants too. The control URL is a
+          // server-side capability and is never returned to the browser.
+          const nextMonitorPlan: JsonRecord = {
+            ...existingMonitorPlan,
+            controlEnabled: true,
+            controlAuthenticationEnabled: false,
           };
 
           const updated = await vapiRequest<JsonRecord>(
@@ -194,18 +333,83 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
               method: "PATCH",
               body: JSON.stringify({
                 model: updatedModel,
+                maxDurationSeconds: 600,
                 firstMessage: buildBusinessFirstMessage(business.business_name),
+                endCallMessage: buildBusinessEndCallMessage(business.business_name),
+                // Vapi requires these message subscriptions for server-based
+                // Function tools to reach tool.server.url and for the Web SDK
+                // to receive the associated tool-calls client message.
+                serverMessages: [...new Set([...currentServerMessages, "tool-calls", "assistant.started", "end-of-call-report"])],
+                server: nextServer,
+                monitorPlan: nextMonitorPlan,
+                artifactPlan: createFebilyArtifactPlan(),
+                clientMessages: [...new Set([...currentClientMessages, "tool-calls", "transcript"])],
               }),
             },
           );
 
-          if (updated.id !== business.vapi_assistant_id) {
-            throw new Error("Vapi did not confirm the expected assistant update.");
+          // Do not trust only the PATCH response: perform a fresh GET so
+          // the sync succeeds only if Vapi actually persisted the webhook
+          // configuration. This catches provider-side normalization or
+          // unsupported fields before the owner is told the sync succeeded.
+          const persisted = await vapiRequest<JsonRecord>(
+            `/assistant/${encodeURIComponent(business.vapi_assistant_id)}`,
+            privateKey,
+          );
+          const persistedModel = isRecord(persisted.model) ? persisted.model : null;
+          const persistedToolsMatch = Boolean(
+            persistedModel &&
+            calendarToolSetMatches(persistedModel["tools"], updatedTools),
+          );
+          const persistedServer = isRecord(persisted.server) ? persisted.server : null;
+          const persistedBackoffPlan = persistedServer && isRecord(persistedServer["backoffPlan"])
+            ? persistedServer["backoffPlan"]
+            : null;
+          const expectedExcludedCodes = usageServer.backoffPlan.excludedStatusCodes;
+          const actualExcludedCodes = Array.isArray(persistedBackoffPlan?.["excludedStatusCodes"])
+            ? persistedBackoffPlan["excludedStatusCodes"]
+            : [];
+          const backoffPlanMatches = Boolean(
+            persistedBackoffPlan &&
+            persistedBackoffPlan["type"] === usageServer.backoffPlan.type &&
+            persistedBackoffPlan["maxRetries"] === usageServer.backoffPlan.maxRetries &&
+            persistedBackoffPlan["baseDelaySeconds"] === usageServer.backoffPlan.baseDelaySeconds &&
+            expectedExcludedCodes.length === actualExcludedCodes.length &&
+            expectedExcludedCodes.every((code) => actualExcludedCodes.includes(code)),
+          );
+          const persistedServerMessages = Array.isArray(persisted.serverMessages)
+            ? persisted.serverMessages.filter((item): item is string => typeof item === "string")
+            : [];
+          const persistedClientMessages = Array.isArray(persisted.clientMessages)
+            ? persisted.clientMessages.filter((item): item is string => typeof item === "string")
+            : [];
+          if (
+            updated.id !== business.vapi_assistant_id ||
+            persisted.id !== business.vapi_assistant_id ||
+            persisted.maxDurationSeconds !== 600 ||
+            persisted.endCallMessage !== buildBusinessEndCallMessage(business.business_name) ||
+            !isRecord(persisted.monitorPlan) ||
+            persisted.monitorPlan["controlEnabled"] !== true ||
+            persisted.monitorPlan["controlAuthenticationEnabled"] !== false ||
+            !hasFebilyPrivacyArtifactPlan(persisted["artifactPlan"]) ||
+            !persistedServer ||
+            persistedServer["url"] !== usageServer.url ||
+            persistedServer["credentialId"] !== usageServer.credentialId ||
+            persistedServer["timeoutSeconds"] !== usageServer.timeoutSeconds ||
+            !backoffPlanMatches ||
+            !persistedServerMessages.includes("assistant.started") ||
+            !persistedServerMessages.includes("end-of-call-report") ||
+            !persistedClientMessages.includes("transcript") ||
+            !persistedToolsMatch
+          ) {
+            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, privacy artifact policy, live transcript client event, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
           }
 
           return json({
             success: true,
-            message: "Your existing receptionist has been updated with the latest saved business details and stricter contact, timezone, and booking safeguards.",
+            message: attachedCalendarTools
+              ? "Your receptionist profile is synchronized and all three Febily Google Calendar tools are attached and verified."
+              : "Your receptionist profile is synchronized. Vapi verified the webhook settings and all three existing calendar tools, including their schemas and Preview credentials.",
           });
         } catch (error) {
           console.error(

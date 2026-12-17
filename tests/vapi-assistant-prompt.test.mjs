@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  buildBusinessEndCallMessage,
+  buildBusinessReceptionistPrompt,
+} from "../src/lib/vapi-assistant-prompt.ts";
+
+const businessProfile = {
+  business_name: "Febily QA Salon",
+  business_type: "Salon",
+  phone: null,
+  email: null,
+  address: null,
+  timezone: "America/Los_Angeles",
+  receptionist_instructions: null,
+  opening_hours: { Friday: "9 AM - 5 PM" },
+  services: ["Test haircut - $1 - 30 minutes"],
+  staff: [],
+  faqs: [],
+};
+
+test("builds an end-of-call message using the saved business name", () => {
+  assert.equal(
+    buildBusinessEndCallMessage("Apex Style Studio"),
+    "Thank you for calling Apex Style Studio. We appreciate your call. Have a wonderful day!",
+  );
+});
+
+test("trims and bounds the saved business name", () => {
+  const message = buildBusinessEndCallMessage("  " + "A".repeat(140) + "  ");
+  assert.ok(message.startsWith("Thank you for calling " + "A".repeat(120) + "."));
+  assert.ok(!message.includes("A".repeat(121)));
+});
+
+test("uses a neutral closing when the business name is blank", () => {
+  assert.equal(
+    buildBusinessEndCallMessage("   "),
+    "Thank you for calling. We appreciate your call. Have a wonderful day!",
+  );
+});
+
+test("never implies that an appointment was booked or confirmed", () => {
+  const message = buildBusinessEndCallMessage("Apex Style Studio");
+  assert.doesNotMatch(message, /appointment|scheduled|confirmed|booked/i);
+  assert.doesNotMatch(message, /Wellness Partners/i);
+});
+test("injects a live business-local date and exact service guidance into calendar-enabled prompts", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
+
+  assert.ok(prompt.includes('{{ "now" | date: "%A, %B %d, %Y, %I:%M %p", "America/Los_Angeles" }}'));
+  assert.ok(prompt.includes('{{ "now" | date: "%Y-%m-%d", "America/Los_Angeles" }}'));
+  assert.match(prompt, /weekday requests from this current business-local date/i);
+  assert.match(prompt, /never query a past date/i);
+  assert.match(prompt, /pass the exact service name.*verbatim/i);
+  assert.match(prompt, /map it only when one configured service is an unambiguous match/i);
+});
+
+test("uses only synthetic name and non-routable number in isolated staging test prompts", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true, true);
+
+  assert.match(prompt, /Staging Test Customer/);
+  assert.match(prompt, /202-555-0143/);
+  assert.match(prompt, /non-routable number/i);
+  assert.match(prompt, /cannot receive calls/i);
+  assert.match(prompt, /May I save this test number only on the staging appointment record for verification\?/);
+  assert.doesNotMatch(prompt, /Ask for a real phone number/);
+  assert.doesNotMatch(prompt, /ask for a 10-digit US callback number/i);
+});
+
+test("does not include the staging callback fixture in normal business prompts", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
+
+  assert.doesNotMatch(prompt, /202-555-0143/);
+  assert.doesNotMatch(prompt, /Staging Test Customer/);
+  assert.match(prompt, /ask for a 10-digit US callback number/i);
+});
+
+test("does not inject a timezone-dependent clock when the saved timezone is invalid", () => {
+  const prompt = buildBusinessReceptionistPrompt({
+    ...businessProfile,
+    timezone: "Not/A_Timezone",
+  }, true);
+
+  assert.doesNotMatch(prompt, /CURRENT BUSINESS-LOCAL DATE AND TIME/);
+  assert.match(prompt, /business IANA timezone is NOT CONFIGURED/i);
+});

@@ -35,6 +35,7 @@ type CalendarErrorReason =
   | "refresh_token_decryption_failed"
   | "token_encryption_failed"
   | "connection_save_failed"
+  | "calendar_already_assigned"
   | "unexpected_callback_error";
 
 function appRedirect(
@@ -226,6 +227,10 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             }, { onConflict: "business_id" });
 
           if (saveError) {
+            if (saveError.code === "23505") {
+              console.error("[google-calendar-callback] This Google Calendar is already assigned to another Febily business");
+              return appRedirect("error", "calendar_already_assigned");
+            }
             console.error("[google-calendar-callback] Encrypted calendar connection could not be saved", saveError.code ?? "unknown");
             return appRedirect("error", "connection_save_failed");
           }
