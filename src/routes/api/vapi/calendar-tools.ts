@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
@@ -55,9 +56,22 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        let rawBody: string;
+        try {
+          // The live transcript artifact accompanies booking tool calls; allow
+          // room for it but cap the body so an unauthenticated stream cannot
+          // consume unbounded memory before request authorization.
+          rawBody = await readRequestTextLimited(request, 2 * 1024 * 1024);
+        } catch (error) {
+          if (error instanceof RequestBodyTooLargeError) {
+            return json({ error: "Vapi calendar tool payload is too large." }, 413);
+          }
+          return json({ error: "Could not read Vapi calendar tool payload." }, 400);
+        }
+
         let payload: unknown;
         try {
-          payload = await request.json();
+          payload = JSON.parse(rawBody) as unknown;
         } catch {
           // Function-tool webhooks must receive HTTP 200 with a matching error
           // result; a non-2xx response is treated as a failed webhook delivery.

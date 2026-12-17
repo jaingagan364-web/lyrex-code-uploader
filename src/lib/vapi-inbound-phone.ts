@@ -1,4 +1,6 @@
-import { createServerSupabase } from "@/lib/google-calendar-server";
+import { createServerSupabase } from "./google-calendar-server.ts";
+import { resolveVapiPhoneIdentity } from "./vapi-inbound-phone-identity.ts";
+import { isVapiPhoneLaunchEnabled } from "./vapi-phone-launch.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -24,42 +26,22 @@ function spokenError(message: string) {
   return json({ error: message });
 }
 
-function phoneIdentity(payload: JsonRecord, message: JsonRecord, call: JsonRecord) {
-  const topLevelPhone = isRecord(payload["phoneNumber"]) ? payload["phoneNumber"] : null;
-  const messagePhone = isRecord(message["phoneNumber"]) ? message["phoneNumber"] : null;
-  const callPhone = isRecord(call["phoneNumber"]) ? call["phoneNumber"] : null;
-
-  const ids = [
-    safeString(call["phoneNumberId"], 200),
-    safeString(callPhone?.["id"], 200),
-    safeString(messagePhone?.["id"], 200),
-    safeString(topLevelPhone?.["id"], 200),
-  ].filter((value): value is string => Boolean(value));
-
-  const uniqueIds = [...new Set(ids)];
-  if (uniqueIds.length > 1) return { ok: false as const };
-
-  const numbers = [
-    safeString(callPhone?.["number"], 40),
-    safeString(messagePhone?.["number"], 40),
-    safeString(topLevelPhone?.["number"], 40),
-  ].filter((value): value is string => Boolean(value));
-
-  const uniqueNumbers = [...new Set(numbers)];
-  if (uniqueNumbers.length > 1) return { ok: false as const };
-
-  const phoneNumberId = uniqueIds[0] ?? null;
-  const phoneNumber = uniqueNumbers[0] ?? null;
-  if (!phoneNumberId && !phoneNumber) return { ok: false as const };
-
-  return { ok: true as const, phoneNumberId, phoneNumber };
-}
-
-function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM") {
-  return process.env["VITE_PADDLE_PRICE_" + name] ??
-    process.env["PADDLE_PRICE_" + name] ??
+function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM", env: Record<string, string | undefined>) {
+  return env["VITE_PADDLE_PRICE_" + name] ??
+    env["PADDLE_PRICE_" + name] ??
     null;
 }
+
+type InboundRpcResult = { data: unknown; error: { message: string } | null };
+type InboundSupabaseClient = {
+  rpc(name: string, args: Record<string, unknown>): {
+    abortSignal(signal: AbortSignal): PromiseLike<InboundRpcResult>;
+  };
+};
+type InboundAssistantRequestDependencies = {
+  createSupabase?: () => unknown;
+  env?: Record<string, string | undefined>;
+};
 
 /**
  * Dispatch only Vapi assistant-request messages. The request is cloned so the
@@ -69,7 +51,8 @@ function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM") {
  * Vapi may route server messages to the assistant-level URL before the
  * phone-number URL. Both URLs therefore point to the same dispatcher endpoint.
  */
-export async function handleVapiAssistantRequest(request: Request): Promise<Response | null> {
+export async function handleVapiAssistantRequest(request: Request, dependencies: InboundAssistantRequestDependencies = {}): Promise<Response | null> {
+  const env = dependencies.env ?? process.env;
   let payload: unknown;
   try {
     payload = await request.clone().json();
@@ -84,12 +67,14 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
   const message = payload["message"];
   if (message["type"] !== "assistant-request") return null;
 
-  // This route is deliberately Preview-only. Production phone routing
-  // remains disabled until the full phone activation and support process
-  // has been explicitly reviewed.
+  // Preview uses its existing launch switch. Production inbound dispatch
+  // requires an additional explicit opt-in after PSTN proof and go-live approval.
   if (
-    process.env["VERCEL_ENV"] !== "preview" ||
-    process.env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
+    !isVapiPhoneLaunchEnabled(
+      env["VERCEL_ENV"],
+      env["VAPI_PHONE_LAUNCH_ENABLED"],
+      env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+    )
   ) {
     return spokenError("This Febily phone receptionist is not active yet. Please contact the business directly.");
   }
@@ -101,7 +86,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
 
   const callId = safeString(call["id"], 200);
   const callOrgId = safeString(call["orgId"], 200);
-  const expectedOrgId = safeString(process.env["VAPI_ORG_ID"], 200);
+  const expectedOrgId = safeString(env["VAPI_ORG_ID"], 200);
   if (
     !callId ||
     !callOrgId ||
@@ -112,7 +97,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
     return spokenError("We cannot verify this business phone call. Please contact the business directly.");
   }
 
-  const identity = phoneIdentity(payload, message, call);
+  const identity = resolveVapiPhoneIdentity(payload, message, call);
   if (!identity.ok) {
     return spokenError("This phone number is not configured for a Febily receptionist. Please contact the business directly.");
   }
@@ -120,7 +105,7 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
   let cleanupInboundReservation: (() => Promise<void>) | null = null;
 
   try {
-    const supabase = createServerSupabase();
+    const supabase = (dependencies.createSupabase?.() ?? createServerSupabase()) as InboundSupabaseClient;
     // assistant-request is not retried by Vapi. If this handler cannot return
     // a valid assistant response after a reservation may have been committed,
     // release only a still-unstarted reservation for this exact server call ID.
@@ -139,9 +124,9 @@ export async function handleVapiAssistantRequest(request: Request): Promise<Resp
         p_vapi_phone_number_id: identity.phoneNumberId,
         p_phone_number: identity.phoneNumber,
         p_vapi_call_id: callId,
-        p_starter_price_id: configuredPrice("STARTER"),
-        p_growth_price_id: configuredPrice("GROWTH"),
-        p_premium_price_id: configuredPrice("PREMIUM"),
+        p_starter_price_id: configuredPrice("STARTER", env),
+        p_growth_price_id: configuredPrice("GROWTH", env),
+        p_premium_price_id: configuredPrice("PREMIUM", env),
       },
     ).abortSignal(AbortSignal.timeout(5500));
 

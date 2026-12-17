@@ -1,5 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -59,8 +60,15 @@ export const Route = createFileRoute("/api/business/setup")({
         const accessToken = match?.[1];
         if (!accessToken) return json({ error: "A signed-in session is required." }, 401);
 
-        const contentLength = Number(request.headers.get("content-length") ?? "0");
-        if (contentLength > 64 * 1024) return json({ error: "Setup data is too large." }, 413);
+        let rawBody: string;
+        try {
+          rawBody = await readRequestTextLimited(request, 64 * 1024);
+        } catch (error) {
+          return json(
+            { error: error instanceof RequestBodyTooLargeError ? "Setup data is too large." : "Could not read setup data." },
+            error instanceof RequestBodyTooLargeError ? 413 : 400,
+          );
+        }
 
         const supabaseUrl = process.env["SUPABASE_URL"];
         const supabaseSecretKey = process.env["SUPABASE_SECRET_KEY"];
@@ -70,7 +78,14 @@ export const Route = createFileRoute("/api/business/setup")({
         }
 
         try {
-          const payload = (await request.json()) as SetupPayload;
+          let parsedPayload: unknown;
+          try {
+            parsedPayload = JSON.parse(rawBody) as unknown;
+          } catch {
+            return json({ error: "Invalid business setup data." }, 400);
+          }
+          if (!isRecord(parsedPayload)) return json({ error: "Invalid business setup data." }, 400);
+          const payload = parsedPayload as SetupPayload;
           const businessName = optionalText(payload.business_name, "Business name", 120);
           if (!businessName) return json({ error: "Business name is required." }, 400);
 

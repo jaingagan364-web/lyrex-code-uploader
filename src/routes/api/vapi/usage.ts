@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
+import { endUnmeteredVapiCall } from "@/lib/vapi-call-control";
 import {
   authorizeCalendarToolRequest,
   fetchVapiAssistant,
@@ -18,6 +20,34 @@ function json(body: JsonRecord, status = 200) {
     status,
     headers: { "cache-control": "no-store" },
   });
+}
+
+async function stopAssistantWithoutReservation(
+  callId: string,
+  assistantId: string,
+  reason: string,
+) {
+  try {
+    // assistant.started is informational: returning HTTP 4xx does not stop the
+    // live call. Use Vapi's provider-issued control URL to speak a short
+    // refusal and end the call when no valid minute reservation exists.
+    await endUnmeteredVapiCall(
+      callId,
+      assistantId,
+      "This receptionist could not verify the minutes reservation for your call. Please contact the business directly. Goodbye.",
+    );
+    return json({ received: true, reservation: "rejected", callEnded: true });
+  } catch (error) {
+    console.error("[vapi-usage] Could not stop an unmetered assistant call", {
+      callId,
+      reason,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+    // The server event is configured for backoff retries. A 5xx gives the
+    // control action another opportunity without acknowledging a live call
+    // that has no verified reservation.
+    return json({ error: "The voice-minute reservation could not be verified and the call could not yet be stopped." }, 503);
+  }
 }
 
 function parseIsoDate(value: unknown): Date | null {
@@ -64,15 +94,34 @@ export const Route = createFileRoute("/api/vapi/usage")({
           return json({ error: "Unauthorized Vapi usage report." }, 401);
         }
 
+        let rawBody: string;
+        try {
+          // Vapi call artifacts can be larger than other webhook payloads, but
+          // they must still have a hard bound so a signed request cannot exhaust
+          // the server by streaming an unbounded transcript into memory.
+          rawBody = await readRequestTextLimited(request, 2 * 1024 * 1024);
+        } catch (error) {
+          if (error instanceof RequestBodyTooLargeError) {
+            return json({ error: "Vapi webhook payload is too large." }, 413);
+          }
+          return json({ error: "Could not read Vapi webhook payload." }, 400);
+        }
+
+        const boundedRequest = new Request(request.url, {
+          method: "POST",
+          headers: request.headers,
+          body: rawBody,
+        });
+
         // Assistant-level server URLs take precedence over phone-number server URLs.
         // Dispatch assistant-request here too so the same URL safely handles both
         // pre-call minute reservation and post-call usage settlement.
-        const assistantRequestResponse = await handleVapiAssistantRequest(request);
+        const assistantRequestResponse = await handleVapiAssistantRequest(boundedRequest);
         if (assistantRequestResponse) return assistantRequestResponse;
 
         let payload: unknown;
         try {
-          payload = await request.json();
+          payload = JSON.parse(rawBody) as unknown;
         } catch {
           return json({ error: "Invalid Vapi usage report payload." }, 400);
         }
@@ -118,11 +167,13 @@ export const Route = createFileRoute("/api/vapi/usage")({
           return json({ error: "Vapi call identity could not be verified." }, 403);
         }
 
+        let verifiedAssistantId = assistantIdFromWebhook;
+
         try {
           // End-of-call reports may contain an abbreviated call object. Prefer
           // the assistant in the authenticated message, then fetch the full
           // call from Vapi only if neither webhook object includes its ID.
-          let assistantId = assistantIdFromWebhook;
+          let assistantId = verifiedAssistantId;
           let resolvedCall = call;
           if (
             !callOrgId && !messageOrgId ||
@@ -139,6 +190,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
               return json({ error: "Vapi call assistant identity could not be verified." }, 403);
             }
             assistantId = verifiedCall.assistantId;
+            verifiedAssistantId = assistantId;
             // Keep event-level timestamps and cost as the billing source of
             // truth below; the Vapi call lookup supplies missing identity.
             resolvedCall = { ...call, ...verifiedCall.call };
@@ -147,6 +199,7 @@ export const Route = createFileRoute("/api/vapi/usage")({
           if (!assistantId) {
             return json({ error: "Vapi call assistant identity could not be verified." }, 403);
           }
+          verifiedAssistantId = assistantId;
 
           // Resolve the tenant only from Vapi's verified assistant metadata.
           // Never accept a business or subscription ID from the webhook body.
@@ -163,6 +216,18 @@ export const Route = createFileRoute("/api/vapi/usage")({
 
           if (businessError) throw businessError;
           if (!businesses || businesses.length !== 1) {
+            console.error("[vapi-usage] Assistant has no unique active Febily business", {
+              callId,
+              assistantId,
+              businessCount: businesses?.length ?? 0,
+            });
+            if (messageType === "assistant.started") {
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                "assistant_business_mapping_missing",
+              );
+            }
             return json({ error: "Vapi assistant is not linked to one active Febily business." }, 403);
           }
 
@@ -211,6 +276,13 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 callId,
                 businessId,
               });
+              if (messageType === "assistant.started") {
+                return await stopAssistantWithoutReservation(
+                  callId,
+                  assistantId,
+                  "reservation_missing_or_wrong_business",
+                );
+              }
               return json({ error: "The voice-minute reservation does not belong to this business." }, 403);
             }
             if (savedReservation.vapi_call_id && savedReservation.vapi_call_id !== callId) {
@@ -219,6 +291,13 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 reservationCallId: savedReservation.vapi_call_id,
                 businessId,
               });
+              if (messageType === "assistant.started") {
+                return await stopAssistantWithoutReservation(
+                  callId,
+                  assistantId,
+                  "reservation_bound_to_different_call",
+                );
+              }
               return json({ error: "The voice-minute reservation is already bound to a different call." }, 403);
             }
 
@@ -235,7 +314,11 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 callId,
                 businessId,
               });
-              return json({ received: true, reservation: "missing" });
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                "reservation_missing",
+              );
             }
 
             const { data: activated, error: activateError } = await supabase.rpc(
@@ -245,13 +328,28 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 p_vapi_call_id: callId,
               },
             );
-            if (activateError) throw activateError;
+            if (activateError) {
+              console.error("[vapi-usage] Reservation activation RPC failed", {
+                callId,
+                businessId,
+                error: activateError.message,
+              });
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                "reservation_activation_failed",
+              );
+            }
             if (activated !== true) {
               console.error("[vapi-usage] Could not activate the reserved minutes", {
                 callId,
                 businessId,
               });
-              return json({ error: "Voice session had no active minute reservation." }, 409);
+              return await stopAssistantWithoutReservation(
+                callId,
+                assistantId,
+                "reservation_activation_rejected"
+              );
             }
 
             return json({ received: true, reservation: "active" });
@@ -425,6 +523,19 @@ export const Route = createFileRoute("/api/vapi/usage")({
                 : null,
             });
             return json({ error: "This Vapi call ID already has a different recorded usage report." }, 409);
+          }
+
+          if (messageType === "assistant.started" && verifiedAssistantId) {
+            console.error("[vapi-usage] Assistant start failed before reservation activation; stopping call", {
+              callId,
+              assistantId: verifiedAssistantId,
+              error: errorMessage || "Unknown error",
+            });
+            return await stopAssistantWithoutReservation(
+              callId,
+              verifiedAssistantId,
+              "assistant_started_handler_failure",
+            );
           }
 
           console.error(

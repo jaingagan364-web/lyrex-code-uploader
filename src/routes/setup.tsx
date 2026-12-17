@@ -82,7 +82,7 @@ const [faqs, setFaqs] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
-  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required">("loading");
+  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
@@ -133,7 +133,9 @@ const [faqs, setFaqs] = useState("");
       setCalendarMessage("");
     } catch (error) {
       setCalendarMessage(error instanceof Error ? error.message : "Could not load Google Calendar.");
-      setCalendarStatus("not_connected");
+      // A failed status/list request is not proof that no connection exists.
+      // Keep it distinct so owners are offered Reconnect rather than Connect.
+      setCalendarStatus("error");
     }
   }
 
@@ -267,15 +269,26 @@ const [faqs, setFaqs] = useState("");
   useEffect(() => {
     let cancelled = false;
 
-    const calendarParam = new URLSearchParams(window.location.search).get("calendar");
-    if (calendarParam === "connected") {
-      setCalendarMessage("Google Calendar connected. Choose which calendar this business should use.");
-    } else if (calendarParam === "error") {
-      setCalendarMessage("Google Calendar could not be connected. Check the OAuth configuration and try again.");
-    } else if (calendarParam === "cancelled") {
-      setCalendarMessage("Google Calendar connection was cancelled.");
+    const calendarParams = new URLSearchParams(window.location.search);
+    const calendarParam = calendarParams.get("calendar");
+    const calendarReason = calendarParams.get("calendar_reason");
+    const returnedCalendarMessage = calendarParam === "connected"
+      ? "Google Calendar connected. Choose which calendar this business should use."
+      : calendarParam === "error" && calendarReason === "calendar_already_assigned"
+        ? "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business."
+        : calendarParam === "error"
+          ? "Google Calendar could not be connected. Check the OAuth configuration and try again."
+          : calendarParam === "cancelled"
+            ? "Google Calendar connection was cancelled."
+            : "";
+    if (returnedCalendarMessage) {
+      setCalendarMessage(returnedCalendarMessage);
     }
-    void loadCalendarConnection();
+    void loadCalendarConnection().then(() => {
+      // Loading the existing connection may clear transient status messages;
+      // preserve the actionable OAuth conflict after the connection refresh.
+      if (returnedCalendarMessage) setCalendarMessage(returnedCalendarMessage);
+    });
     void loadVapiPhoneNumber();
 
     async function loadBusiness() {
@@ -429,9 +442,14 @@ faqs: parseFaqsField(faqs),
   return (
     <main className="min-h-screen bg-[#030306] px-5 py-12 text-white">
       <section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-7">
-        <a href="/" className="text-sm text-white/60 hover:text-white">
-          ← Back to Febily
-        </a>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <a href="/" className="text-sm text-white/60 hover:text-white">
+            ← Back to Febily
+          </a>
+          <a href="/dashboard" className="text-sm text-emerald-200 transition hover:text-white">
+            Business dashboard →
+          </a>
+        </div>
 
         <h1 className="mt-7 text-3xl font-semibold">
           Set up your salon
@@ -587,7 +605,9 @@ faqs: parseFaqsField(faqs),
                       ? "Connected"
                       : calendarStatus === "reconnect_required"
                         ? "Reconnect required"
-                        : "Not connected"}
+                        : calendarStatus === "error"
+                          ? "Connection error"
+                          : "Not connected"}
                 </span>
               </div>
               {calendarEmail && (
@@ -620,9 +640,9 @@ faqs: parseFaqsField(faqs),
                 >
                   {calendarBusy
                     ? "Please wait..."
-                    : calendarStatus === "connected"
-                      ? "Reconnect Google Calendar"
-                      : "Connect Google Calendar"}
+                    : calendarStatus === "not_connected"
+                      ? "Connect Google Calendar"
+                      : "Reconnect Google Calendar"}
                 </button>
               </div>
               {calendarMessage && (
@@ -682,7 +702,7 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
-                Preview/staging only. This connects the number's routing automatically; do not paste your API key, token, or public business phone number here. A connected call can use up to 10 minutes from the business's current Febily allowance.
+                Connect an existing number from Febily's configured Vapi organization. Febily verifies the number's organization, current assignment, routing webhook, and business ownership before activating it. Never paste an API key or token here. A connected call can use up to 10 minutes from the business's current Febily allowance.
               </p>
             </section>
 

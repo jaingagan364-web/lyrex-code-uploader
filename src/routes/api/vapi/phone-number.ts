@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -10,6 +11,8 @@ import {
   getVapiAssistantRequestWebhookConfiguration,
 } from "@/lib/vapi-calendar-tools";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
+import { isCompatibleVapiPreviewWebhook } from "@/lib/vapi-preview-webhook";
+import { isVapiPhoneLaunchEnabled } from "@/lib/vapi-phone-launch";
 
 type JsonRecord = Record<string, unknown>;
 type VapiPhoneNumber = JsonRecord & {
@@ -104,11 +107,15 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
       },
 
       POST: async ({ request }) => {
-        // Customer phone routing is a Preview-only feature until the complete
-        // inbound metering and tenant-isolation test matrix is approved.
+        // Preview keeps its existing launch switch. Production requires a
+        // second explicit opt-in after inbound PSTN proof, number-capacity review,
+        // and final release approval. All non-Preview/Production environments fail closed.
         if (
-          process.env["VERCEL_ENV"] !== "preview" ||
-          process.env["VAPI_PHONE_LAUNCH_ENABLED"] !== "true"
+          !isVapiPhoneLaunchEnabled(
+            process.env["VERCEL_ENV"],
+            process.env["VAPI_PHONE_LAUNCH_ENABLED"],
+            process.env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+          )
         ) {
           return json({ error: "Phone-number connection is not enabled in this environment." }, 503);
         }
@@ -117,9 +124,19 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const user = await requireUser(supabase, request);
         if (!user) return json({ error: "A signed-in business owner is required." }, 401);
 
+        let rawBody: string;
+        try {
+          rawBody = await readRequestTextLimited(request, 4 * 1024);
+        } catch (error) {
+          return json(
+            { error: error instanceof RequestBodyTooLargeError ? "Phone-number connection request is too large." : "Could not read phone-number connection request." },
+            error instanceof RequestBodyTooLargeError ? 413 : 400,
+          );
+        }
+
         let body: unknown;
         try {
-          body = await request.json();
+          body = JSON.parse(rawBody) as unknown;
         } catch {
           return json({ error: "Invalid phone-number connection request." }, 400);
         }
@@ -135,7 +152,7 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const server = getVapiAssistantRequestWebhookConfiguration();
         if (!privateKey || !orgId || !server) {
           return json({
-            error: "Vapi phone routing is not configured on this Preview. Check the existing Vapi private key, organization, calendar webhook credential, and Preview settings.",
+            error: "Vapi phone routing is not configured in this deployment. Check the Vapi private key, organization, calendar webhook credential, APP_BASE_URL, and deployment settings.",
           }, 503);
         }
 
@@ -246,24 +263,18 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const previousServer = isRecord(phone.server) ? phone.server : null;
         const previousServerUrl = safeString(previousServer?.["url"], 1000);
         const previousCredentialId = safeString(previousServer?.["credentialId"], 200);
-        if (previousServerUrl) {
-          let previousUrl: URL | null = null;
-          try {
-            previousUrl = new URL(previousServerUrl);
-          } catch {
-            previousUrl = null;
-          }
-          const expectedUrl = new URL(server.url);
-          if (
-            !previousUrl ||
-            previousUrl.origin !== expectedUrl.origin ||
-            previousUrl.pathname !== expectedUrl.pathname ||
-            previousUrl.search !== expectedUrl.search
-          ) {
-            return json({
-              error: "This phone number already has a different server webhook configured. Review it in Vapi before connecting it to Febily.",
-            }, 409);
-          }
+        if (
+          previousServerUrl &&
+          !isCompatibleVapiPreviewWebhook(
+            previousServerUrl,
+            server.url,
+            previousCredentialId,
+            server.credentialId,
+          )
+        ) {
+          return json({
+            error: "This phone number already has a different server webhook URL or credential configured. Febily will not replace it automatically; review the existing settings in Vapi before connecting this number.",
+          }, 409);
         }
         if (previousCredentialId && previousCredentialId !== server.credentialId) {
           return json({

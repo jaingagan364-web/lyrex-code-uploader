@@ -13,6 +13,10 @@ function getAllowedOrigins(): string[] {
   // Permit those exact HTTPS hosts only in Preview. Production JWTs never trust
   // arbitrary request Origin values or Vercel preview domains.
   if (process.env["VERCEL_ENV"] === "preview") {
+    // This fixed custom domain is assigned only to the staging Preview branch.
+    // Vercel's VERCEL_URL / VERCEL_BRANCH_URL values do not include custom aliases.
+    origins.add("https://calendar-staging.febily.com");
+
     for (const hostname of [
       process.env["VERCEL_BRANCH_URL"],
       process.env["VERCEL_URL"],
