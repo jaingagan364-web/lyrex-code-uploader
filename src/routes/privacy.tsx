@@ -23,7 +23,7 @@ function PrivacyPage() {
       <h2>1. Information We Collect</h2>
       <ul>
         <li><strong>Account & contact information:</strong> name, business name, email, phone number, and billing details you submit through our forms or checkout.</li>
-        <li><strong>Call data:</strong> caller phone numbers, appointment details, timestamps, duration, and technical or usage metadata. Call audio and speech are processed in real time by our telephony and AI providers. Febily's standard assistant configuration disables saved call recordings, generated transcripts, detailed call logs, SIP packet captures, and video recordings. The browser receptionist may display a live transcript during an active session.</li>
+        <li><strong>Call data:</strong> caller phone numbers, appointment details, timestamps, duration, and technical or usage metadata. Call audio and speech are processed in real time by our telephony and AI providers. Febily's standard assistant configuration disables saved call recordings, generated transcripts, detailed call logs, retained full message histories, SIP packet captures, and video recordings. The browser receptionist may display a live transcript during an active session.</li>
         <li><strong>Usage data:</strong> device, browser, IP address, pages viewed, and interactions with our website, collected via cookies and similar technologies.</li>
         <li><strong>Integration data:</strong> calendar availability and appointment details from services you connect (e.g., Google Calendar).</li>
       </ul>
@@ -48,8 +48,7 @@ function PrivacyPage() {
       <p>
         We retain account, appointment, billing, and operational metadata for as long as needed
         to provide the Service, resolve disputes, and comply with legal obligations. Under the
-        standard Febily assistant configuration, persistent call recordings, generated transcripts,
-        and detailed call artifacts are disabled. Our providers may still retain operational
+        standard Febily assistant configuration, persistent call recordings, generated transcripts, detailed call artifacts, and full message-history artifacts are disabled. Our providers may still retain operational
         metadata (such as call history, duration, billing, security, and service logs) under their
         applicable plan and policies. We are confirming provider-level retention periods and
         deletion procedures before Production launch. Contact support@febily.com to ask about

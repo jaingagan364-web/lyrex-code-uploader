@@ -3,6 +3,7 @@ export type FebilyArtifactPlan = {
   loggingEnabled: false;
   pcapEnabled: false;
   videoRecordingEnabled: false;
+  fullMessageHistoryEnabled: false;
   transcriptPlan: {
     enabled: false;
   };
@@ -26,6 +27,7 @@ export function createFebilyArtifactPlan(): FebilyArtifactPlan {
     loggingEnabled: false,
     pcapEnabled: false,
     videoRecordingEnabled: false,
+    fullMessageHistoryEnabled: false,
     transcriptPlan: {
       enabled: false,
     },
@@ -40,6 +42,7 @@ export function hasFebilyPrivacyArtifactPlan(value: unknown): boolean {
     value["loggingEnabled"] === false &&
     value["pcapEnabled"] === false &&
     value["videoRecordingEnabled"] === false &&
+    value["fullMessageHistoryEnabled"] === false &&
     isRecord(transcriptPlan) &&
     transcriptPlan["enabled"] === false
   );

@@ -12,6 +12,7 @@ test("standard Febily artifact plan disables persistent call artifacts", () => {
     loggingEnabled: false,
     pcapEnabled: false,
     videoRecordingEnabled: false,
+    fullMessageHistoryEnabled: false,
     transcriptPlan: { enabled: false },
   });
 });
@@ -38,6 +39,13 @@ test("privacy policy validator accepts only a fully disabled artifact plan", () 
     hasFebilyPrivacyArtifactPlan({
       ...createFebilyArtifactPlan(),
       loggingEnabled: true,
+    }),
+    false,
+  );
+  assert.equal(
+    hasFebilyPrivacyArtifactPlan({
+      ...createFebilyArtifactPlan(),
+      fullMessageHistoryEnabled: true,
     }),
     false,
   );
