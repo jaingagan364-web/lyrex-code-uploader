@@ -13,6 +13,10 @@ function getAllowedOrigins(): string[] {
   // Permit those exact HTTPS hosts only in Preview. Production JWTs never trust
   // arbitrary request Origin values or Vercel preview domains.
   if (process.env["VERCEL_ENV"] === "preview") {
+    // This fixed custom domain is assigned only to the staging Preview branch.
+    // Vercel's VERCEL_URL / VERCEL_BRANCH_URL values do not include custom aliases.
+    origins.add("https://calendar-staging.febily.com");
+
     for (const hostname of [
       process.env["VERCEL_BRANCH_URL"],
       process.env["VERCEL_URL"],
@@ -47,6 +51,8 @@ export const Route = createFileRoute("/api/vapi/token")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        let cleanupReservation: (() => Promise<void>) | null = null;
+
         const authorization = request.headers.get("authorization");
         const bearerMatch = authorization?.match(/^Bearer\s+(\S+)$/i);
         const accessToken = bearerMatch?.[1];
@@ -170,14 +176,39 @@ export const Route = createFileRoute("/api/vapi/token")({
           } | null;
 
           if (
+            reservation?.state === "reserved" &&
+            typeof reservation.reservation_id === "string" &&
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservation.reservation_id)
+          ) {
+            const reservationId = reservation.reservation_id;
+            cleanupReservation = async () => {
+              const { error: releaseError } = await supabase.rpc(
+                "release_vapi_call_reservation",
+                {
+                  p_reservation_id: reservationId,
+                  p_owner_id: userId,
+                },
+              );
+              if (releaseError) {
+                console.error(
+                  "[vapi-token] Could not release an unused reservation",
+                  releaseError.message,
+                );
+              }
+            };
+          }
+
+          if (
             !reservation ||
             reservation.state !== "reserved" ||
             typeof reservation.reservation_id !== "string" ||
-            !Number.isInteger(reservation.max_duration_seconds) ||
-            (reservation.max_duration_seconds ?? 0) < 10 ||
-            (reservation.max_duration_seconds ?? 0) > 600
+            reservation.max_duration_seconds !== 600
           ) {
             const exhausted = reservation?.state === "exhausted";
+            if (cleanupReservation) {
+              await cleanupReservation();
+              cleanupReservation = null;
+            }
             return json(
               {
                 error: exhausted
@@ -208,6 +239,11 @@ export const Route = createFileRoute("/api/vapi/token")({
             .setExpirationTime("5m")
             .sign(new TextEncoder().encode(vapiPrivateKey));
 
+          // The caller now owns the reservation ID and releases it if the SDK
+          // fails before call-start. Clear server-side cleanup only after the
+          // token has been created successfully.
+          cleanupReservation = null;
+
           return json({
             token,
             assistantId,
@@ -217,6 +253,16 @@ export const Route = createFileRoute("/api/vapi/token")({
             remainingSeconds: reservation.remaining_seconds ?? 0,
           }, 200);
         } catch (error) {
+          if (cleanupReservation) {
+            try {
+              await cleanupReservation();
+            } catch (releaseError) {
+              console.error(
+                "[vapi-token] Reservation cleanup failed",
+                releaseError instanceof Error ? releaseError.message : "Unknown error",
+              );
+            }
+          }
           console.error("[vapi-token] Request failed", error);
           return json({ error: "Could not verify receptionist access." }, 500);
         }

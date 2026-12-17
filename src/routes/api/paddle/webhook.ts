@@ -1,6 +1,11 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { isValidPaddleEventId } from "@/lib/paddle-event-id";
+import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
+import { getPaddleTransactionOrderingBaseline } from "@/lib/paddle-transaction-order";
+import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
 
@@ -8,6 +13,7 @@ type PaddleData = {
   id?: string;
   customer_id?: string | null;
   subscription_id?: string | null;
+  transaction_id?: string | null;
   status?: string;
   custom_data?: Record<string, unknown> | null;
   current_billing_period?: { starts_at?: string | null; ends_at?: string | null } | null;
@@ -21,21 +27,6 @@ type PaddleEvent = {
   data?: PaddleData;
 };
 
-const SUBSCRIPTION_EVENTS = new Set([
-  "subscription.created",
-  "subscription.activated",
-  "subscription.updated",
-  "subscription.past_due",
-  "subscription.paused",
-  "subscription.resumed",
-  "subscription.canceled",
-]);
-
-const TRANSACTION_EVENTS = new Set([
-  "transaction.completed",
-  "transaction.paid",
-  "transaction.payment_failed",
-]);
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -111,12 +102,6 @@ function extractUserId(data: PaddleData, signingSecret: string): string | null {
     : null;
 }
 
-function extractPriceId(data: PaddleData): string | null {
-  const items = data.items ?? [];
-  const activeItem = items.find((item) => item.status === "active") ?? items[0];
-  return activeItem?.price?.id ?? activeItem?.price_id ?? null;
-}
-
 function createAdminClient(): SupabaseClient {
   const url = process.env["SUPABASE_URL"];
   const secretKey = process.env["SUPABASE_SECRET_KEY"];
@@ -134,28 +119,108 @@ async function updateTransactionReference(
   supabase: SupabaseClient,
   data: PaddleData,
   signingSecret: string,
+  eventOccurredAt: string,
+  onlyWhenMissing = false,
 ): Promise<void> {
   if (!data.id || !data.subscription_id) return;
 
-  const { data: existing, error: selectError } = await supabase
+  const { data: existingRow, error: selectError } = await supabase
     .from("subscriptions")
-    .select("id,user_id,business_id")
+    .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at,updated_at")
     .eq("paddle_subscription_id", data.subscription_id)
     .maybeSingle();
 
   if (selectError) throw selectError;
-  // transaction.paid can arrive before subscription.created. The later
-  // subscription event creates the subscription row and carries custom_data.
-  if (!existing) return;
+  // A transaction event can arrive before the subscription row exists. In
+  // that case its event is acknowledged, but subscription.created carries the
+  // originating transaction_id and will attach it after the row is created.
+  if (!existingRow) return;
+  let existing = existingRow;
+  // The creation event must never overwrite a transaction reference that a
+  // later renewal/payment event has already stored.
+  if (onlyWhenMissing && existing.paddle_transaction_id) return;
+
+  // Rows that had a Paddle transaction reference before migration 010 have
+  // no event-occurrence timestamp yet. Seed a conservative ordering baseline
+  // from their existing updated_at before considering a new event. This keeps
+  // a delayed pre-migration webhook from replacing the legacy reference.
+  if (existing.paddle_transaction_id && !existing.paddle_transaction_event_occurred_at) {
+    const baseline = getPaddleTransactionOrderingBaseline(existing);
+    if (!baseline) {
+      throw new Error("Legacy Paddle transaction reference has no usable ordering baseline; retry after reconciliation");
+    }
+
+    const { data: initialized, error: initializeError } = await supabase
+      .from("subscriptions")
+      .update({ paddle_transaction_event_occurred_at: baseline })
+      .eq("id", existing.id)
+      .eq("paddle_transaction_id", existing.paddle_transaction_id)
+      .is("paddle_transaction_event_occurred_at", null)
+      .select("paddle_transaction_event_occurred_at")
+      .maybeSingle();
+
+    if (initializeError) throw initializeError;
+    if (initialized?.paddle_transaction_event_occurred_at) {
+      existing = {
+        ...existing,
+        paddle_transaction_event_occurred_at: initialized.paddle_transaction_event_occurred_at,
+      };
+    } else {
+      // Another webhook worker may have initialized or replaced the row.
+      // Re-read it instead of making an ordering decision from stale values.
+      const { data: latest, error: latestError } = await supabase
+        .from("subscriptions")
+        .select("id,user_id,business_id,paddle_transaction_id,paddle_transaction_event_occurred_at,updated_at")
+        .eq("id", existing.id)
+        .maybeSingle();
+      if (latestError) throw latestError;
+      if (!latest) throw new Error("Subscription disappeared while initializing transaction ordering; retry delivery");
+      existing = latest;
+      if (existing.paddle_transaction_id && !existing.paddle_transaction_event_occurred_at) {
+        throw new Error("Could not initialize legacy Paddle transaction ordering; retry delivery");
+      }
+    }
+  }
 
   const incomingUserId = extractUserId(data, signingSecret);
   if (existing.user_id && incomingUserId && existing.user_id !== incomingUserId) {
     throw new PermanentWebhookError("Transaction custom_data does not match subscription owner");
   }
 
-  const resolvedUserId = existing.user_id ?? incomingUserId;
+  let resolvedUserId = existing.user_id ?? incomingUserId;
+
+  // A subscription may already carry a business link even if its user_id
+  // is missing. Never trust transaction custom_data to attach a different
+  // owner to that existing business; validate both sides of the relationship
+  // before writing any Paddle transaction/customer metadata.
+  if (existing.business_id) {
+    const { data: linkedBusiness, error: linkedBusinessError } = await supabase
+      .from("businesses")
+      .select("owner_id")
+      .eq("id", existing.business_id)
+      .maybeSingle();
+
+    if (linkedBusinessError) throw linkedBusinessError;
+    if (!linkedBusiness?.owner_id) {
+      throw new PermanentWebhookError("Subscription is linked to a missing business");
+    }
+    if (resolvedUserId && linkedBusiness.owner_id !== resolvedUserId) {
+      throw new PermanentWebhookError("Transaction custom_data does not match subscription business owner");
+    }
+    resolvedUserId = resolvedUserId ?? linkedBusiness.owner_id;
+  }
+
+  // A previously orphaned subscription must not receive transaction metadata
+  // from an event with no verifiable owner. Existing verified user/business
+  // links above are sufficient; otherwise the signed checkout identity is
+  // required before this transaction can be attached.
+  if (!resolvedUserId) {
+    throw new PermanentWebhookError("Transaction event has no verified subscription owner");
+  }
+
   const update: Record<string, unknown> = {
     paddle_transaction_id: data.id,
+    paddle_transaction_event_occurred_at: eventOccurredAt,
     updated_at: new Date().toISOString(),
   };
 
@@ -173,12 +238,54 @@ async function updateTransactionReference(
     if (businesses?.length === 1) update.business_id = businesses[0].id;
   }
 
-  const { error: updateError } = await supabase
+  // Compare-and-set the relationship we inspected. A subscription event
+  // may update owner/business links concurrently after the read above; never
+  // let this stale transaction handler overwrite that newer relationship.
+  let updateQuery = supabase
     .from("subscriptions")
     .update(update)
     .eq("id", existing.id);
 
+  updateQuery = existing.user_id
+    ? updateQuery.eq("user_id", existing.user_id)
+    : updateQuery.is("user_id", null);
+  updateQuery = existing.business_id
+    ? updateQuery.eq("business_id", existing.business_id)
+    : updateQuery.is("business_id", null);
+  // Paddle does not guarantee delivery order. Only move the stored transaction
+  // reference forward by event occurrence time, never by webhook arrival time.
+  updateQuery = existing.paddle_transaction_event_occurred_at
+    ? updateQuery.lt("paddle_transaction_event_occurred_at", eventOccurredAt)
+    : updateQuery.is("paddle_transaction_event_occurred_at", null);
+  if (onlyWhenMissing) updateQuery = updateQuery.is("paddle_transaction_id", null);
+
+  const { data: updated, error: updateError } = await updateQuery
+    .select("id")
+    .maybeSingle();
+
   if (updateError) throw updateError;
+  if (!updated) {
+    const { data: latest, error: latestError } = await supabase
+      .from("subscriptions")
+      .select("paddle_transaction_id,paddle_transaction_event_occurred_at")
+      .eq("id", existing.id)
+      .maybeSingle();
+    if (latestError) throw latestError;
+
+    // A concurrent event already stored the same or a newer transaction, or a
+    // later transaction event won while this older creation/payment event ran.
+    if (
+      (onlyWhenMissing && latest?.paddle_transaction_id) ||
+      (latest?.paddle_transaction_event_occurred_at &&
+        Date.parse(latest.paddle_transaction_event_occurred_at) >= Date.parse(eventOccurredAt))
+    ) {
+      return;
+    }
+
+    // The row changed for another reason. Ask Paddle to retry against the fresh
+    // relationship rather than silently dropping a potentially newer event.
+    throw new Error("Subscription changed during transaction event processing; retry delivery");
+  }
 }
 
 export const Route = createFileRoute("/api/paddle/webhook")({
@@ -194,8 +301,13 @@ export const Route = createFileRoute("/api/paddle/webhook")({
 
         let rawBody: string;
         try {
-          rawBody = await request.text();
-        } catch {
+          // Paddle webhook bodies should be small. Bound memory use even when
+          // Content-Length is missing or a caller streams a chunked payload.
+          rawBody = await readRequestTextLimited(request, 1024 * 1024);
+        } catch (error) {
+          if (error instanceof RequestBodyTooLargeError) {
+            return json({ error: "Webhook payload is too large." }, 413);
+          }
           return json({ error: "Could not read request body" }, 400);
         }
 
@@ -216,8 +328,7 @@ export const Route = createFileRoute("/api/paddle/webhook")({
         const occurredAt = event.occurred_at ? new Date(event.occurred_at) : null;
 
         if (
-          typeof eventId !== "string" ||
-          !eventId.startsWith("evt_") ||
+          !isValidPaddleEventId(eventId, process.env["VERCEL_ENV"] === "preview") ||
           typeof eventType !== "string" ||
           !occurredAt ||
           Number.isNaN(occurredAt.getTime())
@@ -251,12 +362,59 @@ export const Route = createFileRoute("/api/paddle/webhook")({
           return json({ error: "Event is currently being processed" }, 503);
         }
 
+        const { data: claimRecord, error: claimReadError } = await supabase
+          .from("paddle_webhook_events")
+          .select("received_at,processing_status")
+          .eq("event_id", eventId)
+          .maybeSingle();
+
+        if (
+          claimReadError ||
+          !claimRecord ||
+          claimRecord.processing_status !== "processing" ||
+          typeof claimRecord.received_at !== "string"
+        ) {
+          console.error("[paddle-webhook] Could not verify event claim ownership", claimReadError);
+          return json({ error: "Webhook event claim could not be verified" }, 503);
+        }
+
+        // received_at is refreshed atomically whenever the five-minute claim
+        // lease is reclaimed. Every final status update compares this value,
+        // preventing an older slow worker from overwriting the newer worker.
+        const claimReceivedAt = claimRecord.received_at;
+        const updateClaimIfOwned = async (values: Record<string, unknown>) => {
+          const { data: updated, error } = await supabase
+            .from("paddle_webhook_events")
+            .update(values)
+            .eq("event_id", eventId)
+            .eq("received_at", claimReceivedAt)
+            .eq("processing_status", "processing")
+            .select("event_id")
+            .maybeSingle();
+
+          if (error) throw error;
+          return Boolean(updated?.event_id);
+        };
+
         try {
           const data = event.data ?? {};
 
-          if (SUBSCRIPTION_EVENTS.has(eventType)) {
+          if (PADDLE_SUBSCRIPTION_EVENTS.has(eventType)) {
             if (!data.id || !data.status) {
               throw new Error("Subscription event is missing data.id or data.status");
+            }
+
+            const planPrice = resolvePaddlePlanPrice(
+              data.status,
+              data.items,
+              [
+                process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"],
+                process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"],
+                process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"],
+              ],
+            );
+            if (!planPrice.ok) {
+              throw new PermanentWebhookError("Subscription does not contain one unambiguous configured Febily plan price: " + planPrice.reason);
             }
 
             const { data: result, error } = await supabase.rpc("apply_paddle_subscription_event", {
@@ -264,7 +422,8 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               p_user_id: extractUserId(data, identitySigningSecret),
               p_paddle_customer_id: data.customer_id ?? null,
               p_status: data.status,
-              p_price_id: extractPriceId(data),
+              p_price_id: planPrice.priceId,
+              p_current_period_start: data.current_billing_period?.starts_at ?? null,
               p_current_period_end: data.current_billing_period?.ends_at ?? null,
               p_event_occurred_at: occurredAt.toISOString(),
             });
@@ -274,13 +433,13 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             const outcome = result as { accepted?: boolean; reason?: string; stale?: boolean } | null;
             if (!outcome?.accepted) {
               const reason = outcome?.reason ?? "subscription_update_rejected";
-              await supabase
-                .from("paddle_webhook_events")
-                .update({
-                  processing_status: "failed",
-                  last_error: reason,
-                })
-                .eq("event_id", eventId);
+              const quarantined = await updateClaimIfOwned({
+                processing_status: "failed",
+                last_error: reason,
+              });
+              if (!quarantined) {
+                return json({ error: "Webhook event claim was reclaimed; retry delivery" }, 503);
+              }
 
               console.error("[paddle-webhook] Subscription event quarantined", {
                 event_id: eventId,
@@ -293,37 +452,46 @@ export const Route = createFileRoute("/api/paddle/webhook")({
               return json({ received: true, quarantined: true }, 200);
             }
 
-            const periodStart = data.current_billing_period?.starts_at;
+            // Paddle includes the transaction that created a subscription in
+            // subscription.created. Capture it here as well as from transaction
+            // webhooks, because a transaction webhook may arrive before the
+            // subscription row exists and be acknowledged without a write.
             if (
-              !outcome?.stale &&
-              typeof periodStart === "string" &&
-              Number.isFinite(Date.parse(periodStart))
+              eventType === "subscription.created" &&
+              typeof data.transaction_id === "string" &&
+              data.transaction_id.trim()
             ) {
-              // Keep the exact Paddle renewal boundary for included-minute
-              // resets. Guard with the event timestamp so an older webhook
-              // cannot overwrite a newer subscription period.
-              const { error: periodStartError } = await supabase
-                .from("subscriptions")
-                .update({ current_period_start: new Date(periodStart).toISOString() })
-                .eq("paddle_subscription_id", data.id)
-                .eq("paddle_subscription_event_occurred_at", occurredAt.toISOString());
-
-              if (periodStartError) throw periodStartError;
+              await updateTransactionReference(
+                supabase,
+                {
+                  id: data.transaction_id,
+                  subscription_id: data.id,
+                  customer_id: data.customer_id,
+                  custom_data: data.custom_data,
+                },
+                identitySigningSecret,
+                occurredAt.toISOString(),
+                true,
+              );
             }
-          } else if (TRANSACTION_EVENTS.has(eventType)) {
-            await updateTransactionReference(supabase, data, identitySigningSecret);
+
+            // Status, plan, and both Paddle billing-period boundaries are saved
+            // atomically by apply_paddle_subscription_event. Do not update
+            // current_period_start in a second request: a failed second write
+            // followed by a stale replay could permanently miss the renewal.
+          } else if (PADDLE_TRANSACTION_EVENTS.has(eventType)) {
+            await updateTransactionReference(supabase, data, identitySigningSecret, occurredAt.toISOString());
           }
 
-          const { error: completeError } = await supabase
-            .from("paddle_webhook_events")
-            .update({
-              processing_status: "processed",
-              processed_at: new Date().toISOString(),
-              last_error: null,
-            })
-            .eq("event_id", eventId);
+          const completed = await updateClaimIfOwned({
+            processing_status: "processed",
+            processed_at: new Date().toISOString(),
+            last_error: null,
+          });
 
-          if (completeError) throw completeError;
+          if (!completed) {
+            return json({ error: "Webhook event claim was reclaimed; retry delivery" }, 503);
+          }
 
           return json({ received: true, processed: true });
         } catch (error) {
@@ -334,13 +502,35 @@ export const Route = createFileRoute("/api/paddle/webhook")({
             error: message,
           });
 
-          await supabase
-            .from("paddle_webhook_events")
-            .update({
+          let markedFailed = false;
+          try {
+            markedFailed = await updateClaimIfOwned({
               processing_status: "failed",
               last_error: message.slice(0, 1000),
-            })
-            .eq("event_id", eventId);
+            });
+          } catch (ledgerError) {
+            console.error("[paddle-webhook] Could not finalize failed event claim", {
+              event_id: eventId,
+              error: ledgerError instanceof Error ? ledgerError.message : "Unknown error",
+            });
+          }
+
+          if (!markedFailed) {
+            const { data: latestEvent, error: latestEventError } = await supabase
+              .from("paddle_webhook_events")
+              .select("processing_status")
+              .eq("event_id", eventId)
+              .maybeSingle();
+
+            if (!latestEventError && latestEvent?.processing_status === "processed") {
+              return json({ received: true, duplicate: true });
+            }
+
+            // The five-minute lease may have been reclaimed while this worker
+            // was still running. Never downgrade or overwrite the newer claim;
+            // let Paddle retry while the current owner finishes processing.
+            return json({ error: "Webhook event claim changed during processing" }, 503);
+          }
 
           if (error instanceof PermanentWebhookError) {
             return json({ received: true, quarantined: true }, 200);

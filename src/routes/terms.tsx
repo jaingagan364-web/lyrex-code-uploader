@@ -13,7 +13,7 @@ export const Route = createFileRoute("/terms")({
 
 function TermsPage() {
   return (
-    <LegalLayout title="Terms of Service" updated="January 1, 2026">
+    <LegalLayout title="Terms of Service" updated="December 17, 2026">
       <p>
         These Terms of Service ("Terms") govern your access to and use of Febily's website and
         AI receptionist services (collectively, the "Service"). By creating an account or using
@@ -38,7 +38,7 @@ function TermsPage() {
       <ul>
         <li>Febily is offered on a monthly subscription basis. Plans and included AI minutes are described on our pricing page.</li>
         <li>Fees are billed in advance each month and are non-refundable except as described in our Refund Policy.</li>
-        <li>Usage beyond your plan's included AI minutes may incur overage fees or trigger an automatic plan upgrade.</li>
+        <li>Each subscription includes a set number of AI receptionist minutes per billing period. When your included minutes have been used, or the remaining balance is insufficient for the required session reservation, Febily will decline new receptionist sessions and calls until your allowance renews or you change plans. Febily does not currently charge automatic overage fees or automatically upgrade your plan.</li>
         <li>You may cancel anytime; cancellation takes effect at the end of the current billing period.</li>
       </ul>
 
@@ -53,8 +53,11 @@ function TermsPage() {
 
       <h2>5. Call Recording & Consent</h2>
       <p>
-        You are responsible for complying with all applicable call-recording, notice, and consent
-        laws in your jurisdiction. Febily may record and transcribe calls to deliver the Service.
+        Febily's standard assistant configuration disables saved call recordings, generated
+        transcripts, detailed call logs, retained full message histories, and SIP packet captures. Audio and speech are still
+        processed in real time by our telephony and AI providers to deliver the Service. If you
+        separately enable recording or other persistent call artifacts through a provider or
+        custom configuration, you are responsible for all required notices and consents.
       </p>
 
       <h2>6. Intellectual Property</h2>
