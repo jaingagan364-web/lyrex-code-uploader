@@ -37,7 +37,7 @@ begin
 end
 $$;
 
-do $
+do $$
 begin
   if not exists (
     select 1
@@ -60,7 +60,7 @@ begin
       );
   end if;
 end
-$;
+$$;
 
 create unique index if not exists business_calendar_connections_resource_owner_uidx
   on public.business_calendar_connections (calendar_resource_key)
