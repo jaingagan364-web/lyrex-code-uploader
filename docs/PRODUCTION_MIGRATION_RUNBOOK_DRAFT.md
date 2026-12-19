@@ -34,7 +34,7 @@ Do not apply either the original migration or its Production replacement in the 
 
 ## 3. Proposed application order
 
-The 20-step sequence below passed against the isolated local Supabase restore of the December 18 Production backup on December 19, 2026. Apply it only after a fresh Production backup, current live-schema preflight, constraints/extension verification, final approval, and an approved rollback plan. The skipped role dump means this is not final role-parity proof, and this local rehearsal does not authorize Production execution.
+The 20-step sequence below was applied on December 20, 2026 to the second independent local Supabase native stack `febily-role-parity`, restored from the December 18 Production backup. The first Paddle-ledger test exposed broad restored browser-role grants and required a local-only ACL reconciliation before all five rollback-only tests passed. Candidate 001 was then amended to remove those grants itself, and the updated broad-grant CI fixture passed on commit `b20157bd97df921fee84045eec6638ba1b2e0de6`. Full role/default-privilege parity remains unproven because role SQL was not imported. Apply this sequence in Production only after a fresh Production backup, current live-schema preflight, constraints/extension verification, final approval, and an approved rollback/forward-repair plan. This local rehearsal does not authorize Production execution.
 
 1. `20261106000000_business_vapi_assistant.sql`
 2. `20261111000000_vapi_provisioning_lease.sql`
