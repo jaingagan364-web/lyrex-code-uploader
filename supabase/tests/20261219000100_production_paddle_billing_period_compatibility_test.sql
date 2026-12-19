@@ -24,6 +24,8 @@ create temporary table febily_production_paddle_compatibility_test (
   eight_argument_missing_owner_not_inserted boolean,
   seven_argument_orphan_rejected boolean,
   seven_argument_orphan_unchanged boolean,
+  seven_argument_orphan_uuid_rejected boolean,
+  seven_argument_orphan_uuid_unchanged boolean,
   eight_argument_orphan_rejected boolean,
   eight_argument_orphan_unchanged boolean
 );
@@ -53,8 +55,10 @@ declare
   v_fixture_user_id uuid;
   v_uuid_owner_not_inserted boolean;
   v_orphan_7_result jsonb;
+  v_orphan_7_uuid_result jsonb;
   v_orphan_8_result jsonb;
   v_orphan_7_unchanged boolean;
+  v_orphan_7_uuid_unchanged boolean;
   v_orphan_8_unchanged boolean;
 begin
   select exists (
@@ -272,6 +276,26 @@ begin
     now() + interval '1 second'
   );
 
+  -- Even a UUID-shaped legacy owner must not claim an existing orphan row.
+  v_orphan_7_uuid_result := public.apply_paddle_subscription_event(
+    v_orphan_subscription_id_7,
+    v_fixture_user_id,
+    'ctm_fably_orphan_test',
+    'canceled',
+    v_fixture_price_id,
+    now() + interval '46 days',
+    now() + interval '2 seconds'
+  );
+
+  select
+    user_id is null
+    and business_id is null
+    and status = 'active'
+    and current_period_end = v_orphan_period_end
+  into v_orphan_7_uuid_unchanged
+  from public.subscriptions
+  where paddle_subscription_id = v_orphan_subscription_id_7;
+
   v_orphan_8_result := public.apply_paddle_subscription_event(
     v_orphan_subscription_id_8,
     null,
@@ -309,6 +333,14 @@ begin
       v_orphan_7_result, v_orphan_7_unchanged;
   end if;
 
+  if v_orphan_7_uuid_result->>'accepted' is distinct from 'false'
+    or v_orphan_7_uuid_result->>'reason' is distinct from 'verified_owner_required'
+    or not v_orphan_7_uuid_unchanged
+  then
+    raise exception 'Legacy seven-argument RPC claimed an orphan using a UUID-shaped owner: %, unchanged=%',
+      v_orphan_7_uuid_result, v_orphan_7_uuid_unchanged;
+  end if;
+
   if v_orphan_8_result->>'accepted' is distinct from 'false'
     or v_orphan_8_result->>'reason' is distinct from 'verified_owner_required'
     or not v_orphan_8_unchanged
@@ -335,6 +367,8 @@ begin
     v_eight_not_inserted,
     v_orphan_7_result->>'accepted' = 'false',
     v_orphan_7_unchanged,
+    v_orphan_7_uuid_result->>'accepted' = 'false',
+    v_orphan_7_uuid_unchanged,
     v_orphan_8_result->>'accepted' = 'false',
     v_orphan_8_unchanged
   );
