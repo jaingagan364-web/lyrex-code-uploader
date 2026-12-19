@@ -74,6 +74,14 @@ export function classifyVapiReservationCall(
     if (!startedAt || !endedAt || !periodStart || !periodEnd) {
       return { action: "skip", reason: "ended_call_missing_timestamps" };
     }
+    // Vapi can report small clock skew, but an ended call materially in the
+    // future is not safe to bill yet. Leave its reservation held and retry on
+    // a later reconciliation run once the timestamp is no longer future-dated.
+    const latestTrustedEndAt = new Date(now.getTime() + 30 * 1000);
+    if (endedAt > latestTrustedEndAt) {
+      return { action: "skip", reason: "ended_call_end_time_in_future" };
+    }
+
     if (
       periodEnd <= periodStart ||
       startedAt < periodStart ||

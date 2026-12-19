@@ -146,6 +146,28 @@ test("does not release or settle an unknown provider status", () => {
   });
 });
 
+test("keeps an ended call reserved when its end timestamp is materially in the future", () => {
+  const result = classifyVapiReservationCall(
+    {
+      id: callId,
+      orgId: expectedOrg,
+      assistantId: expectedAssistant,
+      status: "ended",
+      startedAt: "2026-12-14T12:00:00.000Z",
+      endedAt: "2026-12-14T12:04:31.000Z",
+    },
+    reservation,
+    expectedOrg,
+    expectedAssistant,
+    new Date("2026-12-14T12:04:00.000Z"),
+  );
+
+  assert.deepEqual(result, {
+    action: "skip",
+    reason: "ended_call_end_time_in_future",
+  });
+});
+
 test("does not settle an ended call outside its reserved billing period", () => {
   const result = classifyVapiReservationCall(
     {
