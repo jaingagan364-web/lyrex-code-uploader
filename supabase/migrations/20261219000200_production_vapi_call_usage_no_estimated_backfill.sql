@@ -36,8 +36,11 @@ create index if not exists vapi_call_usage_business_started_idx
   on public.vapi_call_usage (business_id, started_at desc);
 
 alter table public.vapi_call_usage enable row level security;
-revoke all on table public.vapi_call_usage from anon, authenticated;
-grant all on table public.vapi_call_usage to service_role;
+-- The Vapi usage ledger is accessed only through the restricted
+-- SECURITY DEFINER usage/settlement RPCs below. No application route reads or
+-- writes this historical table directly, so the service role gets no direct
+-- table privileges.
+revoke all on table public.vapi_call_usage from public, anon, authenticated, service_role;
 
 create or replace function public.get_vapi_subscription_usage_seconds(
   p_subscription_id uuid,
@@ -61,6 +64,6 @@ grant execute on function public.get_vapi_subscription_usage_seconds(uuid, times
   to service_role;
 
 comment on table public.vapi_call_usage is
-  'Idempotent Vapi end-of-call usage ledger. Each Vapi call ID is charged once to the verified business subscription period; service-role only.';
+  'Idempotent Vapi end-of-call usage ledger. Each Vapi call ID is charged once to the verified business subscription period; direct table access is revoked and access is mediated through restricted SECURITY DEFINER RPCs.';
 comment on column public.subscriptions.current_period_start is
   'Paddle current billing period start used to reset included Febily AI minutes.';
