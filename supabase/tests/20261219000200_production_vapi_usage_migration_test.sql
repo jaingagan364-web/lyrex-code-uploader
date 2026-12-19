@@ -11,7 +11,7 @@ create temporary table febily_production_vapi_usage_migration_test (
   legacy_unknown_period_start_preserved_null boolean,
   vapi_usage_table_present boolean,
   usage_table_rls_enabled boolean,
-  service_role_can_read_usage boolean,
+  service_role_has_no_direct_usage_table_privileges boolean,
   authenticated_cannot_read_usage boolean,
   anon_cannot_read_usage boolean,
   usage_function_present boolean,
@@ -53,7 +53,15 @@ begin
       where n.nspname = 'public'
         and c.relname = 'vapi_call_usage'
     ), false) as usage_rls_enabled,
-    has_table_privilege('service_role', 'public.vapi_call_usage', 'SELECT') as service_read,
+    (
+      not has_table_privilege('service_role', 'public.vapi_call_usage', 'SELECT')
+      and not has_table_privilege('service_role', 'public.vapi_call_usage', 'INSERT')
+      and not has_table_privilege('service_role', 'public.vapi_call_usage', 'UPDATE')
+      and not has_table_privilege('service_role', 'public.vapi_call_usage', 'DELETE')
+      and not has_table_privilege('service_role', 'public.vapi_call_usage', 'TRUNCATE')
+      and not has_table_privilege('service_role', 'public.vapi_call_usage', 'REFERENCES')
+      and not has_table_privilege('service_role', 'public.vapi_call_usage', 'TRIGGER')
+    ) as service_no_direct_table_privileges,
     not has_table_privilege('authenticated', 'public.vapi_call_usage', 'SELECT') as authenticated_denied,
     not has_table_privilege('anon', 'public.vapi_call_usage', 'SELECT') as anon_denied,
     to_regprocedure('public.get_vapi_subscription_usage_seconds(uuid,timestamptz)') is not null as usage_function_present,
@@ -87,7 +95,7 @@ begin
     or not v_result.legacy_null_preserved
     or not v_result.usage_table_present
     or not v_result.usage_rls_enabled
-    or not v_result.service_read
+    or not v_result.service_no_direct_table_privileges
     or not v_result.authenticated_denied
     or not v_result.anon_denied
     or not v_result.usage_function_present
@@ -105,7 +113,7 @@ begin
     v_result.legacy_null_preserved,
     v_result.usage_table_present,
     v_result.usage_rls_enabled,
-    v_result.service_read,
+    v_result.service_no_direct_table_privileges,
     v_result.authenticated_denied,
     v_result.anon_denied,
     v_result.usage_function_present,
