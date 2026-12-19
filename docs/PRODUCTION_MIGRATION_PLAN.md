@@ -88,7 +88,7 @@ Migrations 18 and 19 also describe Staging sequencing/verification. Their Produc
 
 **Additional read-only evidence reviewed December 19, 2026:**
 
-- The Production row's `paddle_customer_id` is populated. The owner has not yet searched this customer ID in Paddle.
+- The Production row's `paddle_customer_id` is populated; exact-ID lookups in Paddle Live and Sandbox Customers with Status=All both returned “No results” (recorded below).
 - Paddle Live Account Settings shows Company legal name `Lyrex`, Company display name not set, and Product website not set. The page says Paddle manages these details and directs account holders to `sellers@paddle.com` for changes. The owner clarified that Lyrex was the earlier planned site name and says the website's current public brand is now `Fably`.
 - Do not replace a legal company name with a product brand unless Paddle confirms that the field should reflect the actual registered contracting entity and the legal details are correct. Once the final public brand and canonical website URL are confirmed, request the appropriate display-name/product-website updates from Paddle Support; no account setting has been changed.
 
