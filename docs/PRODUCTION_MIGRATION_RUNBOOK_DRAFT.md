@@ -4,7 +4,7 @@
 **Scope:** Supabase Production schema and Paddle/Vapi/Google Calendar release.  
 **Prepared:** December 19, 2026.
 
-This document is an execution design, not permission to run SQL. The three files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals and the complete 19-migration Production-specific sequence plus four rollback-only tests has now passed against the locally restored December 18 Production baseline. No candidate has been run against Supabase Production.
+This document is an execution design, not permission to run SQL. The three files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals. The 19-migration Production-specific sequence plus four rollback-only tests also passed on December 19 against a locally restored **public application schema baseline** (public schema plus three relevant application tables and minimal `auth.users(id)` placeholders). That target was not a complete Supabase Auth/Storage/system-schema restore; repeating the exact sequence against a complete isolated restore remains outstanding. No candidate has been run against Supabase Production.
 
 ## 1. Confirmed Production baseline
 
@@ -61,7 +61,7 @@ The sequence below passed against the locally restored December 18 Production ba
 ## 4. Required pre-apply checks
 
 - Obtain a fresh full Production backup, record its exact project/database identity and timestamp, and successfully restore it into an isolated local PostgreSQL/Supabase instance.
-- Verify the restored database matches the live schema inventory. The earlier 22-migration rehearsal used the original application migrations and predates these Production candidates; repeat the complete proposed sequence on the restored full-schema database.
+- Verify the restored database matches the live schema inventory. The earlier 22-migration rehearsal used the original application migrations and predates these Production candidates. The subsequent 19-migration script run used a public-schema baseline only; repeat the complete proposed sequence against a fresh isolated restore of the full Production backup, including Auth/Storage/system-schema context, before approval.
 - Reconfirm the newly inventoried missing business provisioning columns/tables and the `btree_gist` extension availability at restore time; verify subscription column types/constraints/indexes and all existing functions/grants/RLS policies.
 - Check for data that could prevent unique indexes or exclusion constraints. Do not silently delete or rewrite conflicting business/calendar/phone mappings to force a migration through.
 - Run all relevant rollback-only SQL regression tests on the restored database, never on Production. Record the successful commit SHA and test outputs.
@@ -70,7 +70,7 @@ The sequence below passed against the locally restored December 18 Production ba
 
 ### 4.1 Re-run the Production-specific sequence on the existing local baseline
 
-The repo now includes `scripts/local/rehearse-production-baseline.sh`. It is deliberately guarded to accept only the local Supabase endpoints `127.0.0.1:54322/postgres` and `127.0.0.1:54322/febily_production_baseline`. It verifies that the second database is still the empty schema-only baseline, seeds only the referenced Auth user UUID placeholders from the already-restored local `postgres` database, extracts only the three `public` COPY blocks from the existing December 18 `data.sql`, then applies the 19-item sequence in Section 3 and runs the four rollback-only SQL regression tests.
+The repo includes `scripts/local/rehearse-production-baseline.sh`. It is deliberately guarded to accept only the local Supabase endpoints `127.0.0.1:54322/postgres` and `127.0.0.1:54322/febily_production_baseline`. It verifies that the second database is still the empty public-schema baseline, seeds only the referenced Auth user UUID placeholders from the already-restored local `postgres` database, extracts only the three `public` COPY blocks from the existing December 18 `data.sql`, then applies the 19-item sequence in Section 3 and runs the four rollback-only SQL regression tests. It does not restore the complete Auth, Storage, or all system schemas.
 
 The owner ran this script successfully on December 19, 2026. It applied all 19 migrations in Section 3 and passed all four rollback-only regression tests; each test ended with `ROLLBACK`. The final local row counts remained `businesses=1`, `subscriptions=1`, and `paddle_webhook_events=0`, and the script confirmed Supabase Production was not contacted. It does not re-export the backup, re-install Supabase, re-run the original 22 migrations, or copy Auth/Storage session payloads. It modifies only the disposable local `febily_production_baseline` database. It is not idempotent and must not be rerun against this already-migrated baseline. If another rehearsal becomes necessary, create a fresh isolated baseline from the existing backup and repeat only after reviewing the reason.
 
@@ -89,7 +89,7 @@ Do not run the rollback-only integration SQL tests against Production. A control
 ## 7. Approval state
 
 - Production candidates are GitHub-reviewed and pass the disposable PostgreSQL 16 test fixture.
-- The full 19-migration Production-specific sequence and four rollback-only tests passed against the restored local December 18 Production baseline on December 19, 2026. A fresh release-day backup and current live-schema preflight are still required.
+- The 19-migration Production-specific sequence and four rollback-only tests passed against the local public-schema application baseline on December 19, 2026. A repeat of that sequence against a fresh isolated restore of the complete Supabase backup remains outstanding, as do a fresh release-day backup and current live-schema preflight.
 - Final Production environment/account verification, legal/privacy approval, provider readiness, and an explicit go-live decision are still outstanding.
 - No Production database mutation, PR merge, Vercel Production deployment, Paddle configuration change, phone-number purchase or paid provider action is authorized by this draft.
 
