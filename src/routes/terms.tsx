@@ -97,8 +97,9 @@ function TermsPage() {
 
       <h2>11. Governing Law</h2>
       <p>
-        These Terms are governed by the laws of the United States and the state in which Febily
-        is headquartered, without regard to conflict-of-laws rules.
+        The governing law, forum, and venue provisions for these Terms are pending legal review
+        of the Febily operator's jurisdiction and the markets in which the Service is offered.
+        This draft must not be published until this section is replaced with approved terms.
       </p>
 
       <h2>12. Changes</h2>
