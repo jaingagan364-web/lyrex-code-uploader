@@ -1,5 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { isGoogleTokenAlreadyRevoked, shouldRevokeGoogleGrant } from "@/lib/google-calendar-disconnect";
+import { revokeGoogleRefreshToken, shouldRevokeGoogleGrant } from "@/lib/google-calendar-disconnect";
 import {
   createServerSupabase,
   decryptRefreshToken,
@@ -13,10 +13,6 @@ function json(body: Record<string, unknown>, status = 200) {
     headers: { "cache-control": "no-store" },
   });
 }
-
-type GoogleRevocationError = {
-  error?: string;
-};
 
 export const Route = createFileRoute("/api/calendar/google/disconnect")({
   server: {
@@ -121,34 +117,20 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             }, 503);
           }
 
-          let revokeResponse: Response;
-          try {
-            revokeResponse = await fetch("https://oauth2.googleapis.com/revoke", {
-              method: "POST",
-              headers: { "content-type": "application/x-www-form-urlencoded" },
-              body: new URLSearchParams({ token: refreshToken }),
-              signal: AbortSignal.timeout(12000),
-            });
-          } catch {
-            console.error("[google-calendar-disconnect] Google token revocation request failed; connection remains disabled");
-            return json({
-              error: "Febily access is disabled, but Google could not be reached to revoke access. Retry disconnecting.",
-              disconnected: false,
-              cleanupPending: true,
-            }, 502);
-          }
+          const revocation = await revokeGoogleRefreshToken(refreshToken);
+          if (!revocation.ok) {
+            if (revocation.status === 0) {
+              console.error("[google-calendar-disconnect] Google token revocation request failed; connection remains disabled");
+              return json({
+                error: "Febily access is disabled, but Google could not be reached to revoke access. Retry disconnecting.",
+                disconnected: false,
+                cleanupPending: true,
+              }, 502);
+            }
 
-          const revokeError = await revokeResponse.json().catch(() => null) as GoogleRevocationError | null;
-          // Google returns invalid_token when the saved token has already
-          // expired or been revoked. That is safe to treat as revoked.
-          const alreadyRevoked = isGoogleTokenAlreadyRevoked(
-            revokeResponse.status,
-            revokeError?.error,
-          );
-          if (!revokeResponse.ok && !alreadyRevoked) {
             console.error("[google-calendar-disconnect] Google rejected token revocation", {
-              status: revokeResponse.status,
-              error: revokeError?.error ?? "unknown",
+              status: revocation.status,
+              error: revocation.error ?? "unknown",
             });
             return json({
               error: "Febily access is disabled, but Google did not confirm token revocation. Retry disconnecting.",
