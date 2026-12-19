@@ -4,7 +4,7 @@
 **Scope:** Supabase Production schema and Paddle/Vapi/Google Calendar release.  
 **Prepared:** December 19, 2026.
 
-This document is an execution design, not permission to run SQL. The three files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals, but have not yet been rehearsed against the restored December 18 full-schema backup and have not been run against Supabase Production.
+This document is an execution design, not permission to run SQL. The three files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals and the complete 19-migration Production-specific sequence plus four rollback-only tests has now passed against the locally restored December 18 Production baseline. No candidate has been run against Supabase Production.
 
 ## 1. Confirmed Production baseline
 
@@ -34,7 +34,7 @@ Do not apply either the original migration or its Production replacement in the 
 
 ## 3. Proposed application order
 
-Apply this list only after the exact live schema, constraints, extension availability, backup and restore rehearsal have been verified. This list is derived from the migration dependency review and remains subject to the full-restore rehearsal.
+The sequence below passed against the locally restored December 18 Production baseline on December 19, 2026. Apply it only after a fresh Production backup, current live-schema preflight, constraints/extension verification, final approval, and an approved rollback plan. This local rehearsal does not authorize Production execution.
 
 1. `20261106000000_business_vapi_assistant.sql`
 2. `20261111000000_vapi_provisioning_lease.sql`
@@ -72,7 +72,7 @@ Apply this list only after the exact live schema, constraints, extension availab
 
 The repo now includes `scripts/local/rehearse-production-baseline.sh`. It is deliberately guarded to accept only the local Supabase endpoints `127.0.0.1:54322/postgres` and `127.0.0.1:54322/febily_production_baseline`. It verifies that the second database is still the empty schema-only baseline, seeds only the referenced Auth user UUID placeholders from the already-restored local `postgres` database, extracts only the three `public` COPY blocks from the existing December 18 `data.sql`, then applies the 19-item sequence in Section 3 and runs the four rollback-only SQL regression tests.
 
-It does not re-export the backup, re-install Supabase, re-run the original 22 migrations, or copy Auth/Storage session payloads. It modifies only the disposable local `febily_production_baseline` database. It is not idempotent: if it stops after any migration or data import, do not rerun it; inspect the log and determine the exact resume point or recreate the local baseline from the existing schema backup first. The script has been committed but has **not yet been run on the owner's PC**.
+The owner ran this script successfully on December 19, 2026. It applied all 19 migrations in Section 3 and passed all four rollback-only regression tests; each test ended with `ROLLBACK`. The final local row counts remained `businesses=1`, `subscriptions=1`, and `paddle_webhook_events=0`, and the script confirmed Supabase Production was not contacted. It does not re-export the backup, re-install Supabase, re-run the original 22 migrations, or copy Auth/Storage session payloads. It modifies only the disposable local `febily_production_baseline` database. It is not idempotent and must not be rerun against this already-migrated baseline. If another rehearsal becomes necessary, create a fresh isolated baseline from the existing backup and repeat only after reviewing the reason.
 
 ## 5. Webhook cutover requirement
 
