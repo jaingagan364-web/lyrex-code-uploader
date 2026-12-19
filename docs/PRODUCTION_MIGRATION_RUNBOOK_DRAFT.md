@@ -93,3 +93,38 @@ Do not run the rollback-only integration SQL tests against Production. A control
 - Final Production environment/account verification, legal/privacy approval, provider readiness, and an explicit go-live decision are still outstanding.
 - No Production database mutation, PR merge, Vercel Production deployment, Paddle configuration change, phone-number purchase or paid provider action is authorized by this draft.
 
+
+## 8. Main-branch merge and Production cutover — not approved
+
+PR #1 (`fix/secure-paddle-subscription-linking` → `main`) is the integrated release candidate. It includes the secure Paddle webhook and customer portal, Vapi provisioning/usage/reservation/reconciliation, business-scoped Google Calendar booking, the owner dashboard/setup, landing-page/legal drafts, and the Production-specific migration candidates. The separate feature PRs have already been integrated into this branch. Do not try to merge the component PRs separately or copy selected backend files into `main`: doing so could deploy an incomplete contract between the application code and Production schema.
+
+**Merging PR #1 is the Production code cutover.** The repository's `main` branch is the Vercel Production branch. A merge can start a Production deployment and change the live Paddle webhook handler immediately; it is not merely a staging/integration exercise. Keep PR #1 Draft until the pre-merge gate below is signed off.
+
+### Pre-merge gate
+
+All items below must be evidenced against the exact release candidate commit:
+
+1. **Database proof:** fresh full Production backup with project identity/time/checksums; successful isolated restore including Auth/Storage/system-schema context; complete 19-migration rehearsal and rollback/forward-repair rehearsal on that full restore; fresh read-only live schema, privilege, RLS, constraint and data-conflict preflight.
+2. **Release proof:** Quality checks, Release Chain quality, and Production Paddle SQL compatibility green; code-bearing Vercel Preview deployment ready; zero new code changes after the final Preview without rerunning the affected checks.
+3. **Configuration proof:** privately verify Production Supabase project matching, Live Paddle token/prices/webhook secret, restricted customer-portal API key, Vapi key/org/template/credential pairing, Google OAuth client/project, canonical origin/callback, and the newly generated Production `CRON_SECRET`. Never place secret values in GitHub, screenshots or chat.
+4. **Legal and operations proof:** owner/legal/privacy approval of Privacy Policy, Terms and Refund Policy; verified support mailbox and named incident/billing/privacy request owner; documented provider retry behavior, alerting, migration recovery and release rollback/forward-fix plan.
+5. **Explicit owner approval:** the operator approves the specific commit and the controlled cutover window. Passing CI or a Vercel Preview is not that approval.
+
+Google OAuth public verification and Vapi number-capacity confirmation must be complete before turning on the affected customer-facing Calendar/phone features. If either is still pending, keep its Production launch flag unset and do not advertise that feature as available.
+
+### Controlled cutover order
+
+1. Freeze the release branch and record the exact approved PR head SHA. Confirm a fresh backup and a recovery point before any database mutation.
+2. Coordinate Live Paddle notification delivery. Confirm provider retry/retention behavior and monitoring; only then pause/hold delivery in the agreed maintenance method. Do not assume retries will safely cover an unplanned outage.
+3. Apply only the reviewed 19 Production migrations in Section 3, in order. Do not apply the excluded original migrations or rollback-only tests. Capture each result and stop on the first unexpected outcome.
+4. Perform the read-only post-apply checks in Section 6, including the 8-argument RPC, retained restricted 7-argument RPC, grants/RLS, period columns, usage/reservation objects and constraints.
+5. Merge PR #1 into `main` only after the database checks pass and the operator reconfirms approval. This starts the Vercel Production deployment of the HMAC-verifying Paddle webhook and the other release routes.
+6. Confirm the Production deployment is Ready and the canonical domain serves the expected release. Verify a signed Live Paddle webhook/simulator event is acknowledged and processed by the new ledger path. Restore/confirm the Live Paddle notification destination only after the new handler and secret have been verified.
+7. Verify the first Production scheduled reconciliation invocation authenticates with the newly saved `CRON_SECRET` and returns HTTP 200 with a completed summary. Do not manufacture a stale call or send a paid Vapi call just to test cron.
+8. Keep all Production launch switches unset/false through the deployment smoke tests. Enable calendar provisioning, receptionist sessions and phone routing only in separate, explicitly approved steps after their provider, OAuth, capacity, privacy and support prerequisites are met.
+
+### Stop conditions
+
+Stop the cutover and do not merge if the full restore rehearsal, current live-schema preflight, backup/recovery plan, Live webhook identity, or owner approval is missing. Stop immediately on any migration error, unexpected row count/data change, grant/RLS mismatch, failed webhook signature, unexpected Vercel build/deploy result, or cron 401/5xx. Do not blindly roll back DDL or revert the application to the old webhook after the database change; use the rehearsed forward-repair/cutback plan for that specific failure.
+
+**Current approval state:** Draft only. PR #1 is not approved to merge; no Production SQL, Production deployment, webhook cutover, cron activation, or customer phone launch is authorized by this runbook.
