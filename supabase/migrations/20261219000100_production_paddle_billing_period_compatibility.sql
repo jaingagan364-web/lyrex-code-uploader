@@ -54,12 +54,13 @@ $$;
 alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
 
--- Preserve the old RPC signature for any already-running application instances,
--- but add the verified-owner guard absent from the currently inspected Production
--- definition. The server caller must pass only the HMAC-verified checkout owner ID.
--- Febily: require a verified checkout owner for new Paddle subscriptions.
--- This is a corrective migration because the earlier RPC could insert an
--- unowned subscription if Paddle custom_data did not contain a valid HMAC proof.
+-- Keep the seven-argument signature temporarily for already-running application
+-- instances, but make it update-only: it can update an already-linked subscription
+-- and cannot create a new row or attach an owner to an orphan. The old webhook only
+-- checked UUID shape, not the checkout-identity HMAC, so this overload must not
+-- trust p_user_id to establish a new subscription owner. New subscription creation
+-- and any orphan-owner repair must use the eight-argument RPC from the new webhook,
+-- whose server code verifies the checkout-identity HMAC before passing p_user_id.
 
 create or replace function public.apply_paddle_subscription_event(
   p_paddle_subscription_id text,
