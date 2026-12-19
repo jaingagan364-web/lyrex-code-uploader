@@ -35,6 +35,8 @@ create temporary table febily_production_paddle_compatibility_test (
   service_role_can_update_ledger boolean,
   service_role_cannot_delete_ledger boolean,
   service_role_cannot_truncate_ledger boolean,
+  service_role_cannot_reference_ledger boolean,
+  service_role_cannot_trigger_ledger boolean,
   browser_roles_have_no_ledger_privileges boolean
 );
 
@@ -75,6 +77,8 @@ declare
   v_service_update_ledger boolean;
   v_service_delete_denied boolean;
   v_service_truncate_denied boolean;
+  v_service_references_denied boolean;
+  v_service_trigger_denied boolean;
   v_browser_ledger_denied boolean;
 begin
   select coalesce((
@@ -97,6 +101,8 @@ begin
   v_service_update_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'UPDATE');
   v_service_delete_denied := not has_table_privilege('service_role', 'public.paddle_webhook_events', 'DELETE');
   v_service_truncate_denied := not has_table_privilege('service_role', 'public.paddle_webhook_events', 'TRUNCATE');
+  v_service_references_denied := not has_table_privilege('service_role', 'public.paddle_webhook_events', 'REFERENCES');
+  v_service_trigger_denied := not has_table_privilege('service_role', 'public.paddle_webhook_events', 'TRIGGER');
 
   v_browser_ledger_denied :=
     not has_table_privilege('anon', 'public.paddle_webhook_events', 'SELECT')
@@ -117,6 +123,8 @@ begin
     or not v_service_update_ledger
     or not v_service_delete_denied
     or not v_service_truncate_denied
+    or not v_service_references_denied
+    or not v_service_trigger_denied
     or not v_browser_ledger_denied
   then
     raise exception 'Paddle webhook ledger grants/RLS verification failed';
@@ -439,6 +447,8 @@ begin
     v_service_update_ledger,
     v_service_delete_denied,
     v_service_truncate_denied,
+    v_service_references_denied,
+    v_service_trigger_denied,
     v_browser_ledger_denied
   );
 end
