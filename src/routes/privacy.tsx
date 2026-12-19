@@ -13,7 +13,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="December 17, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 20, 2026">
       <p>
         Febily ("Febily," "we," "us," or "our") provides AI receptionist services for salons and
         barber shops. This Privacy Policy explains how we collect, use, share, and protect
