@@ -55,14 +55,19 @@ begin
     raise exception 'A business with an owner is required for the dashboard RPC test';
   end if;
 
+  -- vapi_call_usage.subscription_id has a foreign key to subscriptions.id.
+  -- This dashboard-history test validates the business owner check, not the
+  -- legacy subscription-to-business association. The restored Production
+  -- baseline may contain an ownerless/orphan subscription, so use any existing
+  -- subscription row only to satisfy the foreign key; never repair or mutate it.
   select s.id
     into v_subscription_id
   from public.subscriptions s
-  where s.business_id = v_business_id
+  order by s.id
   limit 1;
 
   if v_subscription_id is null then
-    raise exception 'A subscription for the owner business is required for the dashboard RPC test';
+    raise exception 'A subscription row is required to satisfy the vapi_call_usage foreign key for the dashboard RPC test';
   end if;
 
   v_function_security_definer := (
