@@ -39,7 +39,7 @@ function TermsPage() {
         <li>Febily is offered on a monthly subscription basis. Plans and included AI minutes are described on our pricing page.</li>
         <li>Fees are billed in advance each month and are non-refundable except as described in our Refund Policy.</li>
         <li>Each subscription includes a set number of AI receptionist minutes per billing period. When your included minutes have been used, or the remaining balance is insufficient for the required session reservation, Febily will decline new receptionist sessions and calls until your allowance renews or you change plans. Febily does not currently charge automatic overage fees or automatically upgrade your plan.</li>
-        <li>You may cancel anytime; cancellation takes effect at the end of the current billing period.</li>
+        <li>You can manage your payment method, review invoices, or request subscription cancellation from the Billing section of your signed-in business dashboard. For an active subscription, cancellation is normally scheduled for the end of the current billing period; the effective date shown by Paddle controls if a subscription is already paused or past due.</li>
       </ul>
 
       <h2>4. Acceptable Use</h2>
