@@ -4,7 +4,7 @@
 
 **Release branch:** `fix/secure-paddle-subscription-linking`  
 **Reviewed migration set:** 22 ordered files under `supabase/migrations/`  
-**Latest code verification at this review:** Quality Checks passed, Release Chain Quality passed, and Vercel Preview status passed. PR #1 remains Draft, open, and unmerged.
+**Latest workflow verification for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6`:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed. Later runbook/documentation-only commits are on the same Draft PR; the prior successful code-bearing Vercel Preview remains the Preview evidence, and no new deployment is claimed for these SQL/docs-only changes. PR #1 remains Draft, open, and unmerged.
 
 ## 1. What has been rehearsed
 
