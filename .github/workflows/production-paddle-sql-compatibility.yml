@@ -8,9 +8,11 @@ on:
       - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
       - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
       - "supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql"
+      - "supabase/migrations/20261219000400_vapi_dashboard_recent_call_history.sql"
       - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
       - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
       - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
+      - "supabase/tests/20261219000400_vapi_dashboard_recent_call_history_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
       - "scripts/local/rehearse-production-baseline.sh"
       - "scripts/local/inspect-production-backup.sh"
@@ -20,9 +22,11 @@ on:
       - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
       - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
       - "supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql"
+      - "supabase/migrations/20261219000400_vapi_dashboard_recent_call_history.sql"
       - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
       - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
       - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
+      - "supabase/tests/20261219000400_vapi_dashboard_recent_call_history_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
       - "scripts/local/rehearse-production-baseline.sh"
       - "scripts/local/inspect-production-backup.sh"
@@ -162,6 +166,14 @@ jobs:
       - name: Apply Production Paddle transaction ordering migration
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql
+
+      - name: Apply service-role-only dashboard Vapi call-history RPC
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000400_vapi_dashboard_recent_call_history.sql
+
+      - name: Test owner-scoped dashboard call history without direct table privileges
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000400_vapi_dashboard_recent_call_history_test.sql
 
       - name: Test preservation of existing Paddle transaction references
         run: |
