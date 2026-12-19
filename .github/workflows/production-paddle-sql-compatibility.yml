@@ -7,16 +7,20 @@ on:
     paths:
       - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
       - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
+      - "supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql"
       - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
       - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
+      - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
       - ".github/workflows/production-paddle-sql-compatibility.yml"
   pull_request:
     paths:
       - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
       - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
+      - "supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql"
       - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
       - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
+      - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
       - ".github/workflows/production-paddle-sql-compatibility.yml"
 
@@ -77,6 +81,7 @@ jobs:
             user_id uuid,
             business_id uuid REFERENCES public.businesses(id),
             paddle_customer_id text,
+            paddle_transaction_id text,
             paddle_subscription_id text NOT NULL UNIQUE,
             status text NOT NULL,
             price_id text,
@@ -96,6 +101,7 @@ jobs:
             user_id,
             business_id,
             paddle_customer_id,
+            paddle_transaction_id,
             paddle_subscription_id,
             status,
             price_id,
@@ -106,6 +112,7 @@ jobs:
             '10000000-0000-4000-8000-000000000001',
             '20000000-0000-4000-8000-000000000002',
             'ctm_fably_ci_fixture',
+            'txn_fably_ci_fixture',
             'sub_fably_ci_fixture',
             'active',
             'pri_fably_ci_fixture',
@@ -125,6 +132,14 @@ jobs:
       - name: Test that unknown historical billing periods remain unknown
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000200_production_vapi_usage_migration_test.sql
+
+      - name: Apply Production Paddle transaction ordering migration
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql
+
+      - name: Test preservation of existing Paddle transaction references
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql
 
       - name: Test fail-closed legacy and atomic Paddle RPC behavior
         run: |
