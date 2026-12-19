@@ -96,3 +96,13 @@
 ## Final go-live decision
 
 Production may be considered only after the real stale-provider-call reconciliation scenario (or a documented operational acceptance that it remains fail-closed until one naturally occurs), Live Paddle verification, Google OAuth Production readiness, legal/privacy approval, Production environment and migration review, operational ownership, Vapi number-capacity decision, and ordered PR merge are complete. The live Staging inbound PSTN sequence, minute reservation/settlement, and Apex calendar availability read passed December 17, 2026. Febily-to-Febily overlap prevention is enforced by the database exclusion constraint; the external manual-calendar race is documented with an operating rule. Require a separate explicit go-live approval after presenting the final evidence.
+
+## Rehearsal evidence update — December 19, 2026
+
+This section supersedes earlier statements in this checklist that the guarded full-baseline rehearsal script had not yet been run. The owner ran `scripts/local/rehearse-production-baseline.sh` successfully against the separate local `febily_production_baseline` database, using the existing December 18 Production backup.
+
+All 19 migrations in the reviewed Production-specific sequence completed, and all four rollback-only regression tests passed: the Production Paddle billing-period compatibility test, Production Vapi usage migration test, Production Paddle transaction-event-ordering test, and the existing atomic Paddle billing-period test. Every test transaction rolled back. The final local baseline row counts remained `businesses=1`, `subscriptions=1`, and `paddle_webhook_events=0`, matching the backup. The script confirmed that Supabase Production was not contacted.
+
+For exact commit `5bd7789b3e8f9f52656561c2ee6410bd1c739837`, GitHub Actions **Production Paddle SQL compatibility**, **Quality checks**, and **Release chain quality** all completed successfully (runs 57, 414, and 276 respectively).
+
+This completes the local full-baseline rehearsal gate only. It does not change the release decision: **NO-GO for Production activation remains in force**. Fresh Production backup/preflight, final SQL and deployment sequencing review, secret/account verification, restricted Live `PADDLE_API_KEY`, `CRON_SECRET` rotation, Live Paddle verification, Google OAuth publication/verification readiness, privacy/legal approval, operational ownership, and the remaining stale-call/number-capacity decisions are still outstanding. Do not merge PR #1, run Production SQL, redeploy Production, enable Production phone routing, or make paid provider purchases/actions on the basis of this rehearsal alone.
