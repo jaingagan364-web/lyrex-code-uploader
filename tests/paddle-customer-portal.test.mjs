@@ -88,3 +88,56 @@ test("rejects mismatched, missing, ambiguous, insecure, and non-Paddle links", (
     null,
   );
 });
+
+test("rejects Paddle-looking URLs with deceptive hostnames or URL credentials", () => {
+  for (const unsafeUrl of [
+    "https://paddle.com.evil.example/session",
+    "https://customer-portal.paddle.com.evil.example/session",
+    "https://user@customer-portal.paddle.com/session",
+    "https://customer-portal.paddle.com:8443/session",
+    "https://customer-portal.paddle.com/session#fragment",
+  ]) {
+    assert.equal(
+      resolvePaddlePortalUrl(
+        payload({
+          urls: {
+            subscriptions: [
+              { id: subscriptionId, view_subscription: unsafeUrl },
+            ],
+          },
+        }),
+        customerId,
+        subscriptionId,
+        "manage",
+      ),
+      null,
+      unsafeUrl,
+    );
+  }
+});
+
+test("preserves Paddle's temporary authenticated token in a valid HTTPS portal link", () => {
+  const authenticatedUrl =
+    "https://customer-portal.paddle.com/cpl_example?action=view_subscription&subscription_id=" +
+    subscriptionId +
+    "&token=temporary-token";
+
+  assert.equal(
+    resolvePaddlePortalUrl(
+      {
+        data: {
+          customer_id: customerId,
+          urls: {
+            subscriptions: [
+              { id: subscriptionId, view_subscription: authenticatedUrl },
+            ],
+          },
+        },
+      },
+      customerId,
+      subscriptionId,
+      "manage",
+    ),
+    authenticatedUrl,
+  );
+});
