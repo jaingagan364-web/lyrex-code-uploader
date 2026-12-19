@@ -20,7 +20,7 @@
 --
 -- This migration fails early if the known base subscription columns are not present.
 
-do $
+do $preflight$
 begin
   if to_regclass('public.paddle_webhook_events') is null then
     raise exception 'Expected public.paddle_webhook_events ledger is missing; do not recreate it in this compatibility migration';
@@ -53,7 +53,7 @@ begin
     raise exception 'Production subscriptions schema does not match the reviewed Paddle compatibility preconditions';
   end if;
 end;
-$$;
+$preflight$;
 
 alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
