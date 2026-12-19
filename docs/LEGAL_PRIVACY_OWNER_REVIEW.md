@@ -51,7 +51,7 @@ The release branch source and existing account setup establish these platform in
 - **Google Calendar / Google OAuth:** calendar-list selection, availability reads, event creation/updates, and OAuth refresh-token authorization for each connected salon account.
 - **Vapi:** receptionist assistants, voice-call orchestration, inbound call delivery, assistant webhooks, call/usage metadata, and phone-number management. The actual Production template's model, voice, transcriber, and telephony subproviders must be checked in the Vapi Production organization; the code inherits those provider choices from the configured template rather than hard-coding all model vendors.
 - **External telephony providers:** the code supports imported BYO numbers and providers including Twilio, Vonage, and Telnyx, but no Production phone mapping is currently confirmed. Treat these as conditional integrations until the first Production salon number/provider is chosen and verified.
-- **Support contact:** the legal drafts publish `support@febily.com`; confirm which mailbox/service receives it, who monitors it, and how privacy/deletion requests are tracked before promising a response process.
+- **Support contact:** the owner has chosen the existing free Gmail inbox `febilysupport@gmail.com` instead of renewing the expired custom-domain mailbox. Confirm the owner can still sign in, receive a test message, monitor the inbox, and action privacy/deletion and billing requests before publishing the address. Do not claim a response time or formal deletion workflow until it is actually staffed and tested.
 
 Do not automatically list every supported or possible provider as an active subprocessor. In particular, do not name a model/voice/transcription vendor or a third-party analytics service in the public policy until its actual Production use is confirmed. This code inventory is a starting point for provider review, not a substitute for checking account settings, provider contracts, and data-processing terms.
 
@@ -73,7 +73,7 @@ The reviewed Vapi Usage-only account showed a 14-day call/chat history window. T
 ### 4. Access, deletion, and customer requests
 
 - Identify which Febily systems contain account, appointment, calendar, billing, and operational data.
-- Confirm who can receive and action a request sent to `support@febily.com`.
+- Confirm who can receive and action a request sent to `febilysupport@gmail.com`.
 - Document how access, correction, export, and deletion requests are verified, routed to providers, completed, and recorded.
 - Confirm what must be retained for billing, fraud prevention, security, disputes, and legal obligations.
 - Do not promise immediate or complete deletion unless the actual process covers the relevant Febily systems, provider records, logs, and backups.
@@ -102,7 +102,7 @@ Do not claim that customer-portal billing management is operational until the re
 - Confirm the policy explains that a salon owner authorizes Google Calendar access and that Febily processes the connected calendar data to check availability and manage bookings.
 - Confirm the final OAuth scopes, provider disclosures, retention, revocation/disconnection behavior, and deletion process match the deployed implementation.
 - **Implementation gaps found during release review:** the release branch includes Google Calendar connect, reconnect, calendar selection, and status routes, but no self-service disconnect route or dashboard/setup control was found. The Vapi phone-number route exposes GET/POST only; the setup UI offers connect and repair, but no owner-facing disable/disconnect action was found. Before public launch, either implement verified owner-scoped disconnect flows (Google grant revocation plus deletion of Febily's encrypted refresh token/connection record; Vapi mapping disable/release with inbound routing fail-closed) or document and test a reliable assisted disconnection process. Do not describe either integration as self-service disconnectable until it exists.
-- The public legal drafts direct privacy and support requests to `support@febily.com`; the mailbox provider, inbound delivery, monitoring owner, and deletion-request workflow have not yet been verified. The domain's Vercel DNS-record listing returned no records, so it did not establish where mail is hosted. Confirm the mailbox is receiving mail and designate a person/process for privacy and billing requests before publication.
+- The owner selected the existing free Gmail inbox `febilysupport@gmail.com` rather than renewing the expired Namecheap mailbox. The owner reports that the Gmail address already exists, but current sign-in access, inbound delivery, monitoring, and the deletion-request workflow still need a simple test before the address is published.
 - Do not state that Google has approved the app for public use until its applicable OAuth verification is complete.
 
 ## Release approval record
