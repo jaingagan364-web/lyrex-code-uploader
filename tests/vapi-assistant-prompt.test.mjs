@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   buildBusinessEndCallMessage,
+  buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
 } from "../src/lib/vapi-assistant-prompt.ts";
 
@@ -19,6 +20,13 @@ const businessProfile = {
   staff: [],
   faqs: [],
 };
+
+test("introduces the receptionist as AI in the first spoken greeting", () => {
+  assert.equal(
+    buildBusinessFirstMessage("Apex Style Studio"),
+    "Thanks for calling Apex Style Studio. I'm the AI receptionist for Apex Style Studio. How can I help you today?",
+  );
+});
 
 test("builds an end-of-call message using the saved business name", () => {
   assert.equal(
