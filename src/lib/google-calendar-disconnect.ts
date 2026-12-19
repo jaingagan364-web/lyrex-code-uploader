@@ -13,3 +13,44 @@ export function shouldRevokeGoogleGrant(hasOtherActiveConnections: boolean): boo
 export function isGoogleTokenAlreadyRevoked(status: number, error: unknown): boolean {
   return status === 400 && error === "invalid_token";
 }
+
+export type GoogleRevocationResult =
+  | { ok: true; alreadyRevoked: boolean; status: number }
+  | { ok: false; status: number; error: string | null };
+
+/**
+ * Revoke the stored Google refresh token without putting it in a URL or logs.
+ * The fetch dependency is injectable so the protocol can be tested without
+ * contacting Google or using a real customer's credential.
+ */
+export async function revokeGoogleRefreshToken(
+  refreshToken: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<GoogleRevocationResult> {
+  let response: Response;
+  try {
+    response = await fetchImpl("https://oauth2.googleapis.com/revoke", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ token: refreshToken }),
+      signal: AbortSignal.timeout(12000),
+    });
+  } catch {
+    return { ok: false, status: 0, error: "network_error" };
+  }
+
+  if (response.ok) {
+    return { ok: true, alreadyRevoked: false, status: response.status };
+  }
+
+  const payload = await response.json().catch(() => null) as { error?: string } | null;
+  if (isGoogleTokenAlreadyRevoked(response.status, payload?.error)) {
+    return { ok: true, alreadyRevoked: true, status: response.status };
+  }
+
+  return {
+    ok: false,
+    status: response.status,
+    error: typeof payload?.error === "string" ? payload.error : null,
+  };
+}
