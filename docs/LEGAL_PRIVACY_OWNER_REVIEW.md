@@ -13,6 +13,15 @@ The current `main` branch still contains the older Privacy Policy. These release
 
 ## Owner decisions and factual checks
 
+## Owner-confirmed operating facts — December 19, 2026
+
+The owner clarified that Febily is currently operated by **Chandan Jain in Madhya Pradesh, India, under the individual's own name**, rather than through a Private Limited Company, LLP, or another incorporated entity. The product/brand presented to customers is **Febily**. The owner built the software product.
+
+For drafting and review, describe the contracting operator provisionally as **Chandan Jain, an individual operating the Febily service**. Do not invent a separate company name, company registration number, registered-office address, or US headquarters. The precise legal/tax classification and any required registrations or disclosures in India and the US customer markets should be confirmed with an appropriately qualified adviser before publication.
+
+The existing Terms draft says it is governed by "the laws of the United States and the state in which Febily is headquartered." That wording must not be published as-is without legal review: the owner has identified Madhya Pradesh, India as the operator's location, and has not supplied a US headquarters or selected governing-law/venue clause.
+
+
 ### 1. Contracting business and governing law
 
 - Confirm the exact legal name of the business that operates Febily and enters customer contracts.
