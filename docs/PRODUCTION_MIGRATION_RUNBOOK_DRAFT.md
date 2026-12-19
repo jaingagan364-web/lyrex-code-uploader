@@ -89,7 +89,7 @@ Do not run the rollback-only integration SQL tests against Production. A control
 ## 7. Approval state
 
 - Production candidates are GitHub-reviewed and pass the disposable PostgreSQL 16 test fixture.
-- Full restored-Production-database rehearsal is still outstanding.
-- Final environment/legal/provider checks are still outstanding.
+- The full 19-migration Production-specific sequence and four rollback-only tests passed against the restored local December 18 Production baseline on December 19, 2026. A fresh release-day backup and current live-schema preflight are still required.
+- Final Production environment/account verification, legal/privacy approval, provider readiness, and an explicit go-live decision are still outstanding.
 - No Production database mutation, PR merge, Vercel Production deployment, Paddle configuration change, phone-number purchase or paid provider action is authorized by this draft.
 
