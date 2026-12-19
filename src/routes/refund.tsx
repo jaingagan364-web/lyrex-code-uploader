@@ -36,9 +36,10 @@ function RefundPage() {
       <h2>3. How to Request a Refund</h2>
       <p>
         Email <a href="mailto:support@febily.com">support@febily.com</a> from the email
-        associated with your account. Please include your business name and the reason for the
-        request. Approved refunds are issued to the original payment method within 5–10 business
-        days.
+        associated with your account. Please include your business name, the relevant Paddle
+        transaction or invoice, and the reason for the request. Approved refunds are submitted
+        to the original payment method; the time for the credit to appear depends on Paddle and
+        the customer's payment provider.
       </p>
 
       <h2>4. Cancellations</h2>
