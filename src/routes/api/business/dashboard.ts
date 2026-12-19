@@ -96,12 +96,11 @@ export const Route = createFileRoute("/api/business/dashboard")({
               .eq("business_id", business.id)
               .eq("status", "active")
               .limit(2),
-            supabase
-              .from("vapi_call_usage")
-              .select("started_at,duration_seconds,call_type")
-              .eq("business_id", business.id)
-              .order("started_at", { ascending: false })
-              .limit(8),
+            supabase.rpc("get_vapi_recent_call_history", {
+              p_business_id: business.id,
+              p_owner_id: user.id,
+              p_limit: 8,
+            }),
             supabase
               .from("business_calendar_booking_holds")
               .select("id,customer_name,starts_at,ends_at")
