@@ -91,8 +91,8 @@ function TermsPage() {
       <h2>10. Termination</h2>
       <p>
         We may suspend or terminate your access to the Service for violation of these Terms or
-        for any reason on notice. You may cancel your subscription anytime from your account
-        settings.
+        for any reason on notice. You can open the secure Paddle billing portal from the Billing
+        section of your business dashboard to manage or cancel your subscription.
       </p>
 
       <h2>11. Governing Law</h2>
