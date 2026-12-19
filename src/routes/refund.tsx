@@ -44,8 +44,10 @@ function RefundPage() {
 
       <h2>4. Cancellations</h2>
       <p>
-        You may cancel your subscription at any time to stop future renewals. Your subscription
-        remains active until the end of your current billing period.
+        You can manage or cancel your subscription from the Billing section of your signed-in
+        business dashboard, which opens Paddle's secure customer portal. For an active
+        subscription, cancellation is normally scheduled for the end of the current billing
+        period. Paddle shows the effective date before the customer confirms.
       </p>
 
       <h2>5. Non-Refundable Charges</h2>
