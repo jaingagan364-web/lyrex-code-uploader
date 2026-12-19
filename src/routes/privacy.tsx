@@ -79,8 +79,12 @@ function PrivacyPage() {
 
       <h2>7. Children's Privacy</h2>
       <p>
-        Febily is intended for business use and is not directed to children under 13. We do not
-        knowingly collect personal information from children.
+        Febily accounts are intended for businesses, not for children to create their own accounts.
+        A salon or caller may provide limited information about a minor when arranging an
+        appointment, so appointment records may include information relating to a child. The
+        current booking flow does not provide a separate child or parent/guardian consent process.
+        The notices, permissions, and respective responsibilities that apply to appointments
+        involving minors must be confirmed before this policy is approved for launch.
       </p>
 
       <h2>8. Changes to This Policy</h2>
