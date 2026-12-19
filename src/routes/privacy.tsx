@@ -48,11 +48,17 @@ function PrivacyPage() {
       <p>
         We retain account, appointment, billing, and operational metadata for as long as needed
         to provide the Service, resolve disputes, and comply with legal obligations. Under the
-        standard Febily assistant configuration, persistent call recordings, generated transcripts, detailed call artifacts, and full message-history artifacts are disabled. Our providers may still retain operational
-        metadata (such as call history, duration, billing, security, and service logs) under their
-        applicable plan and policies. We are confirming provider-level retention periods and
-        deletion procedures before Production launch. Contact support@febily.com to ask about
-        current data handling or submit a deletion request.
+        standard Febily assistant configuration, persistent call recordings, generated transcript
+        artifacts, detailed pipeline logs, full message-history artifacts, SIP packet captures, and
+        video recordings are disabled. These settings do not disable automatically created provider
+        call records or all provider delivery and API logs. Under our current Vapi Usage-only
+        configuration, call and chat history is available in Vapi for a 14-day history window;
+        webhook and API logs follow Vapi's applicable log-history window. History availability is
+        not a promise that every provider-held record is deleted when that window ends. Febily does
+        not currently have Vapi Zero Data Retention enabled, and provider-held operational metadata
+        (which may include call history, duration, cost, latency, billing, security, and service logs)
+        is handled under the provider's applicable controls and policies. Contact support@febily.com
+        to ask about current data handling or submit a deletion request.
       </p>
 
       <h2>5. Security</h2>
