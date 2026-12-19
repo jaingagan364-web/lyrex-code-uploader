@@ -66,6 +66,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
 
           const [
             subscriptionResult,
+            billingSubscriptionResult,
             phoneResult,
             callsResult,
             appointmentsResult,
@@ -79,6 +80,15 @@ export const Route = createFileRoute("/api/business/dashboard")({
               .not("paddle_subscription_id", "is", null)
               .lte("current_period_start", nowIso)
               .gt("current_period_end", nowIso)
+              .limit(2),
+            supabase
+              .from("subscriptions")
+              .select("id")
+              .eq("user_id", user.id)
+              .eq("business_id", business.id)
+              .in("status", ["active", "trialing", "past_due", "paused"])
+              .not("paddle_customer_id", "is", null)
+              .not("paddle_subscription_id", "is", null)
               .limit(2),
             supabase
               .from("business_vapi_phone_numbers")
@@ -103,6 +113,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
           ]);
 
           if (subscriptionResult.error) throw subscriptionResult.error;
+          if (billingSubscriptionResult.error) throw billingSubscriptionResult.error;
           if (phoneResult.error) throw phoneResult.error;
           if (callsResult.error) throw callsResult.error;
           if (appointmentsResult.error) throw appointmentsResult.error;
@@ -167,6 +178,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
               periodEnd: subscription?.current_period_end ?? null,
             },
             usage,
+            billingManagementAvailable: (billingSubscriptionResult.data ?? []).length === 1,
             phoneNumber: (phoneResult.data ?? []).length === 1
               ? phoneResult.data![0]
               : null,
