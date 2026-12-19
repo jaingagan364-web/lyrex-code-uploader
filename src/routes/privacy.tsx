@@ -57,7 +57,7 @@ function PrivacyPage() {
         not a promise that every provider-held record is deleted when that window ends. Febily does
         not currently have Vapi Zero Data Retention enabled, and provider-held operational metadata
         (which may include call history, duration, cost, latency, billing, security, and service logs)
-        is handled under the provider's applicable controls and policies. Contact support@febily.com
+        is handled under the provider's applicable controls and policies. Contact febilysupport@gmail.com
         to ask about current data handling or submit a deletion request.
       </p>
 
@@ -72,7 +72,7 @@ function PrivacyPage() {
       <p>
         Depending on your location, you may have rights to access, correct, delete, or export
         your personal information, and to opt out of certain processing. To exercise these
-        rights, email us at <a href="mailto:support@febily.com">support@febily.com</a>.
+        rights, email us at <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>.
       </p>
 
       <h2>7. Children's Privacy</h2>
@@ -89,7 +89,7 @@ function PrivacyPage() {
 
       <h2>9. Contact Us</h2>
       <p>
-        Questions? Email <a href="mailto:support@febily.com">support@febily.com</a>.
+        Questions? Email <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>.
       </p>
     </LegalLayout>
   );
