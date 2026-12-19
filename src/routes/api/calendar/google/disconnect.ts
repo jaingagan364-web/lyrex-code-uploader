@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
 
           const { data: connection, error: connectionError } = await supabase
             .from("business_calendar_connections")
-            .select("refresh_token_encrypted,connection_status")
+            .select("refresh_token_encrypted,connection_status,account_email")
             .eq("business_id", business.id)
             .maybeSingle();
 
@@ -53,6 +53,59 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
 
           if (markError) throw markError;
           if (!markedRevoked) return json({ success: true, disconnected: true });
+
+          // Google token revocation can remove the OAuth grant for this Google
+          // account and Febily OAuth client, not just one business record. Do
+          // not revoke it while another Febily business still uses this account.
+          const accountEmail = typeof connection.account_email === "string"
+            ? connection.account_email.trim()
+            : "";
+          if (!accountEmail) {
+            return json({
+              error: "Febily access is disabled, but the connected Google account could not be verified. Contact support to finish disconnecting.",
+              disconnected: false,
+              cleanupPending: true,
+            }, 503);
+          }
+
+          const { data: sharedConnections, error: sharedLookupError } = await supabase
+            .from("business_calendar_connections")
+            .select("business_id")
+            .ilike("account_email", accountEmail)
+            .neq("business_id", business.id)
+            .limit(1);
+
+          if (sharedLookupError) {
+            console.error("[google-calendar-disconnect] Could not check shared Google account usage", sharedLookupError.code ?? "unknown");
+            return json({
+              error: "Febily access is disabled, but shared Google-account usage could not be checked. Retry disconnecting.",
+              disconnected: false,
+              cleanupPending: true,
+            }, 503);
+          }
+
+          if (sharedConnections && sharedConnections.length > 0) {
+            const { error: sharedDeleteError } = await supabase
+              .from("business_calendar_connections")
+              .delete()
+              .eq("business_id", business.id);
+
+            if (sharedDeleteError) {
+              console.error("[google-calendar-disconnect] Shared-account connection record could not be deleted", sharedDeleteError.code ?? "unknown");
+              return json({
+                error: "Febily access is disabled, but the saved connection could not be removed. Retry disconnecting.",
+                disconnected: false,
+                cleanupPending: true,
+              }, 503);
+            }
+
+            return json({
+              success: true,
+              disconnected: true,
+              googleGrantRevoked: false,
+              message: "Febily stopped using this business's calendar and removed its saved connection. This Google account is also used by another Febily business, so its shared Google permission was left in place for that business.",
+            });
+          }
 
           let refreshToken: string;
           try {
