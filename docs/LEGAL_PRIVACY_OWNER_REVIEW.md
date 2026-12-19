@@ -33,6 +33,7 @@ Official sources: [MeitY Gazette G.S.R. 843(E), DPDP Act commencement](https://w
 ### 1. Contracting business and governing law
 
 - Confirm the exact legal name of the business that operates Febily and enters customer contracts.
+- Confirm that the named operator has legal capacity and authority under the applicable Indian law and each provider's terms to own the business, accept customer contracts, hold billing/provider accounts, and approve data-processing terms. If another adult, guardian, entity, or authorised signatory is required, document that arrangement before taking paid customers; do not invent or imply one in the public Terms.
 - Confirm the legal entity type, registered/business address, and the jurisdiction where it is formed.
 - Confirm the state whose law should govern the Terms and whether any required venue, notice, or consumer/business provisions need to be stated.
 - The current draft says "the state in which Febily is headquartered" but does not name the state or contracting entity. Do not publish that wording as a substitute for a verified jurisdiction.
