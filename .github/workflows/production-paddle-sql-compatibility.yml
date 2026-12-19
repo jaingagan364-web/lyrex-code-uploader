@@ -1,0 +1,120 @@
+name: Production Paddle SQL compatibility
+
+on:
+  push:
+    branches:
+      - fix/secure-paddle-subscription-linking
+    paths:
+      - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
+      - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
+      - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
+      - ".github/workflows/production-paddle-sql-compatibility.yml"
+  pull_request:
+    paths:
+      - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
+      - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
+      - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
+      - ".github/workflows/production-paddle-sql-compatibility.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  postgres-paddle-compatibility:
+    name: Rehearse Production Paddle RPC migration on disposable PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: febily_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d febily_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: febily_test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Create a minimal Production-baseline fixture
+        run: |
+          psql --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
+
+          CREATE TABLE public.businesses (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            owner_id uuid NOT NULL
+          );
+
+          -- Deliberately model the observed Production baseline: current_period_end
+          -- and event ordering exist, but current_period_start does not.
+          CREATE TABLE public.subscriptions (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id uuid,
+            business_id uuid REFERENCES public.businesses(id),
+            paddle_customer_id text,
+            paddle_subscription_id text NOT NULL UNIQUE,
+            status text NOT NULL,
+            price_id text,
+            current_period_end timestamptz,
+            paddle_subscription_event_occurred_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+
+          INSERT INTO public.businesses (id, owner_id)
+          VALUES (
+            '20000000-0000-4000-8000-000000000002',
+            '10000000-0000-4000-8000-000000000001'
+          );
+
+          INSERT INTO public.subscriptions (
+            user_id,
+            business_id,
+            paddle_customer_id,
+            paddle_subscription_id,
+            status,
+            price_id,
+            current_period_end,
+            paddle_subscription_event_occurred_at
+          )
+          VALUES (
+            '10000000-0000-4000-8000-000000000001',
+            '20000000-0000-4000-8000-000000000002',
+            'ctm_fably_ci_fixture',
+            'sub_fably_ci_fixture',
+            'active',
+            'pri_fably_ci_fixture',
+            now() + interval '25 days',
+            now() - interval '1 hour'
+          );
+          SQL
+
+      - name: Apply the Production-specific candidate migration
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql
+
+      - name: Test fail-closed legacy and atomic Paddle RPC behavior
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql
