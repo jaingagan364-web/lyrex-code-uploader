@@ -30,6 +30,7 @@ create temporary table febily_production_paddle_compatibility_test (
   eight_argument_orphan_unchanged boolean,
   ledger_rls_enabled boolean,
   ledger_has_no_policies boolean,
+  ledger_public_has_no_privileges boolean,
   service_role_can_select_ledger boolean,
   service_role_can_insert_ledger boolean,
   service_role_can_update_ledger boolean,
@@ -72,6 +73,7 @@ declare
   v_orphan_8_unchanged boolean;
   v_ledger_rls_enabled boolean;
   v_ledger_has_no_policies boolean;
+  v_ledger_public_denied boolean;
   v_service_select_ledger boolean;
   v_service_insert_ledger boolean;
   v_service_update_ledger boolean;
@@ -96,6 +98,16 @@ begin
       and tablename = 'paddle_webhook_events'
   ) into v_ledger_has_no_policies;
 
+  select not exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    cross join lateral aclexplode(coalesce(c.relacl, acldefault('r', c.relowner))) a
+    where n.nspname = 'public'
+      and c.relname = 'paddle_webhook_events'
+      and a.grantee = 0
+  ) into v_ledger_public_denied;
+
   v_service_select_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'SELECT');
   v_service_insert_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'INSERT');
   v_service_update_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'UPDATE');
@@ -118,6 +130,7 @@ begin
 
   if not v_ledger_rls_enabled
     or not v_ledger_has_no_policies
+    or not v_ledger_public_denied
     or not v_service_select_ledger
     or not v_service_insert_ledger
     or not v_service_update_ledger
@@ -444,6 +457,7 @@ begin
     v_orphan_8_unchanged,
     v_ledger_rls_enabled,
     v_ledger_has_no_policies,
+    v_ledger_public_denied,
     v_service_select_ledger,
     v_service_insert_ledger,
     v_service_update_ledger,
