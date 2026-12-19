@@ -111,14 +111,8 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const user = await requireUser(supabase, request);
         if (!user) return json({ error: "A signed-in business owner is required." }, 401);
 
-        const { business, reason } = await getSingleOwnedBusiness(supabase, user.id);
-        if (!business) {
-          return json({
-            error: reason === "multiple"
-              ? "Exactly one business profile is required."
-              : "Complete business setup first.",
-          }, 403);
-        }
+        const { business } = await getSingleOwnedBusiness(supabase, user.id);
+        if (!business) return json({ error: "A single business profile is required." }, 403);
 
         const { data: mappings, error: lookupError } = await supabase
           .from("business_vapi_phone_numbers")
