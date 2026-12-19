@@ -40,8 +40,10 @@ function PrivacyPage() {
       <h2>3. How We Share Information</h2>
       <p>
         We do not sell your personal information. We share limited information with trusted
-        service providers who help us operate the platform (hosting, telephony, AI infrastructure,
-        payment processing, analytics, and customer support), and when required by law.
+        service providers who help us operate the platform (hosting, database, telephony and
+        AI infrastructure, payment processing, calendar integrations, and customer support), and
+        when required by law. Diagnostic or error-reporting services may also receive limited
+        technical information where enabled.
       </p>
 
       <h2>4. Data Retention</h2>
