@@ -25,6 +25,7 @@ type DashboardData = {
     planName: string | null;
     periodEnd: string | null;
   };
+  billingManagementAvailable?: boolean;
   usage?: {
     includedMinutes: number;
     usedSeconds: number;
@@ -233,7 +234,7 @@ function BusinessDashboardPage() {
                 : <RefreshCw className="h-4 w-4" />}
               Refresh
             </button>
-            {planState === "active" && (
+            {data?.billingManagementAvailable && (
               <>
                 <button
                   type="button"
