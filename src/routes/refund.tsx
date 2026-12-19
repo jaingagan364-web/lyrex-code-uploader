@@ -58,8 +58,8 @@ function RefundPage() {
 
       <h2>6. Chargebacks</h2>
       <p>
-        Please contact us before initiating a chargeback. We are almost always able to resolve
-        billing issues directly and quickly.
+        Please contact us before initiating a chargeback so we can review the billing issue and
+        explain the available resolution options.
       </p>
 
       <h2>7. Contact</h2>
