@@ -1,4 +1,4 @@
-import { createServerSupabase, getSingleOwnedBusiness, requireOneActiveSubscription, requireUser } from "@/lib/google-calendar-server";
+import { createServerSupabase, getSingleOwnedBusiness, requireUser } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
 
 function json(body: Record<string, unknown>, status = 200) {
@@ -15,9 +15,7 @@ export const Route = createFileRoute("/api/calendar/google/status")({
           if (!user) return json({ error: "Sign in to view calendar status." }, 401);
           const { business, reason } = await getSingleOwnedBusiness(supabase, user.id);
           if (!business) return json({ error: reason === "multiple" ? "Multiple business profiles need review." : "Business profile not found." }, 409);
-          const eligible = await requireOneActiveSubscription(supabase, user.id, business.id);
-          if (!eligible) return json({ error: "An active subscription linked to this business is required." }, 403);
-
+          // Owners must be able to inspect and disconnect stored OAuth access even after billing ends.
           const { data, error } = await supabase
             .from("business_calendar_connections")
             .select("account_email,calendar_id,connection_status,connected_at,last_verified_at,last_error_code")
