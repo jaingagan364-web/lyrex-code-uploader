@@ -146,7 +146,25 @@ A separate local database `febily_production_baseline` was created and the origi
 
 The guarded script `scripts/local/rehearse-production-baseline.sh` has now completed successfully on the owner's PC against the already-created local `febily_production_baseline`. It applied the 19-item Production-specific sequence, passed all four rollback-only regression tests, preserved the three public-table row counts (businesses=1, subscriptions=1, paddle_webhook_events=0), and confirmed Supabase Production was not contacted. Do not reinstall Supabase, re-export the backup, re-restore the original data, or reapply the original 22 migrations. The script is intentionally not idempotent and must not be rerun against the already-migrated baseline. Do not treat this successful local rehearsal as permission to apply SQL to Production.
 
-### D.3 Read-only full-backup contents inventory — added December 19, 2026
+### D.3 Read-only full-backup contents inventory — completed December 19, 2026
+
+The owner ran `scripts/local/inspect-production-backup.sh` against the existing December 18 backup. All three SQL files passed the SHA-256 manifest check. The inventory reported:
+
+| Backup component | Schema definitions in `schema.sql` | COPY data in `data.sql` |
+|---|---:|---:|
+| `public` application tables | 3 | businesses 1 row; subscriptions 1 row; paddle_webhook_events 0 rows |
+| `auth.users` | Managed schema supplied by local Supabase | 2 rows |
+| `auth.identities` | Managed schema supplied by local Supabase | 2 rows |
+| `auth.sessions` | Managed schema supplied by local Supabase | 6 rows |
+| `storage.buckets` | Managed schema supplied by local Supabase | 0 rows |
+| `storage.objects` | Managed schema supplied by local Supabase | 0 rows |
+
+**Interpretation:** This is the standard Supabase platform backup format, not evidence that the Auth/Storage schema was accidentally omitted. Supabase's supported platform-to-self-hosted restore process intentionally excludes managed `auth`, `storage`, `cron`, and `vault` schema definitions from `schema.sql`, while `data.sql` includes the Auth/Storage records. A fresh local Supabase stack supplies its own compatible managed service schemas; the dump's data is restored into those tables. The local platform stack's Auth/Storage versions can differ from the managed project's versions, so the restore must be tested and any version/column mismatch investigated before migration rehearsal. See the current [Supabase platform restore guide](https://supabase.com/docs/guides/self-hosting/restore-from-platform).
+
+Storage bucket/object metadata row counts are both zero in this backup; no Storage object bodies are present in the SQL export. The Auth dump contains highly sensitive account data (including password hashes and active session/refresh-token material). Keep `roles.sql`, `schema.sql`, `data.sql`, and checksums in private local storage only; never upload them to GitHub or chat, and remove temporary copies when the restore work is complete.
+
+The inventory itself was read-only. It did not connect to PostgreSQL, execute SQL, restore data, or modify the backup. The next check is to verify that the already-restored local Supabase `postgres` database actually contains these Auth/Storage row counts and local managed schemas. Use only the local endpoint, never a hosted/Production URI. If that local restore is verified, the remaining migration gate is to replay the 19-item Production-specific sequence on a **fresh isolated Supabase stack restore** before any Production change; the prior three-table public-schema baseline rehearsal remains useful but is not a substitute.
+
 
 The release branch now includes `scripts/local/inspect-production-backup.sh`. Before selecting a full restore method, run it against the existing December 18 SQL backup. It checks the existing SHA-256 manifest and reports schema table-definition counts plus COPY block/row counts for key Auth, Storage, and public application tables. It does not connect to a database, execute SQL, print row contents, or change the backup. Automated tests exercise the parser and confirm that a deliberately modified SQL file fails checksum verification before any inventory is accepted.
 
