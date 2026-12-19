@@ -227,18 +227,20 @@ begin
     raise exception 'Paddle RPC security or owner-guard verification failed';
   end if;
 
-  -- Use a real Staging test owner only as an untrusted UUID-shaped legacy payload.
-  -- The seven-argument RPC must not create a new subscription even when supplied
-  -- such a UUID; only the HMAC-verifying eight-argument webhook may create it.
-  select user_id, price_id
-    into v_fixture_user_id, v_fixture_price_id
-    from public.subscriptions
-    where user_id is not null
-      and price_id is not null
+  -- Use the owner UUID already present on a business in the restored Production
+  -- baseline. This is only an untrusted, UUID-shaped test payload; it is not HMAC
+  -- proof. A fixed test price ID avoids depending on a live/legacy subscription.
+  select owner_id
+    into v_fixture_user_id
+    from public.businesses
+    where owner_id is not null
+    order by id
     limit 1;
 
-  if v_fixture_user_id is null or v_fixture_price_id is null then
-    raise exception 'A linked subscription owner/price fixture is required for the legacy UUID test';
+  v_fixture_price_id := 'pri_fably_compat_test';
+
+  if v_fixture_user_id is null then
+    raise exception 'A business-owner UUID fixture is required for the legacy UUID test';
   end if;
 
   -- A seven-argument legacy call without a server-verified user must fail closed.
