@@ -59,9 +59,11 @@ alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
 
 -- The webhook handler uses only SELECT/INSERT/UPDATE on this event ledger.
--- Replace the original GRANT ALL with an explicit allowlist. No application path
--- needs DELETE, TRUNCATE, REFERENCES, or TRIGGER privileges on delivery history.
-revoke all on table public.paddle_webhook_events from service_role;
+-- A restored Production schema can carry broad legacy grants for browser roles.
+-- Clear PUBLIC and browser-role access as well as the old service_role grant,
+-- then allow the webhook's service_role only the operations it actually uses.
+revoke all privileges on table public.paddle_webhook_events
+  from public, anon, authenticated, service_role;
 grant select, insert, update on table public.paddle_webhook_events to service_role;
 
 -- Keep the seven-argument signature temporarily for already-running application
