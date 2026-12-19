@@ -68,6 +68,12 @@ Apply this list only after the exact live schema, constraints, extension availab
 - Rehearse rollback/forward-repair steps on the restored database. DDL transactions, extension creation, constraints and function replacements must be tested in the actual proposed order.
 - Confirm Production Vercel environment variables, Google OAuth client/redirect, Live Paddle webhook/signing/price/client configuration, cron secrets, legal/privacy approval and phone-launch gates.
 
+### 4.1 Re-run the Production-specific sequence on the existing local baseline
+
+The repo now includes `scripts/local/rehearse-production-baseline.sh`. It is deliberately guarded to accept only the local Supabase endpoints `127.0.0.1:54322/postgres` and `127.0.0.1:54322/febily_production_baseline`. It verifies that the second database is still the empty schema-only baseline, seeds only the referenced Auth user UUID placeholders from the already-restored local `postgres` database, extracts only the three `public` COPY blocks from the existing December 18 `data.sql`, then applies the 19-item sequence in Section 3 and runs the four rollback-only SQL regression tests.
+
+It does not re-export the backup, re-install Supabase, re-run the original 22 migrations, or copy Auth/Storage session payloads. It modifies only the disposable local `febily_production_baseline` database. It is not idempotent: if it stops after any migration or data import, do not rerun it; inspect the log and determine the exact resume point or recreate the local baseline from the existing schema backup first. The script has been committed but has **not yet been run on the owner's PC**.
+
 ## 5. Webhook cutover requirement
 
 The SQL changes do not by themselves prevent the old `main` webhook handler from directly inserting/updating subscription rows with its service-role client. The old handler must not continue processing live Paddle webhook traffic after the new ownership protection is enabled.
