@@ -13,7 +13,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="January 1, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 17, 2026">
       <p>
         Febily ("Febily," "we," "us," or "our") provides AI receptionist services for salons and
         barber shops. This Privacy Policy explains how we collect, use, share, and protect
@@ -23,7 +23,7 @@ function PrivacyPage() {
       <h2>1. Information We Collect</h2>
       <ul>
         <li><strong>Account & contact information:</strong> name, business name, email, phone number, and billing details you submit through our forms or checkout.</li>
-        <li><strong>Call data:</strong> audio recordings, transcripts, caller phone numbers, appointment details, and metadata generated when our AI receptionist handles calls on your behalf.</li>
+        <li><strong>Call data:</strong> caller phone numbers, appointment details, timestamps, duration, and technical or usage metadata. Call audio and speech are processed in real time by our telephony and AI providers. Febily's standard assistant configuration disables saved call recordings, generated transcripts, detailed call logs, retained full message histories, SIP packet captures, and video recordings. The browser receptionist may display a live transcript during an active session.</li>
         <li><strong>Usage data:</strong> device, browser, IP address, pages viewed, and interactions with our website, collected via cookies and similar technologies.</li>
         <li><strong>Integration data:</strong> calendar availability and appointment details from services you connect (e.g., Google Calendar).</li>
       </ul>
@@ -33,7 +33,7 @@ function PrivacyPage() {
         <li>To provide, operate, and improve the Febily service.</li>
         <li>To answer calls, book appointments, and sync with your calendar.</li>
         <li>To communicate with you about your account, billing, support, and product updates.</li>
-        <li>To train and improve our AI models using de-identified or aggregated data.</li>
+        <li>To monitor service reliability, troubleshoot issues, protect the Service, and improve its operation.</li>
         <li>To comply with legal obligations and enforce our terms.</li>
       </ul>
 
@@ -46,9 +46,19 @@ function PrivacyPage() {
 
       <h2>4. Data Retention</h2>
       <p>
-        We retain personal information for as long as your account is active and as needed to
-        provide the service, resolve disputes, and comply with our legal obligations. Call
-        recordings may be retained on a rolling basis according to your plan.
+        We retain account, appointment, billing, and operational metadata for as long as needed
+        to provide the Service, resolve disputes, and comply with legal obligations. Under the
+        standard Febily assistant configuration, persistent call recordings, generated transcript
+        artifacts, detailed pipeline logs, full message-history artifacts, SIP packet captures, and
+        video recordings are disabled. These settings do not disable automatically created provider
+        call records or all provider delivery and API logs. Under our current Vapi Usage-only
+        configuration, call and chat history is available in Vapi for a 14-day history window;
+        webhook and API logs follow Vapi's applicable log-history window. History availability is
+        not a promise that every provider-held record is deleted when that window ends. Febily does
+        not currently have Vapi Zero Data Retention enabled, and provider-held operational metadata
+        (which may include call history, duration, cost, latency, billing, security, and service logs)
+        is handled under the provider's applicable controls and policies. Contact febilysupport@gmail.com
+        to ask about current data handling or submit a deletion request.
       </p>
 
       <h2>5. Security</h2>
@@ -62,7 +72,7 @@ function PrivacyPage() {
       <p>
         Depending on your location, you may have rights to access, correct, delete, or export
         your personal information, and to opt out of certain processing. To exercise these
-        rights, email us at <a href="mailto:support@febily.com">support@febily.com</a>.
+        rights, email us at <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>.
       </p>
 
       <h2>7. Children's Privacy</h2>
@@ -79,7 +89,7 @@ function PrivacyPage() {
 
       <h2>9. Contact Us</h2>
       <p>
-        Questions? Email <a href="mailto:support@febily.com">support@febily.com</a>.
+        Questions? Email <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>.
       </p>
     </LegalLayout>
   );

@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  getPaddleApiBaseUrl,
+  resolvePaddlePortalUrl,
+} from "../src/lib/paddle-customer-portal.ts";
+
+const customerId = "ctm_0123456789abcdefghijklmnop";
+const subscriptionId = "sub_0123456789abcdefghijklmnop";
+const manageUrl = "https://customer-portal.paddle.com/session?action=view_subscription";
+const cancelUrl = "https://customer-portal.paddle.com/session?action=cancel_subscription";
+
+function payload(overrides = {}) {
+  return {
+    data: {
+      customer_id: customerId,
+      urls: {
+        subscriptions: [
+          {
+            id: subscriptionId,
+            view_subscription: manageUrl,
+            cancel_subscription: cancelUrl,
+          },
+        ],
+      },
+      ...overrides,
+    },
+  };
+}
+
+test("Production only uses the Paddle live API with an explicit production setting", () => {
+  assert.equal(getPaddleApiBaseUrl("production", "production"), "https://api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl("production", "sandbox"), null);
+  assert.equal(getPaddleApiBaseUrl("production", undefined), null);
+});
+
+test("Preview and development only use the Paddle sandbox API", () => {
+  assert.equal(getPaddleApiBaseUrl("preview", "sandbox"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl("development", "sandbox"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl("preview", "production"), null);
+  assert.equal(getPaddleApiBaseUrl("production", "sandbox"), null);
+  assert.equal(getPaddleApiBaseUrl("other", "sandbox"), null);
+});
+
+test("returns the Paddle manage link only for the expected customer and subscription", () => {
+  assert.equal(resolvePaddlePortalUrl(payload(), customerId, subscriptionId, "manage"), manageUrl);
+  assert.equal(resolvePaddlePortalUrl(payload(), customerId, subscriptionId, "cancel"), cancelUrl);
+  assert.equal(resolvePaddlePortalUrl(payload(), "ctm_wrong", subscriptionId, "manage"), null);
+  assert.equal(resolvePaddlePortalUrl(payload(), customerId, "sub_wrong", "manage"), null);
+});
+
+test("rejects mismatched, missing, ambiguous, insecure, and non-Paddle links", () => {
+  assert.equal(resolvePaddlePortalUrl(payload({ customer_id: "ctm_wrong" }), customerId, subscriptionId, "manage"), null);
+  assert.equal(resolvePaddlePortalUrl({ data: { customer_id: customerId, urls: {} } }, customerId, subscriptionId, "manage"), null);
+  assert.equal(
+    resolvePaddlePortalUrl(
+      { data: { customer_id: customerId, urls: { subscriptions: [
+        { id: subscriptionId, view_subscription: manageUrl },
+        { id: subscriptionId, view_subscription: manageUrl },
+      ] } } },
+      customerId,
+      subscriptionId,
+      "manage",
+    ),
+    null,
+  );
+  assert.equal(
+    resolvePaddlePortalUrl(
+      { data: { customer_id: customerId, urls: { subscriptions: [
+        { id: subscriptionId, view_subscription: "http://customer-portal.paddle.com/session" },
+      ] } } },
+      customerId,
+      subscriptionId,
+      "manage",
+    ),
+    null,
+  );
+  assert.equal(
+    resolvePaddlePortalUrl(
+      { data: { customer_id: customerId, urls: { subscriptions: [
+        { id: subscriptionId, view_subscription: "https://evil.example/session" },
+      ] } } },
+      customerId,
+      subscriptionId,
+      "manage",
+    ),
+    null,
+  );
+});

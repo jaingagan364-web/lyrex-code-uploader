@@ -1,0 +1,90 @@
+name: Quality checks
+
+on:
+  pull_request:
+    branches:
+      - feat/booking-customer-contact-capture
+      - feat/inbound-phone-minute-reservations
+      - main
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Typecheck, lint, and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Test bounded webhook request bodies
+        run: npm run test:webhooks
+
+      # TanStack Router generates src/routeTree.gen.ts during the Vite build.
+      # Build first so typechecking sees the complete generated API route map.
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      # Keep the quality gate focused on the backend and owner-facing routes
+      # touched by the subscription, calendar booking, and inbound metering stack.
+      - name: Lint backend metering and booking implementation
+        run: >-
+          npx eslint
+          src/lib/callback-consent.ts
+          src/lib/cron-auth.ts
+          src/lib/google-calendar-server.ts
+          src/lib/paddle-event-id.ts
+          src/lib/paddle-webhook-events.ts
+          src/lib/paddle-plan-price.ts
+          src/lib/paddle-transaction-order.ts
+          src/lib/request-body.ts
+          src/lib/vapi-assistant-prompt.ts
+          src/lib/staging-test-phone.ts
+          src/lib/vapi-tool-idempotency.ts
+          src/lib/vapi-call-control.ts
+          src/lib/vapi-calendar-tools.ts
+          src/lib/calendar-time.ts
+          src/lib/vapi-inbound-phone.ts
+          src/lib/vapi-inbound-phone-identity.ts
+          src/lib/vapi-preview-webhook.ts
+          src/lib/vapi-reservation-reconciliation.ts
+          src/lib/vapi-usage.ts
+          src/lib/vapi-artifact-policy.ts
+          src/lib/vapi-phone-launch.ts
+          src/lib/vapi-webhook-base-url.ts
+          src/routes/api/cron/reconcile-vapi-reservations.ts
+          src/routes/api/business/dashboard.ts
+          src/routes/api/business/setup.ts
+          src/routes/api/paddle/checkout-identity.ts
+          src/routes/api/paddle/webhook.ts
+          src/routes/api/vapi/assistant-request.ts
+          src/routes/api/vapi/calendar-tools.ts
+          src/routes/api/vapi/phone-number.ts
+          src/routes/api/vapi/provision.ts
+          src/routes/api/vapi/sync-profile.ts
+          src/routes/api/vapi/session-cancel.ts
+          src/routes/api/vapi/sync-profile.ts
+          src/routes/api/vapi/token.ts
+          src/routes/api/vapi/usage.ts
+          src/routes/dashboard.tsx
+          src/routes/receptionist.tsx
+          src/routes/setup.tsx
+          --rule 'prettier/prettier: off'

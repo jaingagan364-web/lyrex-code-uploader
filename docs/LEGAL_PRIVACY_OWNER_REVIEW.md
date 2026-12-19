@@ -1,0 +1,126 @@
+# Febily legal and privacy owner-review checklist
+
+**Status:** Draft for internal review. This is not legal advice and is not approved customer-facing policy text.  
+**Release boundary:** Do not publish these drafts, mark Google's OAuth app ready for public use, or merge PR #1 until the owner has verified the facts below and obtained any legal/privacy review needed for the markets served.
+
+## Current documents in the release branch
+
+- Privacy Policy: `src/routes/privacy.tsx`
+- Terms of Service: `src/routes/terms.tsx`
+- Refund Policy: `src/routes/refund.tsx`
+
+The current `main` branch still contains the older Privacy Policy. These release-branch drafts are not live merely because they exist in GitHub.
+
+## Owner decisions and factual checks
+
+## Owner-confirmed operating facts — December 19, 2026
+
+The owner clarified that Febily is currently operated by **Chandan Jain in Madhya Pradesh, India, under the individual's own name**, rather than through a Private Limited Company, LLP, or another incorporated entity. The product/brand presented to customers is **Febily**. The owner built the software product.
+
+For drafting and review, describe the contracting operator provisionally as **Chandan Jain, an individual operating the Febily service**. Do not invent a separate company name, company registration number, registered-office address, or US headquarters. The precise legal/tax classification and any required registrations or disclosures in India and the US customer markets should be confirmed with an appropriately qualified adviser before publication.
+
+The existing Terms draft says it is governed by "the laws of the United States and the state in which Febily is headquartered." That wording must not be published as-is without legal review: the owner has identified Madhya Pradesh, India as the operator's location, and has not supplied a US headquarters or selected governing-law/venue clause.
+
+
+### 1. Contracting business and governing law
+
+- Confirm the exact legal name of the business that operates Febily and enters customer contracts.
+- Confirm the legal entity type, registered/business address, and the jurisdiction where it is formed.
+- Confirm the state whose law should govern the Terms and whether any required venue, notice, or consumer/business provisions need to be stated.
+- The current draft says "the state in which Febily is headquartered" but does not name the state or contracting entity. Do not publish that wording as a substitute for a verified jurisdiction.
+
+### 2. Data inventory and provider disclosures
+
+Confirm that the public policy accurately describes each category Febily actually processes:
+
+- Salon owner account, business-profile, contact, and billing information.
+- Caller phone numbers, appointment details, timestamps, usage/billing records, and technical/security metadata.
+- Google account and calendar connection data, including OAuth tokens and appointment/calendar details.
+- Website/device/IP/cookie data, where collected.
+- Audio and speech processed in real time by telephony and AI providers to deliver calls.
+
+Confirm the actual providers used in Production and what each receives, for example hosting/deployment, database, payment, calendar, AI/voice, telephony, and customer-support providers. Name or describe them as required by the applicable privacy rules and contracts. Do not add a provider to the public policy solely because it is a possible future integration.
+
+### Source-code integration inventory — internal working list, December 19, 2026
+
+The release branch source and existing account setup establish these platform integrations; the owner must still verify the exact Production account, data received, contractual terms, and provider retention settings before publication:
+
+- **Supabase:** salon-owner authentication and the application PostgreSQL database, including business profiles, subscriptions/usage references, calendar connection metadata, encrypted Google refresh tokens, booking holds, and operational records.
+- **Vercel:** website/server deployment and server-side API routes/scheduled reconciliation. Vercel environment variables contain server integration credentials.
+- **Paddle:** checkout, subscriptions, billing webhooks, customer identity/subscription linkage, and customer billing portal sessions.
+- **Google Calendar / Google OAuth:** calendar-list selection, availability reads, event creation/updates, and OAuth refresh-token authorization for each connected salon account.
+- **Vapi:** receptionist assistants, voice-call orchestration, inbound call delivery, assistant webhooks, call/usage metadata, and phone-number management. The actual Production template's model, voice, transcriber, and telephony subproviders must be checked in the Vapi Production organization; the code inherits those provider choices from the configured template rather than hard-coding all model vendors.
+- **External telephony providers:** the code supports imported BYO numbers and providers including Twilio, Vonage, and Telnyx, but no Production phone mapping is currently confirmed. Treat these as conditional integrations until the first Production salon number/provider is chosen and verified.
+- **Support contact:** the owner chose the existing free Gmail inbox `febilysupport@gmail.com` rather than renewing the expired custom-domain mailbox. On December 20, 2026, the owner confirmed a two-way test: a test email arrived in this inbox and a reply sent from it reached the other inbox. Basic inbound and outbound delivery are therefore verified. Ongoing monitoring, response ownership, and the process for handling privacy/deletion and billing requests remain to be confirmed before publication. Do not claim a response time or formal deletion workflow until it is actually staffed and tested.
+
+Do not automatically list every supported or possible provider as an active subprocessor. In particular, do not name a model/voice/transcription vendor or a third-party analytics service in the public policy until its actual Production use is confirmed. This code inventory is a starting point for provider review, not a substitute for checking account settings, provider contracts, and data-processing terms.
+
+### 3. Call artifacts and retention
+
+The release branch's standard assistant policy sets these persistent assistant artifacts to disabled and verifies the saved Vapi configuration:
+
+- Saved call recordings.
+- Generated transcript artifacts.
+- Detailed pipeline/call logs.
+- Full retained message-history artifacts.
+- SIP packet captures.
+- Video recordings.
+
+This does **not** mean audio/speech is not processed, or that all provider-side records and delivery/API logs are disabled.
+
+The reviewed Vapi Usage-only account showed a 14-day call/chat history window. Treat that as a history-availability setting, not proof that every associated record is erased after 14 days. Confirm provider-specific webhook/API log retention and the retention of Febily's own account, appointment, billing, operational, backup, and security data before making any more specific public promise.
+
+### 4. Access, deletion, and customer requests
+
+- Identify which Febily systems contain account, appointment, calendar, billing, and operational data.
+- Confirm who can receive and action a request sent to `febilysupport@gmail.com`.
+- Document how access, correction, export, and deletion requests are verified, routed to providers, completed, and recorded.
+- Confirm what must be retained for billing, fraud prevention, security, disputes, and legal obligations.
+- Do not promise immediate or complete deletion unless the actual process covers the relevant Febily systems, provider records, logs, and backups.
+
+### 5. Call notices, consent, and salon responsibilities
+
+- Obtain legal/privacy review for the US states and other jurisdictions in which salons and callers may be located, including applicable call-recording, wiretap, AI disclosure, and consumer privacy requirements.
+- Decide what the salon must disclose to callers, when notice is required, and who is responsible for providing it.
+- Confirm the intended handling of appointment contact numbers. The booking flow separately asks permission to save a caller's number for appointment-related contact; the Terms should not imply that this replaces any legally required call notice or other consent.
+- Confirm the salon's responsibilities when it forwards calls or enables any optional persistent recording/custom provider artifact.
+
+### 6. Billing, cancellation, and refunds
+
+Verify that the documents match the implemented Live product and support process:
+
+- Live plan names, prices, currencies, included minutes, and billing interval.
+- The current fail-closed behavior when included minutes are exhausted; no automatic overage charge or automatic plan upgrade is currently implemented.
+- Customer-portal availability and the exact cancellation behavior shown to a customer.
+- The refund criteria, who reviews requests, and how approved refunds are submitted.
+- Any mandatory rights that override a general non-refundable or no-proration statement.
+
+Do not claim that customer-portal billing management is operational until the restricted Production Paddle API key is configured and the portal flow is verified.
+
+### 7. Google Calendar and connected services
+
+- Confirm the policy explains that a salon owner authorizes Google Calendar access and that Febily processes the connected calendar data to check availability and manage bookings.
+- Confirm the final OAuth scopes, provider disclosures, retention, revocation/disconnection behavior, and deletion process match the deployed implementation.
+- **Disconnect implementation added to the release branch; Preview verification still pending:** an owner-authenticated Google Calendar DELETE route marks the business connection revoked first, calls Google's official token-revocation endpoint, then deletes Febily's encrypted refresh-token record after Google confirms revocation (or reports that the token is already invalid). If revocation cannot be confirmed, the connection remains disabled in Febily and the saved record is retained for a retry. The setup screen now exposes a disconnect action, and the status endpoint remains available after a subscription expires so owners can still inspect/disconnect. An owner-authenticated Vapi phone DELETE route marks only that owner's active mapping disabled; the inbound resolver accepts active mappings only, so new calls fail closed rather than selecting the receptionist. The number remains in the Vapi account and any provider/telephony charges are not cancelled by this action. The setup screen explains this. These changes are code-reviewed but have not yet passed a fresh Vercel Preview/E2E test because Vercel's deployment API hit the Hobby daily limit; do not claim live verified behavior until a current Preview is tested.
+- The owner selected the existing free Gmail inbox `febilysupport@gmail.com` rather than renewing the expired Namecheap mailbox. On December 20, 2026, the owner confirmed both inbound delivery and an outbound reply test. Basic sending/receiving works. Monitoring, response ownership, and the deletion-request workflow still need confirmation before publication.
+- Do not state that Google has approved the app for public use until its applicable OAuth verification is complete.
+
+## Release approval record
+
+Complete this record only after the factual checks above:
+
+| Review | Owner / reviewer | Decision | Date |
+|---|---|---|---|
+| Legal entity and governing law | Pending | Pending | Pending |
+| Provider and data inventory | Pending | Pending | Pending |
+| Retention and deletion process | Pending | Pending | Pending |
+| Call notice and consent requirements | Pending | Pending | Pending |
+| Billing, cancellation and refund accuracy | Pending | Pending | Pending |
+| Final Privacy Policy / Terms / Refund Policy approval | Pending | Pending | Pending |
+
+## Do not do yet
+
+- Do not publish the Google OAuth app or submit verification based on these unapproved drafts.
+- Do not merge PR #1 or deploy the legal pages to Production before review.
+- Do not make new retention, deletion, legal-compliance, or provider-certification promises without evidence.
+- Do not enable Production phone, Calendar, or receptionist launch switches as part of this review.
