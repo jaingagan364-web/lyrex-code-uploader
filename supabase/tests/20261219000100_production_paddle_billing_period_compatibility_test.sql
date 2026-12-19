@@ -229,6 +229,7 @@ begin
     'ctm_fably_orphan_test',
     'canceled',
     null,
+    now() + interval '46 days',
     now() + interval '1 second'
   );
 
