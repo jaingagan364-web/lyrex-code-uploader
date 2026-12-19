@@ -1,0 +1,114 @@
+# Febily Production database migration plan
+
+**Decision:** NO-GO for Production database changes. This document is a preparation and rehearsal record only. It does not authorize a Production migration, deployment, PR merge, billing action, or phone-number purchase.
+
+**Release branch:** `fix/secure-paddle-subscription-linking`  
+**Reviewed migration set:** 22 ordered files under `supabase/migrations/`  
+**Latest code verification at this review:** Quality Checks passed, Release Chain Quality passed, and Vercel Preview status passed. PR #1 remains Draft, open, and unmerged.
+
+## 1. What has been rehearsed
+
+The owner created a Supabase local development stack and restored the December 18, 2026 Production backup into its local `postgres` database. The backup contained roles, schema, and data dumps with SHA-256 checksums. It was not uploaded to GitHub.
+
+A second disposable local database, `febily_production_baseline`, was created to represent the original Production public schema. The backup's public schema restored successfully after adding the local-only Supabase prerequisites and a minimal `auth.users(id)` placeholder needed to resolve the original public foreign keys. This baseline is for public-schema comparison; it is not a full Supabase Auth/Storage disaster-recovery clone.
+
+The 22 ordered application migration files from the release branch were copied into the local rehearsal. The final migration initially failed because its second `DO` block had malformed dollar quoting. That was corrected in commit `9b25e93`; the corrected final migration then completed locally with exit code 0.
+
+The migrated local database passed a read-only object audit:
+- 9 expected public application tables present.
+- 9 key expected columns present.
+- 17 key expected RPC functions present.
+- 5 key expected indexes present.
+- The final calendar resource ownership generated column, validation constraint, and unique index were all present.
+
+The two public schemas were dumped using the same `pg_dump` version/options and compared. The raw unified diff contained 2,128 lines; the structural-line filter showed 83 added structural statements and zero removed structural statements. This is a text-diff summary, not a count of database objects or a proof that every migration is harmless. The migration files were also statically inspected: no top-level `DROP TABLE`, `DROP COLUMN`, `TRUNCATE`, or `DELETE FROM` cleanup statement was found. The consent migration intentionally drops the previous four-argument booking-contact RPC signature before creating the consent-required signature. A provisioning-status check constraint is also deliberately replaced.
+
+The local rehearsal is meaningful evidence that the ordered changes can be applied to a database restored from the December 18 snapshot. It does **not** prove current Production compatibility, lock duration, live data correctness, provider behavior, or a complete disaster-recovery restore.
+
+## 2. Ordered application migration inventory
+
+The release branch contains these 22 application migrations in timestamp order:
+
+1. `20261030000000_paddle_webhook_events.sql` — adds durable Paddle event ordering and webhook-event storage.
+2. `20261030000001_paddle_event_rpc.sql` — adds atomic Paddle event-claim and subscription RPCs.
+3. `20261030000002_require_verified_subscription_owner.sql` — hardens the Paddle subscription RPC to require verified ownership.
+4. `20261106000000_business_vapi_assistant.sql` — adds per-business Vapi assistant and provisioning fields.
+5. `20261111000000_vapi_provisioning_lease.sql` — adds provisioning lease/error fields and replaces the provisioning-state constraint.
+6. `20261112000000_business_google_calendar_connections.sql` — adds encrypted per-business Google Calendar connection and OAuth state tables.
+7. `20261116000000_business_calendar_booking_holds.sql` — adds server-only booking holds and the non-overlap constraint; requires `btree_gist`.
+8. `20261121000000_business_calendar_booking_customer_contact.sql` — adds customer contact fields to booking holds.
+9. `20261121000100_booking_contact_consent.sql` — requires explicit contact consent and removes the obsolete non-consent RPC signature.
+10. `20261211000000_vapi_call_usage_metering.sql` — adds the call-usage ledger and billing-period start field; includes a one-month estimate backfill for legacy subscription rows.
+11. `20261211000100_vapi_call_reservations.sql` — adds minute reservations.
+12. `20261211000200_vapi_call_reservation_release.sql` — adds safe browser-reservation release.
+13. `20261211000300_vapi_inbound_phone_metering.sql` — adds phone-number-to-business mapping and inbound reservation logic.
+14. `20261211000400_vapi_call_usage_atomic_settlement.sql` — adds atomic usage recording and reservation settlement.
+15. `20261211000500_vapi_duplicate_usage_integrity.sql` — rejects conflicting duplicate usage payloads.
+16. `20261213000100_vapi_inbound_reservation_release.sql` — adds safe release for unstarted inbound reservations.
+17. `20261213000200_atomic_paddle_billing_period.sql` — adds the eight-argument atomic Paddle subscription RPC overload.
+18. `20261213000300_require_current_billing_period_start.sql` — requires an already-started billing period for browser call reservations.
+19. `20261213000400_require_current_period_for_booking_holds.sql` — enforces current billing-period eligibility at the booking database boundary.
+20. `20261214000100_atomic_dashboard_usage_snapshot.sql` — adds a consistent usage/reservation snapshot RPC.
+21. `20261216000100_paddle_transaction_event_ordering.sql` — adds ordering for Paddle transaction-reference updates.
+22. `20261216000200_unique_business_calendar_resource_owner.sql` — adds canonical Google Calendar resource identity, validation and single-business ownership uniqueness.
+
+Only these application migrations belong in a migration review. Files under `supabase/tests/` are rollback-only test scripts and must never be included in the Production migration run.
+
+## 3. Production-specific blockers to resolve before applying
+
+### A. Explicit Staging-only Paddle migration
+
+Migration 17, `20261213000200_atomic_paddle_billing_period.sql`, explicitly says:
+
+> Apply to Preview/staging only; do not apply to Production from this feature branch.
+
+It creates an eight-argument overload of `apply_paddle_subscription_event`, while retaining the older seven-argument signature. That retention is deliberate to allow older application instances to finish in-flight requests during a deployment transition. The release-branch Paddle webhook calls the eight-argument function and supplies `p_current_period_start`.
+
+Therefore Production cannot simply receive the code deploy without a compatible eight-argument RPC already present. Before release, engineering must explicitly review and approve a Production-safe migration for this function, including its billing-period semantics, grants, search path, and deployment transition. Do not remove the seven-argument function during the same rollout without a separate compatibility decision.
+
+### B. Staging-scoped Vapi metering/backfill notes
+
+Migrations 10, 13, 14, and 15 carry Preview/Staging application notes. Migration 10 backfills `current_period_start` as `current_period_end - interval '1 month'` for rows where the start is null and the end is known. Before a Production application, inspect current Production subscription rows and verify the estimate is appropriate for each actual billing interval against authoritative Paddle data. Do not blindly use the one-month estimate for unknown/annual/custom billing periods.
+
+Migrations 18 and 19 also describe Staging sequencing/verification. Their Production applicability and dependency ordering must be explicitly signed off in the final SQL package. The local rehearsal passing does not override scope notes inside migration comments.
+
+### C. Live Production preflight
+
+Before any Production migration:
+1. Take a fresh Production backup immediately before the maintenance window. The December 18 backup is a rehearsal input, not the release-day backup.
+2. Preserve roles, schema, and data dumps with checksums in secure storage. Separately preserve Storage object contents if a complete project recovery point is required; the SQL dump's Storage metadata is not the underlying object files.
+3. Verify that the backup can be restored in an isolated project/database, and record the limitations of the restore rehearsal.
+4. Confirm the exact live Production schema, extensions, constraints, indexes, RPC signatures, row counts, and subscription billing-period values against the reviewed baseline. Do not rely on a stale local snapshot.
+5. Check calendar resource canonicalization/duplicate preconditions and subscription data assumptions before unique indexes or data backfills.
+6. Estimate table locks and migration duration, identify any migration that needs an online/concurrent strategy, and agree an operator-visible maintenance window.
+7. Confirm webhook deliveries, cron, and customer-facing writes are paused or safely gated as appropriate for the actual migration sequence.
+
+## 4. Production apply procedure — not yet authorized
+
+Once the blockers are resolved and separate approval is recorded:
+
+1. Freeze the exact release commit and exact approved SQL package. No moving branch refs during the maintenance window.
+2. Capture a fresh pre-migration Production recovery point and verify checksums/restore evidence.
+3. Run only the approved application migrations in explicit timestamp order, one file at a time, with immediate error stop and captured output. Do not use a blind loop that closes the shell on error; do not rerun a partial batch automatically.
+4. Keep `supabase/tests/*.sql`, seed fixtures, Preview test data, and Staging-only migrations/data out of Production.
+5. If any migration fails, stop immediately. Record the exact file/error and inspect the transaction outcome before deciding whether to repair forward or restore. Never assume all files either committed or rolled back as a group.
+6. Run read-only post-migration checks for table/column/RPC/index/constraint presence, RPC execute grants, row invariants, calendar uniqueness, subscription period validity, and RLS/service-role boundaries.
+7. Deploy the matching application code only after the compatible RPC/schema set is installed and checked. Keep all Production launch switches unset/false during this stage.
+8. Verify production logs, webhook delivery, scheduled-job authentication, and database health before any feature gate is enabled.
+9. Request a separate explicit go-live approval. A passed migration or merged PR is not itself authorization to enable customer traffic.
+
+## 5. Rollback and recovery
+
+These migrations are not a single reversible transaction. Several are additive, some replace functions/constraints, and migration 10 includes a data backfill. Do not promise that a reverse SQL script can safely undo them.
+
+The rollback decision must be made per failure point:
+- If a migration fails inside its own transaction, first verify which statements committed; then fix forward or restore only under the approved plan.
+- If the matching application has not deployed and all changes are safely additive, leaving the additive schema in place may be safer than attempting destructive reversal.
+- If the application has deployed and data writes have occurred, a full database restore may discard post-backup transactions. This requires explicit business approval and a record of how webhook/customer activity will be reconciled.
+- Preserve Vapi/Paddle/Google credentials and provider state separately; database restore does not roll back external provider actions.
+
+## 6. Current authorization
+
+**No Production database operation is authorized by this document.** Do not run `supabase db push`, do not paste the migration folder into the Production SQL editor, do not enable Production launch flags, and do not merge PR #1 as a substitute for the final go-live approval.
+
+Next Production decision is an engineering review of the explicit Staging-only Paddle billing migration and the subscription-period backfill. The Vapi phone-number capacity decision is separate from this database plan.
