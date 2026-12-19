@@ -72,6 +72,7 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             .from("business_calendar_connections")
             .select("business_id")
             .ilike("account_email", accountEmail)
+            .eq("connection_status", "connected")
             .neq("business_id", business.id)
             .limit(1);
 
