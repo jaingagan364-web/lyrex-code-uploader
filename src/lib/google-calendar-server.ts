@@ -217,7 +217,6 @@ export async function getBusinessCalendarAccess(
 
 export const GOOGLE_CALENDAR_REQUIRED_SCOPES = [
   "https://www.googleapis.com/auth/calendar.events",
-  "https://www.googleapis.com/auth/calendar.events.freebusy",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ];
 
