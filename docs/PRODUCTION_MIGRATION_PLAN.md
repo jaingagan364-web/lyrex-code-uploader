@@ -186,3 +186,20 @@ The rollback decision must be made per failure point:
 **No Production database operation is authorized by this document.** Do not run `supabase db push`, do not paste the migration folder into the Production SQL editor, do not enable Production launch flags, and do not merge PR #1 as a substitute for the final go-live approval.
 
 Next Production decision is an engineering review of the explicit Staging-only Paddle billing migration and the subscription-period backfill. The Vapi phone-number capacity decision is separate from this database plan.
+
+## 5. Updated Production-specific full-baseline rehearsal — December 19, 2026
+
+The guarded script `scripts/local/rehearse-production-baseline.sh` was run successfully on the owner's local Ubuntu/WSL Supabase stack against the separate `febily_production_baseline` database, using the already-restored December 18 Production backup. The script's database URL guards accepted only the two local databases; it did not connect to Supabase Production.
+
+- All 19 migrations in the documented Production-specific runbook sequence completed successfully on the local baseline. This sequence includes the three Production-specific candidates and deliberately excludes the original Vapi usage migration that performs an estimated one-month billing-period backfill.
+- All four rollback-only regression tests passed:
+  - `20261219000100_production_paddle_billing_period_compatibility_test.sql`
+  - `20261219000200_production_vapi_usage_migration_test.sql`
+  - `20261219000300_production_paddle_transaction_event_ordering_test.sql`
+  - `20261213000200_paddle_billing_period_atomicity_test.sql`
+- Each test transaction ended with `ROLLBACK`.
+- Final public application row counts on the local baseline were unchanged and matched the backup: `businesses=1`, `subscriptions=1`, and `paddle_webhook_events=0`.
+- The script reported: `SUCCESS: all 19 Production-specific migrations and four rollback-only regression tests passed on the LOCAL baseline database.`
+- GitHub Actions for exact release commit `5bd7789b3e8f9f52656561c2ee6410bd1c739837` also completed successfully for **Production Paddle SQL compatibility** (run 57), **Quality checks** (run 414), and **Release chain quality** (run 276).
+
+This closes the previously listed requirement to rehearse the 19-item Production-specific sequence against the restored local Production baseline. It does not authorize a Production migration, code merge, deployment, billing action, provider purchase, or phone launch. It does not prove the live Production schema has not changed since the December 19 read-only inventory, determine safe lock duration, validate live Paddle/Vapi/Google behavior, or replace a fresh pre-release backup and schema preflight. The overall Production decision remains **NO-GO** until the remaining gates and a separate explicit go-live approval are complete.
