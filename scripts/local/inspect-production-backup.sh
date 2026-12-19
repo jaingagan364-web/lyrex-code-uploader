@@ -34,7 +34,7 @@ awk '
     sub(/^[[:space:]]*ONLY[[:space:]]+/, "", line)
     sub(/[[:space:]]*\(.*/, "", line)
     gsub(/"/, "", line)
-    n = split(line, parts, ".")
+    n = split(line, parts, "[.]")
     if (n == 1) return "public." parts[1]
     return parts[1] "." parts[2]
   }
@@ -66,7 +66,7 @@ copy_summary() {
       sub(/[[:space:]]*\(.*/, "", line)
       sub(/[[:space:]]+FROM[[:space:]]+stdin;.*/, "", line)
       gsub(/"/, "", line)
-      n = split(line, parts, ".")
+      n = split(line, parts, "[.]")
       if (n == 1) return "public." parts[1]
       return parts[1] "." parts[2]
     }
