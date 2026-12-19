@@ -5,7 +5,7 @@
 --
 -- Purpose:
 --   1. Add the nullable billing-period start required by usage metering.
---   2. Harden the existing seven-argument RPC for overlapping old app instances.
+--   2. Restrict the legacy seven-argument RPC to updates of already-linked subscriptions.
 --   3. Add the eight-argument atomic RPC used by the release webhook.
 --
 -- Safety:
