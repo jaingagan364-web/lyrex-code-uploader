@@ -84,6 +84,7 @@ const [faqs, setFaqs] = useState("");
   const [message, setMessage] = useState("");
   const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
+  const [calendarDisconnectPending, setCalendarDisconnectPending] = useState(false);
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
@@ -109,6 +110,7 @@ const [faqs, setFaqs] = useState("");
       };
       if (!statusResponse.ok) throw new Error(status.error || "Could not check Google Calendar status.");
       setCalendarEmail(status.accountEmail ?? "");
+      setCalendarDisconnectPending(status.connectionStatus === "revoked");
       if (!status.connected) {
         setCalendarStatus(status.connectionStatus === "reconnect_required" ? "reconnect_required" : "not_connected");
         setCalendars([]);
@@ -234,15 +236,16 @@ const [faqs, setFaqs] = useState("");
         method: "DELETE",
         headers: { authorization: `Bearer ${sessionData.session.access_token}` },
       });
-      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string; cleanupPending?: boolean };
+      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string; message?: string; cleanupPending?: boolean };
       if (!response.ok || !result.success) {
         throw new Error(result.error || "Could not finish disconnecting Google Calendar.");
       }
 
       setCalendarEmail("");
+      setCalendarDisconnectPending(false);
       setCalendarStatus("not_connected");
       setCalendars([]);
-      setCalendarMessage("Google Calendar disconnected. Existing Google Calendar events were not deleted.");
+      setCalendarMessage(result.message || "Google Calendar disconnected. Existing Google Calendar events were not deleted.");
     } catch (error) {
       setCalendarMessage(error instanceof Error ? error.message : "Could not disconnect Google Calendar.");
       await loadCalendarConnection();
@@ -718,14 +721,14 @@ faqs: parseFaqsField(faqs),
                       ? "Connect Google Calendar"
                       : "Reconnect Google Calendar"}
                 </button>
-                {calendarEmail && (
+                {(calendarEmail || calendarDisconnectPending) && (
                   <button
                     type="button"
                     onClick={() => void disconnectGoogleCalendar()}
                     disabled={calendarBusy}
                     className="rounded-xl border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-red-300/10 disabled:opacity-50"
                   >
-                    {calendarBusy ? "Please wait..." : "Disconnect Google Calendar"}
+                    {calendarBusy ? "Please wait..." : calendarDisconnectPending && !calendarEmail ? "Retry Google disconnect" : "Disconnect Google Calendar"}
                   </button>
                 )}
               </div>
