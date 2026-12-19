@@ -4,7 +4,7 @@
 **Scope:** Supabase Production schema and Paddle/Vapi/Google Calendar release.  
 **Prepared:** December 19, 2026.
 
-This document is an execution design, not permission to run SQL. The three files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals. The 19-migration sequence plus four rollback-only tests also passed on December 19 against a locally restored **public application schema baseline** (public schema plus three relevant application tables and minimal `auth.users(id)` placeholders). The December 19 backup inventory confirms a standard Supabase platform dump: managed `auth`/`storage` definitions are intentionally excluded from `schema.sql`, while their data rows are in `data.sql` for restoration into a fresh local Supabase stack's managed schemas. The 19-item sequence still needs a repeat on a fresh isolated stack restored with the supported platform backup workflow; the prior public-schema-only rehearsal is not a substitute. No candidate has been run against Supabase Production.
+This document is an execution design, not permission to run SQL. The files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals. The older public-schema-only helper replayed a 19-migration sequence plus four rollback-only tests against its separate minimal baseline. Separately, on December 19, 2026, the 20-migration Production-specific sequence and five rollback-only regression tests passed against the isolated local Supabase native stack restored from the December 18 backup: the backup's public schema/data were restored, and Auth/Storage data were loaded into schemas supplied by the local stack. The inspected Auth/Storage/public row counts matched the backup, and the local replay preserved the original business/subscription counts. However, the original `roles.sql` was not imported because it contains the locally reserved `supabase_admin` role. Public ACL/default-privilege settings were reconciled and checked, but full role/default-privilege parity is not established. A separate fresh-stack restore using a compatible CLI-generated role-only dump remains outstanding. This is stronger evidence than the public-schema-only rehearsal, but it is not a complete platform-restore or Production compatibility proof. No candidate has been run against Supabase Production.
 
 ## 1. Confirmed Production baseline
 
@@ -34,7 +34,7 @@ Do not apply either the original migration or its Production replacement in the 
 
 ## 3. Proposed application order
 
-The sequence below passed against the locally restored December 18 Production baseline on December 19, 2026. Apply it only after a fresh Production backup, current live-schema preflight, constraints/extension verification, final approval, and an approved rollback plan. This local rehearsal does not authorize Production execution.
+The 20-step sequence below passed against the isolated local Supabase restore of the December 18 Production backup on December 19, 2026. Apply it only after a fresh Production backup, current live-schema preflight, constraints/extension verification, final approval, and an approved rollback plan. The skipped role dump means this is not final role-parity proof, and this local rehearsal does not authorize Production execution.
 
 1. `20261106000000_business_vapi_assistant.sql`
 2. `20261111000000_vapi_provisioning_lease.sql`
@@ -55,8 +55,9 @@ The sequence below passed against the locally restored December 18 Production ba
 17. `20261214000100_atomic_dashboard_usage_snapshot.sql`
 18. `20261216000200_unique_business_calendar_resource_owner.sql`
 19. `20261219000300_production_paddle_transaction_event_ordering.sql`
+20. `20261219000400_vapi_dashboard_recent_call_history.sql`
 
-**Important dependencies:** candidate 001 creates the nullable billing-period-start column and both compatible Paddle RPC overloads before usage/reservation RPCs depend on that column. Candidate 002 creates the base usage ledger and usage-seconds RPC before reservation/settlement migrations. Calendar connections must exist before migration 160002 adds its resource-ownership uniqueness key. Candidate 003 must exist before the new webhook reads/writes transaction-event ordering.
+**Important dependencies:** candidate 001 creates the nullable billing-period-start column and both compatible Paddle RPC overloads before usage/reservation RPCs depend on that column. Candidate 002 creates the base usage ledger and usage-seconds RPC before reservation/settlement migrations. Calendar connections must exist before migration 160002 adds its resource-ownership uniqueness key. Candidate 003 must exist before the new webhook reads/writes transaction-event ordering. Candidate 004 follows candidate 003 and the Vapi usage-ledger creation: it replaces the dashboard's direct `vapi_call_usage` table read with a bounded owner-scoped SECURITY DEFINER RPC, while retaining service-role-only execution and no direct usage-ledger grants.
 
 ## 4. Required pre-apply checks
 
@@ -80,7 +81,7 @@ It defaults to the previously used WSL path `/mnt/c/Users/gagan jain/Desktop/Feb
 
 
 - Obtain a fresh backup, record its exact project/database identity and timestamp, and restore it into a newly provisioned isolated local Supabase stack using the documented platform restore workflow. The managed Auth/Storage definitions come from that stack; restore included Auth/Storage data only after checking local service-version compatibility.
-- Verify the fresh local stack's Auth/Storage schemas and data counts, public schema, role definitions/default privileges, extensions, and grants against the supported restore requirements. The existing local `postgres` restore has exact row-count agreement for the eight inspected tables, but role/default-privilege parity is not verified because the original `roles.sql` was not applied successfully. Generate a compatible role-only dump with Supabase CLI (which filters reserved roles), reset public default privileges as documented, then use a fresh independent stack and repeat the full restore plus 19-migration sequence. Do not restore Supabase-managed schema definitions from `schema.sql`; they are intentionally excluded.
+- Verify the fresh local stack's Auth/Storage schemas and data counts, public schema, role definitions/default privileges, extensions, and grants against the supported restore requirements. The existing local `postgres` restore has exact row-count agreement for the eight inspected tables, but role/default-privilege parity is not verified because the original `roles.sql` was not applied successfully. Generate a compatible role-only dump with Supabase CLI (which filters reserved roles), reset public default privileges as documented, then use a fresh independent stack and repeat the full restore plus 20-migration sequence and all five rollback-only regression tests. Do not restore Supabase-managed schema definitions from `schema.sql`; they are intentionally excluded.
 - Reconfirm the newly inventoried missing business provisioning columns/tables and the `btree_gist` extension availability at restore time; verify subscription column types/constraints/indexes and all existing functions/grants/RLS policies.
 - Check for data that could prevent unique indexes or exclusion constraints. Do not silently delete or rewrite conflicting business/calendar/phone mappings to force a migration through.
 - Run all relevant rollback-only SQL regression tests on the restored database, never on Production. Record the successful commit SHA and test outputs.
@@ -108,7 +109,7 @@ Do not run the rollback-only integration SQL tests against Production. A control
 ## 7. Approval state
 
 - Production candidates are GitHub-reviewed and pass the disposable PostgreSQL 16 test fixture.
-- The 19-migration Production-specific sequence and four rollback-only tests passed against the local public-schema application baseline on December 19, 2026. A repeat of that sequence against a fresh isolated restore of the complete Supabase backup remains outstanding, as do a fresh release-day backup and current live-schema preflight.
+- The 20-migration Production-specific sequence and five rollback-only tests passed against the isolated local Supabase native stack restored from the December 18 backup on December 19, 2026. The separate public-schema-only helper's 19-migration/four-test replay also passed. A fresh independent stack restore using a compatible CLI-generated role-only dump is still required to establish role/default-privilege parity; a fresh release-day Production backup and current live-schema preflight also remain outstanding.
 - Final Production environment/account verification, legal/privacy approval, provider readiness, and an explicit go-live decision are still outstanding.
 - No Production database mutation, PR merge, Vercel Production deployment, Paddle configuration change, phone-number purchase or paid provider action is authorized by this draft.
 
@@ -123,7 +124,7 @@ PR #1 (`fix/secure-paddle-subscription-linking` → `main`) is the integrated re
 
 All items below must be evidenced against the exact release candidate commit:
 
-1. **Database proof:** fresh Production backup with project identity/time/checksums; successful isolated restore into a newly provisioned Supabase stack using the supported platform workflow (stack-supplied managed Auth/Storage schemas plus the included Auth data); successful 19-migration rehearsal and rollback/forward-repair rehearsal on that fresh restore; fresh read-only live schema, privilege, RLS, constraint and data-conflict preflight.
+1. **Database proof:** fresh Production backup with project identity/time/checksums; successful isolated restore into a newly provisioned Supabase stack using the supported platform workflow (stack-supplied managed Auth/Storage schemas plus the included Auth data); successful 20-migration rehearsal, all five rollback-only tests, and rollback/forward-repair rehearsal on that fresh restore; fresh read-only live schema, privilege, RLS, constraint and data-conflict preflight.
 2. **Release proof:** Quality checks, Release Chain quality, and Production Paddle SQL compatibility green; code-bearing Vercel Preview deployment ready; zero new code changes after the final Preview without rerunning the affected checks.
 3. **Configuration proof:** privately verify Production Supabase project matching, Live Paddle token/prices/webhook secret, restricted customer-portal API key, Vapi key/org/template/credential pairing, Google OAuth client/project, canonical origin/callback, and the newly generated Production `CRON_SECRET`. Never place secret values in GitHub, screenshots or chat.
 4. **Legal and operations proof:** owner/legal/privacy approval of Privacy Policy, Terms and Refund Policy; verified support mailbox and named incident/billing/privacy request owner; documented provider retry behavior, alerting, migration recovery and release rollback/forward-fix plan.
