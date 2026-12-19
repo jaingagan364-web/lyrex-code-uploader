@@ -18,6 +18,8 @@ create temporary table febily_production_paddle_compatibility_test (
   anon_cannot_execute_both boolean,
   seven_argument_missing_owner_rejected boolean,
   seven_argument_missing_owner_not_inserted boolean,
+  seven_argument_uuid_owner_cannot_create boolean,
+  seven_argument_uuid_owner_not_inserted boolean,
   eight_argument_missing_owner_rejected boolean,
   eight_argument_missing_owner_not_inserted boolean,
   seven_argument_orphan_rejected boolean,
@@ -33,6 +35,7 @@ declare
   v_orphan_subscription_id_7 text := 'sub_fably_orphan_7_' || gen_random_uuid()::text;
   v_orphan_subscription_id_8 text := 'sub_fably_orphan_8_' || gen_random_uuid()::text;
   v_result_7 jsonb;
+  v_result_7_with_uuid jsonb;
   v_result_8 jsonb;
   v_has_period_start boolean;
   v_seven_present boolean;
@@ -47,6 +50,8 @@ declare
   v_eight_not_inserted boolean;
   v_orphan_period_end timestamptz := now() + interval '45 days';
   v_fixture_price_id text;
+  v_fixture_user_id uuid;
+  v_uuid_owner_not_inserted boolean;
   v_orphan_7_result jsonb;
   v_orphan_8_result jsonb;
   v_orphan_7_unchanged boolean;
@@ -143,6 +148,20 @@ begin
     raise exception 'Paddle RPC security or owner-guard verification failed';
   end if;
 
+  -- Use a real Staging test owner only as an untrusted UUID-shaped legacy payload.
+  -- The seven-argument RPC must not create a new subscription even when supplied
+  -- such a UUID; only the HMAC-verifying eight-argument webhook may create it.
+  select user_id, price_id
+    into v_fixture_user_id, v_fixture_price_id
+    from public.subscriptions
+    where user_id is not null
+      and price_id is not null
+    limit 1;
+
+  if v_fixture_user_id is null or v_fixture_price_id is null then
+    raise exception 'A linked subscription owner/price fixture is required for the legacy UUID test';
+  end if;
+
   -- A seven-argument legacy call without a server-verified user must fail closed.
   v_result_7 := public.apply_paddle_subscription_event(
     v_subscription_id_7,
@@ -158,6 +177,30 @@ begin
     select 1 from public.subscriptions
     where paddle_subscription_id = v_subscription_id_7
   ) into v_seven_not_inserted;
+
+  -- A UUID-shaped legacy custom_data value is not proof of checkout ownership.
+  v_result_7_with_uuid := public.apply_paddle_subscription_event(
+    v_subscription_id_7 || '_uuid',
+    v_fixture_user_id,
+    'ctm_fably_compat_test',
+    'active',
+    v_fixture_price_id,
+    now() + interval '30 days',
+    now() + interval '3 seconds'
+  );
+
+  select not exists (
+    select 1 from public.subscriptions
+    where paddle_subscription_id = v_subscription_id_7 || '_uuid'
+  ) into v_uuid_owner_not_inserted;
+
+  if v_result_7_with_uuid->>'accepted' is distinct from 'false'
+    or v_result_7_with_uuid->>'reason' is distinct from 'eight_argument_rpc_required'
+    or not v_uuid_owner_not_inserted
+  then
+    raise exception 'Legacy seven-argument RPC trusted a UUID-shaped owner: %, inserted=%',
+      v_result_7_with_uuid, not v_uuid_owner_not_inserted;
+  end if;
 
   -- The release webhook's eight-argument call must fail closed in the same case.
   v_result_8 := public.apply_paddle_subscription_event(
@@ -177,10 +220,10 @@ begin
   ) into v_eight_not_inserted;
 
   if v_result_7->>'accepted' is distinct from 'false'
-    or v_result_7->>'reason' is distinct from 'verified_owner_required'
+    or v_result_7->>'reason' is distinct from 'eight_argument_rpc_required'
     or not v_seven_not_inserted
   then
-    raise exception 'Seven-argument RPC did not reject ownerless subscription: %, inserted=%',
+    raise exception 'Seven-argument RPC did not reject creation without a verified identity: %, inserted=%',
       v_result_7, not v_seven_not_inserted;
   end if;
 
@@ -195,16 +238,6 @@ begin
   -- Reproduce the Production anomaly: an existing subscription row with no
   -- user_id and no business_id. Both RPC signatures must reject a webhook with
   -- no verified owner and leave that orphan row untouched.
-  select price_id
-    into v_fixture_price_id
-    from public.subscriptions
-    where price_id is not null
-    limit 1;
-
-  if v_fixture_price_id is null then
-    raise exception 'A non-null plan price fixture is required for the orphan-row test';
-  end if;
-
   insert into public.subscriptions (
     user_id,
     business_id,
@@ -290,6 +323,8 @@ begin
     v_anon_denied,
     v_result_7->>'accepted' = 'false',
     v_seven_not_inserted,
+    v_result_7_with_uuid->>'accepted' = 'false',
+    v_uuid_owner_not_inserted,
     v_result_8->>'accepted' = 'false',
     v_eight_not_inserted,
     v_orphan_7_result->>'accepted' = 'false',
