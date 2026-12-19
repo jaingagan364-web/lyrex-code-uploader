@@ -27,7 +27,15 @@ create temporary table febily_production_paddle_compatibility_test (
   seven_argument_orphan_uuid_rejected boolean,
   seven_argument_orphan_uuid_unchanged boolean,
   eight_argument_orphan_rejected boolean,
-  eight_argument_orphan_unchanged boolean
+  eight_argument_orphan_unchanged boolean,
+  ledger_rls_enabled boolean,
+  ledger_has_no_policies boolean,
+  service_role_can_select_ledger boolean,
+  service_role_can_insert_ledger boolean,
+  service_role_can_update_ledger boolean,
+  service_role_cannot_delete_ledger boolean,
+  service_role_cannot_truncate_ledger boolean,
+  browser_roles_have_no_ledger_privileges boolean
 );
 
 do $$
@@ -60,7 +68,60 @@ declare
   v_orphan_7_unchanged boolean;
   v_orphan_7_uuid_unchanged boolean;
   v_orphan_8_unchanged boolean;
+  v_ledger_rls_enabled boolean;
+  v_ledger_has_no_policies boolean;
+  v_service_select_ledger boolean;
+  v_service_insert_ledger boolean;
+  v_service_update_ledger boolean;
+  v_service_delete_denied boolean;
+  v_service_truncate_denied boolean;
+  v_browser_ledger_denied boolean;
 begin
+  select coalesce((
+    select c.relrowsecurity
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = 'paddle_webhook_events'
+  ), false) into v_ledger_rls_enabled;
+
+  select not exists (
+    select 1
+    from pg_policies
+    where schemaname = 'public'
+      and tablename = 'paddle_webhook_events'
+  ) into v_ledger_has_no_policies;
+
+  v_service_select_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'SELECT');
+  v_service_insert_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'INSERT');
+  v_service_update_ledger := has_table_privilege('service_role', 'public.paddle_webhook_events', 'UPDATE');
+  v_service_delete_denied := not has_table_privilege('service_role', 'public.paddle_webhook_events', 'DELETE');
+  v_service_truncate_denied := not has_table_privilege('service_role', 'public.paddle_webhook_events', 'TRUNCATE');
+
+  v_browser_ledger_denied :=
+    not has_table_privilege('anon', 'public.paddle_webhook_events', 'SELECT')
+    and not has_table_privilege('anon', 'public.paddle_webhook_events', 'INSERT')
+    and not has_table_privilege('anon', 'public.paddle_webhook_events', 'UPDATE')
+    and not has_table_privilege('anon', 'public.paddle_webhook_events', 'DELETE')
+    and not has_table_privilege('anon', 'public.paddle_webhook_events', 'TRUNCATE')
+    and not has_table_privilege('authenticated', 'public.paddle_webhook_events', 'SELECT')
+    and not has_table_privilege('authenticated', 'public.paddle_webhook_events', 'INSERT')
+    and not has_table_privilege('authenticated', 'public.paddle_webhook_events', 'UPDATE')
+    and not has_table_privilege('authenticated', 'public.paddle_webhook_events', 'DELETE')
+    and not has_table_privilege('authenticated', 'public.paddle_webhook_events', 'TRUNCATE');
+
+  if not v_ledger_rls_enabled
+    or not v_ledger_has_no_policies
+    or not v_service_select_ledger
+    or not v_service_insert_ledger
+    or not v_service_update_ledger
+    or not v_service_delete_denied
+    or not v_service_truncate_denied
+    or not v_browser_ledger_denied
+  then
+    raise exception 'Paddle webhook ledger grants/RLS verification failed';
+  end if;
+
   select exists (
     select 1
     from information_schema.columns
@@ -370,7 +431,15 @@ begin
     v_orphan_7_uuid_result->>'accepted' = 'false',
     v_orphan_7_uuid_unchanged,
     v_orphan_8_result->>'accepted' = 'false',
-    v_orphan_8_unchanged
+    v_orphan_8_unchanged,
+    v_ledger_rls_enabled,
+    v_ledger_has_no_policies,
+    v_service_select_ledger,
+    v_service_insert_ledger,
+    v_service_update_ledger,
+    v_service_delete_denied,
+    v_service_truncate_denied,
+    v_browser_ledger_denied
   );
 end
 $$;
