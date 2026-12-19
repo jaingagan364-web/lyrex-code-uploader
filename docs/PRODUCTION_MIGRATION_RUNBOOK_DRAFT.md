@@ -1,0 +1,88 @@
+# Production Migration Runbook — Draft Only
+
+**Status:** Draft; not approved for Production application.  
+**Scope:** Supabase Production schema and Paddle/Vapi/Google Calendar release.  
+**Prepared:** December 19, 2026.
+
+This document is an execution design, not permission to run SQL. The three files with the `production_` prefix are candidate Production migrations. They have passed disposable PostgreSQL rehearsals, but have not yet been rehearsed against the restored December 18 full-schema backup and have not been run against Supabase Production.
+
+## 1. Confirmed Production baseline
+
+The owner performed read-only checks in the Supabase project labelled Production. Findings are recorded in `docs/PRODUCTION_MIGRATION_PLAN.md` and `docs/RELEASE_READINESS.md`.
+
+- Present and verified: `public.subscriptions`, `public.paddle_webhook_events`, `public.claim_paddle_webhook_event(text,text,timestamptz)`, and the older seven-argument `public.apply_paddle_subscription_event`.
+- Missing in the last inventory: `business_calendar_connections`, `business_calendar_oauth_states`, `vapi_call_usage`, `vapi_call_reservations`, and `business_vapi_phone_numbers`. `business_calendar_booking_holds` and business Vapi provisioning columns are still to be explicitly checked.
+- No `supabase_migrations.schema_migrations` history table was found. Existing objects mean Production is not an empty database; do not use a blind `supabase db push` or replay all 22 original migrations.
+- The existing Paddle event ledger has its expected columns, primary key, check constraint, index, RLS and claim-function behavior. The table is owned by `postgres`, RLS is enabled (not forced), and no explicit RLS policies exist. Browser roles have no table privileges. `service_role` has SELECT/INSERT/UPDATE/DELETE/TRUNCATE from the original `GRANT ALL`; the Production candidate narrows this to the operations the webhook actually uses.
+- The installed seven-argument Paddle subscription function can update an already-unowned row or insert a new unowned subscription when it receives a null owner. The repository's `main` webhook also writes subscriptions directly and trusts UUID-shaped `custom_data.user_id` without the checkout identity HMAC.
+- `subscriptions.current_period_start` is absent, while `current_period_end` exists. Do not estimate a historical period start from the end date.
+- Paddle IDs from the single unowned row returned no match in both current Live and Sandbox dashboards; retain the row unchanged pending a separate data-repair decision.
+
+## 2. Files to skip or substitute
+
+| Original migration | Production treatment |
+|---|---|
+| `20261030000000_paddle_webhook_events.sql` | Skip: table, index, RLS and grants already exist. |
+| `20261030000001_paddle_event_rpc.sql` | Skip: claim RPC and legacy subscription RPC already exist; candidate 001 replaces/hardens subscription RPC while preserving claim RPC. |
+| `20261030000002_require_verified_subscription_owner.sql` | Superseded by candidate 001's stricter legacy update-only overload and new eight-argument RPC. |
+| `20261211000000_vapi_call_usage_metering.sql` | Replace with candidate 002. The original estimates missing period starts as `current_period_end - interval '1 month'`, which is not authoritative. |
+| `20261213000200_atomic_paddle_billing_period.sql` | Superseded by candidate 001; its source header is Preview/Staging-only. |
+| `20261216000100_paddle_transaction_event_ordering.sql` | Replace with candidate 003, which checks for the existing transaction ID column before adding ordering metadata. |
+
+Do not apply either the original migration or its Production replacement in the same release.
+
+## 3. Proposed application order
+
+Apply this list only after the exact live schema, constraints, extension availability, backup and restore rehearsal have been verified. This list is derived from the migration dependency review and remains subject to the full-restore rehearsal.
+
+1. `20261106000000_business_vapi_assistant.sql`
+2. `20261111000000_vapi_provisioning_lease.sql`
+3. `20261112000000_business_google_calendar_connections.sql`
+4. `20261116000000_business_calendar_booking_holds.sql`
+5. `20261121000000_business_calendar_booking_customer_contact.sql`
+6. `20261121000100_booking_contact_consent.sql`
+7. `20261219000100_production_paddle_billing_period_compatibility.sql`
+8. `20261219000200_production_vapi_call_usage_no_estimated_backfill.sql`
+9. `20261211000100_vapi_call_reservations.sql`
+10. `20261211000200_vapi_call_reservation_release.sql`
+11. `20261211000300_vapi_inbound_phone_metering.sql`
+12. `20261211000400_vapi_call_usage_atomic_settlement.sql`
+13. `20261211000500_vapi_duplicate_usage_integrity.sql`
+14. `20261213000100_vapi_inbound_reservation_release.sql`
+15. `20261213000300_require_current_billing_period_start.sql`
+16. `20261213000400_require_current_period_for_booking_holds.sql`
+17. `20261214000100_atomic_dashboard_usage_snapshot.sql`
+18. `20261216000200_unique_business_calendar_resource_owner.sql`
+19. `20261219000300_production_paddle_transaction_event_ordering.sql`
+
+**Important dependencies:** candidate 001 creates the nullable billing-period-start column and both compatible Paddle RPC overloads before usage/reservation RPCs depend on that column. Candidate 002 creates the base usage ledger and usage-seconds RPC before reservation/settlement migrations. Calendar connections must exist before migration 160002 adds its resource-ownership uniqueness key. Candidate 003 must exist before the new webhook reads/writes transaction-event ordering.
+
+## 4. Required pre-apply checks
+
+- Obtain a fresh full Production backup, record its exact project/database identity and timestamp, and successfully restore it into an isolated local PostgreSQL/Supabase instance.
+- Verify the restored database matches the live schema inventory. The earlier 22-migration rehearsal used the original application migrations and predates these Production candidates; repeat the complete proposed sequence on the restored full-schema database.
+- Verify business provisioning columns and constraints, the booking-holds table, `btree_gist` availability, subscription column types/constraints/indexes, and all existing functions/grants/RLS policies.
+- Check for data that could prevent unique indexes or exclusion constraints. Do not silently delete or rewrite conflicting business/calendar/phone mappings to force a migration through.
+- Run all relevant rollback-only SQL regression tests on the restored database, never on Production. Record the successful commit SHA and test outputs.
+- Rehearse rollback/forward-repair steps on the restored database. DDL transactions, extension creation, constraints and function replacements must be tested in the actual proposed order.
+- Confirm Production Vercel environment variables, Google OAuth client/redirect, Live Paddle webhook/signing/price/client configuration, cron secrets, legal/privacy approval and phone-launch gates.
+
+## 5. Webhook cutover requirement
+
+The SQL changes do not by themselves prevent the old `main` webhook handler from directly inserting/updating subscription rows with its service-role client. The old handler must not continue processing live Paddle webhook traffic after the new ownership protection is enabled.
+
+Plan a coordinated webhook maintenance/cutover window: stop or safely hold webhook delivery, apply the reviewed database sequence, deploy the release webhook that verifies the checkout-identity HMAC and calls the eight-argument RPC, then restore the Live Paddle delivery endpoint and verify successful event processing. Confirm provider retry/retention behavior and operator monitoring before choosing the maintenance mechanics; do not assume unverified retry guarantees.
+
+## 6. Post-apply verification
+
+Use read-only checks to confirm: all expected tables/columns/functions exist; both Paddle RPC overloads are SECURITY DEFINER with `search_path` pinned and service-role-only execute; legacy seven-argument RPC is update-only for linked subscriptions; browser roles cannot access server-only tables; service_role has only required privileges; billing-period starts remain NULL on legacy rows until authoritative Paddle events supply them; transaction event ordering is nullable and existing transaction references are preserved; booking exclusion and calendar-resource uniqueness constraints are enabled.
+
+Do not run the rollback-only integration SQL tests against Production. A controlled, low-risk Live webhook verification must be separately approved and must not create unapproved purchases, refunds or customer subscriptions.
+
+## 7. Approval state
+
+- Production candidates are GitHub-reviewed and pass the disposable PostgreSQL 16 test fixture.
+- Full restored-Production-database rehearsal is still outstanding.
+- Final environment/legal/provider checks are still outstanding.
+- No Production database mutation, PR merge, Vercel Production deployment, Paddle configuration change, phone-number purchase or paid provider action is authorized by this draft.
+
