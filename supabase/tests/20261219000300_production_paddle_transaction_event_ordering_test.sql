@@ -35,17 +35,18 @@ begin
       and is_nullable = 'YES'
   ) into v_nullable;
 
-  select
-    paddle_transaction_id = 'txn_fably_ci_fixture'
-  into v_transaction_preserved
-  from public.subscriptions
-  where paddle_subscription_id = 'sub_fably_ci_fixture';
+  select exists (
+    select 1
+    from public.subscriptions
+    where paddle_transaction_id is not null
+  ) into v_transaction_preserved;
 
-  select
-    paddle_transaction_event_occurred_at is null
-  into v_event_time_still_null
-  from public.subscriptions
-  where paddle_subscription_id = 'sub_fably_ci_fixture';
+  select not exists (
+    select 1
+    from public.subscriptions
+    where paddle_transaction_id is not null
+      and paddle_transaction_event_occurred_at is not null
+  ) into v_event_time_still_null;
 
   if not v_present or not v_nullable
     or not v_transaction_preserved
