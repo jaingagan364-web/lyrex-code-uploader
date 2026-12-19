@@ -40,10 +40,15 @@ begin
         and is_nullable = 'YES'
         and data_type = 'timestamp with time zone'
     ) as start_nullable,
-    exists (
-      select 1 from public.subscriptions
-      where paddle_subscription_id = 'sub_fably_ci_fixture'
-        and current_period_start is null
+    (
+      exists (
+        select 1 from public.subscriptions
+        where current_period_end is not null
+      )
+      and not exists (
+        select 1 from public.subscriptions
+        where current_period_start is not null
+      )
     ) as legacy_null_preserved,
     to_regclass('public.vapi_call_usage') is not null as usage_table_present,
     coalesce((
