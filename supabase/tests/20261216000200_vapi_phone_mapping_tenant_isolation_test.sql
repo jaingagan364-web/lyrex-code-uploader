@@ -11,7 +11,8 @@ create temporary table febily_phone_mapping_tenant_isolation_test (
   duplicate_e164_rejected boolean,
   second_active_number_for_same_business_rejected boolean,
   separate_qa_business_number_allowed boolean,
-  qa_active_mapping_count integer
+  qa_active_mapping_count integer,
+  disabled_mapping_rejected boolean
 );
 
 do $$
@@ -25,6 +26,8 @@ declare
   v_second_active_rejected boolean := false;
   v_existing_apex_preserved boolean;
   v_qa_active_mapping_count integer;
+  v_disabled_mapping_result jsonb;
+  v_disabled_mapping_rejected boolean := false;
   v_synthetic_number_id text := 'febily-staging-isolation-' || gen_random_uuid()::text;
 begin
   select *
@@ -154,10 +157,30 @@ begin
     where business_id = v_qa_business_id
       and status = 'active';
 
+  -- Owner disconnect disables the mapping. The same reservation RPC used by
+  -- inbound assistant selection must then reject new calls before reserving minutes.
+  update public.business_vapi_phone_numbers
+    set status = 'disabled',
+        updated_at = now()
+    where id = v_apex.id
+      and business_id = v_apex.business_id
+      and status = 'active';
+
+  v_disabled_mapping_result := public.reserve_vapi_inbound_call_minutes(
+    v_apex.vapi_phone_number_id,
+    v_apex.phone_number,
+    'disconnect-isolation-' || gen_random_uuid()::text,
+    null,
+    null,
+    null
+  );
+  v_disabled_mapping_rejected := v_disabled_mapping_result->>'state' = 'phone_not_linked';
+
   if not v_duplicate_phone_id_rejected
     or not v_duplicate_e164_rejected
     or not v_second_active_rejected
     or not v_existing_apex_preserved
+    or not v_disabled_mapping_rejected
     or v_qa_active_mapping_count <> 1
   then
     raise exception
@@ -175,7 +198,8 @@ begin
     v_duplicate_e164_rejected,
     v_second_active_rejected,
     v_qa_active_mapping_count = 1,
-    v_qa_active_mapping_count
+    v_qa_active_mapping_count,
+    v_disabled_mapping_rejected
   );
 end
 $$;
