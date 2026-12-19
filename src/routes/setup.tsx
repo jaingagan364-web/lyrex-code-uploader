@@ -217,6 +217,73 @@ const [faqs, setFaqs] = useState("");
     }
   }
 
+  async function disconnectGoogleCalendar() {
+    if (!window.confirm("Disconnect Google Calendar from Febily? Febily will revoke its saved Google access and remove the connection. Existing calendar events will not be deleted.")) {
+      return;
+    }
+
+    setCalendarBusy(true);
+    setCalendarMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        window.location.href = "/account";
+        return;
+      }
+      const response = await fetch("/api/calendar/google/disconnect", {
+        method: "DELETE",
+        headers: { authorization: `Bearer ${sessionData.session.access_token}` },
+      });
+      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string; cleanupPending?: boolean };
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Could not finish disconnecting Google Calendar.");
+      }
+
+      setCalendarEmail("");
+      setCalendarStatus("not_connected");
+      setCalendars([]);
+      setCalendarMessage("Google Calendar disconnected. Existing Google Calendar events were not deleted.");
+    } catch (error) {
+      setCalendarMessage(error instanceof Error ? error.message : "Could not disconnect Google Calendar.");
+      await loadCalendarConnection();
+    } finally {
+      setCalendarBusy(false);
+    }
+  }
+
+  async function disconnectVapiPhoneNumber() {
+    if (!connectedVapiPhone) return;
+    if (!window.confirm("Disconnect this phone number from Febily? New inbound calls will no longer be routed to this Febily receptionist. The number stays in your Vapi account, and any Vapi/telephony charges are managed separately.")) {
+      return;
+    }
+
+    setVapiPhoneBusy(true);
+    setVapiPhoneMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        window.location.href = "/account";
+        return;
+      }
+      const response = await fetch("/api/vapi/phone-number", {
+        method: "DELETE",
+        headers: { authorization: "Bearer " + sessionData.session.access_token },
+      });
+      const result = await response.json().catch(() => ({})) as { success?: boolean; error?: string; message?: string };
+      if (!response.ok || !result.success) {
+        throw new Error(result.error || "Could not disconnect this phone number.");
+      }
+
+      setConnectedVapiPhone(null);
+      setVapiPhoneMessage(result.message || "Phone number disconnected from Febily.");
+    } catch (error) {
+      setVapiPhoneMessage(error instanceof Error ? error.message : "Could not disconnect this phone number.");
+      await loadVapiPhoneNumber();
+    } finally {
+      setVapiPhoneBusy(false);
+    }
+  }
+
   async function connectVapiPhoneNumber(phoneNumberIdOverride?: string) {
     if (connectedVapiPhone && !phoneNumberIdOverride) {
       setVapiPhoneMessage("This business already has an active Febily phone number.");
@@ -651,6 +718,16 @@ faqs: parseFaqsField(faqs),
                       ? "Connect Google Calendar"
                       : "Reconnect Google Calendar"}
                 </button>
+                {calendarEmail && (
+                  <button
+                    type="button"
+                    onClick={() => void disconnectGoogleCalendar()}
+                    disabled={calendarBusy}
+                    className="rounded-xl border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-red-300/10 disabled:opacity-50"
+                  >
+                    {calendarBusy ? "Please wait..." : "Disconnect Google Calendar"}
+                  </button>
+                )}
               </div>
               {calendarMessage && (
                 <p role="status" className="mt-3 text-sm leading-6 text-emerald-300">
@@ -690,6 +767,14 @@ faqs: parseFaqsField(faqs),
                   <p className="mt-2 text-xs leading-5 text-white/45">
                     Re-check this number and restore Febily-managed dynamic assistant selection. This does not place a call.
                   </p>
+                  <button
+                    type="button"
+                    onClick={() => void disconnectVapiPhoneNumber()}
+                    disabled={vapiPhoneBusy}
+                    className="mt-3 rounded-xl border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-red-300/10 disabled:opacity-50"
+                  >
+                    {vapiPhoneBusy ? "Disconnecting..." : "Disconnect from Febily"}
+                  </button>
                 </div>
               ) : (
                 <>
@@ -721,6 +806,9 @@ faqs: parseFaqsField(faqs),
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
                 Connect an existing number from Febily's configured Vapi organization. Febily verifies the number's organization, current assignment, routing webhook, and business ownership before activating it. Never paste an API key or token here. A connected call can use up to 10 minutes from the business's current Febily allowance.
+              </p>
+              <p className="mt-2 text-xs leading-5 text-white/45">
+                Disconnecting stops Febily from routing new calls to this receptionist. It does not delete the number from Vapi or cancel provider/telephony charges.
               </p>
             </section>
 
