@@ -79,18 +79,24 @@ begin
       v_has_period_start, v_seven_present, v_eight_present;
   end if;
 
+  select bool_and(p.prosecdef)
+    into v_both_security_definer
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'apply_paddle_subscription_event'
+      and p.pronargs in (7, 8);
+
+  -- The legacy overload must refuse new rows and refuse to claim existing orphans.
   select
-    bool_and(p.prosecdef),
-    bool_and(
-      position('v_subscription.user_id is null and p_user_id is null' in lower(p.prosrc)) > 0
-      and position('if p_user_id is null then' in lower(p.prosrc)) > 0
-    )
-  into v_both_security_definer, v_seven_owner_guard
+    position('if not found then' in lower(p.prosrc)) > 0
+    and position('if v_subscription.user_id is null then' in lower(p.prosrc)) > 0
+  into v_seven_owner_guard
   from pg_proc p
   join pg_namespace n on n.oid = p.pronamespace
   where n.nspname = 'public'
     and p.proname = 'apply_paddle_subscription_event'
-    and p.pronargs in (7, 8);
+    and p.pronargs = 7;
 
   select
     position('v_subscription.user_id is null and p_user_id is null' in lower(p.prosrc)) > 0
