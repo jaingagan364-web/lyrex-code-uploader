@@ -182,7 +182,11 @@ export const Route = createFileRoute("/api/business/dashboard")({
               ? phoneResult.data![0]
               : null,
             phoneNumberNeedsReview: (phoneResult.data ?? []).length > 1,
-            calls: (callsResult.data ?? []).map((call) => ({
+            calls: ((callsResult.data ?? []) as Array<{
+              started_at: string;
+              duration_seconds: number;
+              call_type: string | null;
+            }>).map((call) => ({
               startedAt: call.started_at,
               durationSeconds: safeSeconds(call.duration_seconds),
               callType: call.call_type,
