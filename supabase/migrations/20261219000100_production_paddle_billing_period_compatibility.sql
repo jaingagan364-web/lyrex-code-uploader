@@ -59,9 +59,10 @@ alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
 
 -- The webhook handler uses only SELECT/INSERT/UPDATE on this event ledger.
--- Keep the service key's access narrow; no application path deletes or truncates
--- Paddle delivery history. Browser roles already have no table privileges.
-revoke delete, truncate on table public.paddle_webhook_events from service_role;
+-- Replace the original GRANT ALL with an explicit allowlist. No application path
+-- needs DELETE, TRUNCATE, REFERENCES, or TRIGGER privileges on delivery history.
+revoke all on table public.paddle_webhook_events from service_role;
+grant select, insert, update on table public.paddle_webhook_events to service_role;
 
 -- Keep the seven-argument signature temporarily for already-running application
 -- instances, but make it update-only: it can update an already-linked subscription
