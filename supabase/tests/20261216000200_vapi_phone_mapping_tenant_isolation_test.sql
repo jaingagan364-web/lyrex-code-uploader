@@ -184,7 +184,7 @@ begin
     or v_qa_active_mapping_count <> 1
   then
     raise exception
-      'Phone mapping isolation failed: duplicate ID rejected %, duplicate E.164 rejected %, second active rejected %, Apex preserved %, QA active count %',
+      'Phone mapping isolation failed: duplicate ID rejected %, duplicate E.164 rejected %, second active rejected %, Apex preserved %, disabled mapping rejected %, QA active count %',
       v_duplicate_phone_id_rejected,
       v_duplicate_e164_rejected,
       v_second_active_rejected,
