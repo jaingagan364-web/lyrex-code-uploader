@@ -96,7 +96,21 @@ Migrations 18 and 19 also describe Staging sequencing/verification. Their Produc
 
 **Provider lookup completed, December 19, 2026:** The owner searched the exact customer ID in the confirmed Paddle Sandbox `Customers` page with Status=All; the dashboard returned “No results.” The customer ID, subscription ID, and transaction ID from this single Production row therefore returned no matches in either the intended Live or Sandbox seller dashboards. This makes the row a strong orphan/legacy-record candidate, but it does not establish its full history or prove that deletion is safe. Preserve it unchanged pending a reviewed data-repair decision. Do not create, refund, cancel, edit, or delete provider records.
 
-### D. Live Production preflight
+### D. Live Production schema inventory — read-only owner query, December 19, 2026
+
+A read-only SQL inventory was run directly in the Supabase project labelled **Production**. It returned 18 rows covering the migration-history marker, seven expected application tables, and ten expected RPC functions.
+
+**Observed objects:**
+- Present tables: `public.subscriptions` and `public.paddle_webhook_events`.
+- Missing expected tables: `public.business_calendar_connections`, `public.business_calendar_oauth_states`, `public.business_vapi_phone_numbers`, `public.vapi_call_reservations`, and `public.vapi_call_usage`.
+- Present expected RPCs: `public.claim_paddle_webhook_event(text, text, timestamptz)` and one overload of `public.apply_paddle_subscription_event`.
+- Missing expected RPCs: `activate_vapi_call_reservation`, `get_vapi_subscription_usage_seconds`, `record_vapi_call_usage_and_settle`, `release_vapi_call_reservation`, `release_vapi_inbound_call_reservation`, `reserve_vapi_call_minutes`, `reserve_vapi_inbound_call_minutes`, and `settle_vapi_call_reservation`.
+- The query reported `supabase_migrations.schema_migrations` as missing. Do not infer which individual migration files have or have not been applied solely from this absence; the existing Paddle table/functions prove that at least some Paddle-related schema is already present, but migration tracking is unavailable in the expected location.
+- The query output showed a single existing `apply_paddle_subscription_event` signature beginning with the older seven-argument parameter set. The complete argument list and function execute privileges still need a targeted read-only check.
+
+**Interpretation:** Production is partially prepared and does not contain the complete schema expected by the release-branch application. The inventory is not a migration history, full schema diff, or authorization to migrate. Do not run the complete migration directory, re-run the first Paddle migrations, or assume the missing migration-history schema means the database is empty. First determine the exact existing object definitions, signatures, grants, RLS settings, columns, constraints, and preconditions against each reviewed migration. The existing subscription row identified above remains an unresolved orphan candidate and must not be deleted.
+
+### E. Live Production preflight
 
 Before any Production migration:
 1. Take a fresh Production backup immediately before the maintenance window. The December 18 backup is a rehearsal input, not the release-day backup.
