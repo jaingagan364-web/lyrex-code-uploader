@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -32,9 +33,19 @@ export const Route = createFileRoute("/api/paddle/customer-portal")({
           const user = await requireUser(supabase, request);
           if (!user) return json({ error: "Sign in to manage your subscription." }, 401);
 
+          let rawBody: string;
+          try {
+            rawBody = await readRequestTextLimited(request, 1024);
+          } catch (error) {
+            return json(
+              { error: error instanceof RequestBodyTooLargeError ? "Billing request is too large." : "Invalid billing request." },
+              error instanceof RequestBodyTooLargeError ? 413 : 400,
+            );
+          }
+
           let body: unknown;
           try {
-            body = await request.json();
+            body = JSON.parse(rawBody) as unknown;
           } catch {
             return json({ error: "Invalid billing request." }, 400);
           }
@@ -43,7 +54,7 @@ export const Route = createFileRoute("/api/paddle/customer-portal")({
           }
           const action = body["action"] as PaddlePortalAction;
 
-          const apiKey = process.env["PADDLE_API_KEY"];
+          const apiKey = process.env["PADDLE_API_KEY"]?.trim();
           const apiBaseUrl = getPaddleApiBaseUrl(
             process.env["VERCEL_ENV"],
             process.env["VITE_PADDLE_ENVIRONMENT"],
