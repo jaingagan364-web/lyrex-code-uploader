@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isGoogleTokenAlreadyRevoked, shouldRevokeGoogleGrant } from "@/lib/google-calendar-disconnect";
 import {
   createServerSupabase,
   decryptRefreshToken,
@@ -85,7 +86,7 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             }, 503);
           }
 
-          if (sharedConnections && sharedConnections.length > 0) {
+          if (!shouldRevokeGoogleGrant(Boolean(sharedConnections && sharedConnections.length > 0))) {
             const { error: sharedDeleteError } = await supabase
               .from("business_calendar_connections")
               .delete()
@@ -140,8 +141,10 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           const revokeError = await revokeResponse.json().catch(() => null) as GoogleRevocationError | null;
           // Google returns invalid_token when the saved token has already
           // expired or been revoked. That is safe to treat as revoked.
-          const alreadyRevoked =
-            revokeResponse.status === 400 && revokeError?.error === "invalid_token";
+          const alreadyRevoked = isGoogleTokenAlreadyRevoked(
+            revokeResponse.status,
+            revokeError?.error,
+          );
           if (!revokeResponse.ok && !alreadyRevoked) {
             console.error("[google-calendar-disconnect] Google rejected token revocation", {
               status: revokeResponse.status,
