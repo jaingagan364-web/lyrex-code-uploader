@@ -9,10 +9,10 @@
 
 set -uo pipefail
 
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/../.." && pwd)"
-BACKUP="\${BACKUP:-/mnt/c/Users/gagan jain/Desktop/Febily-Production-Backup-2026-12-18}"
-DB_URL="\${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
-BASELINE_URL="\${BASELINE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/febily_production_baseline}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BACKUP="${BACKUP:-/mnt/c/Users/gagan jain/Desktop/Febily-Production-Backup-2026-12-18}"
+DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
+BASELINE_URL="${BASELINE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/febily_production_baseline}"
 
 fail() {
   printf '\nSTOP: %s\n' "$*"
@@ -158,9 +158,9 @@ migrations=(
 )
 
 printf '\nApplying the 19 reviewed Production-specific application migrations...\n'
-total="\${#migrations[@]}"
+total="${#migrations[@]}"
 index=0
-for migration in "\${migrations[@]}"; do
+for migration in "${migrations[@]}"; do
   index=$((index + 1))
   printf '\n[%s/%s] ' "$index" "$total"
   apply_migration "$migration"
