@@ -189,6 +189,7 @@ begin
       v_duplicate_e164_rejected,
       v_second_active_rejected,
       v_existing_apex_preserved,
+      v_disabled_mapping_rejected,
       v_qa_active_mapping_count;
   end if;
 
