@@ -101,6 +101,8 @@ Do not claim that customer-portal billing management is operational until the re
 
 - Confirm the policy explains that a salon owner authorizes Google Calendar access and that Febily processes the connected calendar data to check availability and manage bookings.
 - Confirm the final OAuth scopes, provider disclosures, retention, revocation/disconnection behavior, and deletion process match the deployed implementation.
+- **Implementation gap found during release review:** the release branch includes Google Calendar connect, reconnect, calendar selection, and status routes, but no self-service disconnect route or dashboard/setup control was found. Before public launch, either implement a verified disconnect flow that revokes the Google grant and deletes Febily's encrypted refresh token/connection record, or document and test a reliable assisted disconnection/deletion process. Do not describe the integration as disconnectable in-product until that exists.
+- The public legal drafts direct privacy and support requests to `support@febily.com`; the mailbox provider, inbound delivery, monitoring owner, and deletion-request workflow have not yet been verified. Confirm these before publication.
 - Do not state that Google has approved the app for public use until its applicable OAuth verification is complete.
 
 ## Release approval record
