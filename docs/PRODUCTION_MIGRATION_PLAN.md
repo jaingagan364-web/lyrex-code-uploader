@@ -146,6 +146,12 @@ A separate local database `febily_production_baseline` was created and the origi
 
 The guarded script `scripts/local/rehearse-production-baseline.sh` has now completed successfully on the owner's PC against the already-created local `febily_production_baseline`. It applied the 19-item Production-specific sequence, passed all four rollback-only regression tests, preserved the three public-table row counts (businesses=1, subscriptions=1, paddle_webhook_events=0), and confirmed Supabase Production was not contacted. Do not reinstall Supabase, re-export the backup, re-restore the original data, or reapply the original 22 migrations. The script is intentionally not idempotent and must not be rerun against the already-migrated baseline. Do not treat this successful local rehearsal as permission to apply SQL to Production.
 
+### D.3 Read-only full-backup contents inventory — added December 19, 2026
+
+The release branch now includes `scripts/local/inspect-production-backup.sh`. Before selecting a full restore method, run it against the existing December 18 SQL backup. It checks the existing SHA-256 manifest and reports schema table-definition counts plus COPY block/row counts for key Auth, Storage, and public application tables. It does not connect to a database, execute SQL, print row contents, or change the backup. Automated tests exercise the parser and confirm that a deliberately modified SQL file fails checksum verification before any inventory is accepted.
+
+This is only an inventory of the SQL exports. A row in `storage.objects` is metadata; the corresponding file/object body is not contained in a plain SQL dump. The output must be reviewed before a new database is created or a restore is attempted. The full restore/rehearsal remains outstanding until Auth/Storage/system schema and data are restored in an isolated local database and the 19-item Production-specific migration sequence plus rollback/forward-repair checks pass there.
+
 ### E. Live Production preflight
 
 Before any Production migration:
