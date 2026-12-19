@@ -463,7 +463,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         const payload = await response.json().catch(() => null);
         const message =
           (payload && Array.isArray(payload.errors) && payload.errors[0]?.message) ||
-          "We couldn't submit your request. Please try again or email support@febily.com.";
+          "We couldn't submit your request. Please try again or email febilysupport@gmail.com.";
         setFormError(message);
         setFormStatus("error");
       }
@@ -1151,8 +1151,8 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               <ul className="mt-4 space-y-2 text-sm text-white/60 max-md:space-y-2.5 max-md:text-[13px] max-md:text-white/65">
                 <li>
                   Email:{" "}
-                  <a href="mailto:support@febily.com" className="text-white/90 hover:text-white">
-                    support@febily.com
+                  <a href="mailto:febilysupport@gmail.com" className="text-white/90 hover:text-white">
+                    febilysupport@gmail.com
                   </a>
                 </li>
               </ul>
