@@ -6,8 +6,7 @@ import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
 import { getPaddleTransactionOrderingBaseline } from "@/lib/paddle-transaction-order";
 import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-
-const SIGNATURE_TOLERANCE_SECONDS = 5 * 60;
+import { verifyPaddleSignature } from "@/lib/paddle-webhook-signature";
 
 type PaddleData = {
   id?: string;
@@ -39,45 +38,6 @@ class PermanentWebhookError extends Error {
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
-
-function verifyPaddleSignature(
-  signatureHeader: string | null,
-  rawBody: string,
-  secret: string,
-): boolean {
-  if (!signatureHeader) return false;
-
-  let timestamp: string | undefined;
-  const signatures: string[] = [];
-
-  for (const part of signatureHeader.split(";")) {
-    const separator = part.indexOf("=");
-    if (separator < 0) continue;
-    const key = part.slice(0, separator).trim();
-    const value = part.slice(separator + 1).trim();
-
-    if (key === "ts") timestamp = value;
-    if (key === "h1" && value) signatures.push(value);
-  }
-
-  if (!timestamp || !/^\d+$/.test(timestamp) || signatures.length === 0) return false;
-
-  const timestampSeconds = Number(timestamp);
-  if (!Number.isSafeInteger(timestampSeconds)) return false;
-  if (Math.abs(Math.floor(Date.now() / 1000) - timestampSeconds) > SIGNATURE_TOLERANCE_SECONDS) {
-    return false;
-  }
-
-  const expected = createHmac("sha256", secret)
-    .update(`${timestamp}:${rawBody}`)
-    .digest();
-
-  return signatures.some((signature) => {
-    if (!/^[0-9a-f]{64}$/i.test(signature)) return false;
-    const received = Buffer.from(signature, "hex");
-    return received.length === expected.length && timingSafeEqual(expected, received);
-  });
-}
 
 function extractUserId(data: PaddleData, signingSecret: string): string | null {
   const candidate = data.custom_data?.user_id;
