@@ -5,6 +5,7 @@ import {
   ArrowRight,
   CalendarDays,
   Clock3,
+  CreditCard,
   LoaderCircle,
   Phone,
   RefreshCw,
@@ -101,6 +102,8 @@ function BusinessDashboardPage() {
   const [data, setData] = useState<DashboardData | null>(null);
   const [state, setState] = useState<LoadState>("loading");
   const [error, setError] = useState("");
+  const [billingAction, setBillingAction] = useState<"manage" | "cancel" | null>(null);
+  const [billingError, setBillingError] = useState("");
 
   const loadDashboard = useCallback(async () => {
     setState("loading");
@@ -141,6 +144,44 @@ function BusinessDashboardPage() {
       setState("error");
     }
   }, []);
+
+  async function openBillingPortal(action: "manage" | "cancel") {
+    setBillingAction(action);
+    setBillingError("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) {
+        throw new Error("Sign in again to manage your billing.");
+      }
+
+      const response = await fetch("/api/paddle/customer-portal", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ action }),
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({})) as {
+        url?: string;
+        error?: string;
+      };
+      if (!response.ok || typeof result.url !== "string") {
+        throw new Error(result.error || "Billing management is temporarily unavailable.");
+      }
+
+      window.location.assign(result.url);
+    } catch (billingLoadError) {
+      setBillingError(
+        billingLoadError instanceof Error
+          ? billingLoadError.message
+          : "Billing management is temporarily unavailable.",
+      );
+      setBillingAction(null);
+    }
+  }
 
   useEffect(() => {
     void loadDashboard();
@@ -192,6 +233,32 @@ function BusinessDashboardPage() {
                 : <RefreshCw className="h-4 w-4" />}
               Refresh
             </button>
+            {planState === "active" && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => void openBillingPortal("manage")}
+                  disabled={billingAction !== null}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/15 px-3.5 text-sm font-semibold text-white/85 transition hover:bg-white/[0.06] disabled:opacity-50"
+                >
+                  {billingAction === "manage"
+                    ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                    : <CreditCard className="h-4 w-4" />}
+                  Manage billing
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void openBillingPortal("cancel")}
+                  disabled={billingAction !== null}
+                  className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-white/10 px-3.5 text-sm text-white/65 transition hover:bg-white/[0.06] disabled:opacity-50"
+                >
+                  {billingAction === "cancel"
+                    ? <LoaderCircle className="h-4 w-4 animate-spin" />
+                    : null}
+                  Cancel subscription
+                </button>
+              </>
+            )}
             <a
               href="/setup"
               className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-white px-3.5 text-sm font-semibold text-black transition hover:bg-white/90"
@@ -201,6 +268,12 @@ function BusinessDashboardPage() {
             </a>
           </div>
         </header>
+
+        {billingError && (
+          <section className="mt-5 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-sm text-amber-100/90" role="alert">
+            {billingError}
+          </section>
+        )}
 
         {state === "loading" && (
           <div className="mt-10 flex min-h-56 items-center justify-center gap-3 text-sm text-white/50">
