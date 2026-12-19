@@ -1,6 +1,7 @@
--- Febily staging-only regression test for atomic Paddle billing-period updates.
--- Verifies that a retry after a successful RPC cannot leave the renewal start stale.
--- All subscription mutations are rolled back at the end; no Paddle API request is made.
+-- Febily regression test for atomic Paddle billing-period updates.
+-- Uses a synthetic linked subscription inside the test transaction, so it works
+-- against the isolated Production-schema baseline without relying on Staging rows.
+-- All subscription mutations are rolled back; no Paddle API request is made.
 
 begin;
 
@@ -17,6 +18,8 @@ create temporary table febily_paddle_period_atomicity_test (
 do $$
 declare
   v_subscription public.subscriptions%rowtype;
+  v_business_id uuid;
+  v_owner_id uuid;
   v_new_period_start timestamptz := now() - interval '30 seconds';
   v_new_period_end timestamptz := now() + interval '29 days';
   v_event_at timestamptz;
@@ -32,26 +35,42 @@ declare
   v_null_period_start_preserved boolean;
   v_paused_period_end_cleared boolean;
 begin
-  select s.*
-    into v_subscription
-    from public.subscriptions s
-    where s.paddle_subscription_id is not null
-      and s.user_id is not null
-      and s.business_id is not null
-      and s.status in ('active', 'trialing', 'past_due')
-      and exists (
-        select 1
-        from public.businesses b
-        where b.id = s.business_id
-          and b.owner_id = s.user_id
-      )
-    order by s.updated_at desc
-    limit 1
-    for update;
+  select b.id, b.owner_id
+    into v_business_id, v_owner_id
+    from public.businesses b
+    where b.owner_id is not null
+    order by b.id
+    limit 1;
 
-  if not found then
-    raise exception 'No linked staging Paddle subscription is available for this test';
+  if v_business_id is null or v_owner_id is null then
+    raise exception 'A business-owner fixture is required for the atomic billing-period test';
   end if;
+
+  insert into public.subscriptions (
+    user_id,
+    business_id,
+    paddle_customer_id,
+    paddle_subscription_id,
+    status,
+    price_id,
+    current_period_end,
+    paddle_subscription_event_occurred_at,
+    created_at,
+    updated_at
+  )
+  values (
+    v_owner_id,
+    v_business_id,
+    'ctm_fably_atomicity_test',
+    'sub_fably_atomicity_' || gen_random_uuid()::text,
+    'active',
+    'pri_fably_atomicity_test',
+    now() + interval '25 days',
+    now() - interval '1 hour',
+    now(),
+    now()
+  )
+  returning * into v_subscription;
 
   v_event_at := greatest(
     now() + interval '10 seconds',
