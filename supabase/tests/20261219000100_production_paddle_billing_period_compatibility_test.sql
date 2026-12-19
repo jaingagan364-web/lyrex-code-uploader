@@ -19,13 +19,19 @@ create temporary table febily_production_paddle_compatibility_test (
   seven_argument_missing_owner_rejected boolean,
   seven_argument_missing_owner_not_inserted boolean,
   eight_argument_missing_owner_rejected boolean,
-  eight_argument_missing_owner_not_inserted boolean
+  eight_argument_missing_owner_not_inserted boolean,
+  seven_argument_orphan_rejected boolean,
+  seven_argument_orphan_unchanged boolean,
+  eight_argument_orphan_rejected boolean,
+  eight_argument_orphan_unchanged boolean
 );
 
 do $$
 declare
   v_subscription_id_7 text := 'sub_fably_compat_7_' || gen_random_uuid()::text;
   v_subscription_id_8 text := 'sub_fably_compat_8_' || gen_random_uuid()::text;
+  v_orphan_subscription_id_7 text := 'sub_fably_orphan_7_' || gen_random_uuid()::text;
+  v_orphan_subscription_id_8 text := 'sub_fably_orphan_8_' || gen_random_uuid()::text;
   v_result_7 jsonb;
   v_result_8 jsonb;
   v_has_period_start boolean;
@@ -39,6 +45,12 @@ declare
   v_anon_denied boolean;
   v_seven_not_inserted boolean;
   v_eight_not_inserted boolean;
+  v_orphan_period_end timestamptz := now() + interval '45 days';
+  v_fixture_price_id text;
+  v_orphan_7_result jsonb;
+  v_orphan_8_result jsonb;
+  v_orphan_7_unchanged boolean;
+  v_orphan_8_unchanged boolean;
 begin
   select exists (
     select 1
@@ -180,6 +192,91 @@ begin
       v_result_8, not v_eight_not_inserted;
   end if;
 
+  -- Reproduce the Production anomaly: an existing subscription row with no
+  -- user_id and no business_id. Both RPC signatures must reject a webhook with
+  -- no verified owner and leave that orphan row untouched.
+  select price_id
+    into v_fixture_price_id
+    from public.subscriptions
+    where price_id is not null
+    limit 1;
+
+  if v_fixture_price_id is null then
+    raise exception 'A non-null plan price fixture is required for the orphan-row test';
+  end if;
+
+  insert into public.subscriptions (
+    user_id,
+    business_id,
+    paddle_customer_id,
+    paddle_subscription_id,
+    status,
+    price_id,
+    current_period_end,
+    paddle_subscription_event_occurred_at,
+    created_at,
+    updated_at
+  )
+  values
+    (null, null, 'ctm_fably_orphan_test', v_orphan_subscription_id_7, 'active',
+      v_fixture_price_id, v_orphan_period_end, now() - interval '2 seconds', now(), now()),
+    (null, null, 'ctm_fably_orphan_test', v_orphan_subscription_id_8, 'active',
+      v_fixture_price_id, v_orphan_period_end, now() - interval '2 seconds', now(), now());
+
+  v_orphan_7_result := public.apply_paddle_subscription_event(
+    v_orphan_subscription_id_7,
+    null,
+    'ctm_fably_orphan_test',
+    'canceled',
+    null,
+    now() + interval '1 second'
+  );
+
+  v_orphan_8_result := public.apply_paddle_subscription_event(
+    v_orphan_subscription_id_8,
+    null,
+    'ctm_fably_orphan_test',
+    'canceled',
+    null,
+    null,
+    now() + interval '1 second',
+    now() + interval '1 second'
+  );
+
+  select
+    user_id is null
+    and business_id is null
+    and status = 'active'
+    and current_period_end = v_orphan_period_end
+  into v_orphan_7_unchanged
+  from public.subscriptions
+  where paddle_subscription_id = v_orphan_subscription_id_7;
+
+  select
+    user_id is null
+    and business_id is null
+    and status = 'active'
+    and current_period_end = v_orphan_period_end
+  into v_orphan_8_unchanged
+  from public.subscriptions
+  where paddle_subscription_id = v_orphan_subscription_id_8;
+
+  if v_orphan_7_result->>'accepted' is distinct from 'false'
+    or v_orphan_7_result->>'reason' is distinct from 'verified_owner_required'
+    or not v_orphan_7_unchanged
+  then
+    raise exception 'Seven-argument RPC changed/reaccepted an ownerless existing row: %, unchanged=%',
+      v_orphan_7_result, v_orphan_7_unchanged;
+  end if;
+
+  if v_orphan_8_result->>'accepted' is distinct from 'false'
+    or v_orphan_8_result->>'reason' is distinct from 'verified_owner_required'
+    or not v_orphan_8_unchanged
+  then
+    raise exception 'Eight-argument RPC changed/reaccepted an ownerless existing row: %, unchanged=%',
+      v_orphan_8_result, v_orphan_8_unchanged;
+  end if;
+
   insert into febily_production_paddle_compatibility_test values (
     v_has_period_start,
     v_seven_present,
@@ -193,7 +290,11 @@ begin
     v_result_7->>'accepted' = 'false',
     v_seven_not_inserted,
     v_result_8->>'accepted' = 'false',
-    v_eight_not_inserted
+    v_eight_not_inserted,
+    v_orphan_7_result->>'accepted' = 'false',
+    v_orphan_7_unchanged,
+    v_orphan_8_result->>'accepted' = 'false',
+    v_orphan_8_unchanged
   );
 end
 $$;
