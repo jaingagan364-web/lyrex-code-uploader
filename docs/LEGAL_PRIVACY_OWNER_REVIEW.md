@@ -21,6 +21,14 @@ For drafting and review, describe the contracting operator provisionally as **Ch
 
 The existing Terms draft says it is governed by "the laws of the United States and the state in which Febily is headquartered." That wording must not be published as-is without legal review: the owner has identified Madhya Pradesh, India as the operator's location, and has not supplied a US headquarters or selected governing-law/venue clause.
 
+### India DPDP commencement note — verified against the official Gazette, December 20, 2026
+
+The Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025 have phased commencement dates. Under G.S.R. 843(E), dated November 13, 2025, the Act's one-year provisions (Section 6(9) and Section 27(1)(d)) took effect on November 13, 2026; the remaining substantive sections listed in that notification are scheduled for May 13, 2027. Under G.S.R. 846(E), Rules 1, 2 and 17–21 took effect on November 13, 2025; Rule 4 took effect on November 13, 2026; and Rules 3, 5–16, 22 and 23 are scheduled for May 13, 2027.
+
+For the May 13, 2027 milestone, the enacted Rules include requirements concerning a clear, itemised privacy notice and purposes, a usable consent-withdrawal route, security safeguards/logging, personal-data-breach notices, specified retention/deletion periods, and publication of a contact person able to answer data-processing questions. The exact application to Febily, including cross-border and US-customer considerations, must be confirmed by a qualified India privacy adviser; this note is a planning flag, not a legal conclusion. The current one-person Gmail support contact therefore needs an assigned, reliable owner and request-handling process before launch.
+
+Official sources: [MeitY Gazette G.S.R. 843(E), DPDP Act commencement](https://www.meity.gov.in/static/uploads/2025/11/c56ceae6c383460ca69577428d36828b.pdf); [MeitY Gazette G.S.R. 846(E), DPDP Rules, 2025](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf).
+
 
 ### 1. Contracting business and governing law
 
