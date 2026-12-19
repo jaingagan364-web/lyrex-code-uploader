@@ -6,13 +6,17 @@ on:
       - fix/secure-paddle-subscription-linking
     paths:
       - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
+      - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
       - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
+      - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
       - ".github/workflows/production-paddle-sql-compatibility.yml"
   pull_request:
     paths:
       - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
+      - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
       - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
+      - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
       - ".github/workflows/production-paddle-sql-compatibility.yml"
 
@@ -113,6 +117,14 @@ jobs:
       - name: Apply the Production-specific candidate migration
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql
+
+      - name: Apply Production Vapi usage migration without estimated period backfill
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql
+
+      - name: Test that unknown historical billing periods remain unknown
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000200_production_vapi_usage_migration_test.sql
 
       - name: Test fail-closed legacy and atomic Paddle RPC behavior
         run: |
