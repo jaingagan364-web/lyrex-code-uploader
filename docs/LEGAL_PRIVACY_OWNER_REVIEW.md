@@ -41,6 +41,20 @@ Confirm that the public policy accurately describes each category Febily actuall
 
 Confirm the actual providers used in Production and what each receives, for example hosting/deployment, database, payment, calendar, AI/voice, telephony, and customer-support providers. Name or describe them as required by the applicable privacy rules and contracts. Do not add a provider to the public policy solely because it is a possible future integration.
 
+### Source-code integration inventory — internal working list, December 19, 2026
+
+The release branch source and existing account setup establish these platform integrations; the owner must still verify the exact Production account, data received, contractual terms, and provider retention settings before publication:
+
+- **Supabase:** salon-owner authentication and the application PostgreSQL database, including business profiles, subscriptions/usage references, calendar connection metadata, encrypted Google refresh tokens, booking holds, and operational records.
+- **Vercel:** website/server deployment and server-side API routes/scheduled reconciliation. Vercel environment variables contain server integration credentials.
+- **Paddle:** checkout, subscriptions, billing webhooks, customer identity/subscription linkage, and customer billing portal sessions.
+- **Google Calendar / Google OAuth:** calendar-list selection, availability reads, event creation/updates, and OAuth refresh-token authorization for each connected salon account.
+- **Vapi:** receptionist assistants, voice-call orchestration, inbound call delivery, assistant webhooks, call/usage metadata, and phone-number management. The actual Production template's model, voice, transcriber, and telephony subproviders must be checked in the Vapi Production organization; the code inherits those provider choices from the configured template rather than hard-coding all model vendors.
+- **External telephony providers:** the code supports imported BYO numbers and providers including Twilio, Vonage, and Telnyx, but no Production phone mapping is currently confirmed. Treat these as conditional integrations until the first Production salon number/provider is chosen and verified.
+- **Support contact:** the legal drafts publish `support@febily.com`; confirm which mailbox/service receives it, who monitors it, and how privacy/deletion requests are tracked before promising a response process.
+
+Do not automatically list every supported or possible provider as an active subprocessor. In particular, do not name a model/voice/transcription vendor or a third-party analytics service in the public policy until its actual Production use is confirmed. This code inventory is a starting point for provider review, not a substitute for checking account settings, provider contracts, and data-processing terms.
+
 ### 3. Call artifacts and retention
 
 The release branch's standard assistant policy sets these persistent assistant artifacts to disabled and verifies the saved Vapi configuration:
