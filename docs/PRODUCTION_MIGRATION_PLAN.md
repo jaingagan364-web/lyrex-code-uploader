@@ -72,7 +72,23 @@ Migrations 10, 13, 14, and 15 carry Preview/Staging application notes. Migration
 
 Migrations 18 and 19 also describe Staging sequencing/verification. Their Production applicability and dependency ordering must be explicitly signed off in the final SQL package. The local rehearsal passing does not override scope notes inside migration comments.
 
-### C. Live Production preflight
+### C. Existing unlinked Production subscription — investigation required
+
+**Read-only owner evidence reviewed December 19, 2026:**
+
+- The Production `public.subscriptions` table returned exactly one row. Its status is `active`, but `current_period_end` is in May 2024; the row was created October 10, 2026 and last updated October 12, 2026.
+- The row has a Paddle subscription ID and transaction ID, but both `user_id` and `business_id` are null.
+- The owner searched the exact subscription ID in Paddle Live and Paddle Sandbox with Status=All; neither environment returned a match.
+- The owner searched the exact transaction ID in Paddle Live and Paddle Sandbox with Status=All; neither environment returned a match.
+- No row was changed, canceled, refunded, deleted, or migrated during this investigation.
+
+**Code-path finding:** the current `main` branch's legacy `src/routes/api/paddle/webhook.ts` upserts a subscription using `custom_data.user_id` only when that value looks like a UUID. It does not verify a signed owner identity, and if the value is absent it omits `user_id` from the write. That legacy path can create an unowned subscription row. The durable Paddle event ledger is introduced by the later release migration `20261030000000_paddle_webhook_events.sql`; the October 10 row predates that migration, so the new event ledger cannot be assumed to explain its origin.
+
+**Interpretation:** the record is consistent with an orphan created by the older webhook path, but the searches do not prove whether it was once a real subscription, whether it was later deleted, or whether the current Live/Sandbox seller accounts are the same accounts that originally sent the webhook. The Live dashboard label shown to the owner differed from the Sandbox label, so the merchant/account identity must be confirmed before any cleanup.
+
+**Next read-only check:** inspect `paddle_customer_id` on the single Production row, then search that exact customer ID in the verified intended Paddle Live and Sandbox seller accounts. Confirm the merchant account identity and check available Paddle event/audit history. Do not modify or delete the row. Keep it in the migration preflight as a known orphan candidate. Any cleanup requires an approved, separately reviewed data-repair decision after the provider/account investigation.
+
+### D. Live Production preflight
 
 Before any Production migration:
 1. Take a fresh Production backup immediately before the maintenance window. The December 18 backup is a rehearsal input, not the release-day backup.
