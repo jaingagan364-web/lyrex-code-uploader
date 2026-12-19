@@ -94,7 +94,7 @@ Migrations 18 and 19 also describe Staging sequencing/verification. Their Produc
 
 **Customer lookup update, December 19, 2026:** The owner searched the exact Production-row customer ID in Paddle Live `Customers` with Status=All; the dashboard returned “No results.” Together with the earlier Live/Sandbox subscription and transaction ID no-matches, this is consistent with an orphaned legacy row, but it does not establish whether the customer was deleted, whether the IDs belong to a former merchant environment, or the original webhook event.
 
-**Remaining provider check:** search the same customer ID in the confirmed Paddle Sandbox `Customers` page with Status=All. Do not create, refund, cancel, edit, or delete provider records. Keep the database row in the migration preflight as a known orphan candidate. Any cleanup requires an approved, separately reviewed data-repair decision after the provider/account investigation.
+**Provider lookup completed, December 19, 2026:** The owner searched the exact customer ID in the confirmed Paddle Sandbox `Customers` page with Status=All; the dashboard returned “No results.” The customer ID, subscription ID, and transaction ID from this single Production row therefore returned no matches in either the intended Live or Sandbox seller dashboards. This makes the row a strong orphan/legacy-record candidate, but it does not establish its full history or prove that deletion is safe. Preserve it unchanged pending a reviewed data-repair decision. Do not create, refund, cancel, edit, or delete provider records.
 
 ### D. Live Production preflight
 
