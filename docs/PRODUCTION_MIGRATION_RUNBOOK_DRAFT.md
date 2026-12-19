@@ -60,6 +60,23 @@ The sequence below passed against the locally restored December 18 Production ba
 
 ## 4. Required pre-apply checks
 
+### 4.0 Read-only inventory of the existing full SQL backup
+
+Before attempting another restore, run `scripts/local/inspect-production-backup.sh` in WSL from the release-branch checkout. The script:
+
+- checks the non-empty `roles.sql`, `schema.sql`, and `data.sql` files against `SHA256SUMS.txt`;
+- counts table definitions by schema and reports whether important Supabase Auth and Storage tables are present;
+- counts COPY data blocks/rows for `auth.users`, `auth.identities`, `auth.sessions`, `storage.objects`, `storage.buckets`, and the three relevant public application tables;
+- never prints row contents, connects to a database, executes SQL, or changes files other than temporary process state.
+
+Run it with the existing backup location:
+```bash
+bash scripts/local/inspect-production-backup.sh
+```
+
+It defaults to the previously used WSL path `/mnt/c/Users/gagan jain/Desktop/Febily-Production-Backup-2026-12-18`. To use another directory, set `BACKUP="/absolute/path/to/backup"` for that command. Share only the resulting inventory counts/presence summary, never the SQL exports or their contents. This inventory establishes what the SQL files contain; it does not prove a restore works. Storage object bodies are not included in plain SQL data dumps, even when `storage.objects` metadata is present. Do not create another local database until this inventory has been reviewed and a full-restore method appropriate to the observed dump is selected.
+
+
 - Obtain a fresh full Production backup, record its exact project/database identity and timestamp, and successfully restore it into an isolated local PostgreSQL/Supabase instance.
 - Verify the restored database matches the live schema inventory. The earlier 22-migration rehearsal used the original application migrations and predates these Production candidates. The subsequent 19-migration script run used a public-schema baseline only; repeat the complete proposed sequence against a fresh isolated restore of the full Production backup, including Auth/Storage/system-schema context, before approval.
 - Reconfirm the newly inventoried missing business provisioning columns/tables and the `btree_gist` extension availability at restore time; verify subscription column types/constraints/indexes and all existing functions/grants/RLS policies.
