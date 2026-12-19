@@ -86,7 +86,13 @@ Migrations 18 and 19 also describe Staging sequencing/verification. Their Produc
 
 **Interpretation:** the record is consistent with an orphan created by the older webhook path, but the searches do not prove whether it was once a real subscription, whether it was later deleted, or whether the current Live/Sandbox seller accounts are the same accounts that originally sent the webhook. The owner confirmed on December 19, 2026 that the Live seller display name “Lyrex” is the same intended merchant account used for Febily; Lyrex was the earlier planned site name. The label difference is therefore not evidence of a wrong merchant account.
 
-**Next read-only check:** inspect `paddle_customer_id` on the single Production row, then search that exact customer ID in the verified intended Paddle Live and Sandbox seller accounts. Confirm the merchant account identity and check available Paddle event/audit history. Do not modify or delete the row. Keep it in the migration preflight as a known orphan candidate. Any cleanup requires an approved, separately reviewed data-repair decision after the provider/account investigation.
+**Additional read-only evidence reviewed December 19, 2026:**
+
+- The Production row's `paddle_customer_id` is populated. The owner has not yet searched this customer ID in Paddle.
+- Paddle Live Account Settings shows Company legal name `Lyrex`, Company display name not set, and Product website not set. The page says Paddle manages these details and directs account holders to `sellers@paddle.com` for changes. The owner clarified that Lyrex was the earlier planned site name and says the website's current public brand is now `Fably`.
+- Do not replace a legal company name with a product brand unless Paddle confirms that the field should reflect the actual registered contracting entity and the legal details are correct. Once the final public brand and canonical website URL are confirmed, request the appropriate display-name/product-website updates from Paddle Support; no account setting has been changed.
+
+**Next read-only check:** search the exact `paddle_customer_id` from the Production row in the Customers section of the confirmed Paddle Live seller account, then repeat in Sandbox. Inspect available customer/event history only; do not create, refund, cancel, edit, or delete provider records. Keep the database row in the migration preflight as a known orphan candidate. Any cleanup requires an approved, separately reviewed data-repair decision after the provider/account investigation.
 
 ### D. Live Production preflight
 
