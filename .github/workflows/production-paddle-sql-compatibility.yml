@@ -12,6 +12,7 @@ on:
       - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
       - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
+      - "scripts/local/rehearse-production-baseline.sh"
       - ".github/workflows/production-paddle-sql-compatibility.yml"
   pull_request:
     paths:
@@ -22,6 +23,7 @@ on:
       - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
       - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
       - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
+      - "scripts/local/rehearse-production-baseline.sh"
       - ".github/workflows/production-paddle-sql-compatibility.yml"
 
 permissions:
@@ -56,6 +58,9 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
+
+      - name: Validate guarded local rehearsal script syntax
+        run: bash -n scripts/local/rehearse-production-baseline.sh
 
       - name: Install PostgreSQL client
         run: |
