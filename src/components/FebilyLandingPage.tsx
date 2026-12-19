@@ -159,7 +159,7 @@ const faqs = [
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Month-to-month pricing with no long-term contracts. Cancel in one click.",
+    a: "Yes. Plans are month-to-month. Manage or cancel securely from your business dashboard.",
   },
 ];
 
