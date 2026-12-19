@@ -106,6 +106,66 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         return json({ phoneNumber: mappings?.[0] ?? null });
       },
 
+      DELETE: async ({ request }) => {
+        const supabase = createServerSupabase();
+        const user = await requireUser(supabase, request);
+        if (!user) return json({ error: "A signed-in business owner is required." }, 401);
+
+        const { business, reason } = await getSingleOwnedBusiness(supabase, user.id);
+        if (!business) {
+          return json({
+            error: reason === "multiple"
+              ? "Exactly one business profile is required."
+              : "Complete business setup first.",
+          }, 403);
+        }
+
+        const { data: mappings, error: lookupError } = await supabase
+          .from("business_vapi_phone_numbers")
+          .select("id,phone_number,vapi_phone_number_id")
+          .eq("business_id", business.id)
+          .eq("status", "active")
+          .limit(2);
+
+        if (lookupError) {
+          console.error("[vapi-phone-number] Could not read mapping for disconnect", lookupError.message);
+          return json({ error: "Could not check this business's phone connection." }, 500);
+        }
+        if (!mappings || mappings.length === 0) {
+          return json({ success: true, disconnected: true });
+        }
+        if (mappings.length !== 1) {
+          return json({ error: "Multiple active phone numbers require support review." }, 409);
+        }
+
+        // The inbound reservation RPC only resolves active mappings. Disabling
+        // this owner-scoped row stops Febily from selecting an assistant for
+        // future inbound calls while leaving the number in the provider account.
+        const { data: disabled, error: disableError } = await supabase
+          .from("business_vapi_phone_numbers")
+          .update({ status: "disabled", updated_at: new Date().toISOString() })
+          .eq("id", mappings[0].id)
+          .eq("business_id", business.id)
+          .eq("status", "active")
+          .select("id")
+          .maybeSingle();
+
+        if (disableError) {
+          console.error("[vapi-phone-number] Could not disable owned phone mapping", disableError.message);
+          return json({ error: "Could not disconnect this phone number. Please try again." }, 500);
+        }
+        if (!disabled) {
+          return json({ error: "The phone connection changed while disconnecting. Refresh and try again." }, 409);
+        }
+
+        return json({
+          success: true,
+          disconnected: true,
+          phoneNumber: mappings[0].phone_number,
+          message: "Febily will no longer route new inbound calls to this business receptionist. The number remains in your Vapi account.",
+        });
+      },
+
       POST: async ({ request }) => {
         // Preview keeps its existing launch switch. Production requires a
         // second explicit opt-in after inbound PSTN proof, number-capacity review,
