@@ -109,7 +109,7 @@ const [faqs, setFaqs] = useState("");
         error?: string;
       };
       if (!statusResponse.ok) throw new Error(status.error || "Could not check Google Calendar status.");
-      setCalendarEmail(status.accountEmail ?? "");
+      setCalendarEmail(status.connectionStatus === "revoked" ? "" : (status.accountEmail ?? ""));
       setCalendarDisconnectPending(status.connectionStatus === "revoked");
       if (!status.connected) {
         setCalendarStatus(status.connectionStatus === "reconnect_required" ? "reconnect_required" : "not_connected");
