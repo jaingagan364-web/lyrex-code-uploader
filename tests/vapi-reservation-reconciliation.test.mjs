@@ -181,6 +181,7 @@ test("does not settle an ended call outside its reserved billing period", () => 
     reservation,
     expectedOrg,
     expectedAssistant,
+    new Date("2027-01-01T00:01:00.000Z"),
   );
 
   assert.deepEqual(result, {
