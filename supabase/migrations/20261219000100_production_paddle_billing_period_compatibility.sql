@@ -20,8 +20,12 @@
 --
 -- This migration fails early if the known base subscription columns are not present.
 
-do $$
+do $
 begin
+  if to_regclass('public.paddle_webhook_events') is null then
+    raise exception 'Expected public.paddle_webhook_events ledger is missing; do not recreate it in this compatibility migration';
+  end if;
+
   if to_regclass('public.subscriptions') is null then
     raise exception 'Expected public.subscriptions table is missing';
   end if;
@@ -53,6 +57,11 @@ $$;
 
 alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
+
+-- The webhook handler uses only SELECT/INSERT/UPDATE on this event ledger.
+-- Keep the service key's access narrow; no application path deletes or truncates
+-- Paddle delivery history. Browser roles already have no table privileges.
+revoke delete, truncate on table public.paddle_webhook_events from service_role;
 
 -- Keep the seven-argument signature temporarily for already-running application
 -- instances, but make it update-only: it can update an already-linked subscription
