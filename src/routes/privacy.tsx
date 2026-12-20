@@ -48,6 +48,21 @@ function PrivacyPage() {
         or error-reporting services may also receive limited technical information where enabled.
       </p>
 
+      <p>
+        For Contact Sales enquiries, Formspree, Inc. receives the name, business name, email
+        address, and phone number entered in the form. Formspree's Privacy Policy says it may
+        process information in the United States and other countries where it operates, and its
+        Security page says its services are hosted on Amazon Web Services in the United States.
+        Formspree describes itself as a service provider for websites using its contact-form
+        service. You can review its <a href="https://formspree.io/legal/privacy-policy/" target="_blank" rel="noreferrer">Privacy Policy</a>
+        and <a href="https://formspree.io/security/" target="_blank" rel="noreferrer">Security information</a>.
+        Formspree's published Free plan provides a 30-day dashboard archive, but Formspree's
+        documentation says submissions older than that window are not automatically deleted.
+        Febily has not yet verified the specific account plan, submission-deletion settings,
+        or processor agreement for this form. The dashboard archive period should not be treated
+        as a deletion period.
+      </p>
+
       <h2>4. Data Retention</h2>
       <p>
         We retain account, appointment, billing, and operational metadata for as long as needed
