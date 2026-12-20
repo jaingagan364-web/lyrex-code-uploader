@@ -1,10 +1,10 @@
 # Vapi support inquiry — phone-number entitlement and BYO import
 
-**Status:** Draft only. Do not send until the operator is ready to choose the Production phone-number model.  
-**Submit via:** the email-support channel shown in the Vapi Dashboard/account. Do not invent a support address.  
+**Status:** Core inquiry sent to Vapi Support on December 20, 2026; written response pending. A follow-up clarification was sent the same day to identify the Vapi account and explain that the initial message accidentally included internal drafting notes. No subscription upgrade, phone-number purchase, or additional paid action has been authorized.  
+**Submission note:** The sent email asked the four core questions about imported Twilio-number entitlement, connecting it to Production, additional charges, and the lowest-cost supported two-number setup. The detailed transport-rate questions below are retained as follow-up prompts if Vapi's reply does not answer total telephony cost.  
 **Do not attach:** API keys, Twilio Auth Tokens, account secrets, customer numbers, or screenshots containing credentials.
 
-## Draft message
+## Detailed inquiry reference (not a verbatim copy of the sent email)
 
 **Subject:** Clarification: imported Twilio number and Usage Only phone-number entitlement
 
@@ -44,6 +44,7 @@ The current public pricing page lists Core at $29/month and Pro at 10% of Vapi h
 
 ## Do not do until a written answer is received
 
+- Do not resend the same inquiry as a new email. Keep any necessary follow-up in the existing Vapi support thread.
 - Do not purchase Core, Pro, or any add-on.
 - Do not buy/import a Twilio number.
 - Do not move, delete, or disconnect the existing Apex Style Studio Staging number.
