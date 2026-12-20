@@ -747,7 +747,7 @@ faqs: parseFaqsField(faqs),
                 <div>
                   <h2 className="text-base font-semibold">Vapi phone number</h2>
                   <p className="mt-1 text-sm text-white/60">
-                    Connect one existing Vapi number to this business. Febily reserves the customer's included minutes before it starts the AI receptionist.
+                    Connect one existing Vapi-managed number or a Twilio number imported into this Vapi organization. Febily reserves the customer's included minutes before it starts the AI receptionist.
                   </p>
                 </div>
                 <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/70">
@@ -808,7 +808,7 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
-                Connect an existing number from Febily's configured Vapi organization. Febily verifies the number's organization, current assignment, routing webhook, and business ownership before activating it. Never paste an API key or token here. A connected call can use up to 10 minutes from the business's current Febily allowance.
+                For a Twilio number, first import it into Febily's configured Vapi organization, then paste the Vapi Phone Number ID shown under Vapi → Phone Numbers. Paste the ID, not the public phone number, Twilio Account SID, or Auth Token. Febily verifies the number's organization, current assignment, routing webhook, and business ownership before activating it. A connected call can use up to 10 minutes from the business's current Febily allowance.
               </p>
               <p className="mt-2 text-xs leading-5 text-white/45">
                 Disconnecting stops Febily from routing new calls to this receptionist. It does not delete the number from Vapi or cancel provider/telephony charges.
