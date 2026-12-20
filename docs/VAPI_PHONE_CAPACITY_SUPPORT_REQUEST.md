@@ -28,6 +28,35 @@ We are trying to avoid upgrading or buying a number until the entitlement and to
 Thank you,  
 Febily
 
+## Cost and no-wait decision reference — checked December 20, 2026
+
+This section is a planning reference, not an approval to purchase or change the subscription.
+
+### Current Usage Only route
+
+- Vapi's current pricing page lists Usage Only as $0 monthly Success Package fee, with a prepaid **$0.05 per assistant minute** Vapi hosting charge. Model, voice, transcriber, and telephony costs are additional and depend on the selected providers.
+- The documented Usage Only entitlements are **2 organizations, 1 Vapi phone number, and 4 concurrent call lines**. The current account screenshot showed two organizations in use and the one included Vapi-managed number assigned to Staging.
+- Usage Only email support has no response-time SLA. Do not budget around a same-day provider answer.
+
+### Lowest-cost possible separate Production number
+
+- Vapi documents importing an existing or new Twilio number and assigning it to an assistant. Its current pricing page lists Twilio transport at approximately **$0.008/min inbound** and **$0.014/min outbound**, labelled as provider-charged transport.
+- Twilio's current US voice page lists a US local number at **$1.15/month**, local inbound voice at **$0.0085/min**, and US/Canada outbound voice at **$0.014/min**. Exact charges can depend on the call path and any other Twilio services enabled.
+- Vapi's public documentation does **not** clearly say whether an imported Twilio number counts against the Usage Only allowance of one Vapi phone number, or whether it may be assigned under a second organization in the same subscription. That is the unresolved question; do not assume it bypasses the entitlement.
+- Illustrative usage estimate only: the live Vapi calculator's example provider combination (Deepgram transcription, OpenAI model, ElevenLabs voice) works out to roughly **$0.0818–$0.1289/min** for Vapi hosting plus those three AI components, before telephony. For 100 inbound minutes on a new US local Twilio number, adding about $0.85 for inbound voice and $1.15 number rental gives approximately **$10.18–$14.89 total for that month**. This is not Febily's guaranteed per-minute cost; the exact assistant providers, token/audio use, call direction, taxes, and number configuration can change it.
+
+### Documented no-wait capacity route
+
+- Vapi Core is currently listed at **$29/month**, in addition to the same usage-based charges. It includes 2 organizations, **5 Vapi phone numbers**, 10 concurrent lines, 30-day raw data retention, ZDR, and a two-business-day email-support response SLA.
+- Core is the documented capacity route if Febily must keep the Staging number and have a second Vapi-managed number for Production without relying on an unconfirmed imported-number entitlement. It is an optional recurring cost, not an automatic requirement. Do not purchase it without the owner's explicit approval.
+- No plan upgrade, Twilio number purchase/import, or change to the existing Staging number has been made.
+
+Official references:
+- Vapi pricing and limits: https://vapi.ai/pricing
+- Vapi billing and Success Packages: https://docs.vapi.ai/billing/pricing-and-success-packages
+- Vapi Twilio import guide: https://docs.vapi.ai/phone-numbers/import-twilio/
+- Twilio US Voice pricing: https://www.twilio.com/en-us/voice/pricing/us
+
 ## Why we are asking
 
 Current official Vapi documentation lists one included Vapi phone number for Usage Only, five for Core, and ten for Pro. It documents importing Twilio numbers but does not explicitly state whether imported carrier numbers consume the included Vapi-number allowance. The subscription-level capacity is shared across organizations. Therefore, we will not assume that a Twilio import bypasses the one-number limit.
