@@ -29,7 +29,7 @@ This runbook turns the existing support inbox into a repeatable handling process
 
 ### Contact Sales form — separate from the support mailbox
 
-The release-branch landing page submits the Contact Sales form directly to the Formspree endpoint configured in the frontend. The submitted fields are `name`, `business`, `email`, and `phone`. A successful HTTP response from Formspree causes the page to show its success state and clear the form. The code does **not** establish that submissions are forwarded to `febilysupport@gmail.com` or to the Google Groups alias.
+The Contact Sales form submits the fields `name`, `business`, `email`, and `phone` directly to Formspree. On December 20, 2026, the owner created a new Formspree account using `febilysupport@gmail.com`, created the form `Febily Contact Sales`, and selected `febilysupport@gmail.com` as its email recipient. Its endpoint is `https://formspree.io/f/myejnegg`. That endpoint has been committed to the Draft release branch and verified in the READY Vercel Preview bundle. Production still uses the previous endpoint because the Draft PR has not been merged. No synthetic end-to-end submission has yet verified actual email delivery; do not yet claim Contact Sales enquiries reach the support inbox.
 
 Before accepting public enquiries:
 
@@ -154,6 +154,6 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 
 **Support readiness: PARTIALLY VERIFIED — support-email delivery passed; Contact Sales routing remains unverified.**
 
-Direct Gmail sending/receiving is tested; the Google Group alias has been created and joined by the support Gmail account; an external message to the alias arrived in the support inbox; and a reply from the support Gmail inbox arrived at the external sender. The exact outbound From identity, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open. Separately, the Contact Sales form posts name, business, email, and phone to Formspree; its recipient/forwarding configuration and retention settings have not been verified, so do not assume those enquiries reach the Gmail support inbox.
+Direct Gmail sending/receiving is tested; the Google Group alias has been created and joined by the support Gmail account; an external message to the alias arrived in the support inbox; and a reply from the support Gmail inbox arrived at the external sender. The exact outbound From identity, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open. Separately, the new Formspree account, Contact Sales form, selected support-inbox recipient, and Draft Preview endpoint are now recorded. Actual form-to-email delivery, Formspree access controls, spam handling, processor terms, retention/deletion settings, named enquiry owners, and the Production endpoint cutover remain unverified.
 
 Do not publish a response-time promise, claim a complete deletion workflow, or represent this runbook as a legally approved policy. This document is an internal checklist to finish those tasks before public launch.
