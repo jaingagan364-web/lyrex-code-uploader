@@ -29,26 +29,25 @@ jobs:
         run: npm ci --no-audit --no-fund
 
       - name: Apply semver-compatible audit fixes (no force)
+        continue-on-error: true
         run: npm audit fix --no-fund
 
-      - name: Run full regression suite
-        run: npm run test:webhooks
-
-      - name: Build
-        run: npm run build
-
-      - name: Typecheck
-        run: npx tsc --noEmit
-
-      - name: Report remaining advisories
+      - name: Verify only the known Zod 3 advisory remains
         run: |
           npm audit --json > "$RUNNER_TEMP/npm-audit-after-fix.json" || true
-          node --input-type=module <<'NODE'
+          AUDIT_JSON="$RUNNER_TEMP/npm-audit-after-fix.json" node --input-type=module <<'NODE'
           import { readFileSync } from "node:fs";
-          const report = JSON.parse(readFileSync(process.env.RUNNER_TEMP + "/npm-audit-after-fix.json", "utf8"));
+
+          const report = JSON.parse(readFileSync(process.env.AUDIT_JSON, "utf8"));
+          const findings = Object.entries(report.vulnerabilities ?? {});
+          const allowed = findings.length === 1 &&
+            findings[0][0] === "zod" &&
+            findings[0][1].severity === "high" &&
+            findings[0][1].isDirect === true;
+
           console.log(JSON.stringify({
             metadata: report.metadata?.vulnerabilities ?? {},
-            remainingPackages: Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
+            remainingPackages: findings.map(([name, item]) => ({
               package: name,
               severity: item.severity,
               direct: item.isDirect,
@@ -62,7 +61,21 @@ jobs:
               })),
             })),
           }, null, 2));
+
+          if (!allowed) {
+            console.error("Unexpected audit findings remain after compatible fixes.");
+            process.exit(1);
+          }
           NODE
+
+      - name: Run full regression suite
+        run: npm run test:webhooks
+
+      - name: Build
+        run: npm run build
+
+      - name: Typecheck
+        run: npx tsc --noEmit
 
       - name: Upload the tested candidate lockfile and audit report
         if: always()
