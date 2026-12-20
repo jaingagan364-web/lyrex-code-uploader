@@ -6,6 +6,14 @@
 
 
 
+
+## Paddle Sandbox customer portal — owner screenshot verified December 20, 2026
+
+- The owner opened the Preview business dashboard on the generated Vercel Preview deployment after the Preview Supabase dashboard RPC was repaired. The dashboard loaded Apex Style Studio, displayed included minutes, receptionist phone status, and recent call history.
+- Clicking **Manage billing** successfully created and opened the Paddle **Sandbox** customer portal at `sandbox-customer-portal.paddle.com`. The portal displayed the existing `Febily Starter` Sandbox subscription as Active at **$29/month**, a prior Sandbox payment marked Paid, and the next Sandbox payment due December 30, 2026. This verifies Preview customer-portal session creation and successful portal navigation using the Preview-only Sandbox API key.
+- The owner did not cancel the subscription, update payment details, change plans, or make a payment. The amount/date displayed belong to Sandbox only and do not represent a Live charge. Do not repeat this test against Production Live without explicit release approval.
+- **Still unverified:** changing payment method, subscription cancellation/plan changes, transaction/webhook end-to-end delivery, Paddle Live behavior, and full Production release checks. Keep PR #1 Draft and unmerged.
+
 ## Preview database function repair — December 20, 2026
 
 - The owner ran the existing migration's exact definition for `public.get_vapi_recent_call_history(uuid,uuid,integer)` against the Supabase project `Febily-Staging` (`qrffqubafezdiabydaep`), which is the project configured for Vercel Preview and is distinct from the actual Febily Production Supabase project. The SQL completed successfully.
