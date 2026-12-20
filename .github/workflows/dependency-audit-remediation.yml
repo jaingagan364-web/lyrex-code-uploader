@@ -32,21 +32,25 @@ jobs:
         continue-on-error: true
         run: npm audit fix --no-fund
 
-      - name: Verify only the known Zod 3 advisory remains
+      # No application source imports Zod directly; it was an unused root v3
+      # dependency. TanStack's router tooling still installs its own patched v4.
+      - name: Remove unused direct Zod 3 dependency
+        run: |
+          npm uninstall zod --no-audit --no-fund
+          npm ci --no-audit --no-fund
+
+      - name: Verify dependency audit is clean
         run: |
           npm audit --json > "$RUNNER_TEMP/npm-audit-after-fix.json" || true
           AUDIT_JSON="$RUNNER_TEMP/npm-audit-after-fix.json" node --input-type=module <<'NODE'
           import { readFileSync } from "node:fs";
 
           const report = JSON.parse(readFileSync(process.env.AUDIT_JSON, "utf8"));
+          const counts = report.metadata?.vulnerabilities ?? {};
           const findings = Object.entries(report.vulnerabilities ?? {});
-          const allowed = findings.length === 1 &&
-            findings[0][0] === "zod" &&
-            findings[0][1].severity === "high" &&
-            findings[0][1].isDirect === true;
 
           console.log(JSON.stringify({
-            metadata: report.metadata?.vulnerabilities ?? {},
+            metadata: counts,
             remainingPackages: findings.map(([name, item]) => ({
               package: name,
               severity: item.severity,
@@ -54,16 +58,11 @@ jobs:
               range: item.range,
               paths: item.nodes,
               fixAvailable: item.fixAvailable,
-              advisories: (item.via ?? []).filter((v) => typeof v === "object").map((v) => ({
-                title: v.title,
-                url: v.url,
-                range: v.range,
-              })),
             })),
           }, null, 2));
 
-          if (!allowed) {
-            console.error("Unexpected audit findings remain after compatible fixes.");
+          if (Number(counts.total ?? findings.length) !== 0 || findings.length !== 0) {
+            console.error("Dependency audit still reports vulnerabilities.");
             process.exit(1);
           }
           NODE
