@@ -27,6 +27,18 @@ This runbook turns the existing support inbox into a repeatable handling process
 - Confirm the exact support email displayed on the live Febily website, Google Auth consent screen, Paddle customer communications, and Privacy Policy. Keep them consistent or explain the separate alias.
 - Assign a named primary and backup person. A working mailbox is not the same as a monitored support operation.
 
+### Contact Sales form — separate from the support mailbox
+
+The release-branch landing page submits the Contact Sales form directly to the Formspree endpoint configured in the frontend. The submitted fields are `name`, `business`, `email`, and `phone`. A successful HTTP response from Formspree causes the page to show its success state and clear the form. The code does **not** establish that submissions are forwarded to `febilysupport@gmail.com` or to the Google Groups alias.
+
+Before accepting public enquiries:
+
+- Confirm in the Formspree account which account owns the form endpoint, which recipient(s) receive submissions, whether the endpoint is active for the canonical Production site, and who can access the submissions.
+- Confirm the processor terms, access controls, spam handling, retention, and deletion/export options. Keep the website Privacy Policy and the inline Formspree notice aligned with the actual provider configuration.
+- Assign a named person to review Contact Sales enquiries and a backup. If Formspree does not route enquiries to the agreed monitored inbox, configure and test an approved route before advertising Contact Sales.
+- Only after account ownership and access are confirmed, run one test using synthetic contact details and verify the message reaches the intended recipient. Do not use a real caller/customer's details for this test and do not paste Formspree access tokens or secret values into GitHub or chat.
+- Treat Formspree enquiries separately from support-mailbox and Google Groups tests until end-to-end receipt and ownership are independently verified.
+
 ## 2. Mailbox security and handling rules
 
 1. Use the mailbox only for Febily customer, privacy, billing, and provider-support correspondence.
@@ -122,6 +134,8 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 ## 8. Readiness checklist before accepting public customers
 
 - [ ] Primary support owner named and available.
+- [ ] Formspree account owner, Production endpoint, recipient routing, access controls, spam handling, terms, and retention/deletion settings verified.
+- [ ] Named primary and backup assigned to Contact Sales enquiries; synthetic test received by the agreed recipient.
 - [ ] Backup support owner named and available.
 - [x] External sender → Google Group alias → support inbox test completed on December 20, 2026.
 - [x] Reply from the support Gmail inbox to an external sender completed on December 20, 2026.
@@ -138,8 +152,8 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 
 ## 9. Current release decision
 
-**Support readiness: PARTIALLY VERIFIED — email delivery passed.**
+**Support readiness: PARTIALLY VERIFIED — support-email delivery passed; Contact Sales routing remains unverified.**
 
-Direct Gmail sending/receiving is tested; the Google Group alias has been created and joined by the support Gmail account; an external message to the alias arrived in the support inbox; and a reply from the support Gmail inbox arrived at the external sender. The exact outbound From identity, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open.
+Direct Gmail sending/receiving is tested; the Google Group alias has been created and joined by the support Gmail account; an external message to the alias arrived in the support inbox; and a reply from the support Gmail inbox arrived at the external sender. The exact outbound From identity, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open. Separately, the Contact Sales form posts name, business, email, and phone to Formspree; its recipient/forwarding configuration and retention settings have not been verified, so do not assume those enquiries reach the Gmail support inbox.
 
 Do not publish a response-time promise, claim a complete deletion workflow, or represent this runbook as a legally approved policy. This document is an internal checklist to finish those tasks before public launch.
