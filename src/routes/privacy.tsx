@@ -22,6 +22,7 @@ function PrivacyPage() {
 
       <h2>1. Information We Collect</h2>
       <ul>
+        <li><strong>Website enquiry information:</strong> if you use our Contact Sales form, we collect your name, business name, email address, and phone number. The form submits these fields to Formspree for form processing.</li>
         <li><strong>Account & contact information:</strong> name, business name, email, phone number, and billing details you submit through our forms or checkout.</li>
         <li><strong>Call data:</strong> caller phone numbers, appointment details, timestamps, duration, and technical or usage metadata. Call audio and speech are processed in real time by our telephony and AI providers. Febily's standard assistant configuration disables saved call recordings, generated transcripts, detailed call logs, retained full message histories, SIP packet captures, and video recordings. The browser receptionist may display a live transcript during an active session.</li>
         <li><strong>Technical and security data:</strong> IP address, browser/device information, request timestamps, and error or diagnostic data that may be processed by website hosting and infrastructure to provide, secure, and troubleshoot the Service. These records may be subject to provider-specific logging and retention controls.</li>
@@ -40,10 +41,11 @@ function PrivacyPage() {
       <h2>3. How We Share Information</h2>
       <p>
         We do not sell your personal information. We share limited information with trusted
-        service providers who help us operate the platform (hosting, database, telephony and
-        AI infrastructure, payment processing, calendar integrations, and customer support), and
-        when required by law. Diagnostic or error-reporting services may also receive limited
-        technical information where enabled.
+        service providers who help us operate the platform, including hosting, database,
+        telephony and AI infrastructure, payment processing, calendar integrations, customer
+        support, and Formspree for website enquiry-form processing. We share information with
+        these providers only as needed for their services, and when required by law. Diagnostic
+        or error-reporting services may also receive limited technical information where enabled.
       </p>
 
       <h2>4. Data Retention</h2>
