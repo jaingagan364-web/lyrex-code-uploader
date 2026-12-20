@@ -92,3 +92,16 @@ The current public pricing page lists Core at $29/month and Pro at 10% of Vapi h
 - Do not move, delete, or disconnect the existing Apex Style Studio Staging number.
 - Do not enable Production phone routing.
 - Save Vapi's written answer in the internal release evidence and update `docs/RELEASE_READINESS.md` before the phone-number model is selected.
+
+
+## Additional official-document check — December 20, 2026
+
+A fresh check of Vapi's current public documentation confirms the separate carrier-number path, but does not close the entitlement question:
+
+- Vapi's [Phone Calling guide](https://docs.vapi.ai/phone-calling) says free Vapi numbers use US area codes and support inbound calls only; for outbound, international, or custom use, import a number from Twilio, Telnyx, or DIDWW. It describes one free Vapi number and says Success Packages may include more.
+- Vapi's [Twilio import guide](https://docs.vapi.ai/phone-numbers/import-twilio) supports importing a new or existing Twilio number using a Twilio account, number, Account SID, and Auth Token. It states that the imported number can then be assigned to an assistant for inbound calls or used for outbound calls.
+- The [current pricing page](https://vapi.ai/pricing) still lists Usage Only at $0 for the Success Package with one included Vapi phone number, two organizations, and four concurrent calls; Core is $29/month with five included Vapi phone numbers, two organizations, and ten concurrent calls. Usage-based hosting and model/provider costs continue.
+- The [organization-capacity guide](https://docs.vapi.ai/billing/manage-organizations-and-capacity) says subscriptions can contain multiple organizations, some entitlements are subscription-wide (concurrent call lines are the example), and other entitlements may be per-organization. It instructs customers to confirm the treatment of a specific entitlement in the package summary/agreement. It does not identify the phone-number allowance as shared or per-organization, and does not state whether imported Twilio numbers consume that allowance.
+- The current [Twilio US voice pricing page](https://www.twilio.com/en-us/voice/pricing/us) lists $1.15/month for a US local number, $0.0085/minute for local inbound calls, and $0.014/minute for US/Canada outbound calls. Vapi's pricing page separately displays provider-charged Twilio transport reference rates ($0.008 inbound and $0.014 outbound). Do not add both sets of minute rates as separate invoices without written confirmation of the call path and billing.
+
+**Decision unchanged:** the imported-Twilio path remains the preferred low-cost candidate, not an approved purchase or a proven quota exemption. Wait for Vapi's written answer to the existing support inquiry before importing. Preserve the Apex Staging number and do not upgrade, buy/import a number, add payment details, or enable Production phone routing as part of this research.
