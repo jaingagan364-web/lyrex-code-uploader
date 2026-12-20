@@ -13,6 +13,25 @@ function json(body: JsonRecord, status = 200) {
   return Response.json(body, { status, headers: RESPONSE_HEADERS });
 }
 
+function safeErrorDetails(error: unknown): Record<string, string> {
+  if (error instanceof Error) {
+    return { name: error.name, message: error.message.slice(0, 300) };
+  }
+  if (typeof error !== "object" || error === null) {
+    return { type: typeof error };
+  }
+
+  const record = error as Record<string, unknown>;
+  const details: Record<string, string> = {};
+  for (const key of ["name", "code", "message", "hint", "details"]) {
+    const value = record[key];
+    if (typeof value === "string" && value.length > 0) {
+      details[key] = value.slice(0, 300);
+    }
+  }
+  return details;
+}
+
 function planForPrice(priceId: string | null) {
   if (!priceId) return null;
   const plans = [
@@ -201,7 +220,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
         } catch (error) {
           console.error(
             "[business-dashboard] Could not load owner dashboard",
-            error instanceof Error ? error.message : "Unknown error",
+            safeErrorDetails(error),
           );
           return json({ error: "Your business dashboard is temporarily unavailable." }, 500);
         }
