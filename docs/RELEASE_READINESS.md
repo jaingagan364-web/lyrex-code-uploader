@@ -5,6 +5,13 @@
 **Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
 
 
+
+## Preview database function repair — December 20, 2026
+
+- The owner ran the existing migration's exact definition for `public.get_vapi_recent_call_history(uuid,uuid,integer)` against the Supabase project `Febily-Staging` (`qrffqubafezdiabydaep`), which is the project configured for Vercel Preview and is distinct from the actual Febily Production Supabase project. The SQL completed successfully.
+- Read-only verification returned: function present; `service_role` EXECUTE = true; `authenticated` EXECUTE = false; `anon` EXECUTE = false. No existing business, subscription, or customer records were modified. This resolves the specific PostgREST `PGRST202` missing-RPC cause seen in the Preview dashboard log.
+- **Still unverified:** dashboard success after the RPC repair, customer portal session creation, and any real call-history output. Before retesting, investigate the red browser "Dangerous" label shown on two generated Vercel Preview hostnames. Do not tell the owner to bypass that warning or enter credentials/payment data on the flagged preview until its Safe Browsing status is understood.
+
 ## Preview dashboard diagnosis — December 20, 2026
 
 - The owner signed into the new Preview deployment after the diagnostic logging commit `8f35213a3c83edc7cc3139e5f7561b64e763cb48`. The authenticated `GET /api/business/dashboard` request returned HTTP 500 because PostgREST reported `PGRST202`: `public.get_vapi_recent_call_history(p_business_id, p_limit, p_owner_id)` is absent from the Preview database schema cache. This is not a sign-in failure and the Preview Supabase project is distinct from Production (`qrffqubafezdiabydaep` vs `vyvarpusnxzilmtgxwmz`).
