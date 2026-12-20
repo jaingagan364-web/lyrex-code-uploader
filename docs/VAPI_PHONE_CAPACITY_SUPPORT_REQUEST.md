@@ -65,9 +65,14 @@ Official references:
 - **Production implication:** the Twilio number must be imported into the Febily Production Vapi organization (not the Staging organization) so it matches Production's configured `VAPI_ORG_ID`. The existing Staging Vapi-managed number and its mapping must remain untouched.
 - The import and Febily mapping are two separate steps: first Vapi imports the Twilio number; later, after entitlement is confirmed and release gates are approved, Febily's Business Setup flow links the imported Vapi phone-number ID to the Production salon. Do not enable the Production phone-launch flags or attach a live customer route as part of this entitlement check.
 
+### Owner escalation — December 20, 2026
+
+- The owner posted the entitlement question in Vapi Discord `#general-english` on December 20, 2026. The post is visible in the owner's screenshot. No provider answer is shown yet.
+- The initial Vapi support email and same-day clarification were also sent. Do not send another separate copy; follow up in the same email thread or reply to the Discord post if Vapi asks for details.
+
 ## Why we are asking
 
-Current official Vapi documentation lists one included Vapi phone number for Usage Only, five for Core, and ten for Pro. It documents importing Twilio numbers but does not explicitly state whether imported carrier numbers consume the included Vapi-number allowance. The subscription-level capacity is shared across organizations. Therefore, we will not assume that a Twilio import bypasses the one-number limit.
+Current official Vapi documentation lists one included Vapi phone number for Usage Only, five for Core, and ten for Pro. A separate Vapi guide explains that the one free Vapi-managed number is US/inbound-only and directs users to import a number from another provider for other carrier needs; another guide documents importing Twilio numbers and assigning them to assistants. This makes it plausible that an imported Twilio number is outside the included Vapi-provisioned-number allowance. However, the pricing table still labels the entitlement Vapi phone numbers and does not explicitly say imported Twilio resources are excluded from the quota or confirm how the limit is measured across organizations. Treat exemption as likely but unconfirmed until Vapi answers. The subscription-level capacity is shared across organizations.
 
 The current public pricing page lists Core at $29/month and Pro at 10% of Vapi hosting fees with a $999/month minimum; usage-based costs continue under either package. The same page currently displays Twilio transport reference rates of $0.008/min inbound and $0.014/min outbound under a section labelled as provider-charged transport fees. Do not assume how these interact with Twilio's direct invoice; ask Vapi to clarify. All prices are reference values and must be reconfirmed before purchase.
 
