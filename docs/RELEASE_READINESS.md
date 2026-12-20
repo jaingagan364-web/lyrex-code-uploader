@@ -5,6 +5,16 @@
 **Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
 
 
+## Latest release checkpoint — December 20, 2026, 16:50 UTC
+
+- **PR #1 / current Draft head:** `bcb9d68399cf8c550e4bed754aaa6d00fce3ea56`, open, Draft, unmerged, with zero outstanding review threads. Quality checks, Release chain quality, and Production Paddle SQL compatibility all completed successfully for this exact head. Vercel's commit status is successful.
+- **Latest Preview:** `dpl_7H1fzPktewXdbM7E7QgzhKeXHNVg`, READY at https://febily-code-uploader-jihdaspd6-febily.vercel.app. The latest Privacy page was fetched successfully and contains the Formspree processor explanation, US/international processing disclosure, explicit warning that the 30-day dashboard archive is not deletion, Formspree privacy/security links, and `febilysupport@gmail.com`.
+- **Contact Sales:** the new Draft endpoint is `https://formspree.io/f/myejnegg`; one synthetic Preview submission was visible in Formspree and its notification email arrived in `febilysupport@gmail.com` on December 20. This is a Preview-only end-to-end test. Canonical Production continues to use the old endpoint until an approved release is deployed.
+- **Scroll UX:** the Header, Hero, and lower-page Get Started controls target the Pricing heading with the owner-confirmed eased scroll position. The owner confirmed that this Preview behavior is correct.
+- **Vapi phone entitlement:** the existing support thread still contains only the outgoing clarification, automated acknowledgement, and out-of-office notice. No human technical answer was present at this checkpoint. The existing daily Vapi reply watch remains enabled; no email was resent and no number was imported or purchased.
+- **Production decision remains NO-GO.** No PR merge, Production deployment/promotion, Production database migration, environment change, phone-launch switch, provider purchase, or paid test occurred. Remaining launch blockers include qualified legal/privacy approval and contracting-entity details, Formspree account plan/settings/processor agreement and retention/deletion controls, support ownership and request handling, Google OAuth public verification, Live Paddle runtime/checkout/webhook validation, a reviewed Production migration/cutover/backup plan, and Vapi's written number-entitlement/cost confirmation.
+
+
 
 
 ## Paddle Sandbox customer portal — owner screenshot verified December 20, 2026
