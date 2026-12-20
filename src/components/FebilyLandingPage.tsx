@@ -1017,6 +1017,11 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                         />
                       </div>
 
+                      <p className="text-center text-xs leading-5 text-white/45 max-md:text-white/55">
+                        Contact form submissions are processed by Formspree. See our{" "}
+                        <a href="/privacy" className="underline underline-offset-4 hover:text-white/80">Privacy Policy</a>.
+                      </p>
+
                       <button
                         type="submit"
                         disabled={formStatus === "submitting"}
