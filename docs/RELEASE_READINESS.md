@@ -4,6 +4,13 @@
 **Scope:** Backend release train and controlled Preview/Staging readiness.  
 **Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
 
+
+## Preview dashboard diagnosis — December 20, 2026
+
+- The owner signed into the new Preview deployment after the diagnostic logging commit `8f35213a3c83edc7cc3139e5f7561b64e763cb48`. The authenticated `GET /api/business/dashboard` request returned HTTP 500 because PostgREST reported `PGRST202`: `public.get_vapi_recent_call_history(p_business_id, p_limit, p_owner_id)` is absent from the Preview database schema cache. This is not a sign-in failure and the Preview Supabase project is distinct from Production (`qrffqubafezdiabydaep` vs `vyvarpusnxzilmtgxwmz`).
+- The function is defined by the existing release-branch migration `supabase/migrations/20261219000400_vapi_dashboard_recent_call_history.sql`, with owner-verification inside a SECURITY DEFINER function and EXECUTE granted only to `service_role`. Its rollback-only companion test is `supabase/tests/20261219000400_vapi_dashboard_recent_call_history_test.sql`. The next safe step is a read-only Preview preflight (`to_regclass('public.vapi_call_usage')`, `to_regclass('public.businesses')`, and `to_regprocedure('public.get_vapi_recent_call_history(uuid,uuid,integer)')`) before applying that migration to Preview only. No Production SQL was run; no Production data or settings were changed.
+- Diagnostic logging in `src/routes/api/business/dashboard.ts` now records only safe error metadata (name/code/message/hint/details, each truncated) and not request tokens, customer records, or secret values. This commit's GitHub Release Chain quality workflow completed successfully. Keep PR #1 Draft and unmerged until Preview dashboard/portal and remaining release gates are verified.
+
 ## Owner-verified external configuration checks — December 20, 2026
 
 - **Google OAuth scope declaration — corrected and saved.** In the separate `Febily Calendar Production` project, the owner removed the unused `https://www.googleapis.com/auth/calendar.events.freebusy` declaration from Google Auth Platform Data Access and confirmed the save notification. The remaining configured scopes are `openid`, `email`, `https://www.googleapis.com/auth/calendar.events`, and `https://www.googleapis.com/auth/calendar.calendarlist.readonly`, matching `GOOGLE_CALENDAR_SCOPES` in `src/lib/google-calendar-server.ts` and its scope regression test. Do not add the free/busy scope back unless application code is changed and reviewed.
