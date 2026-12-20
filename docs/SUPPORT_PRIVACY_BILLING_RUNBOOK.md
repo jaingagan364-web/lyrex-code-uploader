@@ -1,0 +1,144 @@
+# Febily support, privacy-request, and billing-operations runbook
+
+**Status:** Internal operating draft — not customer-facing and not yet staffed.  
+**Support mailbox:** `febilysupport@gmail.com`  
+**Google Groups alias:** `febily-support@googlegroups.com`  
+**Public support address:** Confirm which address is currently displayed on the live website before launch.  
+**Owner:** `[assign a named person who is authorised and able to monitor this inbox]`  
+**Backup owner:** `[assign a second person]`
+
+This runbook turns the existing support inbox into a repeatable handling process. It does not claim a staffed response-time commitment, a completed deletion workflow, or legal approval. Do not publish it as policy text.
+
+## 1. Verified setup versus outstanding setup
+
+### Evidence already available
+
+- On December 20, 2026, the owner tested basic inbound and outbound email using `febilysupport@gmail.com`: a test message arrived, and a reply sent from that inbox reached another inbox.
+- A Google Group named **Febily Support** with alias `febily-support@googlegroups.com` was created. The invited `febilysupport@gmail.com` account completed the join flow.
+- Google Auth Platform Branding was saved with `febily-support@googlegroups.com` selected as its user-support email.
+
+### Still needs a controlled check
+
+- Send a test message from an unrelated external inbox to `febily-support@googlegroups.com` and confirm it reaches the support Gmail inbox (or the agreed group mailbox view).
+- Reply to the external sender from the chosen support address and confirm the sender sees a usable reply address.
+- Confirm group owner/manager membership, delivery/subscription preference, spam handling, and that only authorised staff can read group conversations/member details.
+- Confirm the exact support email displayed on the live Febily website, Google Auth consent screen, Paddle customer communications, and Privacy Policy. Keep them consistent or explain the separate alias.
+- Assign a named primary and backup person. A working mailbox is not the same as a monitored support operation.
+
+Do not claim the Google Group alias forwards to Gmail until the external-to-alias test passes.
+
+## 2. Mailbox security and handling rules
+
+1. Use the mailbox only for Febily customer, privacy, billing, and provider-support correspondence.
+2. Enable strong account security and recovery methods on the underlying Google accounts. Keep account recovery details current and restrict access to the minimum number of authorised people.
+3. Do not forward customer mail to personal or unrelated inboxes. Do not add additional group members without the owner's approval.
+4. Never ask a customer to send a password, one-time code, full card number, CVV, bank login, Google refresh token, or API key by email.
+5. Do not put credentials, secrets, full payment details, or unnecessary caller data in GitHub issues, public chat, screenshots, or this repository.
+6. Do not promise a response time until the primary and backup owners have agreed and can consistently meet it.
+7. Keep a minimal internal record of the request ID/date, category, assigned handler, status, and resolution. Store it in an access-controlled system approved by the operator; do not create a public spreadsheet of customer personal data.
+
+## 3. Incoming-message triage
+
+Classify each message before taking action.
+
+| Category | Examples | First safe response/action |
+|---|---|---|
+| Account/access | Cannot sign in, account email change, business ownership question | Acknowledge; verify the requester through the signed-in account or an established account-ownership process. Never request a password or one-time code. |
+| Billing/subscription | Invoice, duplicate charge, cancellation, payment method | Ask for the account email and Paddle invoice/transaction reference only. Use the authenticated dashboard/Paddle portal for customer-controlled actions. |
+| Refund request | Duplicate charge, accidental purchase, claimed service failure | Record the request and relevant invoice/transaction ID; acknowledge review without guaranteeing approval or timing. Follow the approved Refund Policy and Paddle process. |
+| Privacy/data request | Access, correction, export, deletion, connected-calendar data | Treat as a formal privacy request. Verify identity and authority; record the requested data scope and date; escalate to the designated privacy handler. Do not delete data before confirming scope, legal/financial retention requirements, backups, and provider steps. |
+| Security/incident | Suspected account takeover, exposed credential, unauthorised call/booking, data disclosure | Escalate immediately to the named incident owner. Preserve evidence, restrict access if needed, and do not make public/legal statements without approval. |
+| Product issue | Failed appointment, wrong availability, receptionist error | Record business, approximate time/time zone, and non-sensitive reproduction details. Avoid asking customers to resend callers' full personal details unless necessary and approved. |
+| Sales/general | Demo, plan question, onboarding | Reply only with current approved plan/feature information. Do not promise unsupported number coverage, call volume, response times, or integrations. |
+
+## 4. Identity verification
+
+Before disclosing account, subscription, usage, appointment, or connected-calendar information:
+
+- Prefer a request initiated from the signed-in business dashboard or an authenticated in-app flow.
+- For email-only requests, use an independently established account contact or a verification method approved by the operator. Do not treat possession of an email address alone as sufficient proof for sensitive account changes.
+- Confirm which business/account is involved and whether the requester is the account owner or an authorised representative.
+- For a caller who is not the salon owner, do not disclose the salon owner's account, billing, or calendar details.
+- If identity or authority cannot be verified, explain that the request cannot yet be actioned and ask the requester to use the authenticated channel. Do not reveal whether another person's account exists.
+
+## 5. Billing and cancellation requests
+
+- Direct customers to the signed-in Febily dashboard's **Manage billing** action, which opens Paddle's secure customer portal.
+- The portal controls payment-method management and subscription cancellation timing. Do not manually promise an effective date; use the date shown in Paddle.
+- Record refund requests with the invoice/transaction reference and reason. Acknowledge receipt, state that the request will be reviewed under the approved policy, and avoid promising approval or processing times.
+- Do not change subscription rows directly in Supabase or create manual credits/refunds outside the authorised Paddle workflow.
+- Do not ask for full card data or bank credentials.
+- Before telling customers that Production billing management is available, verify the Live dashboard portal against an approved non-charge action. The successful Preview/Sandbox customer-portal test is not Live proof.
+- Escalate ambiguous, duplicate, orphaned, or mismatched subscription/customer records to the billing operator. Preserve the row and event ledger until an approved repair plan exists.
+
+## 6. Privacy, deletion, and connected-service requests
+
+For every privacy request, record the date received, requester identity/authority check, requested action, affected business/account, systems in scope, assigned handler, and closure evidence.
+
+### Initial handling
+
+1. Acknowledge receipt without promising a completion deadline until the applicable legal requirements and operational capacity are confirmed.
+2. Verify the requester and their authority. A salon owner can request action on their business data; caller rights and requests may require separate handling.
+3. Clarify the scope: account profile, caller contact details, appointment data, Google Calendar connection, voice/call metadata, billing records, or all applicable categories.
+4. Escalate to the designated privacy handler before making changes. Confirm whether legal, billing, security, fraud, dispute, or provider obligations require some records to be retained.
+5. Make an inventory of Febily and provider locations involved. The current code inventory includes Supabase, Vercel, Paddle, Google Calendar/OAuth, and Vapi; verify the actual Production provider/account and records for the specific request.
+6. Use only approved owner-authenticated controls and provider processes. Never run ad-hoc SQL deletion from an email request.
+7. Record what was completed, what was retained and why, any provider request/reference, and any limitation communicated to the requester.
+
+### Google Calendar disconnection
+
+- Use the owner-authenticated Febily setup control only after the requester is verified and the correct business is selected.
+- The current source disables the local connection before attempting Google's token revocation; on a failed confirmation it retains the encrypted record for retry. A verified Google account shared by another active Febily business must not have its global grant revoked for only one business.
+- The endpoint and failure/retry behavior have not yet been exercised end to end in the latest Preview. Do not promise a completed provider revocation until the controlled Preview test passes and the handler has verified the result.
+- Do not delete Google calendar events as part of disconnecting the integration unless the customer separately and explicitly requests that operation and an approved workflow exists.
+
+### Vapi phone disconnection
+
+- The current owner control disables the Febily business-to-number mapping; it does not remove the number from Vapi or cancel separate carrier/provider charges.
+- The disable endpoint has not yet been exercised end to end in the latest Preview.
+- Never use the existing Apex Style Studio Staging number as a disconnect test. Test only against a separately provisioned disposable test mapping with approval.
+
+### Limits and retention
+
+- The standard assistant artifact plan disables saved recordings, retained transcript artifacts, detailed logs, full message-history artifacts, SIP packet captures, and video recordings, but it does not prevent all provider-held call records, API/webhook logs, or operational metadata.
+- Vapi Usage-only history was recorded as a 14-day availability window; do not interpret this as proof that every related provider record is erased after 14 days.
+- Do not promise deletion from backups or third-party provider systems until the applicable retention/deletion behavior is confirmed.
+- The current legal draft expressly notes that the full deletion and child-data handling process requires review. Route those requests to the privacy handler and qualified adviser until an approved process exists.
+
+## 7. Security or service incident escalation
+
+**Incident owner:** `[assign]`  
+**Backup incident owner:** `[assign]`  
+**Provider escalation contacts / account references:** `[complete in private operator vault; do not place secrets here]`
+
+Escalate immediately if there is a suspected unauthorised account access, exposed secret, wrong-business call routing, unauthorised calendar access, duplicate/incorrect appointment, incorrect charge, or customer-data disclosure.
+
+- Preserve timestamps, affected business, provider event/request IDs, relevant non-secret logs, and the sequence of observed events.
+- Do not copy credentials or sensitive customer content into issue trackers.
+- Restrict or disable the affected integration only through an approved, owner-authorised control when doing so will not disrupt another business or active customer phone line.
+- Do not delete evidence or make a public statement before the incident owner has reviewed the facts.
+- Have the qualified privacy/legal adviser assess notification obligations and timing. This runbook does not determine whether a reportable breach occurred.
+
+## 8. Readiness checklist before accepting public customers
+
+- [ ] Primary support owner named and available.
+- [ ] Backup support owner named and available.
+- [ ] External sender → Google Group alias → support inbox test completed.
+- [ ] Support reply to an external sender completed.
+- [ ] Group membership, conversation visibility, posting, and delivery settings reviewed.
+- [ ] The public website, OAuth consent screen, Paddle messages, and Privacy Policy display approved support contacts.
+- [ ] A protected request log and access controls are in place.
+- [ ] Account identity-verification procedure is approved.
+- [ ] Refund decision-maker and Paddle handling process are assigned.
+- [ ] Privacy-request handler, system inventory, provider escalation process, and deletion/retention rules are approved.
+- [ ] Incident owner and backup are named.
+- [ ] Customer-facing response times are only published after staffing and operating coverage are proven.
+- [ ] Qualified legal/privacy review has approved the actual customer-facing policies and the applicable India/US requirements.
+
+## 9. Current release decision
+
+**Support readiness: NOT COMPLETE.**
+
+Basic Gmail sending/receiving has been tested, and the Google Group alias has been created and joined by the support Gmail account. The alias delivery path, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open.
+
+Do not publish a response-time promise, claim a complete deletion workflow, or represent this runbook as a legally approved policy. This document is an internal checklist to finish those tasks before public launch.
