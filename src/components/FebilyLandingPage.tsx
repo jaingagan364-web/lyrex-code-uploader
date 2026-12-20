@@ -942,7 +942,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                       </div>
                       <h3 className="mt-6 text-xl font-semibold">Thank you!</h3>
                       <p className="mt-3 text-white/65 max-md:text-white/75">
-                        Thanks for contacting Febily. Our team will review your inquiry and get back to you within one business day.
+                        Thanks for contacting Febily. Your request has been submitted.
                       </p>
                       <button
                         onClick={() => setFormStatus("idle")}
@@ -1026,9 +1026,6 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                         {formStatus !== "submitting" && <ArrowRight className="h-4 w-4" />}
                       </button>
 
-                      <div className="text-center text-xs text-white/45 max-md:pt-1 max-md:text-white/55">
-                        We'll get back to you within one business day.
-                      </div>
                     </form>
                   )}
                 </Card>
