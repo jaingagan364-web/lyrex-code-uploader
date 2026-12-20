@@ -8,7 +8,7 @@ on:
       - ".github/workflows/dependency-audit-remediation.yml"
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   remediate:
@@ -87,3 +87,13 @@ jobs:
             ${{ runner.temp }}/npm-audit-after-fix.json
           if-no-files-found: error
           retention-days: 3
+
+      - name: Commit the tested dependency remediation and remove this temporary workflow
+        run: |
+          git diff --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package.json package-lock.json
+          git rm .github/workflows/dependency-audit-remediation.yml
+          git commit -m "Remove unused vulnerable Zod 3 and patch transitive dependencies"
+          git push origin HEAD:refs/heads/fix/secure-paddle-subscription-linking
