@@ -200,12 +200,53 @@ function Card({
   );
 }
 
+let activeScrollFrame: number | null = null;
+
 const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
   e.preventDefault();
   const element = document.getElementById(id);
-  if (element) {
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!element) return;
+
+  const stickyHeader = document.querySelector("header");
+  const headerOffset = stickyHeader instanceof HTMLElement ? stickyHeader.offsetHeight : 0;
+  const targetPosition = Math.max(
+    0,
+    element.getBoundingClientRect().top + window.scrollY - headerOffset - 16,
+  );
+
+  if (activeScrollFrame !== null) {
+    window.cancelAnimationFrame(activeScrollFrame);
+    activeScrollFrame = null;
   }
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.scrollTo({ top: targetPosition, behavior: "auto" });
+    return;
+  }
+
+  const startPosition = window.scrollY;
+  const distance = targetPosition - startPosition;
+  const duration = Math.min(950, Math.max(500, Math.abs(distance) * 0.5));
+  let startTime: number | null = null;
+
+  const animateScroll = (timestamp: number) => {
+    if (startTime === null) startTime = timestamp;
+    const progress = Math.min((timestamp - startTime) / duration, 1);
+    const easedProgress =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+    window.scrollTo(0, startPosition + distance * easedProgress);
+
+    if (progress < 1) {
+      activeScrollFrame = window.requestAnimationFrame(animateScroll);
+    } else {
+      activeScrollFrame = null;
+    }
+  };
+
+  activeScrollFrame = window.requestAnimationFrame(animateScroll);
 };
 
 const scrollToForm = scrollTo("request-demo");
@@ -494,10 +535,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           </a>
 
           <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm text-white/60 md:flex">
-            <a href="#demo" className="transition-colors duration-200 hover:text-white">Sample Call</a>
-            <a href="#features" className="transition-colors duration-200 hover:text-white">Features</a>
-            <a href="#pricing" className="transition-colors duration-200 hover:text-white">Pricing</a>
-            <a href="#faq" className="transition-colors duration-200 hover:text-white">FAQ</a>
+            <a href="#demo" onClick={scrollTo("demo")} className="transition-colors duration-200 hover:text-white">Sample Call</a>
+            <a href="#features" onClick={scrollTo("features")} className="transition-colors duration-200 hover:text-white">Features</a>
+            <a href="#pricing" onClick={scrollToPricing} className="transition-colors duration-200 hover:text-white">Pricing</a>
+            <a href="#faq" onClick={scrollTo("faq")} className="transition-colors duration-200 hover:text-white">FAQ</a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
