@@ -42,8 +42,8 @@ This section is a planning reference, not an approval to purchase or change the 
 
 - Vapi documents importing an existing or new Twilio number and assigning it to an assistant. Its current pricing page lists Twilio transport at approximately **$0.008/min inbound** and **$0.014/min outbound**, labelled as provider-charged transport.
 - Twilio's current US voice page lists a US local number at **$1.15/month**, local inbound voice at **$0.0085/min**, and US/Canada outbound voice at **$0.014/min**. Exact charges can depend on the call path and any other Twilio services enabled.
-- Vapi's public documentation does **not** clearly say whether an imported Twilio number counts against the Usage Only allowance of one Vapi phone number, or whether it may be assigned under a second organization in the same subscription. That is the unresolved question; do not assume it bypasses the entitlement.
-- Illustrative usage estimate only: the live Vapi calculator's example provider combination (Deepgram transcription, OpenAI model, ElevenLabs voice) works out to roughly **$0.0818–$0.1289/min** for Vapi hosting plus those three AI components, before telephony. For 100 inbound minutes on a new US local Twilio number, adding about $0.85 for inbound voice and $1.15 number rental gives approximately **$10.18–$14.89 total for that month**. This is not Febily's guaranteed per-minute cost; the exact assistant providers, token/audio use, call direction, taxes, and number configuration can change it.
+- Vapi's public documentation separates the **one included Vapi phone number** entitlement from the steps for importing a Twilio number, but it does **not explicitly state** whether imported Twilio numbers count against that subscription allowance, or whether one can be assigned under the second organization in the same subscription. The public wording makes the import route plausible, but it is not proof of a quota exemption. That is the only entitlement issue still needing written confirmation; do not assume it bypasses the entitlement.
+- Illustrative usage estimate only: the live Vapi calculator's example provider combination (Deepgram transcription, OpenAI model, ElevenLabs voice) works out to roughly **$0.0818–$0.1289/min** for Vapi hosting plus those three AI components. For 100 inbound minutes on a new US local Twilio number, adding Twilio's listed $0.0085/min inbound local voice and $1.15 number rental gives approximately **$10.18–$14.89 total for that month**. Vapi separately displays an indicative $0.008/min Twilio inbound transport fee as provider-charged; do **not** automatically add it as a second telephony charge on top of Twilio's invoice until Vapi confirms how it is billed. This is not Febily's guaranteed per-minute cost; the exact assistant providers, token/audio use, call direction, taxes, and number configuration can change it.
 
 ### Documented no-wait capacity route
 
@@ -56,6 +56,14 @@ Official references:
 - Vapi billing and Success Packages: https://docs.vapi.ai/billing/pricing-and-success-packages
 - Vapi Twilio import guide: https://docs.vapi.ai/phone-numbers/import-twilio/
 - Twilio US Voice pricing: https://www.twilio.com/en-us/voice/pricing/us
+
+### Febily code compatibility check — verified on the release branch, December 20, 2026
+
+- The existing `POST /api/vapi/phone-number` route already accepts Vapi phone objects whose `provider` is `twilio`; no new application feature is required just to recognise an imported Twilio number.
+- Before saving a mapping, the route verifies the number's `orgId` matches the deployment's configured `VAPI_ORG_ID`, the number is active, the E.164 phone number is valid, the business owns its provisioned assistant, and any existing assistant-level webhook/credential is compatible.
+- The route and database enforce one active phone mapping per Febily business and globally unique phone-number IDs and E.164 numbers. It will not silently move a number already linked to another business.
+- **Production implication:** the Twilio number must be imported into the Febily Production Vapi organization (not the Staging organization) so it matches Production's configured `VAPI_ORG_ID`. The existing Staging Vapi-managed number and its mapping must remain untouched.
+- The import and Febily mapping are two separate steps: first Vapi imports the Twilio number; later, after entitlement is confirmed and release gates are approved, Febily's Business Setup flow links the imported Vapi phone-number ID to the Production salon. Do not enable the Production phone-launch flags or attach a live customer route as part of this entitlement check.
 
 ## Why we are asking
 
