@@ -209,9 +209,11 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
 
   const stickyHeader = document.querySelector("header");
   const headerOffset = stickyHeader instanceof HTMLElement ? stickyHeader.offsetHeight : 0;
+  const isPricingHeading = id === "pricing-heading";
+  const targetOffset = isPricingHeading ? 20 : headerOffset + 16;
   const targetPosition = Math.max(
     0,
-    element.getBoundingClientRect().top + window.scrollY - headerOffset - 16,
+    element.getBoundingClientRect().top + window.scrollY - targetOffset,
   );
 
   if (activeScrollFrame !== null) {
@@ -226,6 +228,8 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
 
   const startPosition = window.scrollY;
   const distance = targetPosition - startPosition;
+  if (Math.abs(distance) < 4) return;
+
   const duration = Math.min(950, Math.max(500, Math.abs(distance) * 0.5));
   let startTime: number | null = null;
 
@@ -250,7 +254,7 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
 };
 
 const scrollToForm = scrollTo("request-demo");
-const scrollToPricing = scrollTo("pricing");
+const scrollToPricing = scrollTo("pricing-heading");
 
 function HeroChat() {
   const [visible, setVisible] = useState(1);
@@ -850,7 +854,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-violet-400/10 to-transparent" />
           </div>
           <div className="relative z-10 mx-auto max-w-7xl px-4 py-28 max-md:px-5 max-md:py-16 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
-          <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+          <motion.div id="pricing-heading" {...fadeUp} className="mx-auto max-w-2xl text-center">
             <SectionLabel>Pricing</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
               Simple monthly pricing. No long-term contracts.
