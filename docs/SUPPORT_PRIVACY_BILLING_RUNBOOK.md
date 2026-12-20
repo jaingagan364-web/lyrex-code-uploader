@@ -31,13 +31,20 @@ This runbook turns the existing support inbox into a repeatable handling process
 
 The Contact Sales form submits the fields `name`, `business`, `email`, and `phone` directly to Formspree. On December 20, 2026, the owner created a new Formspree account using `febilysupport@gmail.com`, created the form `Febily Contact Sales`, and selected `febilysupport@gmail.com` as its email recipient. Its endpoint is `https://formspree.io/f/myejnegg`. That endpoint is committed to the Draft release branch and verified in the READY Vercel Preview bundle. A synthetic Preview submission on December 20, 2026 appeared in Formspree Submissions and its notification email arrived in `febilysupport@gmail.com`; Preview form-to-inbox delivery is verified. Production still uses the previous endpoint because the Draft PR has not been merged.
 
+Provider facts from official Formspree documentation reviewed December 20, 2026 (account-specific plan and settings still need private confirmation):
+
+- Formspree's published Free plan lists 50 submissions per month, a 30-day dashboard archive, one team member, and two linked emails. The plan page says submissions remain stored until deleted; the 30-day limit is the dashboard archive window, not an automatic deletion promise.
+- Formspree's Privacy Policy says submitted personal information may be processed in the United States and other countries where it operates. Its Security page says its services are hosted on AWS in the United States and describes AES-256 at-rest encryption and TLS 1.2 minimum for network traffic. These are provider statements, not an independent audit by Febily.
+- Formspree's Privacy Policy describes access, correction, and deletion rights, subject to legal exceptions, and directs certain deletion requests to Formspree. Its Security page says it relies on Standard Contractual Clauses for certain transfers and reports SOC 2 Type II.
+- The actual account plan, dashboard access list, form spam settings, deletion workflow, processor terms, and any applicable data-processing addendum have not been inspected. Do not assume the account is on Free solely from the public plan page.
+- The Contact Sales form collects basic business/contact details only. Do not expand it to collect sensitive personal data, health information, payment-card data, passwords, or caller recordings.
+
 Before accepting public enquiries:
 
-- Confirm the processor terms, access controls, spam handling, retention, and deletion/export options. Keep the website Privacy Policy and the inline Formspree notice aligned with the actual provider configuration.
-- Confirm the processor terms, access controls, spam handling, retention, and deletion/export options. Keep the website Privacy Policy and the inline Formspree notice aligned with the actual provider configuration.
-- Assign a named person to review Contact Sales enquiries and a backup. If Formspree does not route enquiries to the agreed monitored inbox, configure and test an approved route before advertising Contact Sales.
-- Only after account ownership and access are confirmed, run one test using synthetic contact details and verify the message reaches the intended recipient. Do not use a real caller/customer's details for this test and do not paste Formspree access tokens or secret values into GitHub or chat.
-- Treat Formspree enquiries separately from support-mailbox and Google Groups tests until end-to-end receipt and ownership are independently verified.
+- Have privacy counsel review the Formspree disclosures, international data transfers, applicable India and US privacy requirements, retention, and data-subject request handling.
+- Confirm the actual Formspree account plan, account owner, team access, spam settings, retention/deletion procedure, and any processor agreement in the account.
+- Assign a named person and backup to review enquiries. The notification path to febilysupport@gmail.com passed a synthetic Preview test on December 20, 2026; ongoing monitoring and response ownership remain open.
+- Do not paste Formspree access tokens or secret values into GitHub or chat. Keep Formspree enquiry handling distinct from the support inbox's provider/billing/privacy workflows.
 
 ## 2. Mailbox security and handling rules
 
