@@ -29,11 +29,11 @@ This runbook turns the existing support inbox into a repeatable handling process
 
 ### Contact Sales form — separate from the support mailbox
 
-The Contact Sales form submits the fields `name`, `business`, `email`, and `phone` directly to Formspree. On December 20, 2026, the owner created a new Formspree account using `febilysupport@gmail.com`, created the form `Febily Contact Sales`, and selected `febilysupport@gmail.com` as its email recipient. Its endpoint is `https://formspree.io/f/myejnegg`. That endpoint has been committed to the Draft release branch and verified in the READY Vercel Preview bundle. Production still uses the previous endpoint because the Draft PR has not been merged. No synthetic end-to-end submission has yet verified actual email delivery; do not yet claim Contact Sales enquiries reach the support inbox.
+The Contact Sales form submits the fields `name`, `business`, `email`, and `phone` directly to Formspree. On December 20, 2026, the owner created a new Formspree account using `febilysupport@gmail.com`, created the form `Febily Contact Sales`, and selected `febilysupport@gmail.com` as its email recipient. Its endpoint is `https://formspree.io/f/myejnegg`. That endpoint is committed to the Draft release branch and verified in the READY Vercel Preview bundle. A synthetic Preview submission on December 20, 2026 appeared in Formspree Submissions and its notification email arrived in `febilysupport@gmail.com`; Preview form-to-inbox delivery is verified. Production still uses the previous endpoint because the Draft PR has not been merged.
 
 Before accepting public enquiries:
 
-- Confirm in the Formspree account which account owns the form endpoint, which recipient(s) receive submissions, whether the endpoint is active for the canonical Production site, and who can access the submissions.
+- Confirm the processor terms, access controls, spam handling, retention, and deletion/export options. Keep the website Privacy Policy and the inline Formspree notice aligned with the actual provider configuration.
 - Confirm the processor terms, access controls, spam handling, retention, and deletion/export options. Keep the website Privacy Policy and the inline Formspree notice aligned with the actual provider configuration.
 - Assign a named person to review Contact Sales enquiries and a backup. If Formspree does not route enquiries to the agreed monitored inbox, configure and test an approved route before advertising Contact Sales.
 - Only after account ownership and access are confirmed, run one test using synthetic contact details and verify the message reaches the intended recipient. Do not use a real caller/customer's details for this test and do not paste Formspree access tokens or secret values into GitHub or chat.
@@ -134,8 +134,9 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 ## 8. Readiness checklist before accepting public customers
 
 - [ ] Primary support owner named and available.
-- [ ] Formspree account owner, Production endpoint, recipient routing, access controls, spam handling, terms, and retention/deletion settings verified.
-- [ ] Named primary and backup assigned to Contact Sales enquiries; synthetic test received by the agreed recipient.
+- [x] Formspree account, Preview endpoint, selected recipient, and synthetic notification delivery to the support inbox verified on December 20, 2026.
+- [ ] Production endpoint cutover, access controls, spam handling, processor terms, and retention/deletion settings reviewed.
+- [ ] Named primary and backup assigned to Contact Sales enquiries.
 - [ ] Backup support owner named and available.
 - [x] External sender → Google Group alias → support inbox test completed on December 20, 2026.
 - [x] Reply from the support Gmail inbox to an external sender completed on December 20, 2026.
@@ -152,8 +153,8 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 
 ## 9. Current release decision
 
-**Support readiness: PARTIALLY VERIFIED — support-email delivery passed; Contact Sales routing remains unverified.**
+**Support readiness: PARTIALLY VERIFIED — support-email and Preview Contact Sales delivery passed; operational and Production launch checks remain open.**
 
-Direct Gmail sending/receiving is tested; the Google Group alias has been created and joined by the support Gmail account; an external message to the alias arrived in the support inbox; and a reply from the support Gmail inbox arrived at the external sender. The exact outbound From identity, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open. Separately, the new Formspree account, Contact Sales form, selected support-inbox recipient, and Draft Preview endpoint are now recorded. Actual form-to-email delivery, Formspree access controls, spam handling, processor terms, retention/deletion settings, named enquiry owners, and the Production endpoint cutover remain unverified.
+Direct Gmail sending/receiving is tested; the Google Group alias has been created and joined by the support Gmail account; an external message to the alias arrived in the support inbox; and a reply from the support Gmail inbox arrived at the external sender. The new Formspree Preview endpoint, selected recipient, and synthetic end-to-end email notification are also verified on December 20, 2026. The exact outbound From identity, ongoing monitoring, named primary/backup owners, request verification, refund responsibility, privacy-request handling, incident ownership, and legal approval remain open. Formspree access controls, spam handling, processor terms, retention/deletion settings, named enquiry owners, and the Production endpoint cutover remain unverified.
 
 Do not publish a response-time promise, claim a complete deletion workflow, or represent this runbook as a legally approved policy. This document is an internal checklist to finish those tasks before public launch.
