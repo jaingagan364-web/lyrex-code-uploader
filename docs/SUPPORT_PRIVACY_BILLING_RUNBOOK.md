@@ -34,6 +34,7 @@ The Contact Sales form submits the fields `name`, `business`, `email`, and `phon
 Provider facts from official Formspree documentation reviewed December 20, 2026 (account-specific plan and settings still need private confirmation):
 
 - Formspree's published Free plan lists 50 submissions per month, a 30-day dashboard archive, one team member, and two linked emails. The plan page says submissions remain stored until deleted; the 30-day limit is the dashboard archive window, not an automatic deletion promise.
+- Formspree's over-limit documentation (updated September 30, 2026) says that once the monthly allowance is exhausted, the form may still accept visitor submissions but stops processing them: new submissions go to the account's Over Limit folder, and notification emails/plugins do not run. Therefore, the website's success message is not proof that the support inbox received an enquiry after the cap is reached. Formspree says it emails the account holder when this happens; monitor its usage alerts (50%, 75%, and 90%) and the Over Limit folder. Reprocessing over-limit submissions consumes the current month's allowance.
 - Formspree's Privacy Policy says submitted personal information may be processed in the United States and other countries where it operates. Its Security page says its services are hosted on AWS in the United States and describes AES-256 at-rest encryption and TLS 1.2 minimum for network traffic. These are provider statements, not an independent audit by Febily.
 - Formspree's Privacy Policy describes access, correction, and deletion rights, subject to legal exceptions, and directs certain deletion requests to Formspree. Its Security page says it relies on Standard Contractual Clauses for certain transfers and reports SOC 2 Type II.
 - The actual account plan, dashboard access list, form spam settings, deletion workflow, processor terms, and any applicable data-processing addendum have not been inspected. Do not assume the account is on Free solely from the public plan page.
@@ -143,6 +144,7 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 - [ ] Primary support owner named and available.
 - [x] Formspree account, Preview endpoint, selected recipient, and synthetic notification delivery to the support inbox verified on December 20, 2026.
 - [ ] Production endpoint cutover, access controls, spam handling, processor terms, and retention/deletion settings reviewed.
+- [ ] Confirm Formspree usage-alert recipients and assign an owner to monitor monthly usage and the Over Limit folder; verify the over-limit recovery process.
 - [ ] Named primary and backup assigned to Contact Sales enquiries.
 - [ ] Backup support owner named and available.
 - [x] External sender → Google Group alias → support inbox test completed on December 20, 2026.
