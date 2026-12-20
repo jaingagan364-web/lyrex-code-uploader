@@ -908,7 +908,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                     Contact Sales
                   </h2>
                   <p className="mt-4 max-w-2xl leading-7 text-white/55 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-                    Have questions about pricing, setup, integrations, or whether Febily is right for your business? Leave your details and our team will get back to you within one business day.
+                    Have questions about pricing, setup, integrations, or whether Febily is right for your business? Tell us a little about your salon and the best way to reach you.
                   </p>
 
                   <div className="mt-8 space-y-3 max-md:mt-6 max-md:space-y-2">
