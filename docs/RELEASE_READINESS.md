@@ -251,3 +251,7 @@ A review of the current TanStack Start middleware guidance identified a protecti
 
 Framework reference: [TanStack Start — Middleware](https://tanstack.com/start/latest/docs/framework/react/guide/middleware) and [Server Functions / CSRF middleware guidance](https://tanstack.com/start/latest/docs/framework/react/guide/server-functions).
 
+## Addendum — server-function CSRF protection, December 21, 2026
+
+The callback-only-host implementation checkpoint above is supplemented by a further security hardening change. The custom `src/start.ts` now explicitly installs TanStack Start's CSRF middleware for requests whose handler type is `serverFn`, as required when an application supplies its own Start configuration. Public provider callbacks remain server routes and are not included in the server-function-only filter. The combined callback-host and CSRF changes passed the full migration CI run #33 and the migration Preview deployment is READY. A separate controlled browser test of the CSRF rejection path remains outstanding; do not treat build/TypeScript success as that runtime proof.
+
