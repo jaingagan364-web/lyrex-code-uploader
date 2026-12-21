@@ -27,11 +27,15 @@ export type NetlifyExternalCallbackOptIn =
  * Netlify private-site protection is an access gate, not webhook
  * authentication. Require a second, explicit provider opt-in before a
  * callback handler accepts traffic on a Netlify deployment.
+ *
+ * NETLIFY is build-only. SITE_ID is a read-only variable available to
+ * deployed Netlify Functions, so use it to identify the runtime host.
  * Vercel and local development retain their existing behavior.
  */
 export function isNetlifyExternalCallbackAllowed(
   env: Record<string, string | undefined>,
   optIn: NetlifyExternalCallbackOptIn,
 ): boolean {
-  return env["NETLIFY"] !== "true" || env[optIn] === "true";
+  const isNetlifyFunction = Boolean(env["SITE_ID"]?.trim());
+  return !isNetlifyFunction || env[optIn] === "true";
 }

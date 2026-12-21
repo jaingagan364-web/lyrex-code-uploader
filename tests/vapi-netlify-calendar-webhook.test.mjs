@@ -12,7 +12,7 @@ const common = {
 test("Netlify Preview uses its configured canonical URL without a Vercel bypass", () => {
   const configuration = getVapiCalendarToolConfiguration({
     ...common,
-    NETLIFY: "true",
+    SITE_ID: "netlify-test-site-id",
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
     VAPI_NETLIFY_CALLBACKS_ENABLED: "true",
@@ -28,7 +28,7 @@ test("Netlify Preview uses its configured canonical URL without a Vercel bypass"
 test("Netlify Preview keeps external callbacks disabled without the additional explicit opt-in", () => {
   const configuration = getVapiCalendarToolConfiguration({
     ...common,
-    NETLIFY: "true",
+    SITE_ID: "netlify-test-site-id",
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
   });
@@ -91,10 +91,20 @@ test("Netlify external callbacks require an exact provider-specific true opt-in"
     "PADDLE_NETLIFY_CALLBACKS_ENABLED",
     "GOOGLE_NETLIFY_CALLBACKS_ENABLED",
   ]) {
-    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true" }, optIn), false);
-    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: "false" }, optIn), false);
-    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: "TRUE" }, optIn), false);
-    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: " true " }, optIn), false);
-    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: "true" }, optIn), true);
+    assert.equal(isNetlifyExternalCallbackAllowed({ SITE_ID: "netlify-test-site-id" }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ SITE_ID: "netlify-test-site-id", [optIn]: "false" }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ SITE_ID: "netlify-test-site-id", [optIn]: "TRUE" }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ SITE_ID: "netlify-test-site-id", [optIn]: " true " }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ SITE_ID: "netlify-test-site-id", [optIn]: "true" }, optIn), true);
+  }
+});
+
+test("Netlify build-only marker does not substitute for runtime Site ID", () => {
+  for (const optIn of [
+    "VAPI_NETLIFY_CALLBACKS_ENABLED",
+    "PADDLE_NETLIFY_CALLBACKS_ENABLED",
+    "GOOGLE_NETLIFY_CALLBACKS_ENABLED",
+  ]) {
+    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true" }, optIn), true);
   }
 });
