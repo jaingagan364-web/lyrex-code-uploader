@@ -25,9 +25,9 @@ The Netlify TanStack Start adapter is a build-only development dependency. Its c
 
 Do not put values or secrets in `netlify.toml`, GitHub, this document, or commit history. Copy values directly from the owning provider dashboards. Do not change or delete the existing Vercel variables.
 
-**Production build/runtime values to review and copy only after the site is created:**
+**Netlify controlled-trial build/runtime values to configure in the site UI:**
 
-- App context: `APP_DEPLOYMENT_ENV=production`
+- App context for this controlled Netlify trial: `APP_DEPLOYMENT_ENV=preview`. Change it to `production` only during the separately approved Production cutover.
 - Public Supabase client: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
 - Server Supabase: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
 - Paddle: `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_IDENTITY_SIGNING_SECRET`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENVIRONMENT`, `VITE_PADDLE_PRICE_STARTER`, `VITE_PADDLE_PRICE_GROWTH`, `VITE_PADDLE_PRICE_PREMIUM`
@@ -40,7 +40,7 @@ Netlify runtime variables must be added in the site UI with the Functions scope 
 
 ## OAuth, webhooks and cutover gates
 
-1. Test the Netlify deploy URL without changing `www.febily.com`.
+1. Keep this separate Netlify trial site in the `preview` app context and test its deploy URL without changing `www.febily.com`. The Paddle environment must be `sandbox` for this trial; the application code deliberately rejects Sandbox credentials in Production context.
 2. Verify SSR, sign-in, dashboard, Supabase calls, Paddle Sandbox, calendar connection/callback, and the existing API routes. No live checkout, payment, phone purchase, number import or customer call.
 3. Verify canonical Production `APP_BASE_URL` and Google OAuth redirect URI with the owner before changing OAuth console settings.
 4. Keep the Netlify reconciliation schedule disabled while Vercel Production still runs the existing schedule.

@@ -58,6 +58,7 @@ export const Route = createFileRoute("/api/paddle/customer-portal")({
           const apiBaseUrl = getPaddleApiBaseUrl(
             process.env["VERCEL_ENV"],
             process.env["VITE_PADDLE_ENVIRONMENT"],
+            process.env["APP_DEPLOYMENT_ENV"],
           );
           if (!apiKey || !apiBaseUrl) {
             console.error("[paddle-customer-portal] Server billing configuration is missing");

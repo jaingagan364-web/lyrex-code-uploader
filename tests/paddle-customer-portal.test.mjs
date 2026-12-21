@@ -43,6 +43,20 @@ test("Preview and development only use the Paddle sandbox API", () => {
   assert.equal(getPaddleApiBaseUrl("other", "sandbox"), null);
 });
 
+test("Netlify APP_DEPLOYMENT_ENV selects the safe Paddle API environment", () => {
+  assert.equal(
+    getPaddleApiBaseUrl(undefined, "sandbox", "preview"),
+    "https://sandbox-api.paddle.com",
+  );
+  assert.equal(getPaddleApiBaseUrl(undefined, "production", "preview"), null);
+  assert.equal(getPaddleApiBaseUrl(undefined, "production", "production"), "https://api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "production"), null);
+  assert.equal(
+    getPaddleApiBaseUrl(undefined, "sandbox", "deploy-preview"),
+    "https://sandbox-api.paddle.com",
+  );
+});
+
 test("returns the Paddle manage link only for the expected customer and subscription", () => {
   assert.equal(resolvePaddlePortalUrl(payload(), customerId, subscriptionId, "manage"), manageUrl);
   assert.equal(resolvePaddlePortalUrl(payload(), customerId, subscriptionId, "cancel"), cancelUrl);

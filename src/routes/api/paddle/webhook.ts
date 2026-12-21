@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { createHmac, timingSafeEqual } from "crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { isValidPaddleEventId } from "@/lib/paddle-event-id";
+import { getDeploymentEnvironment } from "@/lib/deployment-environment";
 import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
 import { getPaddleTransactionOrderingBaseline } from "@/lib/paddle-transaction-order";
 import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
@@ -287,8 +288,13 @@ export const Route = createFileRoute("/api/paddle/webhook")({
         const eventType = event.event_type;
         const occurredAt = event.occurred_at ? new Date(event.occurred_at) : null;
 
+        const deploymentEnvironment = getDeploymentEnvironment(
+          process.env["VERCEL_ENV"],
+          process.env["APP_DEPLOYMENT_ENV"],
+        );
+
         if (
-          !isValidPaddleEventId(eventId, process.env["VERCEL_ENV"] === "preview") ||
+          !isValidPaddleEventId(eventId, deploymentEnvironment === "preview") ||
           typeof eventType !== "string" ||
           !occurredAt ||
           Number.isNaN(occurredAt.getTime())
