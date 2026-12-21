@@ -239,3 +239,15 @@ This is a code-and-preview verification checkpoint only. It is not approval to c
 - **No secrets were decrypted or changed.** Environment inventories were read without decryption. No environment variable was added, updated, or removed; no provider credential was copied.
 - **Owner action:** none required at this code-verification checkpoint. The future Staging hostname and provider configuration require a separate approval before DNS/domain or provider-side changes. Production still requires release, legal/privacy, database, billing, provider, phone, and operational gates.
 
+## Global server-function CSRF checkpoint — December 21, 2026, 14:27 UTC
+
+A review of the current TanStack Start middleware guidance identified a protection requirement for custom `src/start.ts` applications: when an application defines its own Start configuration, it must explicitly include `createCsrfMiddleware()` for server functions. The migration branch already had a custom `src/start.ts` for error handling; it now adds the framework's CSRF middleware with the documented `handlerType === "serverFn"` filter. This protects same-origin browser server-function requests while leaving public provider server routes (Paddle, Google OAuth callback, and Vapi) outside that server-function-only filter.
+
+- **Code:** `src/start.ts` now registers error handling, CSRF protection for server functions, and the callback-only hostname guard.
+- **Compatibility:** the Netlify/Vercel build and TypeScript/lint checks passed after this change. This confirms compile/build compatibility, not a full browser-based sign-in or CSRF attack simulation.
+- **CI:** Netlify Free migration checks run #33, [50821823645](https://github.com/jaingagan364-web/lyrex-code-uploader/actions/runs/50821823645), completed successfully: locked install, scheduled-function checks, 202 application regression tests, Netlify build, TypeScript, targeted ESLint, and production-dependency audit.
+- **Preview:** Vercel deployment `dpl_69D5Wa2bkxBvCnq9vLz8vJKTav8L` is READY for migration branch commit `32aa4797daee13771b55e51e31c8801f5c3d9e46`. The inspected 30-minute runtime log window returned no warnings, errors, or fatal entries. No CSRF middleware runtime trace was generated, so actual browser request outcomes still need a controlled Staging owner test.
+- **Production:** unchanged on `main`; no release or production configuration action was performed.
+
+Framework reference: [TanStack Start — Middleware](https://tanstack.com/start/latest/docs/framework/react/guide/middleware) and [Server Functions / CSRF middleware guidance](https://tanstack.com/start/latest/docs/framework/react/guide/server-functions).
+
