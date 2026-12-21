@@ -17,6 +17,10 @@ Netlify Free currently includes 300 credits per month with a hard stop. Producti
 
 Use one Netlify project initially, avoid unnecessary Production deploys, and check Usage & billing regularly. The 300-credit allowance is a low-traffic starting point, not an unlimited production guarantee.
 
+## Dependency security scope
+
+The Netlify TanStack Start adapter is a build-only development dependency. Its current transitive tooling tree reports a high-severity `tar` advisory and moderate `glob`/`minimatch` advisories. The available `tar` 8.x fix changes the package API and cannot safely be forced into older transitive consumers. We are not applying a breaking override or downgrading the official adapter. CI therefore separately requires the production application dependency tree to pass `npm audit --omit=dev --audit-level=high`; it does not claim the complete development toolchain is vulnerability-free. Keep this build-tool finding as a release review item and re-check it before a public Production cutover.
+
 ## Environment variables to configure in the Netlify UI
 
 Do not put values or secrets in `netlify.toml`, GitHub, this document, or commit history. Copy values directly from the owning provider dashboards. Do not change or delete the existing Vercel variables.

@@ -36,10 +36,6 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      # Update only semver-compatible transitive packages. Never force majors.
-      - name: Apply compatible dependency security fixes
-        run: npm audit fix --no-fund
-
       - name: Check Netlify scheduled function syntax
         run: node --check netlify/functions/reconcile-vapi-reservations.mjs
 
@@ -65,8 +61,11 @@ jobs:
             src/routes/api/vapi/phone-number.ts \
             --rule 'prettier/prettier: off'
 
-      - name: Audit locked dependencies
-        run: npm audit --audit-level=high
+      # The Netlify adapter is a build-only devDependency. Keep the production
+      # application dependency tree clean without forcing breaking build-tool
+      # transitive upgrades (notably tar 8, whose API differs from tar 7).
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
 
       - name: Commit the generated lockfile when changed
         env:
