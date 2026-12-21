@@ -12,6 +12,12 @@
 - Keeps Netlify Deploy Preview Vapi callback registration disabled until URL protection and callback routing have been tested.
 - Allows only the configured canonical Netlify `.netlify.app` origin in the Vapi browser-token allowlist when the app deployment context is explicitly `preview`; existing Vercel Preview origins and production allowlists remain unchanged.
 
+## Vercel Preview build availability — December 21, 2026
+
+The Febily Vercel team is on the **Hobby** plan. The Vercel check for the current migration Preview head `4f716ef2383d819086aeeffd526b50b60d467f1e` and the Draft release head `4389647714fdef6290a8e9565f87169703c71c7d` currently returns a failure link containing `upgradeToPro=build-rate-limit`. The recent deployment inventory does not contain a READY deployment for either current head; the latest READY migration-branch Preview is an earlier commit. GitHub CI still passes the migration build and test suite and the release build/typecheck/SQL workflows, but this does not replace an actual Vercel Preview deployment or runtime-header check.
+
+Do not purchase an upgrade or repeatedly trigger deployments to work around this. Keep the current Staging callback host and Production deployment unchanged. Retry Vercel Preview validation only when the Hobby build allowance permits it; no owner action is required for the code/test work already completed.
+
 ## Browser security response headers
 
 The shared TanStack Start server entry applies these headers to dynamic application responses and its HTML error fallback:
