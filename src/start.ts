@@ -1,5 +1,6 @@
 import { createStart, createMiddleware } from "@tanstack/react-start";
 
+import { getCallbackOnlyHostAccess } from "./lib/callback-only-host.ts";
 import { renderErrorPage } from "./lib/error-page";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
@@ -17,6 +18,25 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+const callbackOnlyHostMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const access = getCallbackOnlyHostAccess(request, process.env["CALLBACK_ONLY_HOST"]);
+  if (access === "unrestricted" || access === "allowed") {
+    return next();
+  }
+
+  const status = access === "misconfigured" ? 503 : 404;
+  return Response.json(
+    { error: access === "misconfigured" ? "Callback host configuration is invalid." : "Not found." },
+    {
+      status,
+      headers: {
+        "cache-control": "no-store",
+        "x-robots-tag": "noindex, nofollow",
+      },
+    },
+  );
+});
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [errorMiddleware, callbackOnlyHostMiddleware],
 }));
