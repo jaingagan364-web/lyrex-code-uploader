@@ -19,6 +19,8 @@ test("enables the staging fixture only for the exact isolated Preview business m
   assert.equal(isFebilyStagingVerificationBusiness(testBusiness, "preview"), true);
   assert.equal(isFebilyStagingVerificationBusiness(testBusiness, "production"), false);
   assert.equal(isFebilyStagingVerificationBusiness(testBusiness, "development"), false);
+  assert.equal(isFebilyStagingVerificationBusiness(testBusiness, undefined, "preview"), true);
+  assert.equal(isFebilyStagingVerificationBusiness(testBusiness, undefined, "production"), false);
   assert.equal(isFebilyStagingVerificationBusiness({
     ...testBusiness,
     business_name: "Another Salon",

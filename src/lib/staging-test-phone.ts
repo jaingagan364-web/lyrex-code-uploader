@@ -1,3 +1,5 @@
+import { getDeploymentEnvironment } from "./deployment-environment.ts";
+
 export const STAGING_TEST_CALLBACK_PHONE = "+12025550143";
 export const STAGING_TEST_CALLBACK_PHONE_SPOKEN = "202-555-0143";
 export const STAGING_TEST_CUSTOMER_NAME = "Staging Test Customer";
@@ -24,8 +26,9 @@ type BusinessTestInstructions = {
 export function isFebilyStagingVerificationBusiness(
   business: BusinessTestInstructions,
   vercelEnvironment = process.env["VERCEL_ENV"],
+  appDeploymentEnvironment = process.env["APP_DEPLOYMENT_ENV"],
 ): boolean {
-  if (vercelEnvironment !== "preview") return false;
+  if (getDeploymentEnvironment(vercelEnvironment, appDeploymentEnvironment) !== "preview") return false;
   if (business.business_name !== "Febily Sandbox QA Salon") return false;
   if (typeof business.receptionist_instructions !== "string") return false;
 

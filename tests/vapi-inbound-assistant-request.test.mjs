@@ -109,6 +109,30 @@ test("returns the verified saved assistant for a valid inbound request", async (
   });
 });
 
+test("supports the same explicitly enabled staging gate on Netlify Preview", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: false,
+    },
+  });
+  const response = await handleVapiAssistantRequest(
+    makeRequest(),
+    makeDependencies(supabase, {
+      VERCEL_ENV: undefined,
+      APP_DEPLOYMENT_ENV: "preview",
+      VAPI_PHONE_LAUNCH_ENABLED: "true",
+    }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await responseBody(response), { assistantId });
+  assert.equal(supabase.calls.length, 1);
+});
+
 test("allows the Production inbound dispatcher only with both explicit opt-ins", async () => {
   const supabase = makeSupabase({
     reserveData: {

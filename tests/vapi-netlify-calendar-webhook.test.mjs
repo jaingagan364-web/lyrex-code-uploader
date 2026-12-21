@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { calendarToolConfiguration } from "../src/lib/vapi-calendar-tools.ts";
+
+const common = {
+  VAPI_CALENDAR_TOOLS_ENABLED: "true",
+  VAPI_CALENDAR_TOOL_CREDENTIAL_ID: "cred_febily_calendar",
+  VAPI_CALENDAR_TOOL_TOKEN: "test-only-calendar-token",
+};
+
+test("Netlify Preview uses its configured canonical URL without a Vercel bypass", () => {
+  const configuration = calendarToolConfiguration({
+    ...common,
+    APP_DEPLOYMENT_ENV: "preview",
+    APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
+  });
+
+  assert.deepEqual(configuration, {
+    credentialId: "cred_febily_calendar",
+    webhookUrl: "https://lyrex-code-uploader.netlify.app/api/vapi/calendar-tools",
+    token: "test-only-calendar-token",
+  });
+});
+
+test("Vercel Preview retains the per-deployment origin and protection bypass", () => {
+  const configuration = calendarToolConfiguration({
+    ...common,
+    VERCEL_ENV: "preview",
+    APP_DEPLOYMENT_ENV: "preview",
+    APP_BASE_URL: "https://calendar-staging.febily.com",
+    VERCEL_BRANCH_URL: "febily-code-uploader-git-preview-febily.vercel.app",
+    VERCEL_AUTOMATION_BYPASS_SECRET: "test-bypass",
+  });
+
+  assert.ok(configuration);
+  const url = new URL(configuration.webhookUrl);
+  assert.equal(url.origin, "https://febily-code-uploader-git-preview-febily.vercel.app");
+  assert.equal(url.pathname, "/api/vapi/calendar-tools");
+  assert.equal(url.searchParams.get("x-vercel-protection-bypass"), "test-bypass");
+});
+
+test("Netlify Preview refuses an untrusted configured application URL", () => {
+  const configuration = calendarToolConfiguration({
+    ...common,
+    APP_DEPLOYMENT_ENV: "preview",
+    APP_BASE_URL: "https://attacker.example",
+  });
+  assert.equal(configuration, null);
+});
+
+test("calendar tools remain disabled unless explicitly enabled", () => {
+  const configuration = calendarToolConfiguration({
+    ...common,
+    VAPI_CALENDAR_TOOLS_ENABLED: "false",
+    APP_DEPLOYMENT_ENV: "preview",
+    APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
+  });
+  assert.equal(configuration, null);
+});

@@ -58,6 +58,9 @@ jobs:
             src/lib/vapi-webhook-base-url.ts \
             src/lib/vapi-calendar-tools.ts \
             src/lib/google-calendar-server.ts \
+            src/lib/vapi-calendar-tools.ts \
+            src/lib/vapi-inbound-phone.ts \
+            src/lib/staging-test-phone.ts \
             src/routes/api/vapi/phone-number.ts \
             --rule 'prettier/prettier: off'
 
