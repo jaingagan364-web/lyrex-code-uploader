@@ -90,22 +90,27 @@ Use one Netlify project initially, avoid unnecessary Production deploys, and che
 
 The Netlify TanStack Start adapter is a build-only development dependency. Its current transitive tooling tree reports a high-severity `tar` advisory and moderate `glob`/`minimatch` advisories. The available `tar` 8.x fix changes the package API and cannot safely be forced into older transitive consumers. We are not applying a breaking override or downgrading the official adapter. CI therefore separately requires the production application dependency tree to pass `npm audit --omit=dev --audit-level=high`; it does not claim the complete development toolchain is vulnerability-free. Keep this build-tool finding as a release review item and re-check it before a public Production cutover.
 
-## Environment variables to configure in the Netlify UI
+## Netlify environment-variable scope — private controlled trial
 
-Do not put values or secrets in `netlify.toml`, GitHub, this document, or commit history. Copy values directly from the owning provider dashboards. Do not change or delete the existing Vercel variables.
+Do not put values or secrets in `netlify.toml`, GitHub, this document, or commit history. Do not copy Vercel credentials into Netlify merely because a variable name appears in source code. The lists below distinguish values used for the private trial from provider integrations that are deliberately disabled.
 
-**Netlify controlled-trial build/runtime values to configure in the site UI:**
+**Private-trial values already entered/configured in the Netlify site UI:**
 
-- App context for this controlled Netlify trial: `APP_DEPLOYMENT_ENV=preview`. Change it to `production` only during the separately approved Production cutover.
-- Public Supabase client: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`
-- Server Supabase: `SUPABASE_URL`, `SUPABASE_SECRET_KEY`
-- Paddle: `PADDLE_API_KEY`, `PADDLE_WEBHOOK_SECRET`, `PADDLE_IDENTITY_SIGNING_SECRET`, `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENVIRONMENT`, `VITE_PADDLE_PRICE_STARTER`, `VITE_PADDLE_PRICE_GROWTH`, `VITE_PADDLE_PRICE_PREMIUM`
-- Google Calendar: `GOOGLE_TOKEN_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`
-- App and scheduled job: `APP_BASE_URL`, `CRON_SECRET`, `APP_NETLIFY_CRON_ENABLED=false`
+- Deployment context: `APP_DEPLOYMENT_ENV=preview`. Keep it in Preview; never change it to `production` as part of this trial.
+- Existing Febily-Staging Supabase project: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_URL`, and `SUPABASE_SECRET_KEY`. These point to the existing Staging project, not Production.
+- Paddle Sandbox: a dedicated Sandbox `PADDLE_API_KEY` with Customer Portal Sessions: Write only; the Sandbox `VITE_PADDLE_CLIENT_TOKEN`, `VITE_PADDLE_ENVIRONMENT=sandbox`, the three Sandbox price IDs, and a separate `PADDLE_IDENTITY_SIGNING_SECRET`. The owner verified the customer-portal flow. Do not broaden the API key's permission scope.
+- App/schedule context: `APP_BASE_URL=https://lyrex-code-uploader.netlify.app`, a protected `CRON_SECRET`, and `APP_NETLIFY_CRON_ENABLED=false`. The Netlify schedule must remain dormant during this trial.
 
-Vapi Support has now confirmed in writing that a Twilio number imported into a separate Vapi organization does not consume the included Vapi-managed-number allowance; this does not authorize a number purchase/import or paid test. The existing Apex Staging assistant was synced on the migration Vercel Preview after callback-host activation, and its assistant usage webhook plus all three calendar Function tools were re-read and verified. Keep Netlify's `VAPI_NETLIFY_CALLBACKS_ENABLED` absent/false, and keep Netlify phone launch, provisioning, calendar tools, and call launch disabled during this private trial. Do not copy Production credentials or Preview-only toggles into Netlify Production. Do not set `APP_NETLIFY_CRON_ENABLED=true` during the hosting trial.
+**Intentionally absent — do not add these for the private trial:**
 
-Netlify runtime variables must be added in the site UI with the Functions scope (or the platform's default runtime availability), and the site must be redeployed after changes. Netlify's read-only `URL` value is used by the scheduled function to find the site's primary address.
+- `PADDLE_WEBHOOK_SECRET` and `PADDLE_NETLIFY_CALLBACKS_ENABLED`: direct Paddle delivery to the private Netlify hostname is blocked by project visibility and is not enabled. Staging Sandbox delivery uses the separate Vercel Preview callback host; its signing secret remains in Vercel and must not be copied to Netlify.
+- `GOOGLE_CALENDAR_CONNECT_ENABLED`, `GOOGLE_NETLIFY_CALLBACKS_ENABLED`, `GOOGLE_TOKEN_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, and `GOOGLE_OAUTH_REDIRECT_URI`: Google Calendar remains disabled on Netlify. The original Staging token-encryption key and Google credentials remain in Vercel Preview; do not rotate, reveal, or transfer them as part of this trial.
+- `VAPI_NETLIFY_CALLBACKS_ENABLED` and any Vapi phone/provisioning/call-launch enablement: keep absent/false. Do not copy Vapi Production or Vercel Preview credentials into Netlify.
+- Keep `APP_NETLIFY_CRON_ENABLED=false`; do not run Netlify reconciliation while Vercel Production still owns the schedule.
+
+Vapi Support has confirmed in writing that a Twilio number imported into a separate Vapi organization does not consume the included Vapi-managed-number allowance; this does not authorize a number purchase/import or paid test. The existing Apex Staging assistant was synced on the migration Vercel Preview after callback-host activation, and its assistant usage webhook plus all three calendar Function tools were re-read and verified. Do not repeat the sync or enable Vapi on Netlify.
+
+Any future transfer or activation of provider credentials requires a separate architecture/security review, a named Staging-only destination, and explicit owner approval. Do not change or delete existing Vercel variables. Netlify runtime variables must use the Functions scope (or the platform's default runtime availability) and require a redeploy after a deliberate approved change. Netlify's read-only `URL` value is used by the scheduled function to find the site's primary address.
 
 ## Netlify private-trial owner smoke checks — December 21, 2026
 
