@@ -108,3 +108,51 @@ test("Netlify build-only marker does not substitute for runtime Site ID", () => 
     assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true" }, optIn), true);
   }
 });
+
+test("Production Vapi callbacks use the exact configured callback-only hostname", () => {
+  const configuration = getVapiCalendarToolConfiguration({
+    ...common,
+    VERCEL_ENV: "production",
+    APP_DEPLOYMENT_ENV: "production",
+    APP_BASE_URL: "https://www.febily.com",
+    CALLBACK_ONLY_HOST: "hooks.febily.com",
+    VAPI_PUBLIC_WEBHOOK_BASE_URL: "https://hooks.febily.com",
+  });
+
+  assert.ok(configuration);
+  assert.equal(
+    configuration.webhookUrl,
+    "https://hooks.febily.com/api/vapi/calendar-tools",
+  );
+});
+
+test("callback-only mode refuses to fall back to the application URL", () => {
+  const configuration = getVapiCalendarToolConfiguration({
+    ...common,
+    VERCEL_ENV: "production",
+    APP_DEPLOYMENT_ENV: "production",
+    APP_BASE_URL: "https://www.febily.com",
+    CALLBACK_ONLY_HOST: "hooks.febily.com",
+  });
+
+  assert.equal(configuration, null);
+});
+
+test("callback-only mode rejects a Vapi URL that does not match the guarded hostname", () => {
+  for (const publicWebhookBaseUrl of [
+    "https://www.febily.com",
+    "http://hooks.febily.com",
+    "https://hooks.febily.com/api",
+  ]) {
+    const configuration = getVapiCalendarToolConfiguration({
+      ...common,
+      VERCEL_ENV: "production",
+      APP_DEPLOYMENT_ENV: "production",
+      APP_BASE_URL: "https://www.febily.com",
+      CALLBACK_ONLY_HOST: "hooks.febily.com",
+      VAPI_PUBLIC_WEBHOOK_BASE_URL: publicWebhookBaseUrl,
+    });
+    assert.equal(configuration, null, publicWebhookBaseUrl);
+  }
+});
+
