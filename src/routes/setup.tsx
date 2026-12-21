@@ -88,6 +88,11 @@ const [faqs, setFaqs] = useState("");
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
+  const [availabilityDate, setAvailabilityDate] = useState("");
+  const [availabilityService, setAvailabilityService] = useState("");
+  const [availabilityBusy, setAvailabilityBusy] = useState(false);
+  const [availabilityMessage, setAvailabilityMessage] = useState("");
+  const [availabilitySlots, setAvailabilitySlots] = useState<Array<{ time: string; label: string }>>([]);
   const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
   const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ vapi_phone_number_id: string; phone_number: string; provider: string } | null>(null);
   const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
@@ -138,6 +143,53 @@ const [faqs, setFaqs] = useState("");
       // A failed status/list request is not proof that no connection exists.
       // Keep it distinct so owners are offered Reconnect rather than Connect.
       setCalendarStatus("error");
+    }
+  }
+
+  async function checkCalendarAvailability() {
+    if (!availabilityDate || !availabilityService.trim()) {
+      setAvailabilityMessage("Choose a date and enter an exact service name from the saved Services list.");
+      setAvailabilitySlots([]);
+      return;
+    }
+
+    setAvailabilityBusy(true);
+    setAvailabilityMessage("");
+    setAvailabilitySlots([]);
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        window.location.href = "/account";
+        return;
+      }
+
+      const response = await fetch("/api/calendar/google/availability", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + sessionData.session.access_token,
+        },
+        body: JSON.stringify({
+          date: availabilityDate,
+          serviceName: availabilityService.trim(),
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        success?: boolean;
+        message?: string;
+        error?: string;
+        data?: { slots?: Array<{ time: string; label: string }> };
+      };
+      if (!response.ok || !result.success) {
+        throw new Error(result.message || result.error || "Could not check calendar availability.");
+      }
+
+      setAvailabilitySlots(result.data?.slots ?? []);
+      setAvailabilityMessage(result.message || "Availability check completed.");
+    } catch (error) {
+      setAvailabilityMessage(error instanceof Error ? error.message : "Could not check calendar availability.");
+    } finally {
+      setAvailabilityBusy(false);
     }
   }
 
@@ -736,6 +788,67 @@ faqs: parseFaqsField(faqs),
                 <p role="status" className="mt-3 text-sm leading-6 text-emerald-300">
                   {calendarMessage}
                 </p>
+              )}
+              {calendarStatus === "connected" && (
+                <div className="mt-5 rounded-xl border border-sky-300/20 bg-sky-300/[0.04] p-3">
+                  <h3 className="text-sm font-semibold text-white">Test availability (read-only)</h3>
+                  <p className="mt-1 text-xs leading-5 text-white/55">
+                    Runs the same availability lookup used by Febily's receptionist against this business's saved calendar. It only reads events: it does not create, edit, or delete appointments, and it does not place a phone call.
+                  </p>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    <label className="block text-sm">
+                      Date in the business time zone
+                      <input
+                        type="date"
+                        value={availabilityDate}
+                        onChange={(event) => {
+                          setAvailabilityDate(event.target.value);
+                          setAvailabilitySlots([]);
+                          setAvailabilityMessage("");
+                        }}
+                        disabled={availabilityBusy}
+                        className="mt-2 w-full rounded-xl border border-white/15 bg-[#101014] px-3 py-2.5 outline-none focus:border-sky-300 disabled:opacity-50"
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Exact service name
+                      <input
+                        value={availabilityService}
+                        onChange={(event) => {
+                          setAvailabilityService(event.target.value);
+                          setAvailabilitySlots([]);
+                          setAvailabilityMessage("");
+                        }}
+                        disabled={availabilityBusy}
+                        className="mt-2 w-full rounded-xl border border-white/15 bg-[#101014] px-3 py-2.5 outline-none focus:border-sky-300 disabled:opacity-50"
+                        placeholder="e.g. Haircut"
+                      />
+                    </label>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void checkCalendarAvailability()}
+                    disabled={availabilityBusy || !availabilityDate || !availabilityService.trim()}
+                    className="mt-3 rounded-xl border border-sky-300/40 px-4 py-2.5 text-sm font-semibold text-sky-200 hover:bg-sky-300/10 disabled:opacity-50"
+                  >
+                    {availabilityBusy ? "Checking Google Calendar..." : "Check available times"}
+                  </button>
+                  {availabilityMessage && (
+                    <p role="status" className="mt-3 text-sm leading-6 text-white/75">{availabilityMessage}</p>
+                  )}
+                  {availabilitySlots.length > 0 && (
+                    <div className="mt-3">
+                      <p className="text-xs font-medium text-white/55">Available start times</p>
+                      <div className="mt-2 flex flex-wrap gap-2">
+                        {availabilitySlots.map((slot) => (
+                          <span key={slot.time} className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-sm text-emerald-200">
+                            {slot.label}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
                 Calendar connection allows Febily to read availability and create events only in the calendar you select. Appointment booking remains disabled until calendar access and booking safeguards are tested.
