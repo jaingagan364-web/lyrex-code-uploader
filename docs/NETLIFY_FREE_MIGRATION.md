@@ -12,6 +12,19 @@
 - Keeps Netlify Deploy Preview Vapi callback registration disabled until URL protection and callback routing have been tested.
 - Allows only the configured canonical Netlify `.netlify.app` origin in the Vapi browser-token allowlist when the app deployment context is explicitly `preview`; existing Vercel Preview origins and production allowlists remain unchanged.
 
+## Browser security response headers
+
+The shared TanStack Start server entry applies these headers to dynamic application responses and its HTML error fallback:
+
+- `X-Content-Type-Options: nosniff`
+- `X-Frame-Options: DENY`
+- `Referrer-Policy: strict-origin-when-cross-origin`
+- `Permissions-Policy: camera=(), geolocation=(), microphone=(self)`
+
+The same values are configured for static responses in both `netlify.toml` and `vercel.json`. The microphone permission is intentionally limited to the site's own origin because the signed-in browser receptionist uses the microphone; camera and geolocation are not required. Existing host-managed HSTS is left unchanged. A broad Content Security Policy has **not** been added: its script, frame, and connect-source allowlist needs a separate review of Vapi, Paddle, Google OAuth/Calendar, video, and other external resources before it can be tightened without breaking a real integration.
+
+The response helper has dedicated tests for body/status preservation, explicit application-header overrides, and no-body 204 callback responses. Migration CI run #88 passed the full **210-test** application suite, Netlify build, TypeScript/lint, scheduled-function safety checks, and the production dependency audit (0 production-dependency vulnerabilities). This is Preview/source verification; it is not a Production deployment or an externally observed browser-header audit.
+
 ## Current controlled-trial state (21 December 2026)
 
 The trial site exists and is deployed, but its Netlify site access is currently **Private**. Its public-facing Netlify hostname is not the Febily production domain. Do not change DNS, make the site public, publish a production version, or move traffic without the owner's explicit approval.
