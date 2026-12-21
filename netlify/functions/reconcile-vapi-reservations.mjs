@@ -5,6 +5,15 @@ export const config = {
 };
 
 export default async function handler() {
+  // Netlify is also used for the private Preview/Staging trial. Require both
+  // an explicit enable switch and the Production application context so an
+  // accidental Preview toggle can never settle Staging reservations.
+  const deploymentContext = process.env["APP_DEPLOYMENT_ENV"]?.trim().toLowerCase();
+  if (deploymentContext !== "production") {
+    console.info("[vapi-reservation-reconcile] Netlify schedule skipped outside Production.");
+    return new Response(null, { status: 204 });
+  }
+
   // Avoid duplicate reconciliation while the Vercel Production schedule is active.
   if (process.env["APP_NETLIFY_CRON_ENABLED"] !== "true") {
     console.info("[vapi-reservation-reconcile] Netlify schedule is disabled.");

@@ -7,7 +7,7 @@
 - Uses Netlify's official `@netlify/vite-plugin-tanstack-start` adapter only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
 - Publishes the TanStack client output from `dist/client`, following Netlify's current TanStack Start deployment guide.
 - Adds a Netlify Scheduled Function that calls the existing, authenticated Febily reservation-reconciliation API every 30 minutes.
-- Keeps the Netlify schedule **disabled by default** with `APP_NETLIFY_CRON_ENABLED`. It must only be enabled after cutover and after the old Vercel schedule is disabled.
+- Keeps the Netlify schedule **disabled by default** with `APP_NETLIFY_CRON_ENABLED`. The handler also requires `APP_DEPLOYMENT_ENV=production`, so even an accidental Preview enable switch cannot reconcile Staging reservations. It must only be enabled after cutover and after the old Vercel schedule is disabled.
 - Adds a provider-neutral deployment-context helper. Existing Vercel Preview/Production behavior remains supported.
 - Keeps Netlify Deploy Preview Vapi callback registration disabled until URL protection and callback routing have been tested.
 - Allows only the configured canonical Netlify `.netlify.app` origin in the Vapi browser-token allowlist when the app deployment context is explicitly `preview`; existing Vercel Preview origins and production allowlists remain unchanged.

@@ -38,6 +38,9 @@ jobs:
 
       - name: Check Netlify scheduled function syntax
         run: node --check netlify/functions/reconcile-vapi-reservations.mjs
+      - name: Test Netlify scheduled function safety gates
+        run: node --test tests/netlify-scheduled-function.test.mjs
+
 
       - name: Run application regression tests
         run: npm run test:webhooks
