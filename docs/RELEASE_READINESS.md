@@ -210,3 +210,12 @@ This is a read-only snapshot. It does not approve a rollout.
 - The environment inventory was read with secret decryption disabled. Secret values were not fetched, displayed, copied, or modified. No Production environment variables, routes, source code, DNS, deployment, Supabase data, Paddle state, Vapi/Twilio number, or paid provider resource was changed.
 - **Release decision remains NO-GO.** Keep PR #1 Draft and unmerged. Public legal-page correction, Production loading of the new code and Live key, legal/privacy review, Production database preflight/migration approval, Google OAuth public verification, live billing proof, provider/phone entitlement, support operations, and explicit owner approval remain open.
 
+## Latest release-candidate verification — December 21, 2026, 14:30 UTC
+
+- **PR #1 head:** `a52c91d4a7b9cd273e50f7a4b87033617fd659a4` on `fix/secure-paddle-subscription-linking`. The latest code change adds TanStack Start's explicit CSRF middleware to the application's custom `src/start.ts`, filtered to browser-invoked server functions. The external Paddle, Google OAuth callback, and Vapi endpoints are server routes and are not put behind the server-function-only CSRF filter.
+- **GitHub Actions:** all three PR workflows passed for this exact head: Quality checks #594, Production Paddle SQL compatibility #245, and Release chain quality #665. The push-triggered Release chain quality #664 also passed. These include production build, TypeScript, lint, bounded webhook tests, disposable PostgreSQL migration compatibility tests, and the relevant release-chain checks.
+- **Vercel Preview:** deployment `dpl_7jDrgGZR6qukW4E5NExK5axTRJFc` is READY for the exact head. A read-only warning/error/fatal log query over the inspected 30-minute window returned no entries.
+- **Production:** unchanged on `main`, commit `a2b8f74d6db24ee3b87eab390007f4497ba9cf12`. No production promotion or environment modification occurred.
+- **PR state:** remains open Draft and unmerged. The CSRF fix is code-only and does not approve merge or launch.
+- **Remaining gates:** legal/privacy review and publication, Google OAuth shared-calendar scope decision and verification, Live Paddle portal/webhook validation, Production database backup/schema/role preflight and migration approval, external callback hostname/provider verification, operational support/privacy ownership, Staging and Production phone entitlement/number launch approval, and final owner go-live approval remain open.
+
