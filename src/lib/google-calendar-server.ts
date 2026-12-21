@@ -65,14 +65,20 @@ export function sha256(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+export function isValidGoogleTokenEncryptionKey(encoded: unknown): encoded is string {
+  if (typeof encoded !== "string" || !encoded.trim()) return false;
+  const normalized = encoded.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) return false;
+  const key = Buffer.from(normalized, "base64");
+  return key.length === 32 && key.toString("base64") === normalized;
+}
+
 function encryptionKey(): Buffer {
   const encoded = process.env["GOOGLE_TOKEN_ENCRYPTION_KEY"];
-  if (!encoded) throw new Error("Google Calendar token encryption is not configured.");
-  const key = Buffer.from(encoded, "base64");
-  if (key.length !== 32) {
-    throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes.");
+  if (!isValidGoogleTokenEncryptionKey(encoded)) {
+    throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY must be a valid base64-encoded 32-byte key.");
   }
-  return key;
+  return Buffer.from(encoded.trim(), "base64");
 }
 
 export function encryptRefreshToken(refreshToken: string): string {

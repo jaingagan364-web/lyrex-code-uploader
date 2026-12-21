@@ -4,6 +4,7 @@ import {
   createServerSupabase,
   getSingleOwnedBusiness,
   googleOAuthConfig,
+  isValidGoogleTokenEncryptionKey,
   GOOGLE_CALENDAR_SCOPES,
   requireOneActiveSubscription,
   requireUser,
@@ -25,6 +26,9 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
         if (!bearer) return json({ error: "Sign in to connect a business calendar." }, 401);
         if (process.env["GOOGLE_CALENDAR_CONNECT_ENABLED"] !== "true") {
           return json({ error: "Google Calendar connection is not enabled for this Preview." }, 503);
+        }
+        if (!isValidGoogleTokenEncryptionKey(process.env["GOOGLE_TOKEN_ENCRYPTION_KEY"])) {
+          return json({ error: "Google Calendar connection is unavailable because token encryption is not configured for this environment." }, 503);
         }
 
         try {
