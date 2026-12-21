@@ -107,6 +107,13 @@ Vapi Support has now confirmed in writing that a Twilio number imported into a s
 
 Netlify runtime variables must be added in the site UI with the Functions scope (or the platform's default runtime availability), and the site must be redeployed after changes. Netlify's read-only `URL` value is used by the scheduled function to find the site's primary address.
 
+### Netlify private-trial Setup smoke check — owner screenshot, December 21, 2026
+
+- The owner opened `https://lyrex-code-uploader.netlify.app/setup` in the existing signed-in browser. The page rendered the saved Apex Style Studio business profile, business details, services/prices, opening hours, receptionist instructions, FAQ, and the existing Vapi phone mapping `+15413200014` as Connected. This is evidence that the private Netlify app can reach and render the existing Staging business record and read the saved Vapi mapping; no business details were edited and no phone call or routing repair was triggered.
+- The Google Calendar card displayed **Connection error / Could not load calendars for this business** while retaining the known account email. This is expected for the deliberately incomplete Netlify trial: `GOOGLE_CALENDAR_CONNECT_ENABLED` and `GOOGLE_NETLIFY_CALLBACKS_ENABLED` remain disabled on Netlify, and the original Staging `GOOGLE_TOKEN_ENCRYPTION_KEY` was intentionally not transferred. Do not click Reconnect or Disconnect on Netlify. The supported Staging Google Calendar flow remains the Vercel Preview callback host and was independently verified on December 21 (fresh OAuth callback plus read-only calendar availability).
+- The owner did not save or change business details, did not repair/disconnect the Vapi phone mapping, and did not connect Google on Netlify. No customer data or provider configuration was changed by this screen inspection.
+- **Next owner smoke check:** use the existing `Business dashboard` link and confirm the dashboard's read-only Staging data loads. Avoid Manage Billing, voice calls, booking, calendar actions, or phone controls.
+
 ## OAuth, webhooks and cutover gates
 
 1. Keep this separate Netlify trial site in the `preview` app context and test its deploy URL without changing `www.febily.com`. The Paddle environment must be `sandbox` for this trial; the application code deliberately rejects Sandbox credentials in Production context.
