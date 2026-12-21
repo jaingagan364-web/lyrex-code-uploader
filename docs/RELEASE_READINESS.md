@@ -255,3 +255,18 @@ Framework reference: [TanStack Start — Middleware](https://tanstack.com/start/
 
 The callback-only-host implementation checkpoint above is supplemented by a further security hardening change. The custom `src/start.ts` now explicitly installs TanStack Start's CSRF middleware for requests whose handler type is `serverFn`, as required when an application supplies its own Start configuration. Public provider callbacks remain server routes and are not included in the server-function-only filter. The combined callback-host and CSRF changes passed the full migration CI run #33 and the migration Preview deployment is READY. A separate controlled browser test of the CSRF rejection path remains outstanding; do not treat build/TypeScript success as that runtime proof.
 
+
+
+## Staging callback-host activation and provider delivery — December 21, 2026
+
+This checkpoint supersedes the earlier callback-only ingress sections that described the host/provider configuration as not yet activated. It records the separate migration Preview setup only.
+
+- `hooks-staging.febily.com` is attached to the `deploy/netlify-free-migration` Preview. The owner added the Namecheap CNAME and Vercel reported the domain correctly configured. Existing `www.febily.com` and `calendar-staging.febily.com` domain assignments remain unchanged.
+- A Vercel Authentication override was applied to this exact callback hostname. Public exposure is constrained by the app's callback-only hostname middleware and its exact provider method/path allowlist. The ordinary app hostname and Production remain protected/unchanged.
+- The Staging Google OAuth Web client now includes both the existing `calendar-staging.febily.com` callback and `https://hooks-staging.febily.com/api/calendar/google/callback`. The accidental extra redirect was removed from the Production OAuth client; its original `www.febily.com` callback remains.
+- The active Paddle Sandbox destination **Febily Sandbox - PR16 Preview** now points to `https://hooks-staging.febily.com/api/paddle/webhook`. Its pre-existing signing secret, Platform + Simulation usage type, and 11 event subscriptions were preserved; `customer.created` was added (12 total). The inactive Sandbox destination and Live Paddle destinations were not changed.
+- Paddle Sandbox `customer.created` simulation delivery to the new URL returned **HTTP 200** with `{"received":true,"processed":true}`. This is successful Staging callback processing only; it is not a Live Paddle checkout, subscription/transaction simulation, or Production webhook test.
+- The migration Preview's authenticated Vapi profile-sync endpoint completed successfully. The receptionist page confirmed Vapi re-read and verified the assistant-level usage webhook and all three existing calendar Function tools, including schemas and Preview credentials. No voice call was initiated.
+- **Production remains untouched and NO-GO.** No Production deployment/redeploy, environment-variable change, domain/DNS change, Production OAuth change, Live Paddle change, database migration, number purchase/import, package upgrade, phone mapping change, or PR merge was performed. PR #1 remains Draft and unmerged.
+
+This checkpoint advances Staging callback ingress from code-only readiness to a successful Sandbox Paddle delivery and verified Vapi assistant configuration. It does not close the separate legal/privacy, Production database/backup, Live Paddle, Google verification, operational ownership, stale-call recovery, or final approval gates.
