@@ -86,9 +86,17 @@ Netlify Free currently includes 300 credits per month with a hard stop. Producti
 
 Use one Netlify project initially, avoid unnecessary Production deploys, and check Usage & billing regularly. The 300-credit allowance is a low-traffic starting point, not an unlimited production guarantee.
 
-## Dependency security scope
+## Dependency security scope — private Netlify build toolchain
 
-The Netlify TanStack Start adapter is a build-only development dependency. Its current transitive tooling tree reports a high-severity `tar` advisory and moderate `glob`/`minimatch` advisories. The available `tar` 8.x fix changes the package API and cannot safely be forced into older transitive consumers. We are not applying a breaking override or downgrading the official adapter. CI therefore separately requires the production application dependency tree to pass `npm audit --omit=dev --audit-level=high`; it does not claim the complete development toolchain is vulnerability-free. Keep this build-tool finding as a release review item and re-check it before a public Production cutover.
+The official `@netlify/vite-plugin-tanstack-start@1.4.0` adapter is a build-only development dependency; its installed transitive tooling packages are all marked `dev: true` in `package-lock.json`. The December 21, 2026 migration-branch lock resolves these relevant paths:
+
+- `tar@7.5.24` through `@netlify/edge-bundler@16.2.1` and `@mapbox/node-pre-gyp@2.0.3`. Upstream advisory **CVE-2026-140252 / GHSA-25mm-r35j-6hgm** is High severity and is fixed in `tar@8.0.0`; the 7.x line also has the 8.0.0-only symlink-chain fixes **GHSA-4pf9-5fpx-xmr6** and **GHSA-3wwj-8j6r-q339**. The 8.x major change has not been compatibility-tested against both transitive consumers.
+- `glob@13.0.7` through `@vercel/nft@1.3.1`. Upstream **CVE-2026-118773 / GHSA-3g3m-2fjr-6pw4** identifies versions through 14.0.1 as affected; the fixed release is `14.0.2`, outside the consumer's declared `^13` range.
+- `minimatch@10.2.6` through `@netlify/zip-it-and-ship-it@16.9.0`, `glob@13.0.7`, and `readdir-glob@3.0.0`. Upstream **CVE-2026-118764 / GHSA-g3hv-75wg-m249** describes a moderate pattern-amplification denial of service and lists `11.0.1` as patched. This is a major-version change from the consumers' declared `^10` range.
+
+These are build/deployment-tool dependencies, not part of the deployed application dependency tree. The migration workflow's required `npm audit --omit=dev --audit-level=high` passed with **0 production-dependency vulnerabilities** on run #77. That result does not clear the development-tool findings. A blanket override would force major versions outside the transitive consumers' declared ranges and has not been demonstrated compatible; do not force an override, downgrade the official adapter, or claim the full build toolchain is clean. Re-check the upstream adapter/consumer releases and repeat the full build before any public Production cutover.
+
+Upstream records: [tar CVE-2026-140252](https://github.com/advisories/GHSA-25mm-r35j-6hgm), [tar symlink advisory](https://github.com/isaacs/node-tar/security/advisories/GHSA-4pf9-5fpx-xmr6), [glob CVE-2026-118773](https://github.com/advisories/GHSA-3g3m-2fjr-6pw4), and [minimatch CVE-2026-118764](https://github.com/advisories/GHSA-g3hv-75wg-m249).
 
 ## Netlify environment-variable scope — private controlled trial
 
