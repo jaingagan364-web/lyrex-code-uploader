@@ -1,4 +1,8 @@
-import { createStart, createMiddleware } from "@tanstack/react-start";
+import {
+  createCsrfMiddleware,
+  createStart,
+  createMiddleware,
+} from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
 
@@ -17,6 +21,12 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// This app has a custom src/start.ts, so install Start's same-origin/CSRF
+// protection explicitly for browser-invoked server functions.
+const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === "serverFn",
+});
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));
