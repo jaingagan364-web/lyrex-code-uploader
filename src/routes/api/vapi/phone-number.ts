@@ -13,6 +13,7 @@ import {
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 import { isCompatibleVapiPreviewWebhook } from "@/lib/vapi-preview-webhook";
 import { isVapiPhoneLaunchEnabled } from "@/lib/vapi-phone-launch";
+import { getDeploymentEnvironment } from "@/lib/deployment-environment";
 
 type JsonRecord = Record<string, unknown>;
 type VapiPhoneNumber = JsonRecord & {
@@ -166,7 +167,10 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         // and final release approval. All non-Preview/Production environments fail closed.
         if (
           !isVapiPhoneLaunchEnabled(
-            process.env["VERCEL_ENV"],
+            getDeploymentEnvironment(
+              process.env["VERCEL_ENV"],
+              process.env["APP_DEPLOYMENT_ENV"],
+            ),
             process.env["VAPI_PHONE_LAUNCH_ENABLED"],
             process.env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
           )

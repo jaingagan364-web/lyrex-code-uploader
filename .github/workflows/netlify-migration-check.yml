@@ -1,0 +1,74 @@
+name: Netlify Free migration checks
+
+on:
+  push:
+    branches:
+      - deploy/netlify-free-migration
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: netlify-free-migration
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Lock dependencies and verify Netlify build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@v4
+        with:
+          ref: deploy/netlify-free-migration
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Generate deterministic npm lockfile
+        run: npm install --package-lock-only --no-audit --no-fund
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run application regression tests
+        run: npm run test:webhooks
+
+      - name: Verify Netlify Nitro production build
+        env:
+          NETLIFY: "true"
+          APP_DEPLOYMENT_ENV: production
+        run: npm run build
+
+      - name: Typecheck and lint migration-sensitive files
+        run: |
+          npx tsc --noEmit
+          npx eslint \
+            src/lib/deployment-environment.ts \
+            src/lib/vapi-webhook-base-url.ts \
+            src/lib/vapi-calendar-tools.ts \
+            src/lib/google-calendar-server.ts \
+            src/routes/api/vapi/phone-number.ts \
+            --rule 'prettier/prettier: off'
+
+      - name: Audit locked dependencies
+        run: npm audit --audit-level=high
+
+      - name: Commit the generated lockfile when changed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "Lock Netlify scheduled function dependency"
+          git push origin HEAD:deploy/netlify-free-migration

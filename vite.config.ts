@@ -6,7 +6,12 @@
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 
+// Netlify sets NETLIFY=true during builds. Keep the existing provider default
+// everywhere else so this migration branch remains harmless to Vercel/Lovable.
+const isNetlifyBuild = process.env["NETLIFY"] === "true";
+
 export default defineConfig({
+  ...(isNetlifyBuild ? { nitro: { preset: "netlify" } } : {}),
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

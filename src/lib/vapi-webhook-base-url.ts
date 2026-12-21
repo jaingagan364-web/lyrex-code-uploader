@@ -2,7 +2,7 @@ const PRODUCTION_HOSTS = new Set(["febily.com", "www.febily.com"]);
 
 export function isAllowedVapiWebhookBaseUrl(
   value: string,
-  vercelEnvironment: string | undefined,
+  deploymentEnvironment: "production" | "preview" | "development" | undefined,
 ): boolean {
   try {
     const url = new URL(value);
@@ -19,14 +19,19 @@ export function isAllowedVapiWebhookBaseUrl(
     }
 
     const hostname = url.hostname.toLowerCase();
-    if (vercelEnvironment === "production") {
+    if (deploymentEnvironment === "production") {
       return PRODUCTION_HOSTS.has(hostname);
     }
 
-    return (
-      hostname.endsWith(".vercel.app") ||
-      PRODUCTION_HOSTS.has(hostname)
-    );
+    if (deploymentEnvironment === "preview" || deploymentEnvironment === "development") {
+      return (
+        hostname.endsWith(".vercel.app") ||
+        hostname.endsWith(".netlify.app") ||
+        PRODUCTION_HOSTS.has(hostname)
+      );
+    }
+
+    return false;
   } catch {
     return false;
   }

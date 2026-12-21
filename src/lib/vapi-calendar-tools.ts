@@ -1,6 +1,7 @@
 import { timingSafeEqual } from "node:crypto";
 import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import { isAllowedVapiWebhookBaseUrl } from "@/lib/vapi-webhook-base-url";
+import { getDeploymentEnvironment } from "@/lib/deployment-environment";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
@@ -204,17 +205,21 @@ function hasOverlap(
 export function calendarToolConfiguration() {
   if (process.env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true") return null;
   const credentialId = safeString(process.env["VAPI_CALENDAR_TOOL_CREDENTIAL_ID"], 200);
-  const appBaseUrl = safeString(
-    process.env["APP_BASE_URL"],
-    500,
-  );
+  const appBaseUrl = safeString(process.env["APP_BASE_URL"], 500);
   const token = safeString(process.env["VAPI_CALENDAR_TOOL_TOKEN"], 500);
   if (!credentialId || !token) return null;
 
+  const deploymentEnvironment = getDeploymentEnvironment(
+    process.env["VERCEL_ENV"],
+    process.env["APP_DEPLOYMENT_ENV"],
+  );
   let baseUrl = appBaseUrl;
-  if (process.env["VERCEL_ENV"] === "preview") {
-    // Prefer the stable branch alias so a later deployment does not leave
-    // Vapi tools pinned to a one-off deployment hostname.
+
+  if (deploymentEnvironment === "preview") {
+    // Keep the existing Vercel Preview integration. Netlify Deploy Previews
+    // deliberately do not register external Vapi callbacks until their URL
+    // protection and per-deploy callback routing have been explicitly tested.
+    if (process.env["VERCEL_ENV"] !== "preview") return null;
     const runtimeHost =
       process.env["VERCEL_BRANCH_URL"] ??
       process.env["VERCEL_URL"];
@@ -222,16 +227,17 @@ export function calendarToolConfiguration() {
       baseUrl = "https://" + runtimeHost;
     }
   }
-  if (!baseUrl) return null;
+
+  if (!baseUrl || !deploymentEnvironment) return null;
 
   try {
     const parsed = new URL(baseUrl);
-    if (!isAllowedVapiWebhookBaseUrl(baseUrl, process.env["VERCEL_ENV"])) {
+    if (!isAllowedVapiWebhookBaseUrl(baseUrl, deploymentEnvironment)) {
       return null;
     }
 
     const webhookUrl = new URL("/api/vapi/calendar-tools", parsed.origin);
-    if (process.env["VERCEL_ENV"] === "preview") {
+    if (deploymentEnvironment === "preview") {
       // Vapi calls this endpoint server-to-server, so it cannot carry the
       // browser's Vercel-auth cookie. Use Vercel's dedicated automation
       // bypass secret only on Preview deployments. The route still checks

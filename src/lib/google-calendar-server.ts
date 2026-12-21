@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { getDeploymentEnvironment } from "@/lib/deployment-environment";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ServerSupabase = SupabaseClient;
@@ -115,10 +116,11 @@ export function googleOAuthConfig() {
     throw new Error("Google Calendar OAuth is not configured.");
   }
   const parsed = new URL(redirectUri);
-  if (
-    parsed.protocol !== "https:" &&
-    process.env["VERCEL_ENV"] !== "development"
-  ) {
+  const deploymentEnvironment = getDeploymentEnvironment(
+    process.env["VERCEL_ENV"],
+    process.env["APP_DEPLOYMENT_ENV"],
+  );
+  if (parsed.protocol !== "https:" && deploymentEnvironment !== "development") {
     throw new Error("Google Calendar OAuth redirect URI must use HTTPS.");
   }
   return { clientId, clientSecret, redirectUri };
