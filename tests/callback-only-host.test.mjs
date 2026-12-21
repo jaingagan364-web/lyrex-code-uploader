@@ -9,7 +9,7 @@ import {
 
 const callbackHost = "hooks.febily.com";
 
-function request(path: string, method = "POST", hostname = callbackHost) {
+function request(path, method = "POST", hostname = callbackHost) {
   return new Request(`https://${hostname}${path}`, { method });
 }
 
