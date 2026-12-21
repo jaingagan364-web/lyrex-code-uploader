@@ -39,6 +39,45 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      # Report build-only advisories without hiding them or blocking the private
+      # Netlify build. The separate production-only audit below remains a gate.
+      - name: Report complete dependency audit findings (informational)
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          AUDIT_JSON="$RUNNER_TEMP/npm-audit.json" node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          let report;
+          try {
+            report = JSON.parse(readFileSync(process.env.AUDIT_JSON, "utf8"));
+          } catch {
+            console.log("Full dependency audit report unavailable; npm audit did not return JSON.");
+            process.exit(0);
+          }
+
+          const findings = Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
+            package: name,
+            severity: item.severity,
+            direct: item.isDirect,
+            range: item.range,
+            paths: item.nodes,
+            fixAvailable: item.fixAvailable,
+            advisories: (item.via ?? [])
+              .filter((entry) => typeof entry === "object")
+              .map((entry) => ({
+                title: entry.title,
+                url: entry.url,
+                range: entry.range,
+                cwe: entry.cwe,
+              })),
+          }));
+
+          console.log(JSON.stringify({
+            metadata: report.metadata?.vulnerabilities ?? {},
+            packageFindings: findings,
+          }, null, 2));
+          NODE
+
       - name: Check Netlify scheduled function syntax
         run: node --check netlify/functions/reconcile-vapi-reservations.mjs
       - name: Test Netlify scheduled function safety gates
