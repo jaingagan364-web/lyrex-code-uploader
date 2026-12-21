@@ -45,7 +45,7 @@ export const handler = schedule(scheduleExpression, async () => {
 
   const payload: unknown = await response.json().catch(() => null);
   if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
-    const summary = payload as Record<string, unknown>;
+    const summary = payload;
     console.info("[vapi-reservation-reconcile] Completed.", {
       scanned: summary["scanned"],
       settled: summary["settled"],
