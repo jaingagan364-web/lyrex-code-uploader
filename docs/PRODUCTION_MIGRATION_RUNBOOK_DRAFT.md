@@ -130,7 +130,7 @@ All items below must be evidenced against the exact release candidate commit:
 4. **Legal and operations proof:** owner/legal/privacy approval of Privacy Policy, Terms and Refund Policy; verified support mailbox and named incident/billing/privacy request owner; documented provider retry behavior, alerting, migration recovery and release rollback/forward-fix plan.
 5. **Explicit owner approval:** the operator approves the specific commit and the controlled cutover window. Passing CI or a Vercel Preview is not that approval.
 
-Google OAuth public verification and Vapi number-capacity confirmation must be complete before turning on the affected customer-facing Calendar/phone features. If either is still pending, keep its Production launch flag unset and do not advertise that feature as available.
+Google OAuth public verification and a separately owner-authorized Production phone-number onboarding must be complete before turning on the affected customer-facing Calendar/phone features. Vapi's imported-number entitlement is confirmed: the imported Twilio number does not consume the included Vapi-managed number, but a phone number cannot be attached to two Vapi organizations at once. Keep the existing Staging number unchanged, use a separate number under the Production Vapi organization, and leave the Production launch flag unset until onboarding, live inbound proof, and the full release approval are complete.
 
 ### Controlled cutover order
 
