@@ -31,7 +31,7 @@ The owner has entered the following values through the Netlify site UI; secret v
 ### Deliberately not enabled
 
 - Google Calendar connection remains disabled because `GOOGLE_CALENDAR_CONNECT_ENABLED` is not set to the exact string `true`. The Netlify trial does not have the original `GOOGLE_TOKEN_ENCRYPTION_KEY`. Existing Vercel Preview calendar credentials are encrypted with that original key, so do not generate a replacement and expect it to decrypt existing Staging records. Keep calendar refresh/use and new OAuth connections on the existing Vercel Preview deployment until the original key is recovered or an owner-approved reconnection/migration is planned.
-- Vapi phone launch, provisioning, calendar tools, and call launch must stay disabled on Netlify. No phone-number import, purchase, or customer call is permitted during the hosting trial.
+- Vapi phone launch, provisioning, calendar tools, and call launch must stay disabled on Netlify. No phone-number import, purchase, or customer call is permitted during the hosting trial. The code also requires a separate `VAPI_NETLIFY_CALLBACKS_ENABLED=true` opt-in before a Netlify Preview can register external Vapi callback URLs; leave this variable absent/false until the site is intentionally made publicly reachable and callback delivery has been tested.
 - Netlify's scheduled reconciliation remains disabled. Do not enable it until Vercel Production's existing schedule is deliberately disabled as part of an approved cutover.
 
 ### Private-site integration limitation
@@ -61,7 +61,7 @@ Do not put values or secrets in `netlify.toml`, GitHub, this document, or commit
 - Google Calendar: `GOOGLE_TOKEN_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`
 - App and scheduled job: `APP_BASE_URL`, `CRON_SECRET`, `APP_NETLIFY_CRON_ENABLED=false`
 
-The Vapi Production organization credentials and calendar-tool credentials should be transferred only after the Vapi entitlement/cost response and environment ownership are confirmed. Keep all phone launch and provisioning flags off. Do not copy Preview-only toggles into Netlify Production. Do not set `APP_NETLIFY_CRON_ENABLED=true` during the hosting trial.
+The Vapi Production organization credentials and calendar-tool credentials should be transferred only after the Vapi entitlement/cost response and environment ownership are confirmed. Keep all phone launch, provisioning, and `VAPI_NETLIFY_CALLBACKS_ENABLED` flags off/absent during this private trial. Do not copy Preview-only toggles into Netlify Production. Do not set `APP_NETLIFY_CRON_ENABLED=true` during the hosting trial.
 
 Netlify runtime variables must be added in the site UI with the Functions scope (or the platform's default runtime availability), and the site must be redeployed after changes. Netlify's read-only `URL` value is used by the scheduled function to find the site's primary address.
 

@@ -20,8 +20,19 @@ export function getVapiCalendarToolConfiguration(env: CalendarToolEnvironment) {
     env["VERCEL_ENV"],
     env["APP_DEPLOYMENT_ENV"],
   );
-  let baseUrl = appBaseUrl;
   const isVercelPreview = env["VERCEL_ENV"] === "preview";
+
+  // Netlify Preview is currently private. Require a separate explicit opt-in
+  // before registering any external provider callbacks from this hosting trial.
+  if (
+    deploymentEnvironment === "preview" &&
+    !isVercelPreview &&
+    env["VAPI_NETLIFY_CALLBACKS_ENABLED"] !== "true"
+  ) {
+    return null;
+  }
+
+  let baseUrl = appBaseUrl;
 
   if (deploymentEnvironment === "preview" && isVercelPreview) {
     const runtimeHost = env["VERCEL_BRANCH_URL"] ?? env["VERCEL_URL"];

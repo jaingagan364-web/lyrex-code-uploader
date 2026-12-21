@@ -14,6 +14,7 @@ test("Netlify Preview uses its configured canonical URL without a Vercel bypass"
     ...common,
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
+    VAPI_NETLIFY_CALLBACKS_ENABLED: "true",
   });
 
   assert.deepEqual(configuration, {
@@ -21,6 +22,15 @@ test("Netlify Preview uses its configured canonical URL without a Vercel bypass"
     webhookUrl: "https://lyrex-code-uploader.netlify.app/api/vapi/calendar-tools",
     token: "test-only-calendar-token",
   });
+});
+
+test("Netlify Preview keeps external callbacks disabled without the additional explicit opt-in", () => {
+  const configuration = getVapiCalendarToolConfiguration({
+    ...common,
+    APP_DEPLOYMENT_ENV: "preview",
+    APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
+  });
+  assert.equal(configuration, null);
 });
 
 test("Vercel Preview retains the per-deployment origin and protection bypass", () => {
