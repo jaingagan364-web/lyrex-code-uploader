@@ -29,7 +29,7 @@ import {
 
 type JsonRecord = Record<string, unknown>;
 
-type BusinessCalendarProfile = {
+export type BusinessCalendarProfile = {
   id: string;
   owner_id: string;
   business_name: string;
