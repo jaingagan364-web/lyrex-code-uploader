@@ -71,7 +71,7 @@ export const Route = createFileRoute("/api/calendar/google/availability")({
           const date = (body as Record<string, string>)["date"].trim();
           const serviceName = (body as Record<string, string>)["serviceName"].trim();
           if (
-            !/^\\d{4}-\\d{2}-\\d{2}$/.test(date) ||
+            !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
             !serviceName ||
             serviceName.length > 100
           ) {
