@@ -18,11 +18,9 @@ This runbook turns the existing support inbox into a repeatable handling process
 - Google Auth Platform Branding was saved with `febily-support@googlegroups.com` selected as its user-support email.
 - On December 20, 2026, an external message sent to `febily-support@googlegroups.com` arrived in the subscribed `febilysupport@gmail.com` inbox. The owner replied from that support Gmail inbox, and the reply arrived in the external sender's personal Gmail inbox. Screenshots confirm both directions.
 
-### Still needs a controlled check
+### Remaining owner decisions and operational setup
 
-- **Passed:** an external sender emailed `febily-support@googlegroups.com`, and the message appeared in the subscribed `febilysupport@gmail.com` inbox.
-- **Passed:** the owner replied from the support Gmail inbox, and the external personal Gmail inbox received the reply.
-- Still confirm the actual From address shown to the external recipient and decide whether public replies should come from `febilysupport@gmail.com` or the Google Groups alias. The completed test proves a reply from the support Gmail inbox; it does not by itself prove the outbound From address is the group alias.
+- Confirm the actual From address shown to the external recipient and decide whether public replies should come from `febilysupport@gmail.com` or the Google Groups alias. The completed test proves a reply from the support Gmail inbox; it does not by itself prove the outbound From address is the group alias.
 - Confirm group owner/manager membership, delivery/subscription preference, spam handling, and that only authorised staff can read group conversations/member details.
 - Confirm the exact support email displayed on the live Febily website, Google Auth consent screen, Paddle customer communications, and Privacy Policy. Keep them consistent or explain the separate alias.
 - Assign a named primary and backup person. A working mailbox is not the same as a monitored support operation.
