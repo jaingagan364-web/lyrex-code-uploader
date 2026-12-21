@@ -36,6 +36,10 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      # Update only semver-compatible transitive packages. Never force majors.
+      - name: Apply compatible dependency security fixes
+        run: npm audit fix --no-fund
+
       - name: Check Netlify scheduled function syntax
         run: node --check netlify/functions/reconcile-vapi-reservations.mjs
 
