@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -22,6 +23,9 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "GOOGLE_NETLIFY_CALLBACKS_ENABLED")) {
+          return json({ error: "Google Calendar OAuth is not enabled for this Netlify deployment." }, 503);
+        }
         const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
         if (!bearer) return json({ error: "Sign in to connect a business calendar." }, 401);
         if (process.env["GOOGLE_CALENDAR_CONNECT_ENABLED"] !== "true") {

@@ -17,3 +17,21 @@ export function getDeploymentEnvironment(
   if (candidate === "development" || candidate === "dev") return "development";
   return undefined;
 }
+
+export type NetlifyExternalCallbackOptIn =
+  | "VAPI_NETLIFY_CALLBACKS_ENABLED"
+  | "PADDLE_NETLIFY_CALLBACKS_ENABLED"
+  | "GOOGLE_NETLIFY_CALLBACKS_ENABLED";
+
+/**
+ * Netlify private-site protection is an access gate, not webhook
+ * authentication. Require a second, explicit provider opt-in before a
+ * callback handler accepts traffic on a Netlify deployment.
+ * Vercel and local development retain their existing behavior.
+ */
+export function isNetlifyExternalCallbackAllowed(
+  env: Record<string, string | undefined>,
+  optIn: NetlifyExternalCallbackOptIn,
+): boolean {
+  return env["NETLIFY"] !== "true" || env[optIn] === "true";
+}

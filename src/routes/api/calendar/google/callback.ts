@@ -8,6 +8,7 @@ import {
   sha256,
 } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 
 type GoogleTokenResponse = {
   access_token?: string;
@@ -61,6 +62,9 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
   server: {
     handlers: {
       GET: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "GOOGLE_NETLIFY_CALLBACKS_ENABLED")) {
+          return appRedirect("error", "oauth_configuration_error");
+        }
         const requestUrl = new URL(request.url);
         const state = requestUrl.searchParams.get("state");
         const code = requestUrl.searchParams.get("code");

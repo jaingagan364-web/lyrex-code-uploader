@@ -1,5 +1,6 @@
 import { getDeploymentEnvironment } from "./deployment-environment.ts";
 import { isAllowedVapiWebhookBaseUrl } from "./vapi-webhook-base-url.ts";
+import { isNetlifyExternalCallbackAllowed } from "./deployment-environment.ts";
 
 type CalendarToolEnvironment = Record<string, string | undefined>;
 
@@ -22,13 +23,7 @@ export function getVapiCalendarToolConfiguration(env: CalendarToolEnvironment) {
   );
   const isVercelPreview = env["VERCEL_ENV"] === "preview";
 
-  // Netlify Preview is currently private. Require a separate explicit opt-in
-  // before registering any external provider callbacks from this hosting trial.
-  if (
-    deploymentEnvironment === "preview" &&
-    !isVercelPreview &&
-    env["VAPI_NETLIFY_CALLBACKS_ENABLED"] !== "true"
-  ) {
+  if (!isNetlifyExternalCallbackAllowed(env, "VAPI_NETLIFY_CALLBACKS_ENABLED")) {
     return null;
   }
 

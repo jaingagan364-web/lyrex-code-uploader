@@ -68,3 +68,31 @@ test("calendar tools remain disabled unless explicitly enabled", () => {
   });
   assert.equal(configuration, null);
 });
+
+import { isNetlifyExternalCallbackAllowed } from "../src/lib/deployment-environment.ts";
+
+test("external callbacks remain enabled by default outside Netlify", () => {
+  for (const optIn of [
+    "VAPI_NETLIFY_CALLBACKS_ENABLED",
+    "PADDLE_NETLIFY_CALLBACKS_ENABLED",
+    "GOOGLE_NETLIFY_CALLBACKS_ENABLED",
+  ]) {
+    assert.equal(isNetlifyExternalCallbackAllowed({}, optIn), true);
+    assert.equal(isNetlifyExternalCallbackAllowed({ VERCEL_ENV: "preview" }, optIn), true);
+    assert.equal(isNetlifyExternalCallbackAllowed({ VERCEL_ENV: "production" }, optIn), true);
+  }
+});
+
+test("Netlify external callbacks require an exact provider-specific true opt-in", () => {
+  for (const optIn of [
+    "VAPI_NETLIFY_CALLBACKS_ENABLED",
+    "PADDLE_NETLIFY_CALLBACKS_ENABLED",
+    "GOOGLE_NETLIFY_CALLBACKS_ENABLED",
+  ]) {
+    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true" }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: "false" }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: "TRUE" }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: " true " }, optIn), false);
+    assert.equal(isNetlifyExternalCallbackAllowed({ NETLIFY: "true", [optIn]: "true" }, optIn), true);
+  }
+});
