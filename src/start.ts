@@ -1,4 +1,8 @@
-import { createStart, createMiddleware } from "@tanstack/react-start";
+import {
+  createCsrfMiddleware,
+  createStart,
+  createMiddleware,
+} from "@tanstack/react-start";
 
 import { getCallbackOnlyHostAccess } from "./lib/callback-only-host.ts";
 import { renderErrorPage } from "./lib/error-page";
@@ -16,6 +20,13 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
       headers: { "content-type": "text/html; charset=utf-8" },
     });
   }
+});
+
+// src/start.ts is customized, so install Start's same-origin/CSRF protection
+// explicitly for server functions. External provider callbacks are server
+// routes and intentionally remain outside this serverFn-only filter.
+const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
 const callbackOnlyHostMiddleware = createMiddleware().server(async ({ next, request }) => {
@@ -38,5 +49,5 @@ const callbackOnlyHostMiddleware = createMiddleware().server(async ({ next, requ
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, callbackOnlyHostMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, callbackOnlyHostMiddleware],
 }));
