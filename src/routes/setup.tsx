@@ -92,7 +92,7 @@ const [faqs, setFaqs] = useState("");
   const [availabilityService, setAvailabilityService] = useState("");
   const [availabilityBusy, setAvailabilityBusy] = useState(false);
   const [availabilityMessage, setAvailabilityMessage] = useState("");
-  const [availabilitySlots, setAvailabilitySlots] = useState<Array<{ time: string; label: string }>>([]);
+  const [availabilitySlots, setAvailabilitySlots] = useState<string[]>([]);
   const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
   const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ vapi_phone_number_id: string; phone_number: string; provider: string } | null>(null);
   const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
@@ -178,7 +178,7 @@ const [faqs, setFaqs] = useState("");
         success?: boolean;
         message?: string;
         error?: string;
-        data?: { slots?: Array<{ time: string; label: string }> };
+        data?: { slots?: string[] };
       };
       if (!response.ok || !result.success) {
         throw new Error(result.message || result.error || "Could not check calendar availability.");
@@ -841,8 +841,8 @@ faqs: parseFaqsField(faqs),
                       <p className="text-xs font-medium text-white/55">Available start times</p>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {availabilitySlots.map((slot) => (
-                          <span key={slot.time} className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-sm text-emerald-200">
-                            {slot.label}
+                          <span key={slot} className="rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-sm text-emerald-200">
+                            {slot}
                           </span>
                         ))}
                       </div>
