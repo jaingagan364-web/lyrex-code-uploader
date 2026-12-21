@@ -1,6 +1,6 @@
 # Netlify Free hosting migration — controlled trial
 
-**Status:** preparation only. No Netlify site has been created, no Production domain has been moved, and no Vercel Production setting has been changed.
+**Status:** controlled Netlify trial site created and deployed privately. The trial is at `https://lyrex-code-uploader.netlify.app` and is connected to `deploy/netlify-free-migration`. No Febily primary/production domain has been moved, and no Vercel Production setting has been changed.
 
 ## What this branch changes
 
@@ -10,6 +10,33 @@
 - Keeps the Netlify schedule **disabled by default** with `APP_NETLIFY_CRON_ENABLED`. It must only be enabled after cutover and after the old Vercel schedule is disabled.
 - Adds a provider-neutral deployment-context helper. Existing Vercel Preview/Production behavior remains supported.
 - Keeps Netlify Deploy Preview Vapi callback registration disabled until URL protection and callback routing have been tested.
+- Allows only the configured canonical Netlify `.netlify.app` origin in the Vapi browser-token allowlist when the app deployment context is explicitly `preview`; existing Vercel Preview origins and production allowlists remain unchanged.
+
+## Current controlled-trial state (21 December 2026)
+
+The trial site exists and is deployed, but its Netlify site access is currently **Private**. Its public-facing Netlify hostname is not the Febily production domain. Do not change DNS, make the site public, publish a production version, or move traffic without the owner's explicit approval.
+
+### Confirmed entered in Netlify
+
+The owner has entered the following values through the Netlify site UI; secret values are masked and must not be copied into GitHub or chat:
+
+- `APP_DEPLOYMENT_ENV` set to the safe `preview` application context for this trial.
+- `APP_BASE_URL` set to the Netlify trial origin, `https://lyrex-code-uploader.netlify.app`.
+- `APP_NETLIFY_CRON_ENABLED` set to `false`; the Netlify scheduled function must remain dormant while Vercel Production owns the existing schedule.
+- `CRON_SECRET` set as a protected runtime secret.
+- Supabase project URL, publishable key, and server secret key entered for the existing Staging project. The Netlify trial intentionally shares that Staging database; never substitute the Production project.
+- Paddle Sandbox client token, Sandbox environment, Starter/Growth/Premium Sandbox price IDs, a dedicated Sandbox API key, and a separate `PADDLE_IDENTITY_SIGNING_SECRET` entered. The Sandbox API key was limited to Customer Portal Sessions: Write.
+- The Paddle webhook signing secret has **not** been entered. No Paddle webhook delivery has been verified against this private trial site.
+
+### Deliberately not enabled
+
+- Google Calendar connection remains disabled because `GOOGLE_CALENDAR_CONNECT_ENABLED` is not set to the exact string `true`. The Netlify trial does not have the original `GOOGLE_TOKEN_ENCRYPTION_KEY`. Existing Vercel Preview calendar credentials are encrypted with that original key, so do not generate a replacement and expect it to decrypt existing Staging records. Keep calendar refresh/use and new OAuth connections on the existing Vercel Preview deployment until the original key is recovered or an owner-approved reconnection/migration is planned.
+- Vapi phone launch, provisioning, calendar tools, and call launch must stay disabled on Netlify. No phone-number import, purchase, or customer call is permitted during the hosting trial.
+- Netlify's scheduled reconciliation remains disabled. Do not enable it until Vercel Production's existing schedule is deliberately disabled as part of an approved cutover.
+
+### Private-site integration limitation
+
+A private Netlify site is suitable for owner-only visual/build checks, but external provider callbacks and webhook delivery have not been proven to work through its access protection. Therefore Paddle webhooks and Google OAuth callbacks are blocked from trial acceptance until an approved access approach is chosen and tested. Do not make the site public just to clear a setup warning. Public visibility exposes the entire deployed trial site; it is a deliberate release decision, not a routine configuration step.
 
 ## Free-plan cost guard
 
@@ -41,7 +68,7 @@ Netlify runtime variables must be added in the site UI with the Functions scope 
 ## OAuth, webhooks and cutover gates
 
 1. Keep this separate Netlify trial site in the `preview` app context and test its deploy URL without changing `www.febily.com`. The Paddle environment must be `sandbox` for this trial; the application code deliberately rejects Sandbox credentials in Production context.
-2. Verify SSR, sign-in, dashboard, Supabase calls, Paddle Sandbox, calendar connection/callback, and the existing API routes. No live checkout, payment, phone purchase, number import or customer call.
+2. Verify SSR, sign-in, dashboard, Supabase calls, Paddle Sandbox UI and non-webhook API routes that can be safely exercised on a private site. Google Calendar connection/callback and Paddle webhook are blocked until their secrets, redirect destination, and private-site access plan are resolved. No live checkout, payment, phone purchase, number import or customer call.
 3. Verify canonical Production `APP_BASE_URL` and Google OAuth redirect URI with the owner before changing OAuth console settings.
 4. Keep the Netlify reconciliation schedule disabled while Vercel Production still runs the existing schedule.
 5. At an approved cutover, first disable the Vercel schedule, then enable Netlify reconciliation, then move the domain. Confirm the scheduled function succeeds before treating reconciliation as live.
@@ -49,4 +76,4 @@ Netlify runtime variables must be added in the site UI with the Functions scope 
 
 ## Remaining non-hosting launch gates
 
-Vapi's written Twilio imported-number entitlement and cost answer; Google OAuth public verification; legal/privacy review and current public legal pages; Formspree plan, retention, notification-cap monitoring and enquiry ownership; Paddle Live runtime/catalog/webhook verification; Production database migration and backup/rollback rehearsal; and final end-to-end testing remain separate from this hosting migration.
+Vapi's written Twilio imported-number entitlement and cost answer; recovery or owner-approved rotation/reconnection plan for the Staging Google token encryption key; Google OAuth redirect/client configuration for any publicly reachable callback; Paddle Sandbox webhook delivery verification and later Paddle Live runtime/catalog/webhook verification; legal/privacy review and current public legal pages; Formspree plan, retention, notification-cap monitoring and enquiry ownership; Production database migration and backup/rollback rehearsal; and final end-to-end testing remain separate from this hosting migration.
