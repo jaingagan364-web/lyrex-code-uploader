@@ -57,6 +57,7 @@ jobs:
             src/lib/deployment-environment.ts \
             src/lib/vapi-webhook-base-url.ts \
             src/lib/vapi-calendar-tools.ts \
+            src/lib/vapi-calendar-tool-config.ts \
             src/lib/google-calendar-server.ts \
             src/lib/vapi-calendar-tools.ts \
             src/lib/vapi-inbound-phone.ts \

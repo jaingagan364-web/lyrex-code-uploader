@@ -1,7 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
-import { isAllowedVapiWebhookBaseUrl } from "@/lib/vapi-webhook-base-url";
-import { getDeploymentEnvironment } from "@/lib/deployment-environment";
+import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
@@ -203,51 +202,7 @@ function hasOverlap(
 }
 
 export function calendarToolConfiguration(env: Record<string, string | undefined> = process.env) {
-  if (env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true") return null;
-  const credentialId = safeString(env["VAPI_CALENDAR_TOOL_CREDENTIAL_ID"], 200);
-  const appBaseUrl = safeString(env["APP_BASE_URL"], 500);
-  const token = safeString(env["VAPI_CALENDAR_TOOL_TOKEN"], 500);
-  if (!credentialId || !token) return null;
-
-  const deploymentEnvironment = getDeploymentEnvironment(
-    env["VERCEL_ENV"],
-    env["APP_DEPLOYMENT_ENV"],
-  );
-  let baseUrl = appBaseUrl;
-
-  const isVercelPreview = env["VERCEL_ENV"] === "preview";
-  if (deploymentEnvironment === "preview" && isVercelPreview) {
-    // Preserve Vercel Preview's per-deployment hostname and protection bypass.
-    const runtimeHost = env["VERCEL_BRANCH_URL"] ?? env["VERCEL_URL"];
-    if (runtimeHost && runtimeHost.endsWith(".vercel.app")) {
-      baseUrl = "https://" + runtimeHost;
-    }
-  }
-
-  if (!baseUrl || !deploymentEnvironment) return null;
-
-  try {
-    const parsed = new URL(baseUrl);
-    if (!isAllowedVapiWebhookBaseUrl(baseUrl, deploymentEnvironment)) {
-      return null;
-    }
-
-    const webhookUrl = new URL("/api/vapi/calendar-tools", parsed.origin);
-    if (deploymentEnvironment === "preview" && isVercelPreview) {
-      // Vapi calls this endpoint server-to-server, so it cannot carry the
-      // browser's Vercel-auth cookie. Use Vercel's dedicated automation
-      // bypass secret only on Vercel Preview. Netlify Preview uses its
-      // configured canonical APP_BASE_URL and the separate bearer credential;
-      // the Netlify site must be publicly reachable before callbacks are enabled.
-      const bypassSecret = safeString(env["VERCEL_AUTOMATION_BYPASS_SECRET"], 500);
-      if (!bypassSecret) return null;
-      webhookUrl.searchParams.set("x-vercel-protection-bypass", bypassSecret);
-    }
-
-    return { credentialId, webhookUrl: webhookUrl.toString(), token };
-  } catch {
-    return null;
-  }
+  return getVapiCalendarToolConfiguration(env);
 }
 
 export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false): JsonRecord[] {

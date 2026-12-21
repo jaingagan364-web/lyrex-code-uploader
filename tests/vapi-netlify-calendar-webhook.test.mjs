@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { calendarToolConfiguration } from "../src/lib/vapi-calendar-tools.ts";
+import { getVapiCalendarToolConfiguration } from "../src/lib/vapi-calendar-tool-config.ts";
 
 const common = {
   VAPI_CALENDAR_TOOLS_ENABLED: "true",
@@ -10,7 +10,7 @@ const common = {
 };
 
 test("Netlify Preview uses its configured canonical URL without a Vercel bypass", () => {
-  const configuration = calendarToolConfiguration({
+  const configuration = getVapiCalendarToolConfiguration({
     ...common,
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
@@ -24,7 +24,7 @@ test("Netlify Preview uses its configured canonical URL without a Vercel bypass"
 });
 
 test("Vercel Preview retains the per-deployment origin and protection bypass", () => {
-  const configuration = calendarToolConfiguration({
+  const configuration = getVapiCalendarToolConfiguration({
     ...common,
     VERCEL_ENV: "preview",
     APP_DEPLOYMENT_ENV: "preview",
@@ -41,7 +41,7 @@ test("Vercel Preview retains the per-deployment origin and protection bypass", (
 });
 
 test("Netlify Preview refuses an untrusted configured application URL", () => {
-  const configuration = calendarToolConfiguration({
+  const configuration = getVapiCalendarToolConfiguration({
     ...common,
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://attacker.example",
@@ -50,7 +50,7 @@ test("Netlify Preview refuses an untrusted configured application URL", () => {
 });
 
 test("calendar tools remain disabled unless explicitly enabled", () => {
-  const configuration = calendarToolConfiguration({
+  const configuration = getVapiCalendarToolConfiguration({
     ...common,
     VAPI_CALENDAR_TOOLS_ENABLED: "false",
     APP_DEPLOYMENT_ENV: "preview",
