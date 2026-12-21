@@ -1,6 +1,5 @@
-import { getDeploymentEnvironment } from "./deployment-environment.ts";
+import { getDeploymentEnvironment, isNetlifyExternalCallbackAllowed } from "./deployment-environment.ts";
 import { isAllowedVapiWebhookBaseUrl } from "./vapi-webhook-base-url.ts";
-import { isNetlifyExternalCallbackAllowed } from "./deployment-environment.ts";
 
 type CalendarToolEnvironment = Record<string, string | undefined>;
 

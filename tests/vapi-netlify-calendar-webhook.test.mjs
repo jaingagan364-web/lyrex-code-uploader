@@ -12,6 +12,7 @@ const common = {
 test("Netlify Preview uses its configured canonical URL without a Vercel bypass", () => {
   const configuration = getVapiCalendarToolConfiguration({
     ...common,
+    NETLIFY: "true",
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
     VAPI_NETLIFY_CALLBACKS_ENABLED: "true",
@@ -27,6 +28,7 @@ test("Netlify Preview uses its configured canonical URL without a Vercel bypass"
 test("Netlify Preview keeps external callbacks disabled without the additional explicit opt-in", () => {
   const configuration = getVapiCalendarToolConfiguration({
     ...common,
+    NETLIFY: "true",
     APP_DEPLOYMENT_ENV: "preview",
     APP_BASE_URL: "https://lyrex-code-uploader.netlify.app",
   });
