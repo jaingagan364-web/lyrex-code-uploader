@@ -1,5 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
-import { getDeploymentEnvironment } from "@/lib/deployment-environment";
+import { getDeploymentEnvironment } from "./deployment-environment.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ServerSupabase = SupabaseClient;
