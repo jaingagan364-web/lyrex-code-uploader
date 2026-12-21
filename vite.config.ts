@@ -5,13 +5,14 @@
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+import netlify from "@netlify/vite-plugin-tanstack-start";
 
-// Netlify sets NETLIFY=true during builds. Keep the existing provider default
-// everywhere else so this migration branch remains harmless to Vercel/Lovable.
+// Netlify sets NETLIFY=true during builds. Use the official TanStack Start
+// adapter there, while retaining the existing Vercel/Lovable config elsewhere.
 const isNetlifyBuild = process.env["NETLIFY"] === "true";
 
 export default defineConfig({
-  ...(isNetlifyBuild ? { nitro: { preset: "netlify" } } : {}),
+  ...(isNetlifyBuild ? { nitro: false, vite: { plugins: [netlify()] } } : {}),
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this

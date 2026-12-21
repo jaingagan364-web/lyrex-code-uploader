@@ -42,11 +42,13 @@ jobs:
       - name: Run application regression tests
         run: npm run test:webhooks
 
-      - name: Verify Netlify Nitro production build
+      - name: Verify official Netlify TanStack Start build
         env:
           NETLIFY: "true"
           APP_DEPLOYMENT_ENV: production
-        run: npm run build
+        run: |
+          npm run build
+          test -d dist/client
 
       - name: Typecheck and lint migration-sensitive files
         run: |

@@ -4,8 +4,8 @@
 
 ## What this branch changes
 
-- Uses Nitro's supported `netlify` preset only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
-- Publishes the Nitro Netlify output from `dist`.
+- Uses Netlify's official `@netlify/vite-plugin-tanstack-start` adapter only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
+- Publishes the TanStack client output from `dist/client`, following Netlify's current TanStack Start deployment guide.
 - Adds a Netlify Scheduled Function that calls the existing, authenticated Febily reservation-reconciliation API every 30 minutes.
 - Keeps the Netlify schedule **disabled by default** with `APP_NETLIFY_CRON_ENABLED`. It must only be enabled after cutover and after the old Vercel schedule is disabled.
 - Adds a provider-neutral deployment-context helper. Existing Vercel Preview/Production behavior remains supported.
@@ -30,7 +30,7 @@ Do not put values or secrets in `netlify.toml`, GitHub, this document, or commit
 - Google Calendar: `GOOGLE_TOKEN_ENCRYPTION_KEY`, `GOOGLE_OAUTH_CLIENT_ID`, `GOOGLE_OAUTH_CLIENT_SECRET`, `GOOGLE_OAUTH_REDIRECT_URI`
 - App and scheduled job: `APP_BASE_URL`, `CRON_SECRET`, `APP_NETLIFY_CRON_ENABLED=false`
 
-The Vapi Production organization credentials and calendar-tool credentials should be transferred only after the Vapi entitlement/cost response and environment ownership are confirmed. Keep all phone launch and provisioning flags off. Do not copy Preview-only toggles into Netlify Production. Do not set `APP_NETLIFY_CRON_ENABLED=true) during the hosting trial.
+The Vapi Production organization credentials and calendar-tool credentials should be transferred only after the Vapi entitlement/cost response and environment ownership are confirmed. Keep all phone launch and provisioning flags off. Do not copy Preview-only toggles into Netlify Production. Do not set `APP_NETLIFY_CRON_ENABLED=true` during the hosting trial.
 
 Netlify runtime variables must be added in the site UI with the Functions scope (or the platform's default runtime availability), and the site must be redeployed after changes. Netlify's read-only `URL` value is used by the scheduled function to find the site's primary address.
 

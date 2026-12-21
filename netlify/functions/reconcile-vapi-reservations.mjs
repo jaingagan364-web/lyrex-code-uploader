@@ -1,14 +1,14 @@
-import { schedule } from "@netlify/functions";
+// Netlify Scheduled Functions use this config export and run in UTC.
+// Keep the handler inert until the approved hosting cutover is complete.
+export const config = {
+  schedule: "*/30 * * * *",
+};
 
-const scheduleExpression = "*/30 * * * *";
-
-export const handler = schedule(scheduleExpression, async () => {
-  // Keep both the Vercel and Netlify schedules safe during the hosting trial.
-  // Enable this only after the Production domain cutover and after the Vercel
-  // schedule has been disabled, to avoid duplicate reconciliation runs.
+export default async function handler() {
+  // Avoid duplicate reconciliation while the Vercel Production schedule is active.
   if (process.env["APP_NETLIFY_CRON_ENABLED"] !== "true") {
     console.info("[vapi-reservation-reconcile] Netlify schedule is disabled.");
-    return;
+    return new Response(null, { status: 204 });
   }
 
   const cronSecret = process.env["CRON_SECRET"]?.trim() ?? "";
@@ -17,7 +17,7 @@ export const handler = schedule(scheduleExpression, async () => {
     throw new Error("Netlify reservation reconciliation is missing URL or CRON_SECRET.");
   }
 
-  let siteOrigin: URL;
+  let siteOrigin;
   try {
     const parsed = new URL(siteUrl);
     if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.port) {
@@ -43,17 +43,18 @@ export const handler = schedule(scheduleExpression, async () => {
     throw new Error("Febily reservation reconciliation failed with HTTP " + response.status + ".");
   }
 
-  const payload: unknown = await response.json().catch(() => null);
-  if (typeof payload === "object" && payload !== null && !Array.isArray(payload)) {
-    const summary = payload;
+  const payload = await response.json().catch(() => null);
+  if (payload && typeof payload === "object" && !Array.isArray(payload)) {
     console.info("[vapi-reservation-reconcile] Completed.", {
-      scanned: summary["scanned"],
-      settled: summary["settled"],
-      alreadySettled: summary["alreadySettled"],
-      skipped: summary["skipped"],
-      failed: summary["failed"],
+      scanned: payload.scanned,
+      settled: payload.settled,
+      alreadySettled: payload.alreadySettled,
+      skipped: payload.skipped,
+      failed: payload.failed,
     });
   } else {
     console.info("[vapi-reservation-reconcile] Completed successfully.");
   }
-});
+
+  return new Response(null, { status: 204 });
+}
