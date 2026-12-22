@@ -68,6 +68,25 @@ jobs:
           }
           NODE
 
+      # zip-it-and-ship-it uses named minimatch exports and option matching.
+      # Verify the v11 override resolves from that package's own dependency tree.
+      - name: Verify minimatch v11 compatibility with Netlify packaging
+        run: |
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const { createRequire } = require("node:module");
+          const packageRequire = createRequire(require.resolve("@netlify/zip-it-and-ship-it"));
+          const minimatch = packageRequire("minimatch");
+
+          assert.equal(typeof minimatch.minimatch, "function");
+          assert.equal(typeof minimatch.Minimatch, "function");
+          assert.equal(minimatch.minimatch("src/lib/example.ts", "src/**/*.ts"), true);
+          assert.equal(new minimatch.Minimatch("src/**/*.ts").match("src/lib/example.ts"), true);
+          const literal = "file[name].ts";
+          assert.equal(minimatch.minimatch(literal, minimatch.escape(literal)), true);
+          console.log("minimatch v11 named exports, matching, and escaping passed.");
+          NODE
+
       # Report build-only advisories without hiding them or blocking the private
       # Netlify build. The separate production-only audit below remains a gate.
       - name: Report complete dependency audit findings (informational)
