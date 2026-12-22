@@ -14,7 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
 
 type DashboardData = {
   business?: {
@@ -120,7 +120,13 @@ function BusinessDashboardPage() {
         setState("signed-out");
         return;
       }
-      setNeedsLegalAcceptance(!hasCurrentLegalAcceptance(sessionData.session?.user.user_metadata));
+      try {
+        setNeedsLegalAcceptance(!await getCurrentLegalAcceptance(accessToken));
+      } catch {
+        // Keep billing/cancellation access visible if the acceptance status
+        // service is temporarily unavailable; all paid/write APIs fail closed.
+        setNeedsLegalAcceptance(true);
+      }
 
       const response = await fetch("/api/business/dashboard", {
         method: "GET",
