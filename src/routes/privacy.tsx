@@ -118,11 +118,13 @@ function PrivacyPage() {
         including the Limited Use requirements. Google user data is used only to provide the
         requested calendar and booking features. It is not sold, used for advertising,
         retargeting, creditworthiness or lending decisions, or used by Febily to develop, train,
-        or improve generalized, non-personalized AI or machine-learning models. Febily personnel
-        access Google user data only as needed for the requested feature, a specific support
-        action, security, or legal compliance. Provider access must be limited to what is
-        permitted by Google's Limited Use requirements and the provider arrangements applicable
-        to the Service.
+        or improve generalized, non-personalized AI or machine-learning models. Human access to
+        Google user data is limited to providing or maintaining the requested user-facing feature,
+        a specific support action for which you have given explicit, documented agreement,
+        security purposes, or compliance with law. Aggregated and anonymised information may be
+        used for internal operations. Service-provider access is limited to what is necessary to
+        deliver the requested feature, maintain security, or comply with law, and must comply
+        with Google's Limited Use requirements.
       </p>
 
       <h2>4. Data Retention</h2>
