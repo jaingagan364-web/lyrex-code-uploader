@@ -42,6 +42,12 @@ type DashboardData = {
     status: string;
   } | null;
   phoneNumberNeedsReview?: boolean;
+  readiness?: {
+    receptionistProvisioningStatus: string;
+    receptionistProvisioned: boolean;
+    calendarStatus: string;
+    calendarSelected: boolean;
+  };
   calls?: Array<{
     startedAt: string;
     durationSeconds: number;
@@ -341,6 +347,103 @@ function BusinessDashboardPage() {
 
         {state === "ready" && data && (
           <>
+            <section className="mt-8 rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5 sm:p-6" aria-labelledby="setup-readiness-heading">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-300">Owner setup</p>
+                  <h2 id="setup-readiness-heading" className="mt-2 text-xl font-semibold">Receptionist readiness</h2>
+                  <p className="mt-1 text-sm text-white/45">A live status from your saved business, subscription and connection records.</p>
+                </div>
+                <a href="/setup" className="text-sm text-emerald-200 transition hover:text-white">Manage setup <ArrowRight className="inline h-3.5 w-3.5" /></a>
+              </div>
+              <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-white/85">Subscription</p>
+                    <span className={planState === "active" ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                      {planState === "active" ? "Active" : "Needs attention"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-white/45">
+                    {data.subscription?.planName
+                      ? data.subscription.planName + " plan"
+                      : planState === "missing"
+                        ? "No active Febily plan found"
+                        : planState === "ambiguous"
+                          ? "Multiple active subscriptions found"
+                          : "Plan could not be identified"}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-white/85">AI receptionist</p>
+                    <span className={data.readiness?.receptionistProvisioned ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                      {data.readiness?.receptionistProvisioned
+                        ? "Created"
+                        : data.readiness?.receptionistProvisioningStatus === "provisioning"
+                          ? "Creating"
+                          : data.readiness?.receptionistProvisioningStatus === "failed"
+                            ? "Needs retry"
+                            : "Not created"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-white/45">
+                    {data.readiness?.receptionistProvisioned
+                      ? "Your dedicated receptionist is assigned to this business."
+                      : "Create your business-specific receptionist to continue."}
+                  </p>
+                  <a href="/receptionist" className="mt-3 inline-flex text-xs font-semibold text-emerald-200 transition hover:text-white">
+                    {data.readiness?.receptionistProvisioned ? "Open receptionist" : "Create receptionist"} <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </a>
+                </div>
+
+                <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-white/85">Google Calendar</p>
+                    <span className={data.readiness?.calendarSelected ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                      {data.readiness?.calendarSelected
+                        ? "Connected"
+                        : data.readiness?.calendarStatus === "reconnect_required" || data.readiness?.calendarStatus === "revoked"
+                          ? "Reconnect"
+                          : "Not connected"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-white/45">
+                    {data.readiness?.calendarSelected
+                      ? "A calendar is selected for appointment availability and booking."
+                      : "Connect Google Calendar and select the calendar for this business."}
+                  </p>
+                  <a href="/setup" className="mt-3 inline-flex text-xs font-semibold text-emerald-200 transition hover:text-white">
+                    {data.readiness?.calendarSelected ? "Manage calendar" : "Connect calendar"} <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </a>
+                </div>
+
+                <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-sm font-medium text-white/85">Phone number</p>
+                    <span className={data.phoneNumber && !data.phoneNumberNeedsReview ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                      {data.phoneNumberNeedsReview
+                        ? "Needs review"
+                        : data.phoneNumber
+                          ? "Connected"
+                          : "Not connected"}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs text-white/45">
+                    {data.phoneNumber
+                      ? data.phoneNumber.phone_number
+                      : data.phoneNumberNeedsReview
+                        ? "Multiple active phone mappings need support review."
+                        : "Import or connect an existing Twilio number in Setup."}
+                  </p>
+                  <a href="/setup" className="mt-3 inline-flex text-xs font-semibold text-emerald-200 transition hover:text-white">
+                    Manage phone number <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                  </a>
+                </div>
+              </div>
+            </section>
+
             {planMessage && (
               <section className="mt-8 flex gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100/90">
                 <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
