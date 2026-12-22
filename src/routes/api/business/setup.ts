@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -122,6 +123,9 @@ export const Route = createFileRoute("/api/business/setup")({
           const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
           if (authError || !authData.user) {
             return json({ error: "Your sign-in session is invalid or expired." }, 401);
+          }
+          if (!hasCurrentLegalAcceptance(authData.user.user_metadata)) {
+            return json({ error: "Review and accept the current Terms of Service and Privacy Policy before saving business details." }, 403);
           }
 
           const userId = authData.user.id;
