@@ -46,6 +46,13 @@ test("Terms include Paddle's required Merchant of Record support and returns wor
   );
 });
 
+test("Terms cancellation instructions use the verified Paddle buyer channels", () => {
+  const termination = terms.split('<h2>10. Suspension & Termination</h2>')[1]?.split('<h2>11. Applicable Law</h2>')[0] ?? "";
+  assert.match(termination, /subscription-management link in your Paddle receipt/i);
+  assert.match(termination, /Paddle's buyer portal at\s+paddle\.net/i);
+  assert.doesNotMatch(termination, /Billing section/i);
+});
+
 test("Refund Policy keeps buyer disputes independent of contacting Febily", () => {
   assert.match(refund, /Paddle reviews and handles refund requests/i);
   assert.match(refund, /doing so is optional and does not limit any right/i);
