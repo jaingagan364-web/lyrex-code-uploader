@@ -614,6 +614,7 @@ faqs: parseFaqsField(faqs),
         <OwnerAppNavigation
           activePage="setup"
           signOutDisabled={saving || vapiPhoneBusy || calendarBusy}
+          navigationDisabled={saving || vapiPhoneBusy || calendarBusy}
           signOutDisabledReason={
             saving || vapiPhoneBusy || calendarBusy
               ? "Finish the current save or connection action before signing out."
