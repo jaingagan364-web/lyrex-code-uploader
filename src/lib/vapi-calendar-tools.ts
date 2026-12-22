@@ -207,7 +207,6 @@ export function calendarToolConfiguration() {
   return getVapiCalendarToolConfiguration(process.env);
 }
 
-*/
 
 export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false): JsonRecord[] {
   return [

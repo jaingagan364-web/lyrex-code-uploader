@@ -3,47 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { SignJWT } from "jose";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
+import { getAllowedVapiTokenOrigins } from "@/lib/vapi-token-origins.ts";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
-const PRODUCTION_ALLOWED_ORIGINS = ["https://www.febily.com", "https://febily.com"];
-
-function getAllowedOrigins(): string[] {
-  const origins = new Set(PRODUCTION_ALLOWED_ORIGINS);
-
-  // Vercel supplies the branch alias and unique deployment hostname at runtime.
-  // Permit those exact HTTPS hosts only in Preview. Production JWTs never trust
-  // arbitrary request Origin values or Vercel preview domains.
-  if (process.env["VERCEL_ENV"] === "preview") {
-    // This fixed custom domain is assigned only to the staging Preview branch.
-    // Vercel's VERCEL_URL / VERCEL_BRANCH_URL values do not include custom aliases.
-    origins.add("https://calendar-staging.febily.com");
-
-    for (const hostname of [
-      process.env["VERCEL_BRANCH_URL"],
-      process.env["VERCEL_URL"],
-    ]) {
-      if (!hostname) continue;
-      try {
-        const url = new URL(hostname.startsWith("https://") ? hostname : `https://${hostname}`);
-        if (
-          url.protocol === "https:" &&
-          url.hostname.endsWith(".vercel.app") &&
-          !url.port &&
-          url.pathname === "/" &&
-          !url.search &&
-          !url.hash
-        ) {
-          origins.add(url.origin);
-        }
-      } catch {
-        // Ignore malformed system values; canonical production origins remain.
-      }
-    }
-  }
-
-  return [...origins];
-}
-
 function json(body: Record<string, unknown>, status: number) {
   return Response.json(body, { status, headers: RESPONSE_HEADERS });
 }
@@ -232,7 +194,13 @@ export const Route = createFileRoute("/api/vapi/token")({
               tag: "public",
               restrictions: {
                 enabled: true,
-                allowedOrigins: getAllowedOrigins(),
+                allowedOrigins: getAllowedVapiTokenOrigins({
+                  vercelEnvironment: process.env["VERCEL_ENV"],
+                  appDeploymentEnvironment: process.env["APP_DEPLOYMENT_ENV"],
+                  appBaseUrl: process.env["APP_BASE_URL"],
+                  vercelBranchUrl: process.env["VERCEL_BRANCH_URL"],
+                  vercelUrl: process.env["VERCEL_URL"],
+                }),
                 allowedAssistantIds: [assistantId],
                 allowTransientAssistant: false,
               },

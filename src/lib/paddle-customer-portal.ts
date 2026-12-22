@@ -1,3 +1,5 @@
+import { getDeploymentEnvironment } from "./deployment-environment.ts";
+
 export type PaddlePortalAction = "manage" | "cancel";
 
 type JsonRecord = Record<string, unknown>;
