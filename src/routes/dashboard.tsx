@@ -220,6 +220,7 @@ function BusinessDashboardPage() {
         <OwnerAppNavigation
           activePage="dashboard"
           signOutDisabled={billingAction !== null}
+          navigationDisabled={billingAction !== null}
           signOutDisabledReason={billingAction !== null ? "Wait for the billing portal request to finish before signing out." : undefined}
         />
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
