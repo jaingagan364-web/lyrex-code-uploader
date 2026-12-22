@@ -53,5 +53,9 @@ test("call-end releases only a reservation that was never activated", () => {
   assert.ok(callEndStart >= 0 && callEndEnd > callEndStart);
   const handler = receptionist.slice(callEndStart, callEndEnd);
   assert.ok(handler.includes("void releaseUnusedReservation()"));
-  assert.ok(handler.includes("callHasStarted"));
+  const releaseStart = receptionist.indexOf("const releaseUnusedReservation = async () =>");
+  const releaseEnd = receptionist.indexOf("};", releaseStart);
+  assert.ok(releaseStart >= 0 && releaseEnd > releaseStart);
+  assert.ok(receptionist.slice(releaseStart, releaseEnd).includes("callHasStarted"));
+  assert.ok(receptionist.includes('client.on("call-start", () => {\n        callHasStarted = true;'));
 });
