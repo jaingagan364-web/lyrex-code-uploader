@@ -9,7 +9,7 @@ This worksheet records what the current application code does and separates it f
 ## 1. Product and customer context
 
 - Febily is an AI receptionist SaaS product for salons and barber shops, with a current target market of US businesses.
-- The service operator has previously been identified as an individual business operator in Madhya Pradesh, India, rather than a Private Limited Company or LLP. Confirm the exact legal contracting name and a public business/contact address before publication; do not invent a company name or US headquarters.
+- The service operator has previously been identified as **Chandan Jain**, operating as an individual business in Madhya Pradesh, India, rather than through a Private Limited Company or LLP. Confirm the precise name format to use on customer-facing contracts and a public business/contact address before publication; do not invent a company name or US headquarters.
 - Business customers create accounts, enter their salon profile, connect Google Calendar, subscribe to a monthly plan, and connect a phone number to a dedicated receptionist.
 - Callers are members of the public who contact a salon. They may be different people from the business customer and may include minors.
 
