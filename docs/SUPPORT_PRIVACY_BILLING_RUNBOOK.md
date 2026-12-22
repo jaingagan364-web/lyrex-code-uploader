@@ -162,12 +162,12 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 
 ## 9. Potential Indian e-commerce grievance requirements — applicability pending
 
-The Consumer Protection (E-Commerce) (Amendment) Rules, 2026 take effect January 1, 2027. If Febily is determined to be a covered e-commerce entity, amended Rule 4(5) requires the grievance officer to acknowledge a consumer complaint within 48 hours, provide the complainant a copy of the complaint as recorded, and redress it within one month. Amended Rule 4(7) requires the covered entity to become a partner in the National Consumer Helpline convergence process. Whether these provisions apply to Febily's Supplier URL and Paddle's reseller arrangement is unresolved; see `docs/INDIA_ECOMMERCE_IDENTITY_REVIEW.md`.
+The original Consumer Protection (E-Commerce) Rules, 2020 Rule 4(4) already requires a covered entity to appoint a grievance officer and display that officer's name, contact details and designation. The 2026 Amendment Rules take effect January 1, 2027. If Febily is a covered e-commerce entity, amended Rule 4(5) requires the grievance officer to acknowledge a consumer complaint within 48 hours, provide the complainant a copy of the complaint as recorded, and redress it within one month; amended Rule 4(7) requires National Consumer Helpline convergence partnership. Whether these provisions apply to Febily's Supplier URL and Paddle's reseller arrangement is unresolved; see `docs/INDIA_ECOMMERCE_IDENTITY_REVIEW.md`.
 
 Do not publish a statutory response-time promise or claim NCH partnership before the legal classification is confirmed and the operational process is actually in place. Before any applicable commencement:
 - establish one monitored channel for receiving and timestamping grievances;
 - capture the original complaint and the copy sent to the complainant;
-- assign a responsible grievance officer/role with clear authority and backup coverage;
+- appoint a real grievance officer with written authority and availability; if Rule 4(4) applies, display the appointee's name, contact details and designation on the platform, after confirming the person's consent and whether the role may be held by an external contractor;
 - track 48-hour acknowledgements and one-month redress deadlines;
 - preserve the response, resolution, escalation and closure evidence; and
 - confirm the NCH convergence onboarding steps if the rule applies.
