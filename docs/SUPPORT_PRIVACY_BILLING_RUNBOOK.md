@@ -1,11 +1,11 @@
 # Febily support, privacy-request, and billing-operations runbook
 
-**Status:** Internal operating draft — not customer-facing and not yet staffed.  
+**Status:** Internal operating draft — single-operator setup identified; ongoing inbox monitoring and operational coverage are not yet proven.  
 **Support mailbox:** `febilysupport@gmail.com`  
 **Google Groups alias:** `febily-support@googlegroups.com`  
-**Public support address:** Confirm which address is currently displayed on the live website before launch.  
-**Owner:** `[assign a named person who is authorised and able to monitor this inbox]`  
-**Backup owner:** `[assign a second person]`
+**Public support address in the release-branch policy:** `febilysupport@gmail.com`. Google OAuth branding separately uses `febily-support@googlegroups.com`, which delivers to the support inbox.  
+**Primary handler:** Febily service operator (role-based label; no personal name in this repository).  
+**Backup handler:** Not assigned. Do not imply backup coverage.
 
 This runbook turns the existing support inbox into a repeatable handling process. It does not claim a staffed response-time commitment, a completed deletion workflow, or legal approval. Do not publish it as policy text.
 
@@ -25,7 +25,7 @@ This runbook turns the existing support inbox into a repeatable handling process
 - Still confirm the actual From address shown to the external recipient and decide whether public replies should come from `febilysupport@gmail.com` or the Google Groups alias. The completed test proves a reply from the support Gmail inbox; it does not by itself prove the outbound From address is the group alias.
 - Confirm group owner/manager membership, delivery/subscription preference, spam handling, and that only authorised staff can read group conversations/member details.
 - Confirm the exact support email displayed on the live Febily website, Google Auth consent screen, Paddle customer communications, and Privacy Policy. Keep them consistent or explain the separate alias.
-- Assign a named primary and backup person. A working mailbox is not the same as a monitored support operation.
+- The primary-handler role is assigned to the Febily service operator. The operator must actually monitor and action the inbox; a working mailbox is not proof of ongoing coverage. No backup handler is assigned yet.
 
 ### Contact Sales form — separate from the support mailbox
 
@@ -44,7 +44,7 @@ Before accepting public enquiries:
 
 - Have privacy counsel review the Formspree disclosures, international data transfers, applicable India and US privacy requirements, retention, and data-subject request handling.
 - Confirm the actual Formspree account plan, account owner, team access, spam settings, retention/deletion procedure, and any processor agreement in the account.
-- Assign a named person and backup to review enquiries. The notification path to febilysupport@gmail.com passed a synthetic Preview test on December 20, 2026; ongoing monitoring and response ownership remain open.
+- The primary Contact Sales handler is the Febily service operator. The notification path to febilysupport@gmail.com passed a synthetic Preview test on December 20, 2026; the operator must monitor it. No backup handler is assigned.
 - Do not paste Formspree access tokens or secret values into GitHub or chat. Keep Formspree enquiry handling distinct from the support inbox's provider/billing/privacy workflows.
 
 ## 2. Mailbox security and handling rules
@@ -83,7 +83,7 @@ Before disclosing account, subscription, usage, appointment, or connected-calend
 
 ## 5. Billing and cancellation requests
 
-- Direct customers to the signed-in Febily dashboard's **Manage billing** action, which opens Paddle's secure customer portal.
+- For Production, direct customers to the subscription-management link in their Paddle receipt or to Paddle's buyer portal at `paddle.net`. Do not claim the Febily dashboard opens a working Live portal until that exact Production route has been deployed and verified.
 - The portal controls payment-method management and subscription cancellation timing. Do not manually promise an effective date; use the date shown in Paddle.
 - Record refund requests with the invoice/transaction reference and reason. Acknowledge receipt, state that the request will be reviewed under the approved policy, and avoid promising approval or processing times.
 - Do not change subscription rows directly in Supabase or create manual credits/refunds outside the authorised Paddle workflow.
@@ -127,8 +127,8 @@ For every privacy request, record the date received, requester identity/authorit
 
 ## 7. Security or service incident escalation
 
-**Incident owner:** `[assign]`  
-**Backup incident owner:** `[assign]`  
+**Incident owner:** Febily service operator (primary handler).  
+**Backup incident owner:** Not assigned; no backup incident coverage is currently established.  
 **Provider escalation contacts / account references:** `[complete in private operator vault; do not place secrets here]`
 
 Escalate immediately if there is a suspected unauthorised account access, exposed secret, wrong-business call routing, unauthorised calendar access, duplicate/incorrect appointment, incorrect charge, or customer-data disclosure.
@@ -141,12 +141,12 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 
 ## 8. Readiness checklist before accepting public customers
 
-- [ ] Primary support owner named and available.
+- [x] Primary handler role assigned to the Febily service operator. [ ] Confirm regular inbox monitoring and operational availability.
 - [x] Formspree account, Preview endpoint, selected recipient, and synthetic notification delivery to the support inbox verified on December 20, 2026.
 - [ ] Production endpoint cutover, access controls, spam handling, processor terms, and retention/deletion settings reviewed.
 - [ ] Confirm Formspree usage-alert recipients and assign an owner to monitor monthly usage and the Over Limit folder; verify the over-limit recovery process.
-- [ ] Named primary and backup assigned to Contact Sales enquiries.
-- [ ] Backup support owner named and available.
+- [x] Primary Contact Sales handler role assigned to the Febily service operator. [ ] Assign a backup handler.
+- [ ] Backup support owner assigned; no backup coverage is currently established.
 - [x] External sender → Google Group alias → support inbox test completed on December 20, 2026.
 - [x] Reply from the support Gmail inbox to an external sender completed on December 20, 2026.
 - [ ] Confirm the external recipient's displayed From address and decide whether outbound replies use the Gmail address or Groups alias.
@@ -156,7 +156,7 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 - [ ] Account identity-verification procedure is approved.
 - [ ] Refund decision-maker and Paddle handling process are assigned.
 - [ ] Privacy-request handler, system inventory, provider escalation process, and deletion/retention rules are approved.
-- [ ] Incident owner and backup are named.
+- [x] Primary incident owner role assigned to the Febily service operator. [ ] Assign backup incident coverage.
 - [ ] Customer-facing response times are only published after staffing and operating coverage are proven.
 - [ ] Qualified legal/privacy review has approved the actual customer-facing policies and the applicable India/US requirements.
 
