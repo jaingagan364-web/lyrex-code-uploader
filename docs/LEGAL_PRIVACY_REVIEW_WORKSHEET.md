@@ -25,6 +25,12 @@ The Preview/release-branch Contact Sales form sends the following fields to Form
 ### Account, business setup, and application database
 
 - Supabase Auth handles email/password account signup and sign-in.
+
+### Account Terms and Privacy Policy acknowledgement — release branch
+
+The signup page now presents separate links to the current Terms of Service and Privacy Policy with an unchecked-by-default required checkbox. New accounts must actively check it before the signup request is sent. Existing accounts that lack the current policy-version markers are prompted to review and accept the current documents after sign-in before the standard account/checkout navigation continues. The version identifiers and timestamp are currently stored in Supabase Auth `user_metadata`.
+
+**Evidence limitation:** this is a customer-facing clickwrap step and a version marker, not a tamper-resistant legal audit ledger. Supabase user metadata is user-editable through the Auth API; the current flow does not create a separate append-only acceptance record or preserve a server-side copy of the exact policy text shown to the customer. Do not describe this as immutable proof or a signed electronic signature. The account flow and helper are covered by `tests/account-legal-acceptance.test.mjs`; the public Privacy Policy discloses that policy-version acknowledgements are included in account information.
 - The business setup flow stores business name/type, business phone/email/address, timezone, opening hours, receptionist instructions, services, staff information, and FAQs.
 - Supabase stores the application data, subscriptions, calendar connection metadata, booking/contact records, and metered call-use information.
 - Vercel hosts the website/server routes. Provider-side request and deployment logs may have separate retention policies; the exact deployed logging configuration must be verified.
