@@ -1,5 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { CURRENT_PRIVACY_VERSION, CURRENT_TERMS_VERSION, hasCurrentLegalAcceptance } from "./legal-acceptance.ts";
 
 export async function readCurrentLegalAcceptance(
   supabase: SupabaseClient,
