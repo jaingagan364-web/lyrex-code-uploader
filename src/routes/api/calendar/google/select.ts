@@ -9,6 +9,7 @@ import {
 } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 function json(body: Record<string, unknown>, status = 200) {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -25,7 +26,26 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           if (!(await userHasCurrentLegalAcceptance(supabase, user.id))) {
             return json({ error: "Review and accept the current Terms of Service and Privacy Policy before selecting a calendar." }, 403);
           }
-          const body = await request.json().catch(() => null) as { calendarId?: unknown } | null;
+          let rawBody: string;
+          try {
+            rawBody = await readRequestTextLimited(request, 2048);
+          } catch (error) {
+            return json(
+              {
+                error: error instanceof RequestBodyTooLargeError
+                  ? "Calendar selection request is too large."
+                  : "Could not read calendar selection request.",
+              },
+              error instanceof RequestBodyTooLargeError ? 413 : 400,
+            );
+          }
+
+          let body: { calendarId?: unknown } | null;
+          try {
+            body = JSON.parse(rawBody) as { calendarId?: unknown };
+          } catch {
+            body = null;
+          }
           if (!body || typeof body.calendarId !== "string" || body.calendarId.length < 1 || body.calendarId.length > 512) {
             return json({ error: "Select a valid Google Calendar." }, 400);
           }
