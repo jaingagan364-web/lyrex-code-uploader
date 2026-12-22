@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type VapiClient from "@vapi-ai/web";
 import { supabase } from "@/lib/supabase";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 
 type Phase =
   | "checking"
@@ -73,6 +74,11 @@ function ReceptionistPage() {
     void supabase.auth.getUser().then(({ data, error }) => {
       if (cancelled) return;
       const signedIn = !error && Boolean(data.user);
+      if (signedIn && !hasCurrentLegalAcceptance(data.user.user_metadata)) {
+        window.location.assign("/account?returnTo=%2Freceptionist");
+        setPhase("signed-out");
+        return;
+      }
       setPhase(signedIn ? "idle" : "signed-out");
       setCanSyncProfile(signedIn);
     });
