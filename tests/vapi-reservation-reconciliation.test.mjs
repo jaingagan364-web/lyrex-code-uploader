@@ -69,6 +69,29 @@ test("uses the reservation start time only when the authoritative call omits it"
   assert.equal(result.callType, null);
 });
 
+test("does not replace a present but malformed provider start time with the reservation fallback", () => {
+  for (const startedAt of ["not-a-date", "", 12345, {}]) {
+    const result = classifyVapiReservationCall(
+      {
+        id: callId,
+        orgId: expectedOrg,
+        assistantId: expectedAssistant,
+        status: "ended",
+        startedAt,
+        endedAt: "2026-12-14T12:00:30.000Z",
+      },
+      reservation,
+      expectedOrg,
+      expectedAssistant,
+    );
+
+    assert.deepEqual(result, {
+      action: "skip",
+      reason: "provider_call_start_timestamp_invalid",
+    });
+  }
+});
+
 test("rejects calls with a mismatched call ID, organization, or assistant", () => {
   for (const call of [
     { id: "another-call", orgId: expectedOrg, assistantId: expectedAssistant, status: "ended" },
