@@ -7,6 +7,16 @@ const landingPage = readFileSync(
   "utf8",
 );
 
+const rootRoute = readFileSync(
+  new URL("../src/routes/__root.tsx", import.meta.url),
+  "utf8",
+);
+
+const indexRoute = readFileSync(
+  new URL("../src/routes/index.tsx", import.meta.url),
+  "utf8",
+);
+
 const usageMetering = readFileSync(
   new URL("../src/lib/vapi-usage.ts", import.meta.url),
   "utf8",
@@ -97,4 +107,13 @@ test("server-side included minutes match the public Starter, Growth, and Premium
   assert.match(usageMetering, /VITE_PADDLE_PRICE_STARTER[^\n]*150/);
   assert.match(usageMetering, /VITE_PADDLE_PRICE_GROWTH[^\n]*600/);
   assert.match(usageMetering, /VITE_PADDLE_PRICE_PREMIUM[^\n]*1200/);
+});
+
+
+test("SEO descriptions do not promise plan-based business-hours or 24/7 coverage", () => {
+  for (const routeMetadata of [rootRoute, indexRoute]) {
+    assert.doesNotMatch(routeMetadata, /24\/7/i);
+    assert.doesNotMatch(routeMetadata, /business.hours.*plan/i);
+    assert.match(routeMetadata, /call coverage determined by (your )?phone routing/i);
+  }
 });
