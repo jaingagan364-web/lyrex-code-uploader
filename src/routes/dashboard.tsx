@@ -120,7 +120,7 @@ function BusinessDashboardPage() {
         setState("signed-out");
         return;
       }
-      setNeedsLegalAcceptance(!hasCurrentLegalAcceptance(sessionData.session.user.user_metadata));
+      setNeedsLegalAcceptance(!hasCurrentLegalAcceptance(sessionData.session?.user.user_metadata));
 
       const response = await fetch("/api/business/dashboard", {
         method: "GET",
