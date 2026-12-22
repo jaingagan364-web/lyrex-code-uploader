@@ -14,6 +14,7 @@ import {
   Sparkles,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 
 type DashboardData = {
   business?: {
@@ -116,6 +117,12 @@ function BusinessDashboardPage() {
       if (sessionError || !accessToken) {
         setData(null);
         setState("signed-out");
+        return;
+      }
+      if (!hasCurrentLegalAcceptance(sessionData.session.user.user_metadata)) {
+        setData(null);
+        setState("signed-out");
+        window.location.assign("/account?returnTo=%2Fdashboard");
         return;
       }
 
