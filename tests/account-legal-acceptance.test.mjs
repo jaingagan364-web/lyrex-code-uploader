@@ -4,7 +4,6 @@ import test from "node:test";
 import {
   CURRENT_PRIVACY_VERSION,
   CURRENT_TERMS_VERSION,
-  currentLegalAcceptanceMetadata,
   hasCurrentLegalAcceptance,
 } from "../src/lib/legal-acceptance.ts";
 
@@ -23,6 +22,10 @@ const vapiTokenApi = read("../src/routes/api/vapi/token.ts");
 const googleConnectApi = read("../src/routes/api/calendar/google/connect.ts");
 const googleSelectApi = read("../src/routes/api/calendar/google/select.ts");
 const phoneNumberApi = read("../src/routes/api/vapi/phone-number.ts");
+const acceptanceApi = read("../src/routes/api/legal/acceptance.ts");
+const acceptanceMigration = read("../supabase/migrations/20261222000100_legal_policy_acceptances.sql");
+const acceptanceSqlTest = read("../supabase/tests/20261222000100_legal_policy_acceptances_test.sql");
+const acceptanceServer = read("../src/lib/legal-acceptance-server.ts");
 
 test("new signups must actively agree to the Terms and acknowledge the Privacy Policy", () => {
   assert.ok(accountRoute.includes('(mode === "signup" || legalAcceptancePending)'));
@@ -35,11 +38,12 @@ test("new signups must actively agree to the Terms and acknowledge the Privacy P
 });
 
 test("signup stores the policy versions that were shown at acceptance", () => {
-  assert.ok(accountRoute.includes("currentLegalAcceptanceMetadata()"));
-  assert.ok(accountRoute.includes("hasCurrentLegalAcceptance("));
+  assert.ok(accountRoute.includes("acceptCurrentLegalPolicies("));
+  assert.ok(accountRoute.includes("getCurrentLegalAcceptance("));
+  assert.ok(!accountRoute.includes("user_metadata"));
+  assert.ok(accountRoute.includes('emailRedirectTo: (() => {'));
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
-  assert.ok(accountRoute.includes("data: currentLegalAcceptanceMetadata()"));
   assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
   assert.ok(termsPage.includes('updated="December 22, 2026"'));
   assert.ok(privacyPolicy.includes("versions of the Terms of Service and Privacy Policy acknowledged in the account flow"));
@@ -54,50 +58,50 @@ test("existing accounts missing the current policy versions must accept before c
 });
 
 
-test("shared legal acceptance helper records a timestamp and both current policy versions", () => {
-  const metadata = currentLegalAcceptanceMetadata("2026-12-22T00:00:00.000Z");
-  assert.deepEqual(metadata, {
-    febily_terms_version: "2026-12-22",
-    febily_privacy_version: "2026-12-22",
-    febily_legal_accepted_at: "2026-12-22T00:00:00.000Z",
-  });
-  assert.equal(hasCurrentLegalAcceptance(metadata), true);
+test("server acceptance records validate both policy versions and a database timestamp", () => {
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
+  assert.equal(hasCurrentLegalAcceptance({
+    terms_version: "2026-12-22",
+    privacy_version: "2026-12-22",
+    accepted_at: "2026-12-22T00:00:00.000Z",
+  }), true);
 });
 
-test("legal acceptance helper fails closed for partial, stale, malformed, or array metadata", () => {
+test("legal acceptance validation fails closed for missing, stale, malformed, or client-metadata fields", () => {
   assert.equal(hasCurrentLegalAcceptance(null), false);
   assert.equal(hasCurrentLegalAcceptance([]), false);
   assert.equal(hasCurrentLegalAcceptance("accepted"), false);
-  assert.equal(hasCurrentLegalAcceptance({ febily_terms_version: "2026-12-22" }), false);
   assert.equal(hasCurrentLegalAcceptance({
     febily_terms_version: "2026-12-22",
     febily_privacy_version: "2026-12-22",
+    febily_legal_accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
-    febily_terms_version: "2026-12-22",
-    febily_privacy_version: "2026-12-22",
-    febily_legal_accepted_at: "not-a-date",
+    terms_version: "2026-12-22",
+    privacy_version: "2026-12-22",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
-    febily_terms_version: "2026-12-21",
-    febily_privacy_version: "2026-12-22",
+    terms_version: "2026-12-21",
+    privacy_version: "2026-12-22",
+    accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
-    febily_terms_version: "2026-12-22",
-    febily_privacy_version: "2026-12-21",
+    terms_version: "2026-12-22",
+    privacy_version: "2026-12-22",
+    accepted_at: "not-a-date",
   }), false);
 });
 
-
 test("existing users are prompted for current policies while retaining account-management access", () => {
-  assert.ok(setupPage.includes("setLegalAcceptanceRequired(!hasCurrentLegalAcceptance(auth.user.user_metadata))"));
+  assert.ok(setupPage.includes("getCurrentLegalAcceptance(sessionData.session.access_token)"));
   assert.ok(setupPage.includes('href="/account?returnTo=%2Fsetup"'));
   assert.match(setupPage, /You can\s+still disconnect an existing Google Calendar or phone connection/);
-  assert.ok(dashboardPage.includes("setNeedsLegalAcceptance(!hasCurrentLegalAcceptance(sessionData.session?.user.user_metadata))"));
+  assert.ok(dashboardPage.includes("getCurrentLegalAcceptance(sessionData.session?.access_token ?? "")"));
   assert.ok(dashboardPage.includes('href="/account?returnTo=%2Fdashboard"'));
   assert.ok(dashboardPage.includes("You can still manage or cancel"));
   assert.ok(receptionistPage.includes('window.location.assign("/account?returnTo=%2Freceptionist")'));
-  assert.ok(receptionistPage.includes("hasCurrentLegalAcceptance(data.user.user_metadata)"));
+  assert.ok(receptionistPage.includes("getCurrentLegalAcceptance"));
 });
 
 test("server write and paid-service entry points check the current policy versions", () => {
@@ -110,7 +114,7 @@ test("server write and paid-service entry points check the current policy versio
     googleConnectApi,
     googleSelectApi,
   ]) {
-    assert.ok(source.includes("hasCurrentLegalAcceptance("));
+    assert.ok(source.includes("userHasCurrentLegalAcceptance(supabase"));
   }
   assert.match(phoneNumberApi, /POST: async[\s\S]*?hasCurrentLegalAcceptance\(user\.user_metadata\)/);
 });
@@ -125,6 +129,30 @@ test("billing cancellation, Google disconnect and phone disconnect paths remain 
   const postIndex = phoneNumberApi.indexOf("POST: async");
   const deleteIndex = phoneNumberApi.indexOf("DELETE: async");
   assert.ok(postIndex >= 0 && deleteIndex >= 0);
-  assert.ok(phoneNumberApi.slice(postIndex).includes("hasCurrentLegalAcceptance(user.user_metadata)"));
+  assert.ok(phoneNumberApi.slice(postIndex).includes("userHasCurrentLegalAcceptance(supabase, user.id)"));
   assert.ok(!phoneNumberApi.slice(0, postIndex).includes("hasCurrentLegalAcceptance("));
+});
+
+test("acceptance API authenticates the user and records server-timestamped append-only rows", () => {
+  assert.ok(acceptanceApi.includes('const user = await currentUser(supabase, request)'));
+  assert.ok(acceptanceApi.includes('termsAccepted !== true'));
+  assert.ok(acceptanceApi.includes('privacyAcknowledged !== true'));
+  assert.ok(acceptanceApi.includes('termsVersion !== CURRENT_TERMS_VERSION'));
+  assert.ok(acceptanceApi.includes('privacyVersion !== CURRENT_PRIVACY_VERSION'));
+  assert.ok(acceptanceApi.includes('onConflict: "user_id,terms_version,privacy_version"'));
+  assert.ok(acceptanceApi.includes("ignoreDuplicates: true"));
+  assert.ok(!acceptanceApi.includes("accepted_at:"));
+  assert.ok(acceptanceServer.includes('.from("legal_policy_acceptances")'));
+  assert.ok(acceptanceServer.includes('eq("user_id", userId)'));
+});
+
+test("policy acceptance table is inaccessible to browser roles and service-role append-only", () => {
+  assert.ok(acceptanceMigration.includes("enable row level security"));
+  assert.ok(acceptanceMigration.includes("revoke all privileges"));
+  assert.ok(acceptanceMigration.includes("grant select, insert"));
+  assert.ok(!acceptanceMigration.includes("grant update"));
+  assert.ok(!acceptanceMigration.includes("grant delete"));
+  assert.ok(acceptanceSqlTest.includes("has_table_privilege('anon'"));
+  assert.ok(acceptanceSqlTest.includes("has_table_privilege('authenticated'"));
+  assert.ok(acceptanceSqlTest.includes("has_table_privilege('service_role'"));
 });
