@@ -24,11 +24,25 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
   assert.ok(googleCalendarServer.includes(
     '  "items(id,summary,primary,timeZone,accessRole),nextPageToken";',
   ));
-  assert.ok(calendarListRoute.includes("fields: GOOGLE_CALENDAR_LIST_FIELDS"));
   assert.ok(googleCalendarServer.includes(
     '  "items(id,accessRole,primary),nextPageToken";',
   ));
-  assert.ok(calendarSelectRoute.includes("fields: GOOGLE_CALENDAR_SELECT_FIELDS"));
+  assert.ok(googleCalendarServer.includes("export async function listGoogleCalendarItems<T>("));
+  assert.ok(googleCalendarServer.includes("fields,"));
+  assert.ok(googleCalendarServer.includes('maxResults: "250"'));
+  assert.ok(googleCalendarServer.includes("GOOGLE_CALENDAR_LIST_MAX_PAGES = 20"));
+
+  // Both setup routes must use the same bounded paginator and retain their
+  // least-data field masks instead of issuing a truncated first-page request.
+  assert.ok(calendarListRoute.includes("GOOGLE_CALENDAR_LIST_FIELDS"));
+  assert.ok(calendarListRoute.includes("listGoogleCalendarItems<"));
+  assert.ok(calendarListRoute.includes(">(accessToken, GOOGLE_CALENDAR_LIST_FIELDS)"));
+  assert.ok(!calendarListRoute.includes("googleCalendarRequest<"));
+
+  assert.ok(calendarSelectRoute.includes("GOOGLE_CALENDAR_SELECT_FIELDS"));
+  assert.ok(calendarSelectRoute.includes("listGoogleCalendarItems<"));
+  assert.ok(calendarSelectRoute.includes(">(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS)"));
+  assert.ok(!calendarSelectRoute.includes("googleCalendarRequest<"));
 });
 
 test("Google Calendar OAuth has an in-context disclosure and affirmative consent gate", () => {
