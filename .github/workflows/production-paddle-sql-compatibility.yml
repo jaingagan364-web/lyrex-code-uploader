@@ -26,21 +26,48 @@ jobs:
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         shell: bash
         run: |
-          mapfile -t changed_files < <(
-            git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA"
-          )
-          sql_changed=false
-          for file in "${changed_files[@]}"; do
-            case "$file" in
+          is_sql_compatibility_input() {
+            case "$1" in
               supabase/migrations/*.sql|\
               supabase/tests/*.sql|\
               scripts/local/rehearse-production-baseline.sh|\
               scripts/local/inspect-production-backup.sh|\
               .github/workflows/production-paddle-sql-compatibility.yml)
-                sql_changed=true
-                break
+                return 0
+                ;;
+              *)
+                return 1
                 ;;
             esac
+          }
+
+          # Guard the detector itself: future-dated SQL filenames must match,
+          # while unrelated application changes must not trigger the DB job.
+          for sample in \
+            supabase/migrations/20990101000000_future_migration.sql \
+            supabase/tests/20990101000000_future_migration_test.sql \
+            scripts/local/rehearse-production-baseline.sh \
+            scripts/local/inspect-production-backup.sh \
+            .github/workflows/production-paddle-sql-compatibility.yml; do
+            if ! is_sql_compatibility_input "$sample"; then
+              echo "Expected SQL compatibility path to match: $sample" >&2
+              exit 1
+            fi
+          done
+          if is_sql_compatibility_input "src/routes/privacy.tsx"; then
+            echo "Unrelated application file incorrectly matched SQL compatibility paths." >&2
+            exit 1
+          fi
+
+          mapfile -t changed_files < <(
+            git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA"
+          )
+          sql_changed=false
+          for file in "${changed_files[@]}"; do
+            if is_sql_compatibility_input "$file"; then
+              sql_changed=true
+              break
+            fi
           done
 
           echo "sql_changed=$sql_changed" >> "$GITHUB_OUTPUT"
