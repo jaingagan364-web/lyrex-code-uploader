@@ -27,14 +27,22 @@ test("accepts only the exact local source and baseline database URIs", () => {
   );
 });
 
-test("rejects remote hosts even when localhost text is appended to the URL", () => {
+test("rejects remote hosts and localhost text hidden in a URI query", () => {
+  assert.throws(
+    () =>
+      assertLocalDatabaseUrl(
+        "postgresql://postgres:secret@db.example.com/postgres",
+        "postgres",
+      ),
+    /exact local loopback host and port/i,
+  );
   assert.throws(
     () =>
       assertLocalDatabaseUrl(
         "postgresql://postgres:secret@db.example.com/postgres?note=127.0.0.1:54322/postgres",
         "postgres",
       ),
-    /exact local loopback host and port/i,
+    /query parameters and fragments are not allowed/i,
   );
 });
 
