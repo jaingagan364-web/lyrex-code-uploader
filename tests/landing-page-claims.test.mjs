@@ -57,3 +57,10 @@ test("pricing does not use unsupported booking-payback or absolute privacy claim
   assert.doesNotMatch(landingPage, /Most shops cover their plan with just 1–2 saved bookings/i);
   assert.doesNotMatch(landingPage, /Your info stays private/i);
 });
+
+test("contact form fallback uses the active Febily support inbox", () => {
+  assert.match(landingPage, /https:\/\/formspree\.io\/f\/myejnegg/);
+  assert.match(landingPage, /Please try again or email febilysupport@gmail\.com/);
+  assert.match(landingPage, /mailto:febilysupport@gmail\.com/);
+  assert.doesNotMatch(landingPage, /support@febily\.com/);
+});
