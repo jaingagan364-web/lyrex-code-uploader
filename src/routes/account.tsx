@@ -29,7 +29,7 @@ function getPostAuthDestination(): string {
 }
 
 function AccountPage() {
-  const [mode, setMode] = useState<"signup" | "signin">("signup");
+  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
@@ -38,12 +38,34 @@ function AccountPage() {
   const [acceptedCurrentPolicies, setAcceptedCurrentPolicies] = useState(false);
 
   useEffect(() => {
-    if (!getRequestedCheckoutPlan() && !getRequestedReturnTo()) return;
     let active = true;
+    const authListener = supabase.auth.onAuthStateChange((event) => {
+      if (event === "PASSWORD_RECOVERY" && active) {
+        setMode("update-password");
+        setPassword("");
+        setMessage("Choose a new password to finish resetting your account.");
+      }
+    });
 
-    async function checkExistingSession() {
+    async function initialiseAccountPage() {
+      const recoveryRequested =
+        new URLSearchParams(window.location.search).get("recovery") === "1";
       const { data, error } = await supabase.auth.getSession();
-      if (!active || error || !data.session) return;
+      if (!active) return;
+
+      if (recoveryRequested) {
+        if (error || !data.session) {
+          setMode("signin");
+          setMessage("This password reset link is invalid or expired. Request a new one.");
+          return;
+        }
+        setMode("update-password");
+        setMessage("Choose a new password to finish resetting your account.");
+        return;
+      }
+
+      if (error || !data.session) return;
+      if (!getRequestedCheckoutPlan() && !getRequestedReturnTo()) return;
 
       try {
         const accepted = await getCurrentLegalAcceptance(data.session.access_token);
@@ -65,9 +87,10 @@ function AccountPage() {
       }
     }
 
-    void checkExistingSession();
+    void initialiseAccountPage();
     return () => {
       active = false;
+      authListener.data.subscription.unsubscribe();
     };
   }, []);
 
@@ -77,6 +100,29 @@ function AccountPage() {
     setMessage("");
 
     try {
+      if (mode === "reset") {
+        const recoveryUrl = new URL("/account", window.location.origin);
+        recoveryUrl.searchParams.set("recovery", "1");
+        const requestedPlan = getRequestedCheckoutPlan();
+        const returnTo = getRequestedReturnTo();
+        if (requestedPlan) recoveryUrl.searchParams.set("plan", requestedPlan);
+        if (returnTo) recoveryUrl.searchParams.set("returnTo", returnTo);
+
+        const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: recoveryUrl.toString(),
+        });
+        if (error) throw error;
+        setMessage("If an account exists for this email, a password reset link has been sent.");
+        return;
+      }
+
+      if (mode === "update-password") {
+        const { error } = await supabase.auth.updateUser({ password });
+        if (error) throw error;
+        window.location.assign(getPostAuthDestination());
+        return;
+      }
+
       if (legalAcceptancePending) {
         if (!acceptedCurrentPolicies) {
           setMessage("Please agree to the Terms of Service and acknowledge the Privacy Policy to continue.");
@@ -165,44 +211,58 @@ function AccountPage() {
             ? "Accept updated policies"
             : mode === "signup"
               ? "Create your account"
-              : "Welcome back"}
+              : mode === "reset"
+                ? "Reset your password"
+                : mode === "update-password"
+                  ? "Choose a new password"
+                  : "Welcome back"}
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-white/60">
-          Manage your salon or barbershop's personalized AI receptionist.
+          {mode === "reset"
+            ? "We'll send a secure password reset link to your email address."
+            : mode === "update-password"
+              ? "Choose a new password for your Febily account."
+              : "Manage your salon or barbershop's personalized AI receptionist."}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
-          <label className="block text-sm">
-            Email
-            <input
-              type="email"
-              autoComplete="email"
-              required
-              value={email}
-              onChange={(event) => setEmail(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
-              placeholder="you@example.com"
-              disabled={legalAcceptancePending}
-            />
-          </label>
+          {mode !== "update-password" && (
+            <label className="block text-sm">
+              Email
+              <input
+                type="email"
+                autoComplete="email"
+                required
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
+                placeholder="you@example.com"
+                disabled={legalAcceptancePending || loading}
+              />
+            </label>
+          )}
 
-          <label className="block text-sm">
-            Password
-            <input
-              type="password"
-              autoComplete={
-                mode === "signup" ? "new-password" : "current-password"
-              }
-              minLength={6}
-              required
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
-              placeholder="At least 6 characters"
-              disabled={legalAcceptancePending}
-            />
-          </label>
+          {mode !== "reset" && (
+            <label className="block text-sm">
+              {mode === "update-password" ? "New password" : "Password"}
+              <input
+                type="password"
+                autoComplete={
+                  mode === "signup" || mode === "update-password"
+                    ? "new-password"
+                    : "current-password"
+                }
+                minLength={6}
+                required
+                value={password}
+                onChange={(event) => setPassword(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
+                placeholder="At least 6 characters"
+                disabled={legalAcceptancePending || loading}
+              />
+            </label>
+          )}
 
           {(mode === "signup" || legalAcceptancePending) && (
             <label className="flex items-start gap-3 text-sm leading-6 text-white/75">
@@ -237,7 +297,11 @@ function AccountPage() {
                 ? "Accept and continue"
                 : mode === "signup"
                   ? "Create account"
-                  : "Sign in"}
+                  : mode === "signin"
+                    ? "Sign in"
+                    : mode === "reset"
+                      ? "Send reset link"
+                      : "Update password"}
           </button>
         </form>
 
@@ -247,23 +311,40 @@ function AccountPage() {
           </p>
         )}
 
-        {!legalAcceptancePending && (
-          <p className="mt-6 text-sm text-white/60">
-            {mode === "signup"
-              ? "Already have an account?"
-              : "New to Febily?"}{" "}
-            <button
-              type="button"
-              onClick={() => {
-                setMode(mode === "signup" ? "signin" : "signup");
-                setAcceptedCurrentPolicies(false);
-                setMessage("");
-              }}
-              className="font-medium text-white underline underline-offset-4"
-            >
-              {mode === "signup" ? "Sign in" : "Create an account"}
-            </button>
-          </p>
+        {!legalAcceptancePending && mode !== "update-password" && (
+          <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-white/60">
+            {mode === "signin" && (
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("reset");
+                  setPassword("");
+                  setMessage("");
+                }}
+                className="font-medium text-white underline underline-offset-4"
+              >
+                Forgot password?
+              </button>
+            )}
+            <p>
+              {mode === "signup"
+                ? "Already have an account?"
+                : mode === "reset"
+                  ? "Remember your password?"
+                  : "New to Febily?"}{" "}
+              <button
+                type="button"
+                onClick={() => {
+                  setMode(mode === "signup" ? "signin" : "signup");
+                  setAcceptedCurrentPolicies(false);
+                  setMessage("");
+                }}
+                className="font-medium text-white underline underline-offset-4"
+              >
+                {mode === "signup" ? "Sign in" : mode === "reset" ? "Back to sign in" : "Create an account"}
+              </button>
+            </p>
+          </div>
         )}
       </section>
     </main>
