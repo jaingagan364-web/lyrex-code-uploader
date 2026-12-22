@@ -6,6 +6,9 @@
 
 This worksheet records what the current application code does and separates it from provider/account settings that have not been independently verified. It is intended to make any later human review or AI-assisted editing concrete, without requiring a reviewer to reverse-engineer the whole repository.
 
+
+**External research references:** see [`docs/LEGAL_REVIEW_EXTERNAL_REFERENCES.md`](./LEGAL_REVIEW_EXTERNAL_REFERENCES.md) for current official legal, regulator, and provider-contract references gathered for qualified review. The reference pack is preparation only and does not establish legal applicability or account-specific contract coverage.
+
 ## 1. Product and customer context
 
 - Febily is an AI receptionist SaaS product for salons and barber shops, with a current target market of US businesses.
