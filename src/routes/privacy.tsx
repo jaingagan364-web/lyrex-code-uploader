@@ -23,10 +23,11 @@ function PrivacyPage() {
       <h2>1. Information We Collect</h2>
       <ul>
         <li><strong>Website enquiry information:</strong> if you use our Contact Sales form, we collect your name, business name, email address, and phone number. The form submits these fields to Formspree for form processing.</li>
-        <li><strong>Account & contact information:</strong> name, business name, email, phone number, and billing details you submit through our forms or checkout.</li>
-        <li><strong>Call data:</strong> caller phone numbers, appointment details, timestamps, duration, and technical or usage metadata. Call audio and speech are processed in real time by our telephony and AI providers. Febily's standard assistant configuration disables saved call recordings, generated transcripts, detailed call logs, retained full message histories, SIP packet captures, and video recordings. The browser receptionist may display a live transcript during an active session.</li>
+        <li><strong>Account and business profile information:</strong> account email and contact details, plus business information you enter during setup, such as business name and type, business address, phone number, email address, timezone, opening hours, services, staff information, FAQs, and receptionist instructions.</li>
+        <li><strong>Call and appointment information:</strong> caller phone numbers, requested services, appointment dates and times, customer names, and call-related metadata. Call audio and speech are processed in real time by Vapi and the telephony, speech, voice, and AI providers configured for the Service. When a caller books, Febily checks the live conversation for the booking read-back and separately asks whether the callback number may be saved only for appointment-related contact. If the caller agrees, the customer's name and callback number are saved in Febily's booking record and in the business's selected Google Calendar event.</li>
+        <li><strong>Google Calendar connection information:</strong> the connected Google account email address, selected calendar identifier, granted OAuth permissions, and an encrypted refresh token. The permissions requested by the current integration allow Febily to list calendars and view and edit calendar events on calendars the Google account can access. The booking workflow uses the calendar selected for the business.</li>
+        <li><strong>Subscription, billing, and usage information:</strong> plan and subscription identifiers, subscription status, billing-period dates, Paddle customer and transaction references, Vapi call identifiers, call type, call start and end times, duration, and provider cost used for subscription metering and billing reconciliation.</li>
         <li><strong>Technical and security data:</strong> IP address, browser/device information, request timestamps, and error or diagnostic data that may be processed by website hosting and infrastructure to provide, secure, and troubleshoot the Service. These records may be subject to provider-specific logging and retention controls.</li>
-        <li><strong>Integration data:</strong> calendar availability and appointment details from services you connect (e.g., Google Calendar).</li>
       </ul>
 
       <h2>2. How We Use Information</h2>
@@ -40,12 +41,17 @@ function PrivacyPage() {
 
       <h2>3. How We Share Information</h2>
       <p>
-        We do not sell your personal information. We share limited information with trusted
-        service providers who help us operate the platform, including hosting, database,
-        telephony and AI infrastructure, payment processing, calendar integrations, customer
-        support, and Formspree for website enquiry-form processing. We share information with
-        these providers only as needed for their services, and when required by law. Diagnostic
-        or error-reporting services may also receive limited technical information where enabled.
+        We do not sell your personal information. We share information with service providers
+        that help us operate Febily, including Supabase for account authentication and database
+        services; Vercel for website hosting and infrastructure; Vapi and the speech, voice, AI
+        model, and telephony providers configured for calls; Google for Calendar integration and
+        our support email; Paddle as Merchant of Record for checkout, payment processing, and
+        order support; and Formspree for website enquiry-form processing. The exact telephony
+        and AI sub-providers can depend on the configuration used for a business. Each provider
+        receives information needed for its service, not necessarily every category of information
+        described in this Policy. Diagnostic or error-reporting services may also receive limited
+        technical information where enabled. We may also disclose information when required by law
+        or to protect the Service, users, or our rights.
       </p>
 
       <p>
@@ -76,15 +82,27 @@ function PrivacyPage() {
         not a promise that every provider-held record is deleted when that window ends. Febily does
         not currently have Vapi Zero Data Retention enabled, and provider-held operational metadata
         (which may include call history, duration, cost, latency, billing, security, and service logs)
-        is handled under the provider's applicable controls and policies. Contact febilysupport@gmail.com
-        to ask about current data handling or submit a deletion request.
+        is handled under the provider's applicable controls and policies. Febily also stores limited
+        call-metering records, including call identifiers, call type, start and end times, duration,
+        and provider cost, to calculate subscription usage. The calendar-booking endpoint receives
+        a live Vapi conversation artifact to verify the booking read-back and the caller's separate
+        permission to save a callback number; the reviewed application flow does not write that
+        audio or transcript artifact to Febily's booking or usage records. For a confirmed
+        appointment, the customer's name and callback number are stored in the booking record and
+        the selected Google Calendar event after the caller agrees. Disconnecting Google Calendar
+        removes Febily's saved connection for that business but does not delete existing calendar
+        events. Contact febilysupport@gmail.com to ask about current data handling or submit a
+        deletion request.
       </p>
 
       <h2>5. Security</h2>
       <p>
-        We use industry-standard technical and organizational safeguards to protect your data,
-        including encryption in transit and at rest, restricted access controls, and monitoring.
-        No system can be guaranteed 100% secure.
+        We use technical and organizational safeguards intended to protect information,
+        including encrypted connections, access restrictions, and provider security controls.
+        Google Calendar refresh tokens are encrypted by Febily before storage using
+        AES-256-GCM. Our infrastructure providers describe additional controls for their own
+        services; those controls are subject to their terms and configurations. No system can be
+        guaranteed 100% secure.
       </p>
 
       <h2>6. Your Rights</h2>
