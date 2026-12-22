@@ -60,7 +60,7 @@ function PrivacyPage() {
         process information in the United States and other countries where it operates, and its
         Security page says its services are hosted on Amazon Web Services in the United States.
         Formspree describes itself as a service provider for websites using its contact-form
-        service. You can review its <a href="https://formspree.io/legal/privacy-policy/" target="_blank" rel="noreferrer">Privacy Policy</a>
+        service. You can review its <a href="https://formspree.io/legal/privacy-policy/" target="_blank" rel="noreferrer">Privacy Policy</a>{" "}
         and <a href="https://formspree.io/security/" target="_blank" rel="noreferrer">Security information</a>.
         Formspree's published Free plan provides a 30-day dashboard archive, but Formspree's
         documentation says submissions older than that window are not automatically deleted.
