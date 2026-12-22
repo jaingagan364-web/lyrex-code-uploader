@@ -1,0 +1,91 @@
+# Febily legal and privacy review worksheet
+
+**Status:** internal preparation only; not legal advice, a signed data-processing agreement, or approval to publish.  
+**Reviewed release branch:** `fix/secure-paddle-subscription-linking`  
+**Review date:** December 22, 2026
+
+This worksheet records what the current application code does and separates it from provider/account settings that have not been independently verified. It is intended to make any later human review or AI-assisted editing concrete, without requiring a reviewer to reverse-engineer the whole repository.
+
+## 1. Product and customer context
+
+- Febily is an AI receptionist SaaS product for salons and barber shops, with a current target market of US businesses.
+- The service operator has previously been identified as an individual business operator in Madhya Pradesh, India, rather than a Private Limited Company or LLP. Confirm the exact legal contracting name and a public business/contact address before publication; do not invent a company name or US headquarters.
+- Business customers create accounts, enter their salon profile, connect Google Calendar, subscribe to a monthly plan, and connect a phone number to a dedicated receptionist.
+- Callers are members of the public who contact a salon. They may be different people from the business customer and may include minors.
+
+## 2. Verified application data flows
+
+### Website enquiry form
+
+The Preview/release-branch Contact Sales form sends the following fields to Formspree: name, business name, email, and phone number. Its endpoint is in `src/components/FebilyLandingPage.tsx`. This does not establish the account's current Formspree plan, processor agreement, deletion settings, notification guarantees, or over-limit handling. The release-readiness record notes that the Free plan is published as 50 submissions/month and its 30-day dashboard archive is not an automatic deletion period. Verify the current account settings before publication.
+
+### Account, business setup, and application database
+
+- Supabase Auth handles email/password account signup and sign-in.
+- The business setup flow stores business name/type, business phone/email/address, timezone, opening hours, receptionist instructions, services, staff information, and FAQs.
+- Supabase stores the application data, subscriptions, calendar connection metadata, booking/contact records, and metered call-use information.
+- Vercel hosts the website/server routes. Provider-side request and deployment logs may have separate retention policies; the exact deployed logging configuration must be verified.
+
+Relevant source files: `src/lib/supabase.ts`, `src/routes/account.tsx`, `src/routes/setup.tsx`, and server routes under `src/routes/api/`.
+
+### Vapi, telephony, AI, and call data
+
+- Business assistants are provisioned from a Vapi template. The implementation copies the template's model, voice, and transcriber provider configuration while removing provider credentials from copied configuration.
+- The standard Febily artifact plan explicitly sets saved recording, detailed logging, packet capture, video recording, full message history, and generated transcript-plan persistence to disabled. See `src/lib/vapi-artifact-policy.ts` and `src/routes/api/vapi/provision.ts`.
+- Disabling saved artifacts does not mean no processing: audio/speech is still processed in real time by Vapi and the configured model, speech, voice, and telephony providers. Provider call history and operational/API logs may still exist according to their own settings and retention controls.
+- The calendar-tool endpoint receives the live Vapi conversation artifact to verify the caller's booking read-back and separate permission to save the callback number. The reviewed application path uses it for this decision and does not write the audio/transcript artifact to the Febily booking or metering records.
+- The standard booking flow asks the caller to confirm the booking details and callback number, then asks separately whether Febily may save that number only for appointment-related contact. The server independently checks the transcript for the sequence and affirmative response.
+- After a confirmed booking, the customer's name and E.164 callback number are stored in Febily's booking/contact record and in the selected Google Calendar event. The event summary includes the service and customer name; its description includes the customer phone number. Private event properties also contain booking/business identifiers and the contact values.
+- The Vapi usage route stores metering facts including call ID, call type, start/end timestamps, duration, provider cost, subscription, and billing-period references. These support usage billing and reconciliation.
+
+Relevant source files: `src/lib/vapi-artifact-policy.ts`, `src/routes/api/vapi/provision.ts`, `src/lib/callback-consent.ts`, `src/lib/vapi-calendar-tools.ts`, `src/routes/api/vapi/calendar-tools.ts`, and `src/routes/api/vapi/usage.ts`.
+
+### Google Calendar
+
+- The current requested scopes are `openid`, `email`, `https://www.googleapis.com/auth/calendar.events`, and `https://www.googleapis.com/auth/calendar.calendarlist.readonly`.
+- The service lists calendars the Google account can access, lets the business select a writable calendar, reads events to check availability, and creates appointment events.
+- Febily stores the connected Google account email, selected calendar ID, granted scopes, connection state, and an encrypted refresh token. The refresh token is encrypted in the application with AES-256-GCM before being saved.
+- Disconnecting stops Febily's use of that business connection and removes the stored connection record when cleanup succeeds. It does not delete already-created Google Calendar events.
+
+Relevant source files: `src/lib/google-calendar-server.ts` and `src/routes/api/calendar/google/`.
+
+### Paddle and subscription billing
+
+- Paddle provides checkout and customer-portal/payment processing as Merchant of Record.
+- Febily receives and stores subscription status, price/plan, billing-period dates, Paddle customer/transaction/subscription identifiers, and signed checkout ownership metadata needed to operate the subscription.
+- The customer can manage or cancel a subscription through Paddle's portal. Febily's Refund Policy directs service-related refund requests to its support inbox and allows approved refunds to be submitted through Paddle.
+
+Relevant source files: `src/components/FebilyLandingPage.tsx`, `src/routes/api/paddle/checkout-identity.ts`, `src/routes/api/paddle/webhook.ts`, and `src/routes/refund.tsx`.
+
+## 3. Provider inventory to confirm
+
+The current draft identifies Supabase, Vercel, Vapi, Google, Paddle, and Formspree. Before publication, confirm the exact providers and sub-processors configured for the live environment, particularly:
+
+- Vapi template's actual LLM/model provider, transcriber/speech-to-text provider, voice/text-to-speech provider, and phone/telephony carrier.
+- Whether any provider has its own call recording, transcript, logging, analytics, or abuse-monitoring retention despite Febily's artifact settings.
+- Current Formspree plan, account retention/deletion behavior, processor/DPA availability and status, and the notification/over-limit behavior.
+- Supabase and Vercel account-specific logs/backups/retention settings and which support personnel can access them.
+- Any additional analytics, error-reporting, email, or support services enabled in the actual Production environment. Do not list a service merely because it is present in dependencies or was considered during development.
+
+## 4. Decisions and controls still open
+
+These are not wording-only issues. The policies must not claim they are resolved until the corresponding owner decision, provider setting, or control exists.
+
+1. **Controller/operator identity:** confirm the exact contracting name, public business address, and privacy contact details for the India-based individual operator. The support inbox `febilysupport@gmail.com` has passed basic inbound and outbound email testing, but a named privacy-request owner and response process are not yet verified.
+2. **Customer/caller roles:** decide and document when the salon is responsible for caller/customer information and when Febily acts on its own behalf for account, security, billing, and service administration. Confirm whether a separate data-processing addendum is needed and which customers/subprocessors it should cover.
+3. **US call notices and consent:** assess federal and state call-recording/interception, AI-disclosure, telemarketing, and consumer privacy obligations for each operating state. The appointment callback-number permission is purpose-limited and does not itself resolve consent to real-time audio/speech processing.
+4. **Minors:** the booking flow currently has no distinct parent/guardian consent process. Decide whether salons may book appointments for minors, what information may be collected, and what caller notice or guardian authorization is needed.
+5. **Provider retention and deletion:** verify Vapi history/log retention and available deletion controls; verify Formspree submissions and deletion behavior; document Supabase/Vercel retention, backups, and deletion limits. A dashboard history window must not be described as automatic deletion.
+6. **Google verification and data use:** complete any Google OAuth verification and restricted-scope disclosures required for external users, and keep the Privacy Policy's Google Calendar data-use explanation consistent with the scopes and user-visible disclosures.
+7. **Refund/support operations:** assign a person to monitor the support inbox and own billing disputes, privacy requests, deletion requests, and incidents. Confirm who can actually approve and execute Paddle refunds.
+8. **Incident response:** define a monitored security contact, investigation/escalation owner, evidence preservation, provider notifications, and any legally required customer/regulator notifications.
+9. **Governing law and dispute forum:** choose wording based on the actual operator and target markets after legal assessment. Do not insert a US state or claim a US entity without factual support.
+10. **Effective dates and final publication:** set effective/update dates only when the content is approved and actually published. Preview pages and Draft PR content are not public legal approval.
+
+## 5. Current publication guardrails
+
+- Privacy Policy, Terms, and Refund Policy are still drafts. The factual updates in this branch are preparatory; they are not legal approval.
+- Do not mark the policies as legally reviewed or compliant.
+- Do not claim that third-party records are deleted just because a provider's visible history window expires.
+- Do not publish a governing-law clause until the operator, address, customer markets, and applicable law have been assessed.
+- Keep PR #1 Draft and unmerged. No Production deployment, production data migration, paid provider action, or phone launch is authorized by this worksheet.
