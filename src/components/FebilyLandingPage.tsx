@@ -441,6 +441,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       error?: string;
     };
 
+    if (identityResponse.status === 403) {
+      window.location.assign(`/account?plan=${encodeURIComponent(plan)}`);
+      return;
+    }
     if (!identityResponse.ok || !identity.userId || !identity.signature) {
       throw new Error(identity.error || "Could not securely verify your checkout identity.");
     }
