@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -32,7 +32,7 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
           const supabase = createServerSupabase();
           const user = await requireUser(supabase, request);
           if (!user || user.id === "") return json({ error: "Your sign-in session has expired." }, 401);
-          if (!hasCurrentLegalAcceptance(user.user_metadata)) {
+          if (!(await userHasCurrentLegalAcceptance(supabase, user.id))) {
             return json({ error: "Review and accept the current Terms of Service and Privacy Policy before connecting Google Calendar." }, 403);
           }
 
