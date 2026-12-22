@@ -34,7 +34,7 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
 test("Google Calendar OAuth has an in-context disclosure and affirmative consent gate", () => {
   assert.ok(setupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
   assert.ok(setupRoute.includes("Before you connect Google Calendar"));
-  assert.ok(setupRoute.includes("`calendar.events` permission allows Febily to view"));
+  assert.ok(setupRoute.includes("<code>calendar.events</code> permission allows Febily to view"));
   assert.ok(setupRoute.includes("all calendars your connected Google account can access"));
   assert.ok(setupRoute.includes("single calendar you select for this business"));
   assert.ok(setupRoute.includes("event start and end times"));
@@ -49,7 +49,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
 
 test("Privacy Policy documents Google data use, sharing, safeguards, deletion and Limited Use", () => {
   assert.ok(privacyPolicy.includes("verified connected Google account email"));
-  assert.ok(privacyPolicy.includes("`calendar.events` permission allows Febily to view and edit events"));
+  assert.ok(privacyPolicy.includes("<code>calendar.events</code> permission allows Febily to view and edit events"));
   assert.ok(privacyPolicy.includes("all calendars the connected Google account can access"));
   assert.ok(privacyPolicy.includes("event titles, descriptions, attendees, or locations"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
