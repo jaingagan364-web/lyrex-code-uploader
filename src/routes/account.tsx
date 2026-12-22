@@ -1,20 +1,39 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 
 export const Route = createFileRoute("/account")({
   component: AccountPage,
 });
 
-function getPostAuthDestination(): string {
+function getRequestedCheckoutPlan(): "Starter" | "Growth" | "Premium" | null {
   const requestedPlan = new URLSearchParams(window.location.search).get("plan");
-  if (requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium") {
-    return `/?resumePlan=${encodeURIComponent(requestedPlan)}#pricing`;
-  }
-  return "/setup";
+  return requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium"
+    ? requestedPlan
+    : null;
+}
+
+function getPostAuthDestination(): string {
+  const requestedPlan = getRequestedCheckoutPlan();
+  return requestedPlan
+    ? "/?resumePlan=" + encodeURIComponent(requestedPlan) + "#pricing"
+    : "/setup";
 }
 
 function AccountPage() {
+  useEffect(() => {
+    if (!getRequestedCheckoutPlan()) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (active && !error && data.session) {
+        window.location.assign(getPostAuthDestination());
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
+
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -32,7 +51,12 @@ function AccountPage() {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: `${window.location.origin}/account`,
+            emailRedirectTo: (() => {
+              const confirmationUrl = new URL("/account", window.location.origin);
+              const requestedPlan = getRequestedCheckoutPlan();
+              if (requestedPlan) confirmationUrl.searchParams.set("plan", requestedPlan);
+              return confirmationUrl.toString();
+            })(),
           },
         });
 
