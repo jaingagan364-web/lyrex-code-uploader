@@ -371,3 +371,9 @@ This is a read-only snapshot. It does not approve a rollout.
 - The current Production homepage also still contains older absolute marketing claims (including "Never Miss Another Booking", 100% answered, average pickup under one second and zero lost bookings). The branch replaces unsupported guarantees with qualified wording, but that corrected copy is not live until a separately approved release.
 - This is a read-only observation only. No Production website, source, deployment, DNS, email address or provider setting was changed. Do not hotfix or deploy Production outside the full approval and migration process.
 
+## Terms version bump for explicit acceptance wording — December 22, 2026
+
+- The Terms introduction was corrected to match the actual signup/re-acceptance checkbox. It no longer says that merely using the Service constitutes acceptance.
+- Because the wording changed on the same calendar date as the first version, `CURRENT_TERMS_VERSION` is now `2026-12-22-v2`; `CURRENT_PRIVACY_VERSION` remains `2026-12-22`. This ensures any ledger row accepted against the earlier same-day Terms version is treated as stale and prompted for re-acceptance.
+- Regression tests explicitly assert the current version pair and reject a valid-timestamp acceptance for the superseded `2026-12-22` Terms version. The current version constants remain branch-only; the ledger migration has not been applied to Supabase Preview or Production.
+
