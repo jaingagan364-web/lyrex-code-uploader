@@ -1,4 +1,6 @@
 import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const LOCAL_DATABASES = new Set(["postgres", "febily_production_baseline"]);
 const LOCAL_HOST = "127.0.0.1";
@@ -14,8 +16,11 @@ export function assertLocalDatabaseUrl(value, expectedDatabase) {
     throw new Error("The requested local database name is not allowlisted.");
   }
 
-  if (typeof value !== "string" || value.length === 0) {
+  if (typeof value !== "string" || value.length === 0 || value !== value.trim()) {
     throw new Error("A PostgreSQL connection URI is required.");
+  }
+  if (value.includes("?") || value.includes("#")) {
+    throw new Error("Database URI query parameters and fragments are not allowed.");
   }
 
   let parsed;
@@ -44,15 +49,15 @@ export function assertLocalDatabaseUrl(value, expectedDatabase) {
   return `${parsed.hostname}:${parsed.port}${parsed.pathname}`;
 }
 
-if (process.argv[1] && new URL(`file://${process.argv[1]}`).href === import.meta.url) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const expectedDatabase = process.argv[2];
   const value = readFileSync(0, "utf8");
 
   try {
     const target = assertLocalDatabaseUrl(value, expectedDatabase);
-    process.stdout.write(`Validated local database target: ${target}\\n`);
+    process.stdout.write(`Validated local database target: ${target}\n`);
   } catch (error) {
-    process.stderr.write(`STOP: ${error.message}\\n`);
+    process.stderr.write(`STOP: ${error.message}\n`);
     process.exitCode = 1;
   }
 }
