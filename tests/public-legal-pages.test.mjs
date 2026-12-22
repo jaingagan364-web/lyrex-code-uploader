@@ -26,7 +26,7 @@ test("Privacy Policy exposes only the established Febily privacy contact", () =>
 
 test("Terms describe the explicit account acceptance process rather than implied acceptance by use", () => {
   assert.match(terms, /required\s+acceptance checkbox during account creation/i);
-  assert.match(terms, /when Febily asks you to accept an updated version/i);
+  assert.match(terms, /when Febily asks you to accept an updated\s+version/i);
   assert.doesNotMatch(terms, /or using the Service, you agree to these Terms/i);
 });
 
