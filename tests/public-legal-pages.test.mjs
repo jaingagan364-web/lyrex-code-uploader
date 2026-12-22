@@ -20,7 +20,7 @@ test("public legal pages use the Febily brand without personal or home-location 
 });
 
 test("Privacy Policy distinguishes assistant artifacts from Vapi call and request-log retention", () => {
-  assert.match(privacy, /call and chat\/session history is available in Vapi for a 14-day history window/);
+  assert.match(privacy, /call\s+and chat\/session history is available in Vapi for a 14-day history window/);
   assert.match(privacy, /webhook and API request logs independently of the assistant's artifact settings/);
   assert.match(privacy, /follow the longer of the call and chat history windows/);
   assert.match(privacy, /history-availability window is not a promise that every related provider record is deleted/);
