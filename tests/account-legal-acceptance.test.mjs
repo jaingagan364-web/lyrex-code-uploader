@@ -46,7 +46,7 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(accountRoute.includes("getCurrentLegalAcceptance("));
   assert.ok(!accountRoute.includes("user_metadata"));
   assert.ok(accountRoute.includes('emailRedirectTo: (() => {'));
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v2");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
   assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
   assert.ok(termsPage.includes('updated="December 22, 2026"'));
@@ -63,10 +63,10 @@ test("existing accounts missing the current policy versions must accept before c
 
 
 test("server acceptance records validate both policy versions and a database timestamp", () => {
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v2");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
   assert.equal(hasCurrentLegalAcceptance({
-    terms_version: "2026-12-22",
+    terms_version: "2026-12-22-v2",
     privacy_version: "2026-12-22",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), true);
@@ -84,6 +84,13 @@ test("legal acceptance validation fails closed for missing, stale, malformed, or
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22",
     privacy_version: "2026-12-22",
+  }), false);
+  // The earlier same-day Terms version was superseded when the explicit
+  // checkbox/re-acceptance wording was clarified; it must not count as v2.
+  assert.equal(hasCurrentLegalAcceptance({
+    terms_version: "2026-12-22",
+    privacy_version: "2026-12-22",
+    accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-21",
