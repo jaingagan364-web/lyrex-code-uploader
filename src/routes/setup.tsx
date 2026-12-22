@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 import { getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
+import { OwnerAppNavigation } from "@/components/OwnerAppNavigation";
 
 export const Route = createFileRoute("/setup")({
   component: SetupPage,
@@ -610,14 +611,15 @@ faqs: parseFaqsField(faqs),
   return (
     <main className="min-h-screen bg-[#030306] px-5 py-12 text-white">
       <section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-7">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <a href="/" className="text-sm text-white/60 hover:text-white">
-            ← Back to Febily
-          </a>
-          <a href="/dashboard" className="text-sm text-emerald-200 transition hover:text-white">
-            Business dashboard →
-          </a>
-        </div>
+        <OwnerAppNavigation
+          activePage="setup"
+          signOutDisabled={saving || vapiPhoneBusy || calendarBusy}
+          signOutDisabledReason={
+            saving || vapiPhoneBusy || calendarBusy
+              ? "Finish the current save or connection action before signing out."
+              : undefined
+          }
+        />
 
         <h1 className="mt-7 text-3xl font-semibold">
           Set up your salon
