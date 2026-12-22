@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   buildBusinessEndCallMessage,
@@ -111,7 +111,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           if (authError || !authData.user) {
             return json({ error: "Your sign-in session is invalid or expired." }, 401);
           }
-          if (!hasCurrentLegalAcceptance(authData.user.user_metadata)) {
+          if (!(await userHasCurrentLegalAcceptance(supabase, authData.user.id))) {
             return json({ error: "Review and accept the current Terms of Service and Privacy Policy before syncing the receptionist." }, 403);
           }
 
