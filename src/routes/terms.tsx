@@ -149,8 +149,9 @@ function TermsPage() {
 
       <h2>10. Suspension & Termination</h2>
       <p>
-        You may stop using the Service and cancel your subscription through the Billing section
-        and Paddle customer portal. Cancellation normally takes effect at the end of the current
+        You may stop using the Service and cancel your subscription through the
+        subscription-management link in your Paddle receipt or through Paddle's buyer portal at
+        paddle.net. Cancellation normally takes effect at the end of the current
         billing period. Febily may suspend access where reasonably necessary to protect the
         Service, customers, or third parties; address suspected fraud, security incidents, or
         unlawful use; or comply with law. Where reasonably practicable, Febily will give notice
