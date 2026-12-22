@@ -82,7 +82,7 @@ const steps = [
   { title: "AI Answers", description: "Febily greets the caller and asks how it can help." },
   { title: "AI Checks Availability", description: "Pulls live openings from your Google Calendar." },
   { title: "Appointment Booked", description: "After the customer confirms, Febily creates the appointment." },
-  { title: "Syncs To Your Calendar", description: "Booking appears in your calendar instantly." },
+  { title: "Syncs To Your Calendar", description: "After confirmation, the appointment is added to your selected Google Calendar." },
 ];
 
 const pricing = [
@@ -139,6 +139,10 @@ const faqs = [
   {
     q: "Is this built for US salons and barber shops?",
     a: "Yes. Febily is designed specifically for US-based salons and barber shops with US phone numbers and English-speaking AI.",
+  },
+  {
+    q: "How long can one receptionist call last?",
+    a: "Each AI receptionist session is limited to 10 minutes. The plan's monthly allowance is shared across calls during the billing period.",
   },
   {
     q: "Are phone-provider charges included in the monthly plan?",
