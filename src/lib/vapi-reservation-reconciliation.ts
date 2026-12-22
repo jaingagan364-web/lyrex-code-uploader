@@ -62,7 +62,19 @@ export function classifyVapiReservationCall(
   }
 
   const status = call["status"];
-  const providerStartedAt = parseDate(call["startedAt"]);
+  const rawProviderStartedAt = call["startedAt"];
+  const providerStartedAt = parseDate(rawProviderStartedAt);
+  if (
+    rawProviderStartedAt !== undefined &&
+    rawProviderStartedAt !== null &&
+    !providerStartedAt
+  ) {
+    return { action: "skip", reason: "provider_call_start_timestamp_invalid" };
+  }
+
+  // Use the reservation timestamp only when Vapi omitted startedAt entirely.
+  // A present-but-invalid provider timestamp is not interchangeable with an
+  // absent field; settling against a local fallback would guess actual usage.
   const reservationStartedAt = parseDate(reservation.started_at);
   const startedAt = providerStartedAt ?? reservationStartedAt;
 
