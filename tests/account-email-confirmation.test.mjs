@@ -15,6 +15,21 @@ test("signup confirmation redirects preserve the requested checkout plan and ret
   assert.ok(account.includes("emailRedirectTo: getAccountConfirmationUrl()"));
 });
 
+test("email confirmation returns are marked so they cannot skip the legal acceptance gate", () => {
+  assert.ok(account.includes('confirmationUrl.searchParams.set("emailConfirmation", "1")'));
+  assert.ok(account.includes('const emailConfirmationRequested = searchParams.get("emailConfirmation") === "1"'));
+  assert.ok(account.includes("!emailConfirmationRequested"));
+  assert.ok(account.includes("getCurrentLegalAcceptance(data.session.access_token)"));
+  assert.ok(account.includes("setLegalAcceptancePending(true)"));
+});
+
+test("a confirmed email without an immediate session is sent to sign in, not signup", () => {
+  assert.ok(account.includes("if (error || !data.session) {"));
+  assert.ok(account.includes("if (emailConfirmationRequested) {"));
+  assert.ok(account.includes("Your email has been confirmed. Sign in to continue"));
+  assert.ok(account.includes('setMode("signin")'));
+});
+
 test("a signup without an immediate session offers a resend confirmation action", () => {
   assert.ok(account.includes("setSignupConfirmationPending(true)"));
   assert.ok(account.includes("signupConfirmationPending &&"));
