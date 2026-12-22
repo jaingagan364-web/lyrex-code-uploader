@@ -209,7 +209,7 @@ export function buildBusinessReceptionistPrompt(
 }
 
 export function buildBusinessFirstMessage(businessName: string) {
-  return "Thanks for calling " + businessName + ". I'm the AI receptionist for " + businessName + ". How can I help you today?";
+  return "Thanks for calling " + businessName + ". I'm the AI receptionist for " + businessName + ". Your voice is processed in real time by AI service providers to help with your call. How can I help you today?";
 }
 
 export function buildBusinessEndCallMessage(businessName: string) {
