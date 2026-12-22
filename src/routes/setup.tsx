@@ -939,6 +939,12 @@ faqs: parseFaqsField(faqs),
                 </span>
               </div>
 
+              {profileDirty && (
+                <p className="mt-3 rounded-lg border border-amber-300/15 bg-amber-300/5 px-3 py-2 text-xs leading-5 text-amber-200/80">
+                  Save your business details before importing, connecting or repairing phone routing. Disconnect remains available.
+                </p>
+              )}
+
               {connectedVapiPhone ? (
                 <div className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-3">
                   <p className="text-sm font-medium text-emerald-200">{connectedVapiPhone.phone_number}</p>
@@ -946,7 +952,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void connectVapiPhoneNumber(connectedVapiPhone.vapi_phone_number_id)}
-                    disabled={legalAcceptanceRequired || vapiPhoneBusy}
+                    disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty}
                     className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Verifying routing..." : "Repair inbound routing"}
@@ -1034,7 +1040,7 @@ faqs: parseFaqsField(faqs),
                     <button
                       type="button"
                       onClick={() => void importTwilioPhoneNumber()}
-                      disabled={legalAcceptanceRequired || vapiPhoneBusy || !twilioPhoneNumber.trim() || !twilioAccountSid.trim() || !twilioApiKey.trim() || !twilioApiSecret || !confirmTwilioVoiceRouting}
+                      disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim() || !twilioAccountSid.trim() || !twilioApiKey.trim() || !twilioApiSecret || !confirmTwilioVoiceRouting}
                       className="mt-3 rounded-xl border border-sky-300/40 px-4 py-2.5 text-sm font-semibold text-sky-200 hover:bg-sky-300/10 disabled:opacity-50"
                     >
                       {vapiPhoneBusy ? "Importing..." : "Import existing Twilio number"}
@@ -1057,7 +1063,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void connectVapiPhoneNumber()}
-                    disabled={legalAcceptanceRequired || vapiPhoneBusy || !vapiPhoneNumberId.trim()}
+                    disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}
                     className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Connecting..." : "Connect Vapi phone number"}
