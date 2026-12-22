@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
+import { OwnerAppNavigation } from "@/components/OwnerAppNavigation";
 
 type DashboardData = {
   business?: {
@@ -216,12 +217,14 @@ function BusinessDashboardPage() {
   return (
     <main className="min-h-screen bg-[#050509] px-4 py-8 text-white sm:px-6 sm:py-12">
       <div className="mx-auto w-full max-w-6xl">
+        <OwnerAppNavigation
+          activePage="dashboard"
+          signOutDisabled={billingAction !== null}
+          signOutDisabledReason={billingAction !== null ? "Wait for the billing portal request to finish before signing out." : undefined}
+        />
         <header className="flex flex-wrap items-center justify-between gap-4 border-b border-white/[0.08] pb-6">
           <div>
-            <a href="/" className="text-sm text-white/50 transition hover:text-white">
-              ← Back to Febily
-            </a>
-            <p className="mt-5 text-xs font-semibold uppercase tracking-[0.22em] text-emerald-300">
+            <p className="text-xs font-semibold uppercase tracking-[0.22em] text-emerald-300">
               Business overview
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight sm:text-4xl">
