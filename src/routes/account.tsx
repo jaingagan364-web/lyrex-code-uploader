@@ -1,26 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { currentLegalAcceptanceMetadata, hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 
-const CURRENT_TERMS_VERSION = "2026-12-22";
-const CURRENT_PRIVACY_VERSION = "2026-12-22";
-
-function currentLegalAcceptanceMetadata() {
-  return {
-    febily_terms_version: CURRENT_TERMS_VERSION,
-    febily_privacy_version: CURRENT_PRIVACY_VERSION,
-    febily_legal_accepted_at: new Date().toISOString(),
-  };
-}
-
-function hasCurrentLegalAcceptance(metadata: unknown): boolean {
-  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
-  const values = metadata as Record<string, unknown>;
-  return (
-    values.febily_terms_version === CURRENT_TERMS_VERSION &&
-    values.febily_privacy_version === CURRENT_PRIVACY_VERSION
-  );
-}
 
 export const Route = createFileRoute("/account")({
   component: AccountPage,
