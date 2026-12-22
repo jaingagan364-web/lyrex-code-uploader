@@ -26,7 +26,9 @@ test("email confirmation returns are marked so they cannot skip the legal accept
 test("a confirmed email without an immediate session is sent to sign in, not signup", () => {
   assert.ok(account.includes("if (error || !data.session) {"));
   assert.ok(account.includes("if (emailConfirmationRequested) {"));
-  assert.ok(account.includes("Your email has been confirmed. Sign in to continue"));
+  assert.ok(account.includes("We could not start a signed-in session from this confirmation link."));
+  assert.ok(account.includes("Try signing in if your email is confirmed"));
+  assert.ok(account.includes("setSignupConfirmationPending(true)"));
   assert.ok(account.includes('setMode("signin")'));
 });
 
