@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 import { createFileRoute } from "@tanstack/react-router";
 import {
   buildBusinessEndCallMessage,
@@ -109,6 +110,9 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           const { data: authData, error: authError } = await supabase.auth.getUser(bearer);
           if (authError || !authData.user) {
             return json({ error: "Your sign-in session is invalid or expired." }, 401);
+          }
+          if (!hasCurrentLegalAcceptance(authData.user.user_metadata)) {
+            return json({ error: "Review and accept the current Terms of Service and Privacy Policy before syncing the receptionist." }, 403);
           }
 
           const userId = authData.user.id;
