@@ -25,7 +25,7 @@ Therefore Paddle's Merchant-of-Record status is relevant and may make Paddle the
 
 ### Scope and definitions
 
-The 2020 Rules state that they apply to goods and services bought or sold over a digital/electronic network, including digital products, and to e-commerce models. The Rules define an e-commerce entity as a person that owns, operates, or manages a digital/electronic facility or platform for e-commerce, excluding a seller offering goods/services on a marketplace e-commerce entity. The Rules define platform to include a website or part of a website and online software interface, and define seller to include a service provider. The exact application to Febily's SaaS customer and reseller arrangement needs a qualified legal determination; do not assume that the B2B customer context automatically resolves platform status.
+Rule 2(1) says the Rules apply to all goods and services bought or sold over a digital/electronic network (including digital products) and all e-commerce models. Its express carve-out is for activities of a natural person carried out in a personal capacity, not as part of regular or systematic professional/commercial activity; that carve-out does not obviously fit a SaaS business. Rule 2(2) separately says the Rules also apply to an e-commerce entity not established in India that systematically offers goods/services to consumers in India. Rule 3 defines an e-commerce entity as a person owning, operating or managing a digital/electronic facility/platform for e-commerce, but excludes a seller offering its goods/services for sale on a marketplace e-commerce entity; the definition of platform includes a website or part of a website/software interface, and seller includes a service provider. Febily's stated target is US salon businesses, not Indian consumers, but Rule 2(1)'s broad wording and the Rule 3 seller/marketplace exclusion make the exact classification and territorial fit a counsel question. Do not assume that US-only marketing automatically removes an India-based operator from scope, or that Paddle's reseller model automatically makes Paddle the only covered entity.
 
 ### Important correction: 2021 amendment to Rule 4(1)
 
@@ -68,8 +68,8 @@ Paddle's public Master Services Agreement says Paddle is the seller to the Buyer
 
 ## 6. Primary references
 
-- [Consumer Protection (E-Commerce) Rules, 2020 — official Gazette](https://consumeraffairs.gov.in/public/upload/files/E%20commerce%20rules_1732703966.pdf): Rule 2 scope; Rule 3 definitions; original Rule 4.
-- [Consumer Protection (E-Commerce) (Amendment) Rules, 2021 — official Gazette](https://egazette.gov.in/WriteReadData/2021/227003.pdf): substituted Rule 4(1), in force May 17, 2021.
+- [Consumer Protection (E-Commerce) Rules, 2020 — official Ministry PDF](https://consumeraffairs.gov.in/public/upload/files/E%20commerce%20rules_1732703966.pdf): Rule 2(1) broad digital-network scope and personal-capacity carve-out; Rule 2(2) foreign entity systematically offering to Indian consumers; Rule 3 definitions and marketplace-seller exclusion; original Rule 4.
+- [Consumer Protection (E-Commerce) (Amendment) Rules, 2021 — official Ministry PDF](https://consumeraffairs.gov.in/public/upload/files/Consumer%20Protection%20%28E-Commerce%29%20%28Amendment%29%20Rules%2C%202021_1732704241.pdf): substituted Rule 4(1), in force May 17, 2021.
 - [Consumer Protection (E-Commerce) (Amendment) Rules, 2026 — official Gazette](https://egazette.gov.in/WriteReadData/2026/276125.pdf): Rule 4(2) update, effective January 1, 2027.
 - [Government of India press release, September 10, 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2308759): summary and effective date of 2026 amendments.
 - [Paddle Seller Handbook](https://www.paddle.com/seller-guides/seller-handbook): brand-name wording recommendation for Terms.
