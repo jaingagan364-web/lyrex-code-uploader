@@ -80,6 +80,14 @@ test("contact form fallback uses the active Febily support inbox", () => {
   assert.doesNotMatch(landingPage, /support@febily\.com/);
 });
 
+test("Contact Sales forwards Formspree's hidden honeypot field for server-side spam filtering", () => {
+  assert.match(landingPage, /name="_gotcha"/);
+  assert.match(landingPage, /tabIndex=\{?-1\}?/);
+  assert.match(landingPage, /aria-hidden="true"/);
+  assert.match(landingPage, /formData\.get\("_gotcha"\)/);
+  assert.match(landingPage, /_gotcha:\s*gotcha/);
+});
+
 test("hero copy does not guarantee that no bookings will be missed", () => {
   assert.match(landingPage, /Turn More Calls Into Bookings\./);
   assert.doesNotMatch(landingPage, /Never Miss Another Booking/i);

@@ -482,6 +482,9 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
     const business = String(formData.get("business") || "").trim();
     const email = String(formData.get("email") || "").trim();
     const phone = String(formData.get("phone") || "").trim();
+    // Pass Formspree's hidden honeypot field through unchanged so its server
+    // can silently discard bot submissions that fill it.
+    const gotcha = String(formData.get("_gotcha") || "").trim();
 
     if (!name || !business || !email || !phone) {
       setFormStatus("error");
@@ -509,7 +512,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       const response = await fetch("https://formspree.io/f/myejnegg", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ name, business, email, phone }),
+        body: JSON.stringify({ name, business, email, phone, _gotcha: gotcha }),
       });
 
       if (response.ok) {
@@ -1022,6 +1025,14 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                     </div>
                   ) : (
                     <form onSubmit={handleRequestDemo} noValidate className="space-y-3 max-md:space-y-4">
+                      <input
+                        type="text"
+                        name="_gotcha"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden"
+                      />
                       {formStatus === "error" && formError && (
                         <div role="alert" aria-live="polite" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
                           {formError}
