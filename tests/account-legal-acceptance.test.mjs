@@ -47,7 +47,7 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(!accountRoute.includes("user_metadata"));
   assert.ok(accountRoute.includes('emailRedirectTo: (() => {'));
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
-  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22-v2");
   assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
   assert.ok(termsPage.includes('updated="December 22, 2026"'));
   assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
@@ -64,10 +64,10 @@ test("existing accounts missing the current policy versions must accept before c
 
 test("server acceptance records validate both policy versions and a database timestamp", () => {
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
-  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22-v2");
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22-v3",
-    privacy_version: "2026-12-22",
+    privacy_version: "2026-12-22-v2",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), true);
 });
@@ -78,35 +78,41 @@ test("legal acceptance validation fails closed for missing, stale, malformed, or
   assert.equal(hasCurrentLegalAcceptance("accepted"), false);
   assert.equal(hasCurrentLegalAcceptance({
     febily_terms_version: "2026-12-22",
-    febily_privacy_version: "2026-12-22",
+    febily_privacy_version: "2026-12-22-v2",
     febily_legal_accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22",
-    privacy_version: "2026-12-22",
+    privacy_version: "2026-12-22-v2",
   }), false);
   // The earlier same-day Terms versions were superseded by the updated
   // Paddle cancellation instructions; they must not count as v3 acceptance.
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22",
-    privacy_version: "2026-12-22",
+    privacy_version: "2026-12-22-v2",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22-v2",
-    privacy_version: "2026-12-22",
+    privacy_version: "2026-12-22-v2",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-21",
-    privacy_version: "2026-12-22",
+    privacy_version: "2026-12-22-v2",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
-    terms_version: "2026-12-22",
-    privacy_version: "2026-12-22",
+    terms_version: "2026-12-22-v3",
+    privacy_version: "2026-12-22-v2",
     accepted_at: "not-a-date",
   }), false);
+  assert.equal(hasCurrentLegalAcceptance({
+    terms_version: "2026-12-22-v3",
+    privacy_version: "2026-12-22",
+    accepted_at: "2026-12-22T00:00:00.000Z",
+  }), false);
+
 });
 
 test("existing users are prompted for current policies while retaining account-management access", () => {

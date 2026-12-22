@@ -145,10 +145,12 @@ function PrivacyPage() {
         SIP packet captures, and video recordings. These settings do not disable real-time
         audio/speech processing and do not prevent all provider call records, delivery logs, or
         API/webhook logs. In the Vapi Usage Only configuration last confirmed for Febily, call
-        and chat history is available in Vapi for a 14-day history window. Vapi webhook and API
-        logs have separate provider log-history controls. A history-availability window is not
-        a promise that every related provider record is deleted when the window ends. Febily
-        does not have Vapi Zero Data Retention enabled in that configuration.
+        and chat/session history is available in Vapi for a 14-day history window. Vapi creates
+        webhook and API request logs independently of the assistant's artifact settings; under
+        its current documentation, those logs follow the longer of the call and chat history
+        windows. A history-availability window is not a promise that every related provider
+        record is deleted when the window ends. Febily does not have Vapi Zero Data Retention
+        enabled in that configuration.
       </p>
       <p>
         Febily stores limited call-metering records, including call identifiers, call type,
