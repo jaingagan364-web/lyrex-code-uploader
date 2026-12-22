@@ -37,7 +37,7 @@ test("new signups must actively agree to the Terms and acknowledge the Privacy P
   assert.ok(accountRoute.includes("before creating an account"));
 });
 
-test("signup stores the policy versions that were shown at acceptance", () => {
+test("signup and re-acceptance use the server-side policy acceptance ledger", () => {
   assert.ok(accountRoute.includes("acceptCurrentLegalPolicies("));
   assert.ok(accountRoute.includes("getCurrentLegalAcceptance("));
   assert.ok(!accountRoute.includes("user_metadata"));
@@ -130,7 +130,7 @@ test("billing cancellation, Google disconnect and phone disconnect paths remain 
   const deleteIndex = phoneNumberApi.indexOf("DELETE: async");
   assert.ok(postIndex >= 0 && deleteIndex >= 0);
   assert.ok(phoneNumberApi.slice(postIndex).includes("userHasCurrentLegalAcceptance(supabase, user.id)"));
-  assert.ok(!phoneNumberApi.slice(0, postIndex).includes("hasCurrentLegalAcceptance("));
+  assert.ok(!phoneNumberApi.slice(deleteIndex).includes("userHasCurrentLegalAcceptance("));
 });
 
 test("acceptance API authenticates the user and records server-timestamped append-only rows", () => {
