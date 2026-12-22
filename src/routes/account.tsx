@@ -6,6 +6,14 @@ export const Route = createFileRoute("/account")({
   component: AccountPage,
 });
 
+function getPostAuthDestination(): string {
+  const requestedPlan = new URLSearchParams(window.location.search).get("plan");
+  if (requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium") {
+    return `/?resumePlan=${encodeURIComponent(requestedPlan)}#pricing`;
+  }
+  return "/setup";
+}
+
 function AccountPage() {
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [email, setEmail] = useState("");
@@ -31,7 +39,7 @@ function AccountPage() {
         if (error) throw error;
 
         if (data.session) {
-          window.location.assign("/setup");
+          window.location.assign(getPostAuthDestination());
           return;
         }
 
@@ -44,7 +52,7 @@ function AccountPage() {
 
         if (error) throw error;
 
-        window.location.assign("/setup");
+        window.location.assign(getPostAuthDestination());
         return;
       }
     } catch (error) {
