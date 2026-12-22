@@ -25,6 +25,7 @@ test("signup stores the policy versions that were shown at acceptance", () => {
   assert.ok(accountRoute.includes("data: currentLegalAcceptanceMetadata()"));
   assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
   assert.ok(termsPage.includes('updated="December 22, 2026"'));
+  assert.ok(privacyPolicy.includes("versions of the Terms of Service and Privacy Policy acknowledged in the account flow"));
 });
 
 test("existing accounts missing the current policy versions must accept before continuing", () => {
