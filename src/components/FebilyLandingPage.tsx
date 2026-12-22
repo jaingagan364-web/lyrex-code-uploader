@@ -72,7 +72,7 @@ const features = [
   },
   {
     icon: Bot,
-    title: "Trained On Your Shop",
+    title: "Configured for Your Shop",
     description: "Uses the services, prices, and policies you provide during business setup.",
   },
 ];
