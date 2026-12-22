@@ -64,3 +64,12 @@ test("contact form fallback uses the active Febily support inbox", () => {
   assert.match(landingPage, /mailto:febilysupport@gmail\.com/);
   assert.doesNotMatch(landingPage, /support@febily\.com/);
 });
+
+test("hero copy does not guarantee that no bookings will be missed", () => {
+  assert.match(landingPage, /Turn More Calls Into Bookings\./);
+  assert.doesNotMatch(landingPage, /Never Miss Another Booking/i);
+  assert.match(
+    landingPage,
+    /checks appointment availability, and adds confirmed bookings to your connected Google Calendar/i,
+  );
+});
