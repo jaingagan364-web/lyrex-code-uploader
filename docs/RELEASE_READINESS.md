@@ -387,3 +387,14 @@ This is a read-only snapshot. It does not approve a rollout.
 - Latest READY Preview remains `dpl_AkpT9THNdSMqYivYkyF3xxL8oFnn` at https://febily-code-uploader-4ku36e080-febily.vercel.app, source commit `f0f78b1dc23ad734d9cb25a9ced09ce038f7614a`. The current branch differs from that Preview in documentation/tests plus the server-side Terms version constant. The rendered public legal text and pricing/renewal copy were checked on that Preview and had HTTP 200/noindex, but the latest Terms v2 acceptance identifier has not yet been deployed to or exercised in Preview. The Vercel status continues to indicate the Hobby build-rate limit; do not pay or upgrade to bypass it.
 - No Production deployment, database migration, environment or provider setting, OAuth publication, Paddle transaction, phone activation, paid provider action, or customer-data change occurred. PR #1 remains Draft and unmerged; Production remains NO-GO.
 
+
+
+## Terms v3 cancellation-channel alignment — December 22, 2026
+
+- Terms §10 now matches §3 and the Refund Policy: customers cancel through the subscription-management link in their Paddle receipt or Paddle's buyer portal at `paddle.net`. The previous reference to a Febily dashboard “Billing section” was removed because the Live dashboard portal route has not been verified in Production. This wording does not claim the dashboard cancellation action is deployed or operational.
+- Because the Terms text changed, `CURRENT_TERMS_VERSION` advanced from `2026-12-22-v2` to `2026-12-22-v3`. Existing v1/v2 acceptance rows therefore fail the exact-version check and users are prompted to accept the current Terms. `CURRENT_PRIVACY_VERSION` is unchanged; no database schema migration is required for this version increment.
+- Added regression coverage for the cancellation destinations and for rejecting both prior Terms versions as current acceptance.
+- Exact code/test head: `c0eb39d466ffc65cdb025400b55c06d3e546f5ee`. GitHub Actions passed: Quality checks run #754; Release Chain quality PR run #1073; Release Chain quality push run ID `51088909434`; and Production Paddle SQL compatibility run ID `51088917882`. The SQL rehearsal ran against disposable PostgreSQL only, not Supabase Production.
+- The current READY Preview predates the Terms v3/runtime wording change. The Vercel Hobby deployment-rate limit still blocks a fresh Preview for this head. Do not pay or upgrade to bypass it; inspect the branch diff and CI results, and do not claim the newest Terms v3 page has been visually verified in Preview.
+- PR #1 remains open Draft and unmerged. No Production deployment, database migration, provider setting, Paddle transaction, phone activation, or paid provider action was performed. Production remains NO-GO pending the external legal, provider, database, OAuth, billing, and operations gates.
+
