@@ -331,9 +331,9 @@ export const Route = createFileRoute("/api/vapi/import-twilio-number")({
             message: error instanceof Error ? error.message : "Unknown error",
           });
           return json({
-            error: error instanceof Error
-              ? error.message
-              : "Could not import this Twilio number.",
+            error: status >= 400 && status < 600
+              ? "Vapi could not import this number. Check the Twilio account, API key permissions and number ownership, then try again."
+              : "Could not import this Twilio number. Refresh and try again.",
           }, status >= 400 && status < 600 ? 502 : 500);
         }
       },
