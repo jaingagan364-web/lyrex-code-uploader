@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase, requireUser } from "@/lib/google-calendar-server";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -16,9 +17,23 @@ export const Route = createFileRoute("/api/vapi/session-cancel")({
         const user = await requireUser(supabase, request);
         if (!user) return json({ error: "A signed-in session is required." }, 401);
 
+        let rawBody: string;
+        try {
+          rawBody = await readRequestTextLimited(request, 1024);
+        } catch (error) {
+          return json(
+            {
+              error: error instanceof RequestBodyTooLargeError
+                ? "Session cancellation request is too large."
+                : "Could not read session cancellation request.",
+            },
+            error instanceof RequestBodyTooLargeError ? 413 : 400,
+          );
+        }
+
         let payload: unknown;
         try {
-          payload = await request.json();
+          payload = JSON.parse(rawBody) as unknown;
         } catch {
           return json({ error: "Invalid session cancellation request." }, 400);
         }
