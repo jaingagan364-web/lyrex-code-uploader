@@ -2,7 +2,7 @@ import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
 import { createFebilyArtifactPlan, hasFebilyPrivacyArtifactPlan } from "@/lib/vapi-artifact-policy";
 import {
@@ -279,7 +279,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
           if (authError || !authData.user) {
             return json({ error: "Your sign-in session is invalid or expired." }, 401);
           }
-          if (!hasCurrentLegalAcceptance(authData.user.user_metadata)) {
+          if (!(await userHasCurrentLegalAcceptance(supabase, authData.user.id))) {
             return json({ error: "Review and accept the current Terms of Service and Privacy Policy before provisioning the receptionist." }, 403);
           }
 
