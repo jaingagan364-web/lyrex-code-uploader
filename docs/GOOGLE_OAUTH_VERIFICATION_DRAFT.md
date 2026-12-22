@@ -62,6 +62,7 @@ These points are supported by the current release-branch code and must be reconf
 - Calendar connections and booking operations are scoped to the selected Febily business.
 - Google Calendar API partial-response field masks limit availability reads to event ID/start/end/status/transparency and Febily's private booking marker; calendar-list reads are limited to fields required to display/select calendars.
 - The Setup page presents an in-context Google data-use disclosure immediately before the OAuth action and requires affirmative checkbox acknowledgement. The notice explains what account/calendar data is accessed, how availability is checked, what appointment details are written, and the limited availability results transferred to Vapi for the receptionist feature.
+- The first spoken phone greeting identifies the assistant as the salon's AI receptionist and states that caller voice is processed in real time by AI service providers. This is spoken after the call connects to the voice service; it is not a pre-connection notice and does not establish compliance with a particular call-disclosure or consent law.
 - The Privacy Policy includes the Google User Data Policy Limited Use statement and expressly prohibits sale, advertising, credit/lending use, and use of Google data to develop/train generalized non-personalized AI/ML models.
 - `tests/google-calendar-scopes.test.mjs` locks down the exact four-scope set. A separate regression test checks the in-context notice, affirmative-consent gate, Limited Use disclosure, and API field masks.
 
