@@ -4,7 +4,7 @@ on:
   pull_request:
     branches:
       - feat/booking-customer-contact-capture
-      - fix/secure-paddle-subscription-linking
+      - main
 
 permissions:
   contents: read
