@@ -74,6 +74,7 @@ BASELINE_READY="$(psql -X -v ON_ERROR_STOP=1 -Atq "$BASELINE_URL" -c "
     )
     and to_regclass('public.vapi_call_usage') is null
     and to_regclass('public.business_calendar_connections') is null
+    and to_regclass('public.legal_policy_acceptances') is null
     and (select count(*) from public.businesses) = 0
     and (select count(*) from public.subscriptions) = 0
     and (select count(*) from public.paddle_webhook_events) = 0
@@ -167,9 +168,10 @@ migrations=(
   "20261214000100_atomic_dashboard_usage_snapshot.sql"
   "20261216000200_unique_business_calendar_resource_owner.sql"
   "20261219000300_production_paddle_transaction_event_ordering.sql"
+  "20261222000100_legal_policy_acceptances.sql"
 )
 
-printf '\nApplying the 19 reviewed Production-specific application migrations...\n'
+printf '\nApplying the 20 ordered Production release application migrations...\n'
 total="${#migrations[@]}"
 index=0
 for migration in "${migrations[@]}"; do
@@ -191,6 +193,7 @@ run_test "20261219000100_production_paddle_billing_period_compatibility_test.sql
 run_test "20261219000200_production_vapi_usage_migration_test.sql"
 run_test "20261219000300_production_paddle_transaction_event_ordering_test.sql"
 run_test "20261213000200_paddle_billing_period_atomicity_test.sql"
+run_test "20261222000100_legal_policy_acceptances_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
 psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
@@ -201,5 +204,5 @@ psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
   select 'paddle_webhook_events', count(*) from public.paddle_webhook_events;
 "
 
-printf '\nSUCCESS: all 19 Production-specific migrations and four rollback-only regression tests passed on the LOCAL baseline database.\n'
+printf '\nSUCCESS: all 20 ordered Production release migrations and five rollback-only regression tests passed on the LOCAL baseline database.\n'
 printf 'The local baseline now contains the rehearsed target schema. Supabase Production was not contacted by this script.\n'
