@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
 
 export const Route = createFileRoute("/setup")({
   component: SetupPage,
@@ -377,14 +377,18 @@ const [faqs, setFaqs] = useState("");
 
     async function loadBusiness() {
       try {
-        const { data: auth, error: authError } =
-          await supabase.auth.getUser();
-
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session?.access_token) {
+          window.location.href = "/account";
+          return;
+        }
+        const { data: auth, error: authError } = await supabase.auth.getUser(sessionData.session.access_token);
         if (authError || !auth.user) {
           window.location.href = "/account";
           return;
         }
-        setLegalAcceptanceRequired(!hasCurrentLegalAcceptance(auth.user.user_metadata));
+        const accepted = await getCurrentLegalAcceptance(sessionData.session.access_token);
+        setLegalAcceptanceRequired(!accepted);
 
         const { data, error } = await supabase
           .from("businesses")
