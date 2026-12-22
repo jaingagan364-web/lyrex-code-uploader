@@ -294,3 +294,12 @@ This is a read-only snapshot. It does not approve a rollout.
 - The Production project currently has deployment SSO protection enabled for non-custom deployment URLs; custom customer-facing domains remain outside that protection by design. No change was made to this setting.
 - This read-only checkpoint does not reduce the remaining launch gates: actual credential/account verification, Google OAuth approval, Live Paddle checkout/renewal/cancellation/refund proof, provider/subprocessor and retention confirmation, Production database preflight/backup/role parity/migration plan, caller notice/consent review, monitored privacy/support operations, phone entitlement, and explicit owner go-live approval.
 
+## Preview unauthenticated-route smoke test — December 22, 2026
+
+- On READY Preview deployment `dpl_EyA9oiqDhnKSu1fLh5rFriv4cZ2N`, read-only GET requests without credentials returned HTTP 401 with `Cache-Control: no-store` on:
+  - `/api/business/dashboard` — sign-in required;
+  - `/api/calendar/google/status` — sign-in required;
+  - `/api/vapi/phone-number` — signed-in business owner required; and
+  - `/api/cron/reconcile-vapi-reservations` — cron authorization required.
+- This is a narrow unauthenticated GET smoke test only. It does not verify authenticated business isolation, POST/DELETE behavior, provider-side actions, live Paddle checkout, Google OAuth consent/revocation, or real inbound phone calls. No credentials were used, no provider API call was triggered, and no data/configuration was changed.
+
