@@ -1,0 +1,67 @@
+# Febily Provider, Subprocessor, and Retention Register
+
+**Status:** Internal working register, not a customer-facing subprocessor list and not proof of signed DPAs or provider settings.  
+**Last reconciled against the release candidate:** December 22, 2026.
+
+Do not treat a provider's published policy, public DPA, dashboard retention window, or available feature as proof that the relevant terms/settings apply to Febily's actual account.
+
+## 1. Known direct service providers
+
+| Provider | Purpose in the release candidate | Information potentially processed | Account / contract / region status |
+|---|---|---|---|
+| Supabase | Owner authentication and application PostgreSQL database | Account email, business profile, subscriptions, booking/contact records, calendar connection metadata, encrypted Google refresh tokens, usage records | Verify actual project region, active plan, DPA coverage, support access, backups, and logs |
+| Vercel | Website hosting, server routes, deployment and scheduled server functions | Web requests, IP/device/request metadata, server-side processing, deployment/runtime logs | Current project plan is Hobby/free; do not assume a paid-plan DPA applies. Verify region, logs, backups and retention |
+| Vapi | Assistant runtime, inbound call orchestration, webhooks, call metering metadata | Live caller audio/speech, call metadata, assistant conversation artifacts passed to tools, webhook/API payloads | Last confirmed setup: Usage Only, 14-day call/chat history availability, no ZDR; API/webhook logs have separate retention |
+| Google | Google OAuth, Calendar and support email | Connected-account email, calendar list metadata, selected calendar event fields, appointment events, support messages | Verify production OAuth status, scope approval, account/region handling and applicable terms |
+| Paddle | Merchant of Record, checkout, renewals, customer portal and order/refund support | Buyer, order, transaction, subscription and payment-status information | Confirm current seller agreement, private seller identity, buyer support, cancellation and refund workflows |
+| Formspree | Contact Sales form processing | Form name, business, email and phone fields | Preview release branch endpoint is `myejnegg`; Production remains on older `mzdlrbbr` until release. Account plan, DPA, deletion and access settings require private verification |
+
+## 2. Vapi downstream provider chain — unresolved
+
+Vapi assistants inherit model, transcriber, voice and telephony choices from the configured template. The source code does not identify every actual provider. Before paid public launch, inspect the Production Vapi organisation/template and record:
+
+| Provider role | Actual provider/model | Data sent | Country/region | Retention and training settings | DPA/terms status |
+|---|---|---|---|---|---|
+| LLM / model | **Not yet verified** | Conversation text/context and tool results | Not verified | Not verified | Not verified |
+| Speech-to-text / transcriber | **Not yet verified** | Live caller audio and transcript output | Not verified | Not verified | Not verified |
+| Text-to-speech / voice | **Not yet verified** | Assistant response text/audio | Not verified | Not verified | Not verified |
+| Telephony carrier | **Not yet verified for each production number** | Caller/called numbers, call metadata and potentially audio | Not verified | Not verified | Not verified |
+
+Do not replace these entries with likely or commonly used Vapi vendors. Use the actual configured production values and check the applicable account and subcontractor terms.
+
+## 3. Data retention and deletion inventory
+
+| Data category | Current known handling | Missing decision or verification |
+|---|---|---|
+| Febily account records | Stored in Supabase for account access and service administration | Set inactive-account retention, deletion workflow and backup exception |
+| Salon business profile | Stored in Supabase; includes contact, business details, services, staff, FAQs and receptionist instructions | Set retention after cancellation and customer-request deletion route |
+| Booking/contact records | Customer name and callback number stored in Febily booking record after separate affirmative permission; selected Google Calendar event is created | Decide and implement a clear retention endpoint; confirm customer export/deletion |
+| Google OAuth refresh token | Encrypted by Febily using AES-256-GCM and stored with business connection | Confirm deletion after disconnect and test revocation/retry |
+| Google Calendar event | Created in the selected salon calendar after appointment confirmation and callback-number permission | Disconnecting Febily does not delete the event; salon must manage the Google Calendar event |
+| Live call audio/speech | Processed in real time by Vapi and configured AI/STT/TTS/telephony chain | Identify every downstream processor and verify their retention/training settings |
+| Saved recordings/transcripts and persistent assistant artifacts | Standard Febily assistant artifact configuration sets recording, generated transcript artifacts, detailed pipeline logs, full message history, SIP PCAP and video recording to disabled | Re-verify the live assistant settings and confirm no template/provider overrides |
+| Vapi call/chat history | Last confirmed Usage Only configuration makes call/chat history available for 14 days | This is an availability window, not proof of deletion; re-check account and exact call-history controls |
+| Vapi webhook/API logs | Separate from assistant artifact flags and call/chat history | Verify actual log retention and deletion settings |
+| Usage/metering | Call ID/type/start/end/duration/provider cost retained to meter subscriptions and reconcile usage | Set a period consistent with billing disputes, accounting and legal requirements |
+| Paddle order/payment | Paddle receives and maintains records as Merchant of Record | Refer to Paddle's terms and retention; confirm actual buyer-data fields returned to Febily |
+| Formspree enquiries | Formspree receives name/business/email/phone | Confirm actual account plan, dashboard access, notification, deletion and processor terms; 30-day archive is not automatic deletion |
+| Vercel/Supabase logs and backups | Provider/application records may exist separately from product data | Identify log classes, regions, retention, backups, and deletion limitations |
+| Security incidents/support requests | Support messages and provider security logs may exist | Define retention, privacy request tracking and incident evidence policy |
+
+## 4. Minimum operational processes still needed
+
+1. **Privacy inbox:** the inbox `febilysupport@gmail.com` has passed basic inbound and outbound testing. Assign a primary and backup person with authority to verify, log, route, and answer privacy requests. Do not promise response times until an owner and process exist.
+2. **Rights request workflow:** identify the system of record for each category; verify requester identity proportionately; distinguish salon-controlled appointment data from Febily account/billing records; route salon requests to the salon; record the outcome and any lawful refusal/retention exception.
+3. **Deletion workflow:** document what is deleted from Supabase, Vapi, Google, Formspree, Vercel logs/backups and other providers; test each operation with synthetic data; explain what is not deleted by Google disconnect or expiry of a dashboard history window.
+4. **Incident response:** assign a monitored contact; define severity, triage, evidence preservation, escalation, provider notification and legal notification decisions. Do not invent a universal breach-notice deadline.
+5. **Subprocessor change control:** keep a dated inventory; assess new provider data access, region, training, retention, DPA and transfer terms before enabling a new integration.
+6. **Customer DPA:** complete and legally review `docs/DATA_PROCESSING_ADDENDUM_DRAFT.md`; do not claim a DPA is in force until accepted by both actual parties.
+
+## 5. Public disclosure guardrails
+
+- Use **Febily** as the customer-facing service/brand name. Do not invent a legal entity, company registration, US headquarters, or false contact person.
+- The public Privacy Policy may use `febilysupport@gmail.com` as its privacy contact only while a person is actually assigned to monitor it.
+- Do not publish a personal or family member's name merely for appearance. If a specific law or provider requires the legal seller's identity privately or publicly, use the real authorised party and obtain their agreement.
+- Do not state that Febily is based in a country in the public policy unless a verified legal requirement or accurate data-transfer disclosure makes it necessary. This does not permit misrepresentation to Paddle, regulators, customers exercising legal rights, or other parties entitled to accurate information.
+- Do not claim that provider records are deleted when an availability window expires.
+- Do not claim ZDR, no-training, complete deletion, signed DPA, legal compliance, SOC 2 coverage, or a provider region without evidence for the exact Febily account and current configuration.
