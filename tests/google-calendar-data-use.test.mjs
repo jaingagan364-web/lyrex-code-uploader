@@ -64,5 +64,5 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("creditworthiness or lending decisions"));
   assert.match(privacyPolicy, /develop,\s+train,\s+or improve generalized, non-personalized AI/);
   assert.match(privacyPolicy, /specific support action for which you have given explicit, documented agreement/);
-  assert.match(privacyPolicy, /Aggregated and anonymised information may be used for internal operations/);
+  assert.match(privacyPolicy, /Aggregated and anonymised information may be\s+used for internal operations/);
 });
