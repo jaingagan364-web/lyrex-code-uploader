@@ -27,7 +27,7 @@ The local rehearsal is meaningful evidence that the ordered changes can be appli
 
 ## 2. Ordered application migration inventory
 
-The release branch contains these 22 application migrations in timestamp order:
+The release branch contains these 23 application migrations in timestamp order as of December 22, 2026:
 
 1. `20261030000000_paddle_webhook_events.sql` — adds durable Paddle event ordering and webhook-event storage.
 2. `20261030000001_paddle_event_rpc.sql` — adds atomic Paddle event-claim and subscription RPCs.
