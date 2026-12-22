@@ -13,7 +13,7 @@ export const Route = createFileRoute("/refund")({
 
 function RefundPage() {
   return (
-    <LegalLayout title="Refund Policy" updated="December 20, 2026">
+    <LegalLayout title="Refund Policy" updated="December 22, 2026">
       <p>
         We want you to be delighted with Febily. This Refund Policy explains when and how you
         can request a refund for your Febily subscription. Checkout and payment processing are
