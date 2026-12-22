@@ -2,28 +2,24 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const accountRoute = readFileSync(
-  new URL("../src/routes/account.tsx", import.meta.url),
-  "utf8",
-);
+const accountRoute = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
+const landingPage = readFileSync(new URL("../src/components/FebilyLandingPage.tsx", import.meta.url), "utf8");
 
-test("successful sign-in sends the customer directly to business setup", () => {
-  assert.match(
-    accountRoute,
-    /signInWithPassword[\s\S]*?window\.location\.assign\("\/setup"\)/,
-  );
+test("pricing checkout preserves the selected plan when sign-in is required", () => {
+  assert.ok(landingPage.includes("/account?plan=${encodeURIComponent(plan)}"));
 });
 
-test("signup sends immediately verified customers to setup", () => {
-  assert.match(
-    accountRoute,
-    /if \(data\.session\) \{\s*window\.location\.assign\("\/setup"\)/,
-  );
+test("successful signup or sign-in returns the customer to a validated selected plan", () => {
+  assert.ok(accountRoute.includes("getPostAuthDestination()"));
+  assert.ok(accountRoute.includes('requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium"'));
+  assert.ok(accountRoute.includes("resumePlan=${encodeURIComponent(requestedPlan)}#pricing"));
 });
 
-test("signup requiring email confirmation keeps the confirmation instructions", () => {
-  assert.match(
-    accountRoute,
-    /Account created\. Check your email for a confirmation link, then sign in\./,
-  );
+test("account access without a pending checkout plan continues to business setup", () => {
+  assert.ok(accountRoute.includes('return "/setup";'));
+});
+
+test("pricing clearly resumes the selected plan after authentication", () => {
+  assert.ok(landingPage.includes("Your account is ready. Continue with your {resumePlan} plan below to finish checkout."));
+  assert.ok(landingPage.includes('resumePlan === plan.name ? "Continue to checkout" : plan.cta'));
 });
