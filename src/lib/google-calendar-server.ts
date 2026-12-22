@@ -198,6 +198,60 @@ export async function googleCalendarRequest<T>(
   return payload as T;
 }
 
+const GOOGLE_CALENDAR_LIST_MAX_PAGES = 20;
+
+type GoogleCalendarListPage<T> = {
+  items?: T[];
+  nextPageToken?: string;
+};
+
+/**
+ * Read every page of the connected account's calendar list.
+ *
+ * Google returns at most 250 calendars per page. Truncating this response can
+ * hide a writable calendar from the owner or incorrectly reject its selection.
+ * Fail closed if pagination repeats a token or exceeds the bounded page limit.
+ */
+export async function listGoogleCalendarItems<T>(
+  accessToken: string,
+  fields: string,
+): Promise<T[]> {
+  const items: T[] = [];
+  const seenPageTokens = new Set<string>();
+  let pageToken: string | undefined;
+
+  for (let pageNumber = 0; pageNumber < GOOGLE_CALENDAR_LIST_MAX_PAGES; pageNumber += 1) {
+    const params = new URLSearchParams({
+      maxResults: "250",
+      fields,
+    });
+    if (pageToken) params.set("pageToken", pageToken);
+
+    const result = await googleCalendarRequest<GoogleCalendarListPage<T>>(
+      "/users/me/calendarList?" + params.toString(),
+      accessToken,
+    );
+    items.push(...(result.items ?? []));
+
+    const nextPageToken = result.nextPageToken;
+    if (!nextPageToken) return items;
+    if (seenPageTokens.has(nextPageToken)) {
+      throw Object.assign(
+        new Error("Google Calendar returned a repeated calendar-list page token."),
+        { code: "calendar_list_pagination_invalid" },
+      );
+    }
+
+    seenPageTokens.add(nextPageToken);
+    pageToken = nextPageToken;
+  }
+
+  throw Object.assign(
+    new Error("Google Calendar returned too many calendar-list pages."),
+    { code: "calendar_list_too_large" },
+  );
+}
+
 export async function getBusinessCalendarAccess(
   supabase: ServerSupabase,
   businessId: string,
