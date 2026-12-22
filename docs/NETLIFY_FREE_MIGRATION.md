@@ -20,7 +20,7 @@ Do not purchase an upgrade or repeatedly trigger deployments to work around this
 
 ## Browser security response headers
 
-The shared TanStack Start server entry applies these headers to dynamic application responses and its HTML error fallback:
+The custom TanStack Start server entry (`src/server.ts`) applies these headers to dynamic application responses and its HTML error fallback:
 
 - `X-Content-Type-Options: nosniff`
 - `X-Frame-Options: DENY`
@@ -29,7 +29,7 @@ The shared TanStack Start server entry applies these headers to dynamic applicat
 
 The same values are configured for static responses in both `netlify.toml` and `vercel.json`. The microphone permission is intentionally limited to the site's own origin because the signed-in browser receptionist uses the microphone; camera and geolocation are not required. Existing host-managed HSTS is left unchanged. A broad Content Security Policy has **not** been added: its script, frame, and connect-source allowlist needs a separate review of Vapi, Paddle, Google OAuth/Calendar, video, and other external resources before it can be tightened without breaking a real integration.
 
-The response helper has dedicated tests for body/status preservation, explicit application-header overrides, and no-body 204 callback responses. Migration CI run #88 passed the full **210-test** application suite, Netlify build, TypeScript/lint, scheduled-function safety checks, and the production dependency audit (0 production-dependency vulnerabilities). This is Preview/source verification; it is not a Production deployment or an externally observed browser-header audit.
+The response helper has dedicated tests for body/status preservation, explicit application-header overrides, and no-body 204 callback responses. Migration CI #95 and #96 passed dependency installation, scheduled-function safety tests, the full application regression suite, the official Netlify TanStack Start build, TypeScript/lint, and the production dependency audit (0 production-dependency vulnerabilities). **Live Vercel Preview verification — December 22, 2026:** on the migration-branch READY deployment `dpl_13mLnqq6HjHuRFRLhzFQndYVTgev`, read-only GET requests returned `/` 200, `/privacy` 200, unauthenticated `/api/vapi/phone-number` 401, a missing route 404, and `/favicon-32x32.png` 200. Every response included all four configured security headers; host-managed HSTS and Preview `x-robots-tag: noindex` were also present. No sign-in, appointment, call, billing, database mutation, or Production route was used. This verifies Vercel Preview runtime behavior for the migration branch. Netlify's own hosted deployment remains a separate private trial and has not had these five externally observed response checks run directly against its private hostname.
 
 ## Current controlled-trial state (21 December 2026)
 
