@@ -8,13 +8,13 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Febily AI receptionists answer calls and help salons and barbershops book appointments, with business-hours or 24/7 coverage depending on plan.",
+          "Febily AI receptionists answer calls and help salons and barbershops book appointments, with call coverage determined by your phone routing.",
       },
       { property: "og:title", content: "Febily — AI Receptionists" },
       {
         property: "og:description",
         content:
-          "AI receptionists that answer calls and book appointments for salons and barber shops, with coverage options for different business needs.",
+          "AI receptionists that answer calls and help salons and barber shops book appointments, with call coverage determined by phone routing.",
       },
     ],
   }),
