@@ -89,6 +89,8 @@ export const Route = createFileRoute("/api/business/dashboard")({
             phoneResult,
             callsResult,
             appointmentsResult,
+            receptionistReadinessResult,
+            calendarReadinessResult,
           ] = await Promise.all([
             supabase
               .from("subscriptions")
@@ -128,6 +130,17 @@ export const Route = createFileRoute("/api/business/dashboard")({
               .gte("starts_at", nowIso)
               .order("starts_at", { ascending: true })
               .limit(8),
+            supabase
+              .from("businesses")
+              .select("vapi_assistant_id,vapi_provisioning_status")
+              .eq("id", business.id)
+              .eq("owner_id", user.id)
+              .maybeSingle(),
+            supabase
+              .from("business_calendar_connections")
+              .select("calendar_id,connection_status")
+              .eq("business_id", business.id)
+              .maybeSingle(),
           ]);
 
           if (subscriptionResult.error) throw subscriptionResult.error;
@@ -135,6 +148,8 @@ export const Route = createFileRoute("/api/business/dashboard")({
           if (phoneResult.error) throw phoneResult.error;
           if (callsResult.error) throw callsResult.error;
           if (appointmentsResult.error) throw appointmentsResult.error;
+          if (receptionistReadinessResult.error) throw receptionistReadinessResult.error;
+          if (calendarReadinessResult.error) throw calendarReadinessResult.error;
 
           const subscriptions = subscriptionResult.data ?? [];
           const subscription = subscriptions.length === 1 ? subscriptions[0] : null;
@@ -197,6 +212,17 @@ export const Route = createFileRoute("/api/business/dashboard")({
             },
             usage,
             billingManagementAvailable: (billingSubscriptionResult.data ?? []).length === 1,
+            readiness: {
+              receptionistProvisioningStatus: receptionistReadinessResult.data?.vapi_provisioning_status ?? "not_started",
+              receptionistProvisioned:
+                receptionistReadinessResult.data?.vapi_provisioning_status === "provisioned" &&
+                typeof receptionistReadinessResult.data?.vapi_assistant_id === "string" &&
+                receptionistReadinessResult.data.vapi_assistant_id.trim().length > 0,
+              calendarStatus: calendarReadinessResult.data?.connection_status ?? "not_connected",
+              calendarSelected:
+                calendarReadinessResult.data?.connection_status === "connected" &&
+                Boolean(calendarReadinessResult.data?.calendar_id),
+            },
             phoneNumber: (phoneResult.data ?? []).length === 1
               ? phoneResult.data![0]
               : null,
