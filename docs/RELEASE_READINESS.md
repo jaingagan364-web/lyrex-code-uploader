@@ -276,3 +276,10 @@ This is a read-only snapshot. It does not approve a rollout.
 - Current public Privacy Policy, Terms and Refund source files remain brand-led and omit personal/family names and home-country/home-location disclosures. This is a privacy preference preserved in draft; it is not a representation that mandatory disclosure can be withheld if a law applicable to Febily requires it.
 - No Production promotion/deployment, migration, environment variable, OAuth setting, Paddle transaction, phone number, paid provider action, or customer-data change occurred. PR #1 remains Draft and unmerged. Production remains NO-GO pending all remaining legal, provider, operations and explicit owner-approval gates.
 
+## Current Preview content check — December 22, 2026, 19:20 IST
+
+- READY Preview source remains `dae76eefd02abd9607b9ee236b2ddf74cf00f267` at https://febily-code-uploader-56rghufok-febily.vercel.app. The current PR head is ahead of that Preview only by documentation changes in the India e-commerce identity review and its linked legal worksheets/reference pack; a Git comparison confirms no application source files changed after the Preview source commit.
+- Authenticated read-only Vercel Preview fetches returned HTTP 200 for `/`, `/privacy`, `/terms`, and `/refund`. All four responses include `x-robots-tag: noindex`, so the Preview is not intended for indexing.
+- The three rendered legal routes were checked in the actual Preview HTML: each displays the December 22, 2026 update date and the Febily support inbox. The Privacy Policy contains provider-location information describing Formspree's United States and international processing; this is a provider data-transfer disclosure, not a disclosure of the operator's home country. The inspected public policy text contains no operator/family name or home-location wording.
+- These are Preview checks only. The Production pages remain on `main` and still contain the old policy text. Do not merge or deploy this release to Production before the remaining legal, provider, database, operations and explicit owner approval gates are resolved.
+
