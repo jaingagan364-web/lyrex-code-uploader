@@ -127,6 +127,7 @@ function ReceptionistPage() {
     let reservedReservationId: string | null = null;
     let authenticatedAccessToken: string | null = null;
     let callHasStarted = false;
+    let stopRequestedByError = false;
 
     const releaseUnusedReservation = async () => {
       if (!reservedReservationId || !authenticatedAccessToken || callHasStarted) return;
@@ -269,9 +270,13 @@ function ReceptionistPage() {
       });
 
       client.on("call-end", () => {
-        if (!isMountedRef.current) return;
+        // If the provider ends before assistant.started, release the unused
+        // reservation. The helper is a no-op once the call has been activated.
+        void releaseUnusedReservation();
+        stopRequestedByError = false;
         client.removeAllListeners();
         if (vapiRef.current === client) vapiRef.current = null;
+        if (!isMountedRef.current) return;
         setPhase("idle");
         setMuted(false);
         setCanSyncProfile(true);
@@ -302,16 +307,38 @@ function ReceptionistPage() {
       });
 
       client.on("error", () => {
-        // Tear down a failed call so a retry cannot leave a hidden microphone
-        // session running behind the next attempt.
-        client.removeAllListeners();
-        if (vapiRef.current === client) vapiRef.current = null;
-        void client.stop();
-        void releaseUnusedReservation();
-        if (!isMountedRef.current) return;
-        setMuted(false);
-        setPhase("error");
-        setMessage("The voice connection failed and was stopped. You can safely try again.");
+        // Do not clear the client reference until the provider confirms stop.
+        // If stop fails, the owner remains on this page with a retry action.
+        if (stopRequestedByError) return;
+        stopRequestedByError = true;
+        if (isMountedRef.current) {
+          setPhase("ending");
+          setMessage("The voice connection failed. Stopping the session...");
+        }
+
+        void (async () => {
+          try {
+            await client.stop();
+            if (vapiRef.current === client) {
+              client.removeAllListeners();
+              vapiRef.current = null;
+              await releaseUnusedReservation();
+              if (isMountedRef.current) {
+                setMuted(false);
+                setCanSyncProfile(true);
+                setPhase("error");
+                setMessage("The voice connection failed and was stopped. You can safely try again.");
+              }
+            }
+          } catch {
+            stopRequestedByError = false;
+            if (isMountedRef.current && vapiRef.current === client) {
+              setMuted(false);
+              setPhase("error");
+              setMessage("The voice connection failed and we could not confirm it ended. Keep this page open and retry ending the session.");
+            }
+          }
+        })();
       });
 
       setPhase("connecting");
