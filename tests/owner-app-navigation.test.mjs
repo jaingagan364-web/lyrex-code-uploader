@@ -32,8 +32,8 @@ test("owner navigation handles sign-out errors and prevents duplicate submission
 test("Setup disables sign out during save, calendar and phone operations", () => {
   assert.ok(setup.includes('import { OwnerAppNavigation } from "@/components/OwnerAppNavigation"'));
   assert.ok(setup.includes('activePage="setup"'));
-  assert.ok(setup.includes("signOutDisabled={saving || vapiPhoneBusy || calendarBusy}"));
-  assert.ok(setup.includes("navigationDisabled={saving || vapiPhoneBusy || calendarBusy}"));
+  assert.ok(setup.includes("signOutDisabled={saving || vapiPhoneBusy || calendarBusy || profileDirty}"));
+  assert.ok(setup.includes("navigationDisabled={saving || vapiPhoneBusy || calendarBusy || profileDirty}"));
 });
 
 test("Dashboard disables sign out while a billing portal request is in progress", () => {
