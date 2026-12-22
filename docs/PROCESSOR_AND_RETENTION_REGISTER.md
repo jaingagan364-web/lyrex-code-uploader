@@ -16,6 +16,13 @@ Do not treat a provider's published policy, public DPA, dashboard retention wind
 | Paddle | Merchant of Record, checkout, renewals, customer portal and order/refund support | Buyer, order, transaction, subscription and payment-status information | Confirm current seller agreement, private seller identity, buyer support, cancellation and refund workflows |
 | Formspree | Contact Sales form processing | Form name, business, email and phone fields | Preview release branch endpoint is `myejnegg`; Production remains on older `mzdlrbbr` until release. Account plan, DPA, deletion and access settings require private verification |
 
+## 1A. Optional diagnostic hook — not a confirmed external processor
+
+- `src/lib/lovable-error-reporting.ts` calls the optional `window.__lovableEvents?.captureException` hook from the React error boundary. The repository contains no import, configured endpoint, or named external reporting SDK for this hook.
+- The READY Vercel Preview HTML and its main JavaScript bundle were inspected read-only on December 22, 2026. The HTML contained no separate Lovable script; the bundle contained only the optional global-hook call, with no Lovable endpoint/domain or Sentry/PostHog/Segment endpoint found in that response.
+- Server-side exceptions are also sent to the platform runtime console through `console.error`, which is part of Vercel runtime logging. This is described under Vercel above.
+- **Do not add Lovable as a confirmed production subprocessor solely because this optional hook exists.** The actual Production page/runtime must be rechecked for any injected diagnostics script or global hook before release. If one is present, identify its provider, payload, region, retention, and contractual terms before naming it in the public policy.
+
 ## 2. Vapi downstream provider chain — unresolved
 
 Vapi assistants inherit model, transcriber, voice and telephony choices from the configured template. The source code does not identify every actual provider. Before paid public launch, inspect the Production Vapi organisation/template and record:
