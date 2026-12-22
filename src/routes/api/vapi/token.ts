@@ -1,6 +1,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { SignJWT } from "jose";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
@@ -89,6 +90,9 @@ export const Route = createFileRoute("/api/vapi/token")({
           const { data: authData, error: authError } = await supabase.auth.getUser(accessToken);
           if (authError || !authData.user) {
             return json({ error: "Your sign-in session is invalid or expired." }, 401);
+          }
+          if (!hasCurrentLegalAcceptance(authData.user.user_metadata)) {
+            return json({ error: "Review and accept the current Terms of Service and Privacy Policy before starting the receptionist." }, 403);
           }
 
           const userId = authData.user.id;
