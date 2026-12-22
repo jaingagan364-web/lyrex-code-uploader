@@ -13,12 +13,17 @@ import {
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 import { isCompatibleVapiPreviewWebhook } from "@/lib/vapi-preview-webhook";
 import { isVapiPhoneLaunchEnabled } from "@/lib/vapi-phone-launch";
+import {
+  getVapiProviderCredential,
+  providerCredentialMatches,
+} from "@/lib/vapi-phone-number-provider";
 
 type JsonRecord = Record<string, unknown>;
 type VapiPhoneNumber = JsonRecord & {
   id?: string;
   orgId?: string;
   provider?: string;
+  credentialId?: string | null;
   number?: string;
   status?: string;
   assistantId?: string | null;
@@ -374,6 +379,13 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         }
 
         const provider = phone.provider as string;
+        const providerCredential = getVapiProviderCredential(provider, phone.credentialId);
+        if (providerCredential.required && !providerCredential.credentialId) {
+          return json({
+            error: "This BYO phone number has no valid provider credential. Verify its SIP/telephony credential in Vapi before connecting it to Febily.",
+          }, 409);
+        }
+
         const pendingMapping = {
           business_id: business.id,
           vapi_phone_number_id: phoneNumberId,
@@ -422,6 +434,9 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
               method: "PATCH",
               body: JSON.stringify({
                 provider,
+                ...(providerCredential.credentialId
+                  ? { credentialId: providerCredential.credentialId }
+                  : {}),
                 assistantId: null,
                 squadId: null,
                 server,
@@ -441,6 +456,11 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
             candidate.id === phoneNumberId &&
             candidate.orgId === orgId &&
             candidate.provider === provider &&
+            providerCredentialMatches(
+              provider,
+              providerCredential.credentialId,
+              candidate.credentialId,
+            ) &&
             candidate.assistantId == null &&
             candidate.squadId == null &&
             candidate.workflowId == null &&
