@@ -16,7 +16,9 @@ function RefundPage() {
     <LegalLayout title="Refund Policy" updated="December 20, 2026">
       <p>
         We want you to be delighted with Febily. This Refund Policy explains when and how you
-        can request a refund for your Febily subscription.
+        can request a refund for your Febily subscription. Checkout and payment processing are
+        provided by Paddle, which acts as Merchant of Record for transactions. Paddle processes
+        the payment and may provide buyer support for order-related questions.
       </p>
 
       <h2>1. Monthly Subscriptions</h2>
@@ -37,9 +39,11 @@ function RefundPage() {
       <p>
         Email <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a> from the email
         associated with your account. Please include your business name, the relevant Paddle
-        transaction or invoice, and the reason for the request. Approved refunds are submitted
-        to the original payment method; the time for the credit to appear depends on Paddle and
-        the customer's payment provider.
+        transaction or invoice, and the reason for the request. Febily reviews service-related
+        refund requests and, when approved, submits the refund through Paddle to the original
+        payment method. The time for the credit to appear depends on Paddle and the customer's
+        payment provider. For order or payment questions, buyers may also contact Paddle through
+        its buyer support service at <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>.
       </p>
 
       <h2>4. Cancellations</h2>
@@ -58,8 +62,10 @@ function RefundPage() {
 
       <h2>6. Chargebacks</h2>
       <p>
-        Please contact us before initiating a chargeback so we can review the billing issue and
-        explain the available resolution options.
+        You may contact us before initiating a chargeback so we can review the billing issue
+        and explain the available resolution options. This request does not limit any right you
+        may have to dispute a transaction with Paddle, your bank, card issuer, or another payment
+        provider under applicable rules or law.
       </p>
 
       <h2>7. Contact</h2>
