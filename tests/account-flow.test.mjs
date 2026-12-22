@@ -18,7 +18,7 @@ test("successful signup or sign-in returns the customer to a validated selected 
 });
 
 test("account access without a pending checkout plan continues to business setup", () => {
-  assert.ok(accountRoute.includes('return "/setup";'));
+  assert.ok(accountRoute.includes(' : "/setup";'));
 });
 
 test("pricing clearly resumes the selected plan after authentication", () => {
