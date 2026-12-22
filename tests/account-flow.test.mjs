@@ -12,7 +12,7 @@ test("pricing checkout preserves the selected plan when sign-in is required", ()
 test("successful signup or sign-in returns the customer to a validated selected plan", () => {
   assert.ok(accountRoute.includes("getPostAuthDestination()"));
   assert.ok(accountRoute.includes('requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium"'));
-  assert.ok(accountRoute.includes("resumePlan=${encodeURIComponent(requestedPlan)}#pricing"));
+  assert.ok(accountRoute.includes("\"/?resumePlan=\" + encodeURIComponent(requestedPlan) + \"#pricing\""));
   assert.ok(accountRoute.includes('confirmationUrl.searchParams.set("plan", requestedPlan)'));
   assert.ok(accountRoute.includes("supabase.auth.getSession()"));
 });
