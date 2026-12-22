@@ -88,5 +88,9 @@
     "typescript-eslint": "^8.56.1",
     "vite": "^8.1.7",
     "@netlify/vite-plugin-tanstack-start": "1.4.0"
+  },
+  "overrides": {
+    "@netlify/edge-bundler": "16.2.2",
+    "@netlify/zip-it-and-ship-it": "16.9.2"
   }
 }
