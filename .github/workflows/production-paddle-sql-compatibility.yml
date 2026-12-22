@@ -1,24 +1,6 @@
 name: Production Paddle SQL compatibility
 
 on:
-  push:
-    branches:
-      - fix/secure-paddle-subscription-linking
-    paths:
-      - "supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql"
-      - "supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql"
-      - "supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql"
-      - "supabase/migrations/20261219000400_vapi_dashboard_recent_call_history.sql"
-      - "supabase/migrations/20261222000100_legal_policy_acceptances.sql"
-      - "supabase/tests/20261222000100_legal_policy_acceptances_test.sql"
-      - "supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql"
-      - "supabase/tests/20261219000200_production_vapi_usage_migration_test.sql"
-      - "supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql"
-      - "supabase/tests/20261219000400_vapi_dashboard_recent_call_history_test.sql"
-      - "supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql"
-      - "scripts/local/rehearse-production-baseline.sh"
-      - "scripts/local/inspect-production-backup.sh"
-      - ".github/workflows/production-paddle-sql-compatibility.yml"
   pull_request:
 
 permissions:
@@ -42,24 +24,11 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          PUSH_BEFORE_SHA: ${{ github.event.before }}
         shell: bash
         run: |
-          if [[ "$GITHUB_EVENT_NAME" == "pull_request" ]]; then
-            base="$PR_BASE_SHA"
-            head="$PR_HEAD_SHA"
-            diff_range="$base...$head"
-          else
-            base="$PUSH_BEFORE_SHA"
-            head="$GITHUB_SHA"
-            if [[ "$base" =~ ^0+$ ]]; then
-              diff_range="$head^ $head"
-            else
-              diff_range="$base $head"
-            fi
-          fi
-
-          mapfile -t changed_files < <(git diff --name-only $diff_range)
+          mapfile -t changed_files < <(
+            git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA"
+          )
           sql_changed=false
           for file in "${changed_files[@]}"; do
             case "$file" in
