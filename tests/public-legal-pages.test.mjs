@@ -24,6 +24,12 @@ test("Privacy Policy exposes only the established Febily privacy contact", () =>
   assert.match(privacy, /Febily Privacy Contact/);
 });
 
+test("Terms describe the explicit account acceptance process rather than implied acceptance by use", () => {
+  assert.match(terms, /required\s+acceptance checkbox during account creation/i);
+  assert.match(terms, /when Febily asks you to accept an updated version/i);
+  assert.doesNotMatch(terms, /or using the Service, you agree to these Terms/i);
+});
+
 test("Terms accurately describe inbound AI receptionist service and recurring monthly billing", () => {
   assert.match(terms, /answers inbound calls/i);
   assert.match(terms, /does not place outbound AI marketing or telemarketing calls/i);
