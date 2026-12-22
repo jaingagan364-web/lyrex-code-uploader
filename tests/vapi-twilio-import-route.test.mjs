@@ -19,7 +19,7 @@ test("Twilio import is owner-authenticated and keeps the existing phone-launch g
 test("Twilio import limits the request body and requires explicit voice-routing acknowledgement", () => {
   assert.ok(importRoute.includes("readRequestTextLimited(request, 4 * 1024)"));
   assert.ok(importRoute.includes('body["confirmVoiceRoutingChange"] !== true'));
-  assert.ok(importRoute.includes("smsEnabled: false"));
+  assert.ok(payloadBuilder.includes("smsEnabled: false"));
   assert.ok(importRoute.includes("phoneResourceNumber(imported) !== phoneNumber"));
   assert.ok(importRoute.includes('imported.orgId !== orgId'));
   assert.ok(importRoute.includes('imported.provider !== "twilio"'));
