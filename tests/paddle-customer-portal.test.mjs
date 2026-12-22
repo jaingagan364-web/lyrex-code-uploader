@@ -41,6 +41,12 @@ test("Netlify Preview uses Paddle Sandbox even without Vercel environment variab
   assert.equal(getPaddleApiBaseUrl("production", "sandbox", "preview"), "https://sandbox-api.paddle.com");
 });
 
+test("Netlify Preview uses the Paddle Sandbox API without Vercel environment variables", () => {
+  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "preview"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "production", "preview"), null);
+  assert.equal(getPaddleApiBaseUrl("production", "sandbox", "preview"), "https://sandbox-api.paddle.com");
+});
+
 test("Preview and development only use the Paddle sandbox API", () => {
   assert.equal(getPaddleApiBaseUrl("preview", "sandbox"), "https://sandbox-api.paddle.com");
   assert.equal(getPaddleApiBaseUrl("development", "sandbox"), "https://sandbox-api.paddle.com");
