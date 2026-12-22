@@ -15,11 +15,17 @@ function getRequestedCheckoutPlan(): "Starter" | "Growth" | "Premium" | null {
     : null;
 }
 
+function getRequestedReturnTo(): "/setup" | "/dashboard" | "/receptionist" | null {
+  const returnTo = new URLSearchParams(window.location.search).get("returnTo");
+  return returnTo === "/setup" || returnTo === "/dashboard" || returnTo === "/receptionist"
+    ? returnTo
+    : null;
+}
+
 function getPostAuthDestination(): string {
   const requestedPlan = getRequestedCheckoutPlan();
-  return requestedPlan
-    ? "/?resumePlan=" + encodeURIComponent(requestedPlan) + "#pricing"
-    : "/setup";
+  if (requestedPlan) return "/?resumePlan=" + encodeURIComponent(requestedPlan) + "#pricing";
+  return getRequestedReturnTo() ?? "/setup";
 }
 
 function AccountPage() {
@@ -32,7 +38,7 @@ function AccountPage() {
   const [acceptedCurrentPolicies, setAcceptedCurrentPolicies] = useState(false);
 
   useEffect(() => {
-    if (!getRequestedCheckoutPlan()) return;
+    if (!getRequestedCheckoutPlan() && !getRequestedReturnTo()) return;
     let active = true;
     void supabase.auth.getSession().then(({ data, error }) => {
       if (!active || error || !data.session) return;
@@ -88,6 +94,8 @@ function AccountPage() {
               const confirmationUrl = new URL("/account", window.location.origin);
               const requestedPlan = getRequestedCheckoutPlan();
               if (requestedPlan) confirmationUrl.searchParams.set("plan", requestedPlan);
+              const returnTo = getRequestedReturnTo();
+              if (returnTo) confirmationUrl.searchParams.set("returnTo", returnTo);
               return confirmationUrl.toString();
             })(),
           },
