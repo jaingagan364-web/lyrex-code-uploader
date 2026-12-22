@@ -43,7 +43,7 @@ export function OwnerAppNavigation({
   return (
     <div className="mb-6 border-b border-white/[0.08] pb-4">
       <nav aria-label="Business navigation" className="flex flex-wrap items-center justify-between gap-3">
-        <a href="/" aria-disabled={navigationDisabled || undefined} onClick={(event) => { if (navigationDisabled) event.preventDefault(); }} className={`text-sm font-semibold tracking-wide text-white/85 transition hover:text-white ${navigationDisabled ? "pointer-events-none opacity-40" : ""}`}>
+        <a href="/" aria-disabled={navigationDisabled || undefined} tabIndex={navigationDisabled ? -1 : undefined} onClick={(event) => { if (navigationDisabled) event.preventDefault(); }} className={`text-sm font-semibold tracking-wide text-white/85 transition hover:text-white ${navigationDisabled ? "pointer-events-none opacity-40" : ""}`}>
           FEBILY
         </a>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -55,6 +55,7 @@ export function OwnerAppNavigation({
                 href={link.href}
                 aria-current={active ? "page" : undefined}
                 aria-disabled={navigationDisabled || undefined}
+                tabIndex={navigationDisabled ? -1 : undefined}
                 onClick={(event) => { if (navigationDisabled) event.preventDefault(); }}
                 className={
                   `${active
