@@ -95,6 +95,12 @@ const [faqs, setFaqs] = useState("");
   const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ vapi_phone_number_id: string; phone_number: string; provider: string } | null>(null);
   const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
   const [vapiPhoneMessage, setVapiPhoneMessage] = useState("");
+  const [twilioPhoneNumber, setTwilioPhoneNumber] = useState("");
+  const [twilioAccountSid, setTwilioAccountSid] = useState("");
+  const [twilioApiKey, setTwilioApiKey] = useState("");
+  const [twilioApiSecret, setTwilioApiSecret] = useState("");
+  const [confirmTwilioVoiceRouting, setConfirmTwilioVoiceRouting] = useState(false);
+  const [twilioImportPending, setTwilioImportPending] = useState(false);
 
   async function loadCalendarConnection() {
     try {
