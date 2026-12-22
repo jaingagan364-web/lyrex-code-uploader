@@ -3,7 +3,7 @@
 **Decision:** NO-GO for Production database changes. This document is a preparation and rehearsal record only. It does not authorize a Production migration, deployment, PR merge, billing action, or phone-number purchase.
 
 **Release branch:** `fix/secure-paddle-subscription-linking`  
-**Reviewed migration set:** 22 ordered files under `supabase/migrations/`  
+**Current application migration set:** 23 ordered files under `supabase/migrations/` (the local 22-file full-stack rehearsal below is historical evidence from before the legal-acceptance ledger was added)  
 **Latest workflow verification for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6`:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed. Later runbook/documentation-only commits are on the same Draft PR; the prior successful code-bearing Vercel Preview remains the Preview evidence, and no new deployment is claimed for these SQL/docs-only changes. PR #1 remains Draft, open, and unmerged.
 
 ## 1. What has been rehearsed
@@ -12,7 +12,7 @@ The owner created a Supabase local development stack and restored the December 1
 
 A second disposable local database, `febily_production_baseline`, was created to represent the original Production public schema. The backup's public schema restored successfully after adding the local-only Supabase prerequisites and a minimal `auth.users(id)` placeholder needed to resolve the original public foreign keys. This baseline is for public-schema comparison; it is not a full Supabase Auth/Storage disaster-recovery clone.
 
-The 22 ordered application migration files from the release branch were copied into the local rehearsal. The final migration initially failed because its second `DO` block had malformed dollar quoting. That was corrected in commit `9b25e93`; the corrected final migration then completed locally with exit code 0.
+The original 22 ordered application migration files in the December 20 rehearsal were copied into the local rehearsal. A separate legal-policy acceptance migration was added to the branch on December 22 and is not included in that historical 22-file restore result. The final migration initially failed because its second `DO` block had malformed dollar quoting. That was corrected in commit `9b25e93`; the corrected final migration then completed locally with exit code 0.
 
 The migrated local database passed a read-only object audit:
 - 9 expected public application tables present.
@@ -51,6 +51,7 @@ The release branch contains these 22 application migrations in timestamp order:
 20. `20261214000100_atomic_dashboard_usage_snapshot.sql` — adds a consistent usage/reservation snapshot RPC.
 21. `20261216000100_paddle_transaction_event_ordering.sql` — adds ordering for Paddle transaction-reference updates.
 22. `20261216000200_unique_business_calendar_resource_owner.sql` — adds canonical Google Calendar resource identity, validation and single-business ownership uniqueness.
+23. `20261222000100_legal_policy_acceptances.sql` — adds the server-only append-only Terms/Privacy version acceptance ledger, with PostgreSQL-generated acceptance timestamps and service-role SELECT/INSERT-only access.
 
 Only these application migrations belong in a migration review. Files under `supabase/tests/` are rollback-only test scripts and must never be included in the Production migration run.
 
@@ -240,3 +241,18 @@ The final read-only counts remained businesses=1, subscriptions=1, Paddle webhoo
 The initial local correction exposed a migration/fixture gap: candidate migration 001 needed to remove browser-role grants itself, rather than depend on a manually corrected database. In commit `b20157bd97df921fee84045eec6638ba1b2e0de6`, the migration was changed to revoke `PUBLIC`, `anon`, `authenticated`, and the previous `service_role` ACL before granting only SELECT/INSERT/UPDATE to `service_role`. The PostgreSQL CI fixture was changed to start with broad grants for `PUBLIC`, `anon`, `authenticated`, and `service_role`, so the candidate migration must perform the hardening. The expanded 32-assertion test and fixture passed in Production Paddle SQL compatibility run #117; Quality checks #466 and Release Chain quality #393 also passed on commit `d679d959afb2a421976cdc16a3197f8ea8b87360`. The CI run is the evidence that the amended migration itself handles the restored broad-grant condition. The already-migrated second stack was not destructively reset or replayed after this targeted migration edit.
 
 **Restore limitation:** the backup's original `roles.sql` was not imported because it includes the Supabase-reserved `supabase_admin` role. The CLI-generated role-only export was also not imported because its content still included an `ALTER ROLE supabase_admin` statement. The three checked role statement timeouts (anon 3s, authenticated 8s, authenticator 8s) matched Production, but complete role/default-privilege parity, other role settings, custom Auth/Storage policies/triggers, and exact managed-service version parity remain unproven. No additional restore or repeat of the 20 migrations/five tests is needed for the current evidence. A fresh Production backup, live-schema/privilege preflight, rollback/forward-repair rehearsal, provider verification, legal/privacy approval, operational readiness and explicit go-live approval remain outstanding. No Production SQL or Production deployment was performed.
+
+## 6. Legal policy acceptance ledger — added December 22, 2026
+
+The release branch now includes `20261222000100_legal_policy_acceptances.sql` and its rollback-only security test. It creates `public.legal_policy_acceptances` with:
+- one row per Supabase user and current Terms/Privacy version pair;
+- a PostgreSQL-generated `accepted_at` timestamp (not chosen by the browser);
+- a foreign key to `auth.users(id)` with cascade on account deletion;
+- row-level security enabled;
+- no browser-role table privileges; and
+- service-role SELECT/INSERT only, with no UPDATE or DELETE grants.
+
+The authenticated `/api/legal/acceptance` endpoint validates the user using Supabase Auth, requires both explicit acceptance flags and exact current versions, performs an idempotent insert, and reads the row back. App API gates check this table rather than user-editable Auth metadata. A rollback-only SQL test verifies RLS and table ACLs. The Production Paddle SQL compatibility workflow has been extended with a minimal Auth-table fixture, applies this additive migration, and runs the ledger privilege test on disposable PostgreSQL.
+
+**Rehearsal status:** the previously completed December 20 full restore and five-test local stack replay predate this new migration. The current local Production-baseline script has been extended to include it in the 20-item Production release subset; that updated script has not yet been run against the local baseline. CI verification is separate from a fresh release-day Production backup/schema preflight and does not authorise applying this migration to Production.
+
