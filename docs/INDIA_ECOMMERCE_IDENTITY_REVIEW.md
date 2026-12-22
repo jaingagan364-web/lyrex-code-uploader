@@ -1,0 +1,70 @@
+# Public operator identity and India e-commerce disclosure review
+
+**Status:** Internal research note only. Not legal advice, a final classification, or approval to publish.  
+**Checked:** December 22, 2026.  
+**Purpose:** Protect the owner's preference not to publish personal/family names or a home location, while avoiding an unsupported promise that brand-only public terms satisfy every applicable law.
+
+## 1. Owner's stated public-privacy preference
+
+The website's public-facing legal pages should use **Febily** as the service brand and the existing `febilysupport@gmail.com` support/privacy contact. They should not voluntarily display a personal name, family member's name, or residential location. Do not invent a company, representative, address, or legal status. Private provider onboarding and legally required records must remain accurate.
+
+This preference is compatible with Paddle's published Seller Handbook as a Paddle website-review matter: Paddle says its Terms may identify the company name or sole proprietor's brand, while noting that a sole proprietor's legal name is preferred. This is only Paddle's published seller guidance; it is not a legal exemption from local disclosure laws.
+
+## 2. Paddle's actual reseller model and the supplier's remaining duties
+
+Paddle's current public Master Services Agreement was last updated December 3, 2026. It states that:
+- the supplier appoints Paddle as its non-exclusive reseller (clause 2.1);
+- Paddle resells the product to buyers through Paddle Checkout and/or Invoicing and facilitates fulfilment by the supplier (clause 2.2);
+- Paddle is the seller of the product to the buyer for the transaction (clause 10.1);
+- the supplier's own website/app is a Supplier URL; it must provide clear and accurate product information, clearly reflect Paddle's reseller status, and comply with applicable law in jurisdictions where products are sold (clause 9.2);
+- Paddle can request changes to Supplier URLs and displayed policy/terms to ensure reseller clarity or compliance with law (clause 9.3).
+
+Therefore Paddle's Merchant-of-Record status is relevant and may make Paddle the legal seller to the end buyer, but it does **not** by itself establish that Febily's Supplier URL is outside all local website-disclosure rules. The exact Paddle agreement accepted by the vendor account and any order form must be checked privately; a public MSA version is not proof of the account's accepted agreement.
+
+## 3. Indian Consumer Protection (E-Commerce) Rules — verified text and dates
+
+### Scope and definitions
+
+The 2020 Rules state that they apply to goods and services bought or sold over a digital/electronic network, including digital products, and to e-commerce models. The Rules define an e-commerce entity as a person that owns, operates, or manages a digital/electronic facility or platform for e-commerce, excluding a seller offering goods/services on a marketplace e-commerce entity. The Rules define platform to include a website or part of a website and online software interface, and define seller to include a service provider. The exact application to Febily's SaaS customer and reseller arrangement needs a qualified legal determination; do not assume that the B2B customer context automatically resolves platform status.
+
+### Important correction: 2021 amendment to Rule 4(1)
+
+The original 2020 wording stated that an e-commerce entity shall be a company/foreign company or specified foreign office/branch/agency. The 2021 Amendment substituted that provision. The current text is conditional: **where** an e-commerce entity is a company, foreign company, or specified office/branch/agency, it must appoint a resident nodal officer or alternate senior designated functionary. The amendment does not itself state that every e-commerce entity must be incorporated as a company. Do not repeat the original 2020 wording as though it remained the current Rule 4(1).
+
+### 2026 amendment effective January 1, 2027
+
+The Consumer Protection (E-Commerce) (Amendment) Rules, 2026 (G.S.R. 789(E), dated September 9, 2026) take effect on **January 1, 2027**. They replace Rule 4(2) with a requirement that every e-commerce entity provide the following information clearly and accessibly on its platform, prominently at an appropriate place:
+- the legal name of the e-commerce entity;
+- the principal geographic address of its headquarters and all branches;
+- the website name and details; and
+- contact details, including email, landline and mobile numbers, for customer care and the grievance officer.
+
+This is a material potential obstacle to brand-only disclosure **if Febily itself is an e-commerce entity to which the rule applies**. Do not infer that the proprietor's personal name or home address must necessarily be published without determining the correct entity, business address, territorial reach, buyer/user scope, and current law. Conversely, do not mark brand-only public identification legally cleared until this classification is resolved.
+
+## 4. Questions that need a qualified answer before public release
+
+1. Under the current product and checkout architecture, is Febily itself an e-commerce entity/platform for these Rules, is Paddle the relevant e-commerce entity as reseller, or can the Rules impose duties on both in different roles?
+2. Does the Indian rule apply to this supplier's website and a service sold through Paddle where the target customers are mainly US salon businesses, and what effect (if any) does the Act's consumer/commercial-purpose distinction have?
+3. If Febily has a public disclosure obligation, what is the exact legal name that must be shown and what genuine principal business address may lawfully be used without publishing a residential/home address? Do not invent a commercial address, use a misleading mailbox, or imply a registered office that does not exist.
+4. Does Paddle's account configuration expose the vendor's legal name to buyers on checkout, receipts, invoices, or other buyer-facing surfaces? Paddle's help page says the legal name is included on checkout and customer emails, while a Company Display Name can be used in customer emails; verify the exact present-day UI and settings with Paddle before making any privacy promise.
+5. Who is in fact the Supplier and authorised account owner/signatory in the current Paddle account, and do the private supplier, Google developer, tax, and bank records consistently identify the person/entity that owns the product and is authorised to accept each agreement? Do not assume the same individual operates every account or infer authority from a family relationship.
+
+## 5. Safeguards and release decision
+
+- Keep the current public draft pages brand-led while this remains under review; do not add a personal/family name or home address merely as a precaution.
+- Do not tell the owner that anonymity is guaranteed or that the law definitely permits brand-only disclosure in India.
+- Ask Paddle Seller Support for a written response describing what buyer-facing name/address fields appear for this vendor's actual business type and which lawful display-name options are available. Keep actual account/KYC/tax data accurate.
+- Obtain a narrow, fact-specific opinion from an India consumer/e-commerce lawyer before publishing the final brand-only pages or enabling public paid sales to Indian buyers. The open point is a classification/disclosure issue, not a reason to buy an incorporation package or publish a home address without analysis.
+- Where a genuine business/principal address is legally required, assess lawful non-residential business-address options and the registration/occupancy requirements before entering one.
+- This note is internal only; it contains no personal or family name and must not be copied into the public policy pages.
+
+## 6. Primary references
+
+- [Consumer Protection (E-Commerce) Rules, 2020 — official Gazette](https://consumeraffairs.gov.in/public/upload/files/E%20commerce%20rules_1732703966.pdf): Rule 2 scope; Rule 3 definitions; original Rule 4.
+- [Consumer Protection (E-Commerce) (Amendment) Rules, 2021 — official Gazette](https://egazette.gov.in/WriteReadData/2021/227003.pdf): substituted Rule 4(1), in force May 17, 2021.
+- [Consumer Protection (E-Commerce) (Amendment) Rules, 2026 — official Gazette](https://egazette.gov.in/WriteReadData/2026/276125.pdf): Rule 4(2) update, effective January 1, 2027.
+- [Government of India press release, September 10, 2026](https://www.pib.gov.in/PressReleasePage.aspx?PRID=2308759): summary and effective date of 2026 amendments.
+- [Paddle Seller Handbook](https://www.paddle.com/seller-guides/seller-handbook): brand-name wording recommendation for Terms.
+- [Paddle Master Services Agreement](https://www.paddle.com/legal/terms): current public MSA (last updated December 3, 2026); see clauses 2.1–2.2, 9.2–9.3, and 10.1.
+- [Paddle: The legal relationship between Paddle and you](https://www.paddle.com/help/start/intro-to-paddle/the-legal-relationship-between-paddle-and-you): authorised reseller description.
+- [Paddle: Changing your vendor account name](https://www.paddle.com/help/start/intro-to-paddle/how-do-i-change-my-vendor-account-name): legal and company display-name use on checkout/customer emails.
