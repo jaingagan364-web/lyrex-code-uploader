@@ -49,7 +49,7 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("event titles, descriptions, attendees, or locations"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
-  assert.ok(privacyPolicy.includes("disconnecting stops Febily from using that"));
+  assert.ok(privacyPolicy.includes("Disconnecting stops Febily from using that"));
   assert.ok(privacyPolicy.includes(
     "The use of information received from Google Workspace scopes will adhere to the",
   ));
