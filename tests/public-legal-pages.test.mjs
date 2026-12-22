@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const privacy = read("../src/routes/privacy.tsx");
+const terms = read("../src/routes/terms.tsx");
+const refund = read("../src/routes/refund.tsx");
+
+test("public legal pages use the Febily brand without personal or home-location disclosure", () => {
+  for (const [name, content] of [
+    ["Privacy Policy", privacy],
+    ["Terms", terms],
+    ["Refund Policy", refund],
+  ]) {
+    assert.match(content, /Febily/);
+    assert.doesNotMatch(content, /Chandan Jain|Madhya Pradesh|India|mother'?s name/i, name);
+  }
+});
+
+test("Privacy Policy exposes only the established Febily privacy contact", () => {
+  assert.match(privacy, /mailto:febilysupport@gmail\.com/);
+  assert.match(privacy, /Febily Privacy Contact/);
+});
+
+test("Terms accurately describe inbound AI receptionist service and recurring monthly billing", () => {
+  assert.match(terms, /answers inbound calls/i);
+  assert.match(terms, /does not place outbound AI marketing or telemarketing calls/i);
+  assert.match(terms, /automatically renew each month until cancelled/i);
+  assert.match(terms, /Starter: \$29 USD\/month/);
+  assert.match(terms, /Growth: \$79 USD\/month/);
+  assert.match(terms, /Premium: \$149 USD\/month/);
+});
+
+test("Terms include Paddle's required Merchant of Record support and returns wording", () => {
+  assert.match(
+    terms,
+    /Our order process is conducted by our online reseller Paddle\.com\. Paddle\.com is the Merchant of Record for all our orders\. Paddle provides all customer service inquiries and handles returns\./,
+  );
+});
+
+test("Refund Policy keeps buyer disputes independent of contacting Febily", () => {
+  assert.match(refund, /Paddle reviews and handles refund requests/i);
+  assert.match(refund, /doing so is optional and does not limit any right/i);
+  assert.match(refund, /paddle\.net/);
+});
