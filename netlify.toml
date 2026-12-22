@@ -7,7 +7,7 @@
 
 # Static-response fallback for hosts/assets that do not pass through the
 # TanStack Start server middleware. Dynamic application responses also receive
-# these headers from src/start.ts.
+# these headers from src/server.ts.
 [[headers]]
   for = "/*"
   [headers.values]
