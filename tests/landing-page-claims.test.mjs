@@ -7,6 +7,11 @@ const landingPage = readFileSync(
   "utf8",
 );
 
+const usageMetering = readFileSync(
+  new URL("../src/lib/vapi-usage.ts", import.meta.url),
+  "utf8",
+);
+
 test("public plan tiers advertise the implemented monthly minute allowances", () => {
   assert.match(landingPage, /Up to 150 AI minutes per month/);
   assert.match(landingPage, /Up to 600 AI minutes per month/);
@@ -86,4 +91,10 @@ test("public monthly plan prices stay aligned with the verified Paddle catalog",
   assert.match(landingPage, /name: "Premium",\s*price: "\$149",\s*period: "\/month"/);
   assert.match(landingPage, /Plans are month-to-month/);
   assert.match(landingPage, /Manage or cancel securely from your business dashboard/);
+});
+
+test("server-side included minutes match the public Starter, Growth, and Premium tiers", () => {
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_STARTER[^\n]*150/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_GROWTH[^\n]*600/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_PREMIUM[^\n]*1200/);
 });
