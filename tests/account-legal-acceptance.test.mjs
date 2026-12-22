@@ -22,6 +22,9 @@ const vapiTokenApi = read("../src/routes/api/vapi/token.ts");
 const googleConnectApi = read("../src/routes/api/calendar/google/connect.ts");
 const googleSelectApi = read("../src/routes/api/calendar/google/select.ts");
 const phoneNumberApi = read("../src/routes/api/vapi/phone-number.ts");
+const calendarListApi = read("../src/routes/api/calendar/google/calendars.ts");
+const calendarToolsApi = read("../src/routes/api/vapi/calendar-tools.ts");
+const inboundPhoneHandler = read("../src/lib/vapi-inbound-phone.ts");
 const acceptanceApi = read("../src/routes/api/legal/acceptance.ts");
 const acceptanceMigration = read("../supabase/migrations/20261222000100_legal_policy_acceptances.sql");
 const acceptanceSqlTest = read("../supabase/tests/20261222000100_legal_policy_acceptances_test.sql");
@@ -113,6 +116,8 @@ test("server write and paid-service entry points check the current policy versio
     vapiTokenApi,
     googleConnectApi,
     googleSelectApi,
+    calendarListApi,
+    calendarToolsApi,
   ]) {
     assert.ok(source.includes("userHasCurrentLegalAcceptance(supabase"));
   }
