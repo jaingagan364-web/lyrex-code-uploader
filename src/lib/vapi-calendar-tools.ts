@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
-import { isAllowedVapiWebhookBaseUrl } from "@/lib/vapi-webhook-base-url";
+import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   GOOGLE_CALENDAR_EVENTS_FIELDS,
@@ -204,53 +204,10 @@ function hasOverlap(
 }
 
 export function calendarToolConfiguration() {
-  if (process.env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true") return null;
-  const credentialId = safeString(process.env["VAPI_CALENDAR_TOOL_CREDENTIAL_ID"], 200);
-  const appBaseUrl = safeString(
-    process.env["APP_BASE_URL"],
-    500,
-  );
-  const token = safeString(process.env["VAPI_CALENDAR_TOOL_TOKEN"], 500);
-  if (!credentialId || !token) return null;
-
-  let baseUrl = appBaseUrl;
-  if (process.env["VERCEL_ENV"] === "preview") {
-    // Prefer the stable branch alias so a later deployment does not leave
-    // Vapi tools pinned to a one-off deployment hostname.
-    const runtimeHost =
-      process.env["VERCEL_BRANCH_URL"] ??
-      process.env["VERCEL_URL"];
-    if (runtimeHost && runtimeHost.endsWith(".vercel.app")) {
-      baseUrl = "https://" + runtimeHost;
-    }
-  }
-  if (!baseUrl) return null;
-
-  try {
-    const parsed = new URL(baseUrl);
-    if (!isAllowedVapiWebhookBaseUrl(baseUrl, process.env["VERCEL_ENV"])) {
-      return null;
-    }
-
-    const webhookUrl = new URL("/api/vapi/calendar-tools", parsed.origin);
-    if (process.env["VERCEL_ENV"] === "preview") {
-      // Vapi calls this endpoint server-to-server, so it cannot carry the
-      // browser's Vercel-auth cookie. Use Vercel's dedicated automation
-      // bypass secret only on Preview deployments. The route still checks
-      // the separate VAPI_CALENDAR_TOOL_TOKEN bearer credential.
-      const bypassSecret = safeString(
-        process.env["VERCEL_AUTOMATION_BYPASS_SECRET"],
-        500,
-      );
-      if (!bypassSecret) return null;
-      webhookUrl.searchParams.set("x-vercel-protection-bypass", bypassSecret);
-    }
-
-    return { credentialId, webhookUrl: webhookUrl.toString(), token };
-  } catch {
-    return null;
-  }
+  return getVapiCalendarToolConfiguration(process.env);
 }
+
+*/
 
 export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false): JsonRecord[] {
   return [

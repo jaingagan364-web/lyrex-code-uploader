@@ -1,4 +1,5 @@
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from "node:crypto";
+import { getDeploymentEnvironment } from "./deployment-environment.ts";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ServerSupabase = SupabaseClient;
@@ -73,14 +74,20 @@ export function sha256(value: string) {
   return createHash("sha256").update(value).digest("hex");
 }
 
+export function isValidGoogleTokenEncryptionKey(encoded: unknown): encoded is string {
+  if (typeof encoded !== "string" || !encoded.trim()) return false;
+  const normalized = encoded.trim();
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) return false;
+  const key = Buffer.from(normalized, "base64");
+  return key.length === 32 && key.toString("base64") === normalized;
+}
+
 function encryptionKey(): Buffer {
   const encoded = process.env["GOOGLE_TOKEN_ENCRYPTION_KEY"];
-  if (!encoded) throw new Error("Google Calendar token encryption is not configured.");
-  const key = Buffer.from(encoded, "base64");
-  if (key.length !== 32) {
-    throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY must decode to exactly 32 bytes.");
+  if (!isValidGoogleTokenEncryptionKey(encoded)) {
+    throw new Error("GOOGLE_TOKEN_ENCRYPTION_KEY must be a valid base64-encoded 32-byte key.");
   }
-  return key;
+  return Buffer.from(encoded.trim(), "base64");
 }
 
 export function encryptRefreshToken(refreshToken: string): string {
@@ -124,10 +131,11 @@ export function googleOAuthConfig() {
     throw new Error("Google Calendar OAuth is not configured.");
   }
   const parsed = new URL(redirectUri);
-  if (
-    parsed.protocol !== "https:" &&
-    process.env["VERCEL_ENV"] !== "development"
-  ) {
+  const deploymentEnvironment = getDeploymentEnvironment(
+    process.env["VERCEL_ENV"],
+    process.env["APP_DEPLOYMENT_ENV"],
+  );
+  if (parsed.protocol !== "https:" && deploymentEnvironment !== "development") {
     throw new Error("Google Calendar OAuth redirect URI must use HTTPS.");
   }
   return { clientId, clientSecret, redirectUri };

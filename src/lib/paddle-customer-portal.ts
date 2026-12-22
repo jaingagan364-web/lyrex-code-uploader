@@ -9,15 +9,18 @@ function isRecord(value: unknown): value is JsonRecord {
 export function getPaddleApiBaseUrl(
   vercelEnvironment: string | undefined,
   paddleEnvironment: string | undefined,
+  appDeploymentEnvironment?: string,
 ): string | null {
-  if (vercelEnvironment === "production") {
+  const deploymentEnvironment = getDeploymentEnvironment(
+    vercelEnvironment,
+    appDeploymentEnvironment,
+  );
+  if (deploymentEnvironment === "production") {
     return paddleEnvironment === "production" ? "https://api.paddle.com" : null;
   }
-
-  if (vercelEnvironment === "preview" || vercelEnvironment === "development") {
+  if (deploymentEnvironment === "preview" || deploymentEnvironment === "development") {
     return paddleEnvironment === "sandbox" ? "https://sandbox-api.paddle.com" : null;
   }
-
   return null;
 }
 
