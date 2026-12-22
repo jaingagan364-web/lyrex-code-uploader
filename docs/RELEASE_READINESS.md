@@ -5,6 +5,17 @@
 **Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
 
 
+## Plan price and server-meter parity checkpoint — December 22, 2026
+
+- Current Draft PR #1 head: `3cad3130e048b92c29f0c9958b0f857e89371a2d`.
+- The public pricing cards show Starter $29/month / 150 AI minutes, Growth $79/month / 600 AI minutes, and Premium $149/month / 1,200 AI minutes. The server-side usage meter maps the corresponding configured Paddle price IDs to exactly 150, 600, and 1,200 included minutes. The previously owner-verified Production Paddle catalog screenshot and Vercel price-ID inventory recorded in this document show those monthly USD amounts/IDs matched at the last account review.
+- Expanded `tests/landing-page-claims.test.mjs` to guard each public monthly price, its `/month` presentation, month-to-month/cancellation wording, and the corresponding backend price-ID-to-minute mapping. The earlier test coverage also guards the 10-minute per-session limit, separate carrier-cost disclosure, support email/form endpoint, and removal of unsupported features/absolute guarantees.
+- All exact-head GitHub CI checks passed: Quality checks #640, Production Paddle SQL compatibility #295, Release Chain quality #774 (PR), and Release Chain quality #773 (push). The disposable PostgreSQL compatibility rehearsal passed; it did not connect to Supabase Production.
+- A read-only check of READY Preview `dpl_6FTrMo1MMJptWfdoK27D5iZZjW83` confirmed the displayed monthly prices, allowances, and 10-minute FAQ. This Preview contains the latest customer-facing runtime copy; the newest branch changes after that deployment are test/documentation-only. Preview routes remain `noindex`.
+- No prices, Paddle catalog entries, Paddle price IDs, metering logic, subscription records, Production settings, DB, phone routes, or customer data were changed. PR #1 remains Draft and unmerged; Production remains NO-GO.
+
+
+
 ## Latest product-copy accuracy checkpoint — December 22, 2026
 
 - Current PR #1 head: `558c39632f41be2e8fd3aec7d90ba7a0b3ef7770` on `fix/secure-paddle-subscription-linking`; PR remains Draft and unmerged.
