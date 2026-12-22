@@ -106,6 +106,7 @@ function BusinessDashboardPage() {
   const [error, setError] = useState("");
   const [billingAction, setBillingAction] = useState<"manage" | "cancel" | null>(null);
   const [billingError, setBillingError] = useState("");
+  const [needsLegalAcceptance, setNeedsLegalAcceptance] = useState(false);
 
   const loadDashboard = useCallback(async () => {
     setState("loading");
@@ -119,12 +120,7 @@ function BusinessDashboardPage() {
         setState("signed-out");
         return;
       }
-      if (!hasCurrentLegalAcceptance(sessionData.session.user.user_metadata)) {
-        setData(null);
-        setState("signed-out");
-        window.location.assign("/account?returnTo=%2Fdashboard");
-        return;
-      }
+      setNeedsLegalAcceptance(!hasCurrentLegalAcceptance(sessionData.session.user.user_metadata));
 
       const response = await fetch("/api/business/dashboard", {
         method: "GET",
@@ -280,6 +276,20 @@ function BusinessDashboardPage() {
         {billingError && (
           <section className="mt-5 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-sm text-amber-100/90" role="alert">
             {billingError}
+          </section>
+        )}
+
+        {needsLegalAcceptance && (
+          <section className="mt-5 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-sm leading-6 text-amber-100/90">
+            <p className="font-semibold">Review Febily's updated policies</p>
+            <p className="mt-1">
+              Accept the current Terms of Service and acknowledge the Privacy Policy before
+              changing business setup or using the receptionist. You can still manage or cancel
+              your subscription here.
+            </p>
+            <a href="/account?returnTo=%2Fdashboard" className="mt-3 inline-flex font-semibold text-white underline underline-offset-4">
+              Review and accept policies
+            </a>
           </section>
         )}
 
