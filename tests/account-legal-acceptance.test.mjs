@@ -12,6 +12,17 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const accountRoute = read("../src/routes/account.tsx");
 const privacyPolicy = read("../src/routes/privacy.tsx");
 const termsPage = read("../src/routes/terms.tsx");
+const setupPage = read("../src/routes/setup.tsx");
+const dashboardPage = read("../src/routes/dashboard.tsx");
+const receptionistPage = read("../src/routes/receptionist.tsx");
+const businessSetupApi = read("../src/routes/api/business/setup.ts");
+const checkoutIdentityApi = read("../src/routes/api/paddle/checkout-identity.ts");
+const vapiProvisionApi = read("../src/routes/api/vapi/provision.ts");
+const vapiSyncApi = read("../src/routes/api/vapi/sync-profile.ts");
+const vapiTokenApi = read("../src/routes/api/vapi/token.ts");
+const googleConnectApi = read("../src/routes/api/calendar/google/connect.ts");
+const googleSelectApi = read("../src/routes/api/calendar/google/select.ts");
+const phoneNumberApi = read("../src/routes/api/vapi/phone-number.ts");
 
 test("new signups must actively agree to the Terms and acknowledge the Privacy Policy", () => {
   assert.ok(accountRoute.includes('(mode === "signup" || legalAcceptancePending)'));
@@ -66,4 +77,43 @@ test("legal acceptance helper fails closed for partial, stale, malformed, or arr
     febily_terms_version: "2026-12-22",
     febily_privacy_version: "2026-12-21",
   }), false);
+});
+
+
+test("existing signed-in users are redirected from protected pages until current policies are accepted", () => {
+  assert.ok(setupPage.includes('window.location.assign("/account?returnTo=%2Fsetup")'));
+  assert.ok(dashboardPage.includes('window.location.assign("/account?returnTo=%2Fdashboard")'));
+  assert.ok(receptionistPage.includes('window.location.assign("/account?returnTo=%2Freceptionist")'));
+  assert.ok(setupPage.includes("hasCurrentLegalAcceptance(auth.user.user_metadata)"));
+  assert.ok(dashboardPage.includes("hasCurrentLegalAcceptance(sessionData.session.user.user_metadata)"));
+  assert.ok(receptionistPage.includes("hasCurrentLegalAcceptance(data.user.user_metadata)"));
+});
+
+test("server write and paid-service entry points check the current policy versions", () => {
+  for (const source of [
+    businessSetupApi,
+    checkoutIdentityApi,
+    vapiProvisionApi,
+    vapiSyncApi,
+    vapiTokenApi,
+    googleConnectApi,
+    googleSelectApi,
+  ]) {
+    assert.ok(source.includes("hasCurrentLegalAcceptance("));
+  }
+  assert.match(phoneNumberApi, /POST: async[\s\S]*?hasCurrentLegalAcceptance\(user\.user_metadata\)/);
+});
+
+test("billing cancellation, Google disconnect and phone disconnect paths remain available", () => {
+  const accountHelpers = read("../src/lib/google-calendar-server.ts");
+  const googleDisconnect = read("../src/routes/api/calendar/google/disconnect.ts");
+  const paddlePortal = read("../src/routes/api/paddle/customer-portal.ts");
+  assert.ok(accountHelpers.includes("export async function requireUser"));
+  assert.ok(!googleDisconnect.includes("hasCurrentLegalAcceptance("));
+  assert.ok(!paddlePortal.includes("hasCurrentLegalAcceptance("));
+  const postIndex = phoneNumberApi.indexOf("POST: async");
+  const deleteIndex = phoneNumberApi.indexOf("DELETE: async");
+  assert.ok(postIndex >= 0 && deleteIndex >= 0);
+  assert.ok(phoneNumberApi.slice(postIndex).includes("hasCurrentLegalAcceptance(user.user_metadata)"));
+  assert.ok(!phoneNumberApi.slice(0, postIndex).includes("hasCurrentLegalAcceptance("));
 });
