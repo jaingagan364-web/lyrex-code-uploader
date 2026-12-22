@@ -283,7 +283,7 @@ function AccountPage() {
         </p>
 
         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
-          {mode !== "update-password" && (
+          {mode !== "update-password" && !legalAcceptancePending && (
             <label className="block text-sm">
               Email
               <input
@@ -299,7 +299,7 @@ function AccountPage() {
             </label>
           )}
 
-          {mode !== "reset" && (
+          {mode !== "reset" && !legalAcceptancePending && (
             <label className="block text-sm">
               {mode === "update-password" ? "New password" : "Password"}
               <input
