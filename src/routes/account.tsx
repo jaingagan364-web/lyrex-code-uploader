@@ -335,7 +335,7 @@ function AccountPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setMode(mode === "signup" ? "signin" : "signup");
+                  setMode(mode === "signin" ? "signup" : "signin");
                   setAcceptedCurrentPolicies(false);
                   setMessage("");
                 }}
