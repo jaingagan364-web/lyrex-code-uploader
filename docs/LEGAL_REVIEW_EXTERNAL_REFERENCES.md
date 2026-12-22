@@ -11,11 +11,11 @@
 - [FCC Declaratory Ruling FCC 24-17 (February 8, 2024)](https://docs.fcc.gov/public/attachments/FCC-24-17A1_Rcd.pdf). The FCC states that TCPA restrictions on artificial or prerecorded voice encompass AI-generated human voices when initiating calls. Ask counsel to distinguish inbound calls answered by Febily from any outbound callbacks, reminders, follow-ups, or marketing calls/texts, and to review applicable exemptions and consent requirements. Do not treat this ruling as a blanket answer to every inbound-call disclosure question.
 - [FTC COPPA FAQs](https://www.ftc.gov/business-guidance/resources/complying-coppa-frequently-asked-questions) (the FTC page notes the Rule was amended April 22, 2025). Ask counsel to determine whether the relevant online service is directed to children under 13, has actual knowledge of collecting their personal information, or otherwise falls within COPPA; separately assess older minors and applicable state law. The fact that a salon may book an appointment for a minor does not by itself resolve which party has which obligations.
 
-## 2. India-based operator and cross-border processing
+## 2. DPDP law and cross-border processing
 
 - [Digital Personal Data Protection Act, 2023 — official publication](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf).
 - [Digital Personal Data Protection Rules, 2025 — official Gazette publication](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf).
-- Ask India-qualified counsel to confirm territorial scope, the commencement status of relevant provisions/rules as of the launch date, the operator's role, notices and rights handling, processor contracts, and cross-border access/transfers involving U.S. salons/callers and U.S.-hosted providers. This pack does not decide applicability or commencement.
+- Ask privacy counsel familiar with the DPDP Act to confirm territorial scope, the commencement status of relevant provisions/rules as of the launch date, the operator's role, notices and rights handling, processor contracts, and cross-border access/transfers involving U.S. salons/callers and U.S.-hosted providers. This pack does not decide applicability or commencement.
 
 ## 3. Google Calendar OAuth and user-data disclosures
 
