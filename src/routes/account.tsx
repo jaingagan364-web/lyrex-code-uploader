@@ -30,6 +30,10 @@ function getPostAuthDestination(): string {
 
 function getAccountConfirmationUrl(): string {
   const confirmationUrl = new URL("/account", window.location.origin);
+  // Distinguish an email-verification return from an ordinary account-page
+  // visit so the confirmed user is taken through the policy gate even when
+  // signup did not originate from a plan or protected-page link.
+  confirmationUrl.searchParams.set("emailConfirmation", "1");
   const requestedPlan = getRequestedCheckoutPlan();
   if (requestedPlan) confirmationUrl.searchParams.set("plan", requestedPlan);
   const returnTo = getRequestedReturnTo();
@@ -61,8 +65,9 @@ function AccountPage() {
     });
 
     async function initialiseAccountPage() {
-      const recoveryRequested =
-        new URLSearchParams(window.location.search).get("recovery") === "1";
+      const searchParams = new URLSearchParams(window.location.search);
+      const recoveryRequested = searchParams.get("recovery") === "1";
+      const emailConfirmationRequested = searchParams.get("emailConfirmation") === "1";
       const { data, error } = await supabase.auth.getSession();
       if (!active) return;
 
@@ -78,8 +83,20 @@ function AccountPage() {
         return;
       }
 
-      if (error || !data.session) return;
-      if (!getRequestedCheckoutPlan() && !getRequestedReturnTo()) return;
+      if (error || !data.session) {
+        if (emailConfirmationRequested) {
+          setMode("signin");
+          setMessage("Your email has been confirmed. Sign in to continue; Febily will check that you have accepted the current Terms of Service and Privacy Policy.");
+        }
+        return;
+      }
+      if (
+        !emailConfirmationRequested &&
+        !getRequestedCheckoutPlan() &&
+        !getRequestedReturnTo()
+      ) {
+        return;
+      }
 
       try {
         const accepted = await getCurrentLegalAcceptance(data.session.access_token);
