@@ -33,6 +33,29 @@ test("Setup warns before unload and locks owner navigation while profile edits a
   assert.ok(setup.includes("Save changes"));
 });
 
+test("all business profile fields are locked while the save request is in flight", () => {
+  for (const field of [
+    "setBusinessName(e.target.value)",
+    "setBusinessType(e.target.value)",
+    "setPhone(e.target.value)",
+    "setEmail(e.target.value)",
+    "setAddress(e.target.value)",
+    "setTimezone(e.target.value)",
+    "setInstructions(e.target.value)",
+    "setOpeningHours(e.target.value)",
+    "setServices(e.target.value)",
+    "setStaff(e.target.value)",
+    "setFaqs(e.target.value)",
+  ]) {
+    const i = setup.indexOf(field);
+    assert.ok(i >= 0, "missing profile field handler: " + field);
+    assert.ok(
+      setup.slice(i, i + 200).includes("disabled={saving}"),
+      "field remains editable while the save request is in flight: " + field,
+    );
+  }
+});
+
 test("saving clears the unsaved state only after the API confirms success", () => {
   const responseCheck = setup.indexOf("if (!response.ok)");
   const clearDirty = setup.indexOf("setProfileDirty(false)");
