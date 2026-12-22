@@ -28,6 +28,15 @@ function getPostAuthDestination(): string {
   return getRequestedReturnTo() ?? "/setup";
 }
 
+function getAccountConfirmationUrl(): string {
+  const confirmationUrl = new URL("/account", window.location.origin);
+  const requestedPlan = getRequestedCheckoutPlan();
+  if (requestedPlan) confirmationUrl.searchParams.set("plan", requestedPlan);
+  const returnTo = getRequestedReturnTo();
+  if (returnTo) confirmationUrl.searchParams.set("returnTo", returnTo);
+  return confirmationUrl.toString();
+}
+
 function AccountPage() {
   const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">("signup");
   const [email, setEmail] = useState("");
@@ -36,6 +45,8 @@ function AccountPage() {
   const [loading, setLoading] = useState(false);
   const [legalAcceptancePending, setLegalAcceptancePending] = useState(false);
   const [acceptedCurrentPolicies, setAcceptedCurrentPolicies] = useState(false);
+  const [signupConfirmationPending, setSignupConfirmationPending] = useState(false);
+  const [resendingConfirmation, setResendingConfirmation] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -94,6 +105,31 @@ function AccountPage() {
     };
   }, []);
 
+  async function resendSignupConfirmation() {
+    if (!email.trim() || resendingConfirmation) return;
+    setResendingConfirmation(true);
+    setMessage("");
+
+    try {
+      const { error } = await supabase.auth.resend({
+        type: "signup",
+        email: email.trim(),
+        options: {
+          emailRedirectTo: getAccountConfirmationUrl(),
+        },
+      });
+      if (error) {
+        setMessage("Could not resend the confirmation email. Check the address and try again.");
+        return;
+      }
+      setMessage("If an unconfirmed Febily account exists for this email, a new confirmation link has been sent.");
+    } catch {
+      setMessage("Could not resend the confirmation email. Check your connection and try again.");
+    } finally {
+      setResendingConfirmation(false);
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setLoading(true);
@@ -148,14 +184,7 @@ function AccountPage() {
           email: email.trim(),
           password,
           options: {
-            emailRedirectTo: (() => {
-              const confirmationUrl = new URL("/account", window.location.origin);
-              const requestedPlan = getRequestedCheckoutPlan();
-              if (requestedPlan) confirmationUrl.searchParams.set("plan", requestedPlan);
-              const returnTo = getRequestedReturnTo();
-              if (returnTo) confirmationUrl.searchParams.set("returnTo", returnTo);
-              return confirmationUrl.toString();
-            })(),
+            emailRedirectTo: getAccountConfirmationUrl(),
           },
         });
 
@@ -168,6 +197,7 @@ function AccountPage() {
         }
 
         setAcceptedCurrentPolicies(false);
+        setSignupConfirmationPending(true);
         setMessage("Account created. Check your email for a confirmation link, then sign in. We'll ask you to accept the current policies after your email is confirmed.");
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
@@ -309,6 +339,22 @@ function AccountPage() {
           <p role="status" className="mt-5 break-words text-sm text-emerald-300">
             {message}
           </p>
+        )}
+
+        {signupConfirmationPending && (
+          <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4">
+            <p className="text-sm leading-6 text-white/65">
+              Didn’t receive the confirmation email, or has the link expired?
+            </p>
+            <button
+              type="button"
+              onClick={() => void resendSignupConfirmation()}
+              disabled={loading || resendingConfirmation || !email.trim()}
+              className="mt-3 text-sm font-semibold text-emerald-200 underline underline-offset-4 hover:text-white disabled:opacity-50"
+            >
+              {resendingConfirmation ? "Sending..." : "Resend confirmation email"}
+            </button>
+          </div>
         )}
 
         {!legalAcceptancePending && mode !== "update-password" && (
