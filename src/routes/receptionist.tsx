@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import type VapiClient from "@vapi-ai/web";
 import { supabase } from "@/lib/supabase";
 import { getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
+import { OwnerAppNavigation } from "@/components/OwnerAppNavigation";
 
 type Phase =
   | "checking"
@@ -466,17 +467,17 @@ function ReceptionistPage() {
   return (
     <main className="min-h-screen bg-[#050509] px-5 py-12 text-white">
       <section className="mx-auto w-full max-w-3xl">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <a href="/" className="text-sm text-white/60 hover:text-white">
-            ← Back to Febily
-          </a>
-          <a
-            href="/dashboard"
-            className="text-sm text-emerald-200 transition hover:text-white"
-          >
-            Business dashboard →
-          </a>
-        </div>
+        <OwnerAppNavigation
+          activePage="receptionist"
+          signOutDisabled={isBusy || isInCall}
+          signOutDisabledReason={
+            isInCall
+              ? "End the voice session before signing out."
+              : isBusy
+                ? "Wait for the receptionist to finish connecting before signing out."
+                : undefined
+          }
+        />
 
         <div className="mt-8 rounded-3xl border border-white/10 bg-white/[0.035] p-6 shadow-2xl sm:p-9">
           <div className="flex flex-wrap items-center justify-between gap-3">
