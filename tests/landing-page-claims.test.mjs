@@ -99,8 +99,10 @@ test("public monthly plan prices stay aligned with the verified Paddle catalog",
   assert.match(landingPage, /name: "Starter",\s*price: "\$29",\s*period: "\/month"/);
   assert.match(landingPage, /name: "Growth",\s*price: "\$79",\s*period: "\/month"/);
   assert.match(landingPage, /name: "Premium",\s*price: "\$149",\s*period: "\/month"/);
-  assert.match(landingPage, /Plans are month-to-month/);
-  assert.match(landingPage, /Manage or cancel securely from your business dashboard/);
+  assert.match(landingPage, /Monthly subscription renews automatically at the displayed plan price until cancelled/);
+  assert.match(landingPage, /subscription-management link in your Paddle receipt or at paddle\\.net/);
+  assert.match(landingPage, /Cancellation normally takes effect at the end of the current billing period/);
+  assert.match(landingPage, /Applicable taxes, if any, are shown at checkout/);
 });
 
 test("server-side included minutes match the public Starter, Growth, and Premium tiers", () => {
