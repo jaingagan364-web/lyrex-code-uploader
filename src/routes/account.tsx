@@ -2,6 +2,26 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
 
+const CURRENT_TERMS_VERSION = "2026-12-22";
+const CURRENT_PRIVACY_VERSION = "2026-12-22";
+
+function currentLegalAcceptanceMetadata() {
+  return {
+    febily_terms_version: CURRENT_TERMS_VERSION,
+    febily_privacy_version: CURRENT_PRIVACY_VERSION,
+    febily_legal_accepted_at: new Date().toISOString(),
+  };
+}
+
+function hasCurrentLegalAcceptance(metadata: unknown): boolean {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return false;
+  const values = metadata as Record<string, unknown>;
+  return (
+    values.febily_terms_version === CURRENT_TERMS_VERSION &&
+    values.febily_privacy_version === CURRENT_PRIVACY_VERSION
+  );
+}
+
 export const Route = createFileRoute("/account")({
   component: AccountPage,
 });
@@ -21,24 +41,31 @@ function getPostAuthDestination(): string {
 }
 
 function AccountPage() {
-  useEffect(() => {
-    if (!getRequestedCheckoutPlan()) return;
-    let active = true;
-    void supabase.auth.getSession().then(({ data, error }) => {
-      if (active && !error && data.session) {
-        window.location.assign(getPostAuthDestination());
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, []);
-
   const [mode, setMode] = useState<"signup" | "signin">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
+  const [legalAcceptancePending, setLegalAcceptancePending] = useState(false);
+  const [acceptedCurrentPolicies, setAcceptedCurrentPolicies] = useState(false);
+
+  useEffect(() => {
+    if (!getRequestedCheckoutPlan()) return;
+    let active = true;
+    void supabase.auth.getSession().then(({ data, error }) => {
+      if (!active || error || !data.session) return;
+      if (hasCurrentLegalAcceptance(data.session.user.user_metadata)) {
+        window.location.assign(getPostAuthDestination());
+        return;
+      }
+      setMode("signin");
+      setLegalAcceptancePending(true);
+      setMessage("Please review and accept the current Terms of Service and Privacy Policy to continue.");
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -46,11 +73,35 @@ function AccountPage() {
     setMessage("");
 
     try {
+      if (legalAcceptancePending) {
+        if (!acceptedCurrentPolicies) {
+          setMessage("Please agree to the Terms of Service and acknowledge the Privacy Policy to continue.");
+          return;
+        }
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session) {
+          setLegalAcceptancePending(false);
+          throw new Error("Your sign-in session expired. Please sign in again.");
+        }
+        const { error: acceptanceError } = await supabase.auth.updateUser({
+          data: currentLegalAcceptanceMetadata(),
+        });
+        if (acceptanceError) throw acceptanceError;
+        window.location.assign(getPostAuthDestination());
+        return;
+      }
+
       if (mode === "signup") {
+        if (!acceptedCurrentPolicies) {
+          setMessage("Please agree to the Terms of Service and acknowledge the Privacy Policy before creating an account.");
+          return;
+        }
+
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
           options: {
+            data: currentLegalAcceptanceMetadata(),
             emailRedirectTo: (() => {
               const confirmationUrl = new URL("/account", window.location.origin);
               const requestedPlan = getRequestedCheckoutPlan();
@@ -69,12 +120,19 @@ function AccountPage() {
 
         setMessage("Account created. Check your email for a confirmation link, then sign in.");
       } else {
-        const { error } = await supabase.auth.signInWithPassword({
+        const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
 
         if (error) throw error;
+
+        if (!hasCurrentLegalAcceptance(data.user?.user_metadata)) {
+          setLegalAcceptancePending(true);
+          setAcceptedCurrentPolicies(false);
+          setMessage("Please review and accept the current Terms of Service and Privacy Policy to continue.");
+          return;
+        }
 
         window.location.assign(getPostAuthDestination());
         return;
@@ -98,7 +156,11 @@ function AccountPage() {
         </a>
 
         <h1 className="mt-7 text-3xl font-semibold">
-          {mode === "signup" ? "Create your account" : "Welcome back"}
+          {legalAcceptancePending
+            ? "Accept updated policies"
+            : mode === "signup"
+              ? "Create your account"
+              : "Welcome back"}
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-white/60">
@@ -116,6 +178,7 @@ function AccountPage() {
               onChange={(event) => setEmail(event.target.value)}
               className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
               placeholder="you@example.com"
+              disabled={legalAcceptancePending}
             />
           </label>
 
@@ -132,8 +195,31 @@ function AccountPage() {
               onChange={(event) => setPassword(event.target.value)}
               className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
               placeholder="At least 6 characters"
+              disabled={legalAcceptancePending}
             />
           </label>
+
+          {(mode === "signup" || legalAcceptancePending) && (
+            <label className="flex items-start gap-3 text-sm leading-6 text-white/75">
+              <input
+                type="checkbox"
+                required
+                checked={acceptedCurrentPolicies}
+                onChange={(event) => setAcceptedCurrentPolicies(event.target.checked)}
+                className="mt-1 h-4 w-4 shrink-0 accent-white"
+              />
+              <span>
+                I agree to the{" "}
+                <a href="/terms" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white">
+                  Terms of Service
+                </a>{" "}
+                and acknowledge the{" "}
+                <a href="/privacy" target="_blank" rel="noreferrer" className="underline underline-offset-4 hover:text-white">
+                  Privacy Policy
+                </a>.
+              </span>
+            </label>
+          )}
 
           <button
             type="submit"
@@ -142,9 +228,11 @@ function AccountPage() {
           >
             {loading
               ? "Please wait..."
-              : mode === "signup"
-                ? "Create account"
-                : "Sign in"}
+              : legalAcceptancePending
+                ? "Accept and continue"
+                : mode === "signup"
+                  ? "Create account"
+                  : "Sign in"}
           </button>
         </form>
 
@@ -154,21 +242,24 @@ function AccountPage() {
           </p>
         )}
 
-        <p className="mt-6 text-sm text-white/60">
-          {mode === "signup"
-            ? "Already have an account?"
-            : "New to Febily?"}{" "}
-          <button
-            type="button"
-            onClick={() => {
-              setMode(mode === "signup" ? "signin" : "signup");
-              setMessage("");
-            }}
-            className="font-medium text-white underline underline-offset-4"
-          >
-            {mode === "signup" ? "Sign in" : "Create an account"}
-          </button>
-        </p>
+        {!legalAcceptancePending && (
+          <p className="mt-6 text-sm text-white/60">
+            {mode === "signup"
+              ? "Already have an account?"
+              : "New to Febily?"}{" "}
+            <button
+              type="button"
+              onClick={() => {
+                setMode(mode === "signup" ? "signin" : "signup");
+                setAcceptedCurrentPolicies(false);
+                setMessage("");
+              }}
+              className="font-medium text-white underline underline-offset-4"
+            >
+              {mode === "signup" ? "Sign in" : "Create an account"}
+            </button>
+          </p>
+        )}
       </section>
     </main>
   );
