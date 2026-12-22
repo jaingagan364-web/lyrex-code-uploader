@@ -3,6 +3,7 @@ import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import { isAllowedVapiWebhookBaseUrl } from "@/lib/vapi-webhook-base-url";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
+  GOOGLE_CALENDAR_EVENTS_FIELDS,
   getBusinessCalendarAccess,
   googleCalendarRequest,
   type ServerSupabase,
@@ -152,6 +153,7 @@ async function listEvents(
       orderBy: "startTime",
       maxResults: "250",
       ...extraParams,
+      fields: GOOGLE_CALENDAR_EVENTS_FIELDS,
     });
     if (pageToken) params.set("pageToken", pageToken);
 

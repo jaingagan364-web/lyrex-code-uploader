@@ -46,9 +46,12 @@ Relevant source files: `src/lib/vapi-artifact-policy.ts`, `src/routes/api/vapi/p
 ### Google Calendar
 
 - The current requested scopes are `openid`, `email`, `https://www.googleapis.com/auth/calendar.events`, and `https://www.googleapis.com/auth/calendar.calendarlist.readonly`.
-- The service lists calendars the Google account can access, lets the business select a writable calendar, reads events to check availability, and creates appointment events.
+- The service lists calendars the Google account can access, lets the business select a writable calendar, reads only event ID/start/end/status/transparency and Febily's private booking marker to check availability and prevent duplicate bookings, and creates appointment events.
+- Google Calendar API field masks now exclude event titles, descriptions, attendees and locations from availability reads; calendar-list requests also return only the metadata used to display/select a calendar.
+- The Setup page now presents a separate Google data-use notice immediately before the OAuth action and requires an unchecked-by-default affirmative checkbox. It explains the account/calendar metadata accessed, the event fields used for availability, the appointment data written after caller confirmation and separate callback-number consent, and the availability information shared with Vapi for the visible receptionist feature.
+- The notice links to this Privacy Policy. The policy now includes the Google User Data Policy Limited Use statement and commitments against sale, advertising, credit/lending use, and generalized/non-personalized AI training.
 - Febily stores the connected Google account email, selected calendar ID, granted scopes, connection state, and an encrypted refresh token. The refresh token is encrypted in the application with AES-256-GCM before being saved.
-- Disconnecting stops Febily's use of that business connection and removes the stored connection record when cleanup succeeds. It does not delete already-created Google Calendar events.
+- Disconnecting stops Febily's use of that business connection and attempts Google's token-revocation flow; retry is available if revocation cannot be confirmed. It does not delete already-created Google Calendar events. The destructive disconnect action has not been tested end-to-end against a dedicated disposable Google account.
 
 Relevant source files: `src/lib/google-calendar-server.ts` and `src/routes/api/calendar/google/`.
 

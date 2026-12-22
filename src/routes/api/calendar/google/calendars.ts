@@ -1,5 +1,6 @@
 import {
   createServerSupabase,
+  GOOGLE_CALENDAR_LIST_FIELDS,
   getBusinessCalendarAccess,
   getSingleOwnedBusiness,
   requireOneActiveSubscription,
@@ -38,8 +39,12 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
           }
 
           const { accessToken, calendarId } = await getBusinessCalendarAccess(supabase, business.id);
+          const calendarListParams = new URLSearchParams({
+            maxResults: "250",
+            fields: GOOGLE_CALENDAR_LIST_FIELDS,
+          });
           const result = await googleCalendarRequest<CalendarListResponse>(
-            "/users/me/calendarList?maxResults=250",
+            "/users/me/calendarList?" + calendarListParams.toString(),
             accessToken,
           );
           const calendars = (result.items ?? [])

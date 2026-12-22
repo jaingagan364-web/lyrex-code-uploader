@@ -88,6 +88,7 @@ const [faqs, setFaqs] = useState("");
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
+  const [calendarConsentAcknowledged, setCalendarConsentAcknowledged] = useState(false);
   const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
   const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ vapi_phone_number_id: string; phone_number: string; provider: string } | null>(null);
   const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
@@ -160,6 +161,10 @@ const [faqs, setFaqs] = useState("");
   }
 
   async function connectGoogleCalendar() {
+    if (!calendarConsentAcknowledged) {
+      setCalendarMessage("Review and confirm the Google Calendar data-use notice before continuing.");
+      return;
+    }
     if (!businessId) {
       setCalendarMessage("Save your business details first, then connect its calendar.");
       return;
@@ -708,11 +713,53 @@ faqs: parseFaqsField(faqs),
                   </select>
                 </label>
               )}
+              <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/70">
+                <p className="font-semibold text-white">Before you connect Google Calendar</p>
+                <p className="mt-2">
+                  Febily will access your connected Google account email and the list of calendars
+                  available to that account (including calendar names, time zones and access roles)
+                  so you can choose the calendar for this business. For availability checks, Febily
+                  reads event start and end times and the status information needed to identify
+                  conflicts on the calendar you select. It does not request event titles,
+                  descriptions, attendee details or locations for those checks.
+                </p>
+                <p className="mt-2">
+                  When a caller confirms an appointment and separately agrees to save their
+                  callback number, Febily creates the appointment on the selected calendar with
+                  the confirmed appointment details, customer name and callback number.
+                </p>
+                <p className="mt-2">
+                  To answer the call, Febily sends the requested service and date, together with
+                  the resulting availability or available time slots, to Vapi and the configured
+                  voice service. The calendar lookup does not send your Google OAuth credentials
+                  or full event details to that service. Febily stores the connected account email
+                  and selected calendar and encrypts the refresh token on its server.
+                </p>
+                <p className="mt-2">
+                  Google Calendar data is used for these visible calendar and booking features,
+                  not for advertising, sale, credit or lending decisions, or training generalized
+                  AI models. Read the <a href="/privacy" className="text-emerald-300 underline">Privacy Policy</a>{" "}
+                  for more information about use, sharing, retention and deletion.
+                </p>
+                <label className="mt-4 flex items-start gap-3 rounded-lg border border-white/10 p-3 text-sm text-white/80">
+                  <input
+                    type="checkbox"
+                    checked={calendarConsentAcknowledged}
+                    onChange={(event) => setCalendarConsentAcknowledged(event.target.checked)}
+                    className="mt-1 h-4 w-4 shrink-0 accent-emerald-400"
+                  />
+                  <span>
+                    I understand and authorize Febily to access this Google account and share
+                    the requested service/date and resulting availability information with its
+                    configured voice service to provide the receptionist and booking features.
+                  </span>
+                </label>
+              </div>
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
-                  disabled={calendarBusy || calendarStatus === "loading"}
+                  disabled={calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged}
                   className="rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                 >
                   {calendarBusy

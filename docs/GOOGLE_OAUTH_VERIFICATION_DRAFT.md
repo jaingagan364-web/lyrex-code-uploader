@@ -58,7 +58,10 @@ These points are supported by the current release-branch code and must be reconf
 - Calendar selection uses the Google Calendar List API and allows calendars reported as owner or writer (or the primary calendar).
 - Availability reads events from the selected calendar's Events API endpoint. Confirmed bookings are created on that same selected calendar.
 - Calendar connections and booking operations are scoped to the selected Febily business.
-- `tests/google-calendar-scopes.test.mjs` locks down the exact four-scope set.
+- Google Calendar API partial-response field masks limit availability reads to event ID/start/end/status/transparency and Febily's private booking marker; calendar-list reads are limited to fields required to display/select calendars.
+- The Setup page presents an in-context Google data-use disclosure immediately before the OAuth action and requires affirmative checkbox acknowledgement. The notice explains what account/calendar data is accessed, how availability is checked, what appointment details are written, and the limited availability results transferred to Vapi for the receptionist feature.
+- The Privacy Policy includes the Google User Data Policy Limited Use statement and expressly prohibits sale, advertising, credit/lending use, and use of Google data to develop/train generalized non-personalized AI/ML models.
+- `tests/google-calendar-scopes.test.mjs` locks down the exact four-scope set. A separate regression test checks the in-context notice, affirmative-consent gate, Limited Use disclosure, and API field masks.
 
 **Not yet verified as a customer-facing feature:** the release branch includes a Google disconnect route and setup control, but the disconnect/revocation flow has not yet been exercised end-to-end in the latest Preview. Do not claim or demonstrate successful disconnect behavior until that test is complete.
 

@@ -25,7 +25,7 @@ function PrivacyPage() {
         <li><strong>Website enquiry information:</strong> if you use our Contact Sales form, we collect your name, business name, email address, and phone number. The form submits these fields to Formspree for form processing.</li>
         <li><strong>Account and business profile information:</strong> account email and contact details, plus business information you enter during setup, such as business name and type, business address, phone number, email address, timezone, opening hours, services, staff information, FAQs, and receptionist instructions.</li>
         <li><strong>Call and appointment information:</strong> caller phone numbers, requested services, appointment dates and times, customer names, and call-related metadata. Call audio and speech are processed in real time by Vapi and the telephony, speech, voice, and AI providers configured for the Service. When a caller books, Febily checks the live conversation for the booking read-back and separately asks whether the callback number may be saved only for appointment-related contact. If the caller agrees, the customer's name and callback number are saved in Febily's booking record and in the business's selected Google Calendar event.</li>
-        <li><strong>Google Calendar connection information:</strong> the connected Google account email address, selected calendar identifier, granted OAuth permissions, and an encrypted refresh token. The permissions requested by the current integration allow Febily to list calendars and view and edit calendar events on calendars the Google account can access. The booking workflow uses the calendar selected for the business.</li>
+        <li><strong>Google Calendar connection information:</strong> the verified connected Google account email, calendar-list metadata (calendar IDs, names, time zones and access roles), the selected calendar identifier, granted OAuth permissions, and an encrypted refresh token. For availability checks, the integration reads event IDs, start and end times, status/transparency and Febily's private booking marker from the selected calendar. It does not request event titles, descriptions, attendee details or locations for those checks. The integration does not access Gmail or Google Drive content.</li>
         <li><strong>Subscription, billing, and usage information:</strong> plan and subscription identifiers, subscription status, billing-period dates, Paddle customer and transaction references, Vapi call identifiers, call type, call start and end times, duration, and provider cost used for subscription metering and billing reconciliation.</li>
         <li><strong>Technical and security data:</strong> IP address, browser/device information, request timestamps, and error or diagnostic data that may be processed by website hosting and infrastructure to provide, secure, and troubleshoot the Service. These records may be subject to provider-specific logging and retention controls.</li>
       </ul>
@@ -67,6 +67,44 @@ function PrivacyPage() {
         Febily has not yet verified the specific account plan, submission-deletion settings,
         or processor agreement for this form. The dashboard archive period should not be treated
         as a deletion period.
+      </p>
+
+      <h3>Google Calendar data and Limited Use</h3>
+      <p>
+        When a business owner connects Google Calendar, Febily uses the connected account's
+        verified email and calendar-list metadata to display calendar choices. For availability,
+        Febily reads only the event fields needed to identify conflicts and avoid duplicate Febily
+        bookings: event ID, start and end, status/transparency, and Febily's private booking
+        marker. Febily does not request event titles, descriptions, attendees, or locations for
+        availability checks. After a caller confirms an appointment and separately agrees to
+        save the callback number, Febily creates an event on the selected calendar with the
+        confirmed appointment details, customer name, and callback number.
+      </p>
+      <p>
+        During a receptionist call, the Calendar tool sends the requested service and date and
+        the resulting availability or available-time-slot information to Vapi and the voice
+        providers configured for that service, so the receptionist can answer the caller.
+        The Calendar lookup does not send the Google OAuth token or full calendar event details
+        to Vapi. Febily stores the connected Google email and selected calendar identifier and
+        stores the refresh token encrypted on its server. You can change the selected calendar
+        or disconnect the connection in Setup. Disconnecting stops Febily from using that
+        business connection and attempts to revoke the Google authorization; it does not delete
+        events already created in your calendar. If revocation cannot be confirmed, Setup offers
+        a retry. To ask about deletion of data stored by Febily or its providers, contact
+        febilysupport@gmail.com; applicable retention, security, billing, and legal requirements
+        may affect what can be removed and when.
+      </p>
+      <p>
+        The use of information received from Google Workspace scopes will adhere to the
+        <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noreferrer"> Google User Data Policy</a>,
+        including the Limited Use requirements. Febily uses Google Calendar data only to provide
+        the visible calendar and booking features you request. It is not sold, used for
+        advertising, retargeting, creditworthiness or lending decisions, or used by Febily to
+        develop, train, or improve generalized, non-personalized AI or machine-learning models.
+        Transfers to service providers are limited to what is needed to provide those features
+        with your consent, for security, or to comply with law. Human access is limited to a
+        specific support action with your explicit, documented agreement, aggregated and
+        anonymized internal operations, security purposes, or legal compliance.
       </p>
 
       <h2>4. Data Retention</h2>

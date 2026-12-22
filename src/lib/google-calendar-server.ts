@@ -3,6 +3,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ServerSupabase = SupabaseClient;
 
+// Limit Google Calendar API responses to the fields Febily needs. The event
+// lookup deliberately excludes titles, descriptions, attendees and locations.
+export const GOOGLE_CALENDAR_EVENTS_FIELDS =
+  "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";
+export const GOOGLE_CALENDAR_LIST_FIELDS =
+  "items(id,summary,primary,timeZone,accessRole),nextPageToken";
+export const GOOGLE_CALENDAR_SELECT_FIELDS =
+  "items(id,accessRole,primary),nextPageToken";
+
 export function createServerSupabase(): ServerSupabase {
   const url = process.env["SUPABASE_URL"];
   const key = process.env["SUPABASE_SECRET_KEY"];
