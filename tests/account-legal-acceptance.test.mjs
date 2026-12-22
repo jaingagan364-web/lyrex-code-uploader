@@ -70,6 +70,15 @@ test("legal acceptance helper fails closed for partial, stale, malformed, or arr
   assert.equal(hasCurrentLegalAcceptance("accepted"), false);
   assert.equal(hasCurrentLegalAcceptance({ febily_terms_version: "2026-12-22" }), false);
   assert.equal(hasCurrentLegalAcceptance({
+    febily_terms_version: "2026-12-22",
+    febily_privacy_version: "2026-12-22",
+  }), false);
+  assert.equal(hasCurrentLegalAcceptance({
+    febily_terms_version: "2026-12-22",
+    febily_privacy_version: "2026-12-22",
+    febily_legal_accepted_at: "not-a-date",
+  }), false);
+  assert.equal(hasCurrentLegalAcceptance({
     febily_terms_version: "2026-12-21",
     febily_privacy_version: "2026-12-22",
   }), false);
