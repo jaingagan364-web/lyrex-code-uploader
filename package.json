@@ -92,6 +92,7 @@
   "overrides": {
     "@netlify/edge-bundler": "16.2.2",
     "@netlify/zip-it-and-ship-it": "16.9.2",
-    "@vercel/nft": "1.11.23"
+    "@vercel/nft": "1.11.23",
+    "readdir-glob": "4.0.0"
   }
 }
