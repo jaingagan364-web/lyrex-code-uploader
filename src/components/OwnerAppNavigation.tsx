@@ -6,6 +6,7 @@ type OwnerPage = "setup" | "dashboard" | "receptionist";
 type OwnerAppNavigationProps = {
   activePage: OwnerPage;
   signOutDisabled?: boolean;
+  navigationDisabled?: boolean;
   signOutDisabledReason?: string;
 };
 
@@ -18,6 +19,7 @@ const LINKS: Array<{ page: OwnerPage; label: string; href: string }> = [
 export function OwnerAppNavigation({
   activePage,
   signOutDisabled = false,
+  navigationDisabled = false,
   signOutDisabledReason,
 }: OwnerAppNavigationProps) {
   const [signingOut, setSigningOut] = useState(false);
@@ -41,7 +43,7 @@ export function OwnerAppNavigation({
   return (
     <div className="mb-6 border-b border-white/[0.08] pb-4">
       <nav aria-label="Business navigation" className="flex flex-wrap items-center justify-between gap-3">
-        <a href="/" className="text-sm font-semibold tracking-wide text-white/85 transition hover:text-white">
+        <a href="/" aria-disabled={navigationDisabled || undefined} onClick={(event) => { if (navigationDisabled) event.preventDefault(); }} className={`text-sm font-semibold tracking-wide text-white/85 transition hover:text-white ${navigationDisabled ? "pointer-events-none opacity-40" : ""}`}>
           FEBILY
         </a>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -52,10 +54,12 @@ export function OwnerAppNavigation({
                 key={link.page}
                 href={link.href}
                 aria-current={active ? "page" : undefined}
+                aria-disabled={navigationDisabled || undefined}
+                onClick={(event) => { if (navigationDisabled) event.preventDefault(); }}
                 className={
-                  active
+                  `${active
                     ? "rounded-lg border border-emerald-300/25 bg-emerald-300/[0.08] px-3 py-2 text-sm font-semibold text-emerald-200"
-                    : "rounded-lg px-3 py-2 text-sm text-white/60 transition hover:bg-white/[0.06] hover:text-white"
+                    : "rounded-lg px-3 py-2 text-sm text-white/60 transition hover:bg-white/[0.06] hover:text-white"} ${navigationDisabled ? "pointer-events-none opacity-40" : ""}`
                 }
               >
                 {link.label}
