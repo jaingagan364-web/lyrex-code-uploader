@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   authorizeCalendarToolRequest,
@@ -132,6 +133,9 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           const { businessId } = await fetchVapiAssistant(assistantId);
           const supabase = createServerSupabase();
           const business = await getCalendarBusiness(supabase, businessId, assistantId);
+          if (!(await userHasCurrentLegalAcceptance(supabase, business.owner_id))) {
+            return toolErrorResponse(calls, "The business owner must review the current Terms of Service and Privacy Policy before using receptionist booking tools.");
+          }
 
           const toolCalls = calls as ToolCall[];
           if (toolCalls.length < 1 || toolCalls.length > 5) {
