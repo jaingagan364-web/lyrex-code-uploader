@@ -1011,7 +1011,7 @@ faqs: parseFaqsField(faqs),
                       {vapiPhoneBusy ? "Importing..." : "Import existing Twilio number"}
                     </button>
                     <p className="mt-2 text-xs leading-5 text-white/40">
-                      Create a Twilio API Key in the Twilio Console and use its SID and Secret. Do not enter your Twilio master Auth Token here. Vapi stores the provider credential on its imported-number resource; Febily does not retain it.
+                      Create a Standard API Key in the Twilio Console and use its SID (starts with SK) and Secret. Vapi's API accepts these fields; its older import guide still shows the Auth Token flow. Do not enter your Twilio master Auth Token here. Vapi stores the provider credential on its imported-number resource; Febily does not retain it.
                     </p>
                   </div>
 
