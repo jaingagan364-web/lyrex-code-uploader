@@ -8,6 +8,7 @@ import {
   requireUser,
 } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 
 type CalendarListResponse = {
   items?: Array<{ id: string; accessRole?: string; primary?: boolean }>;
@@ -25,6 +26,9 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           const supabase = createServerSupabase();
           const user = await requireUser(supabase, request);
           if (!user) return json({ error: "Sign in to select a calendar." }, 401);
+          if (!hasCurrentLegalAcceptance(user.user_metadata)) {
+            return json({ error: "Review and accept the current Terms of Service and Privacy Policy before selecting a calendar." }, 403);
+          }
           const body = await request.json().catch(() => null) as { calendarId?: unknown } | null;
           if (!body || typeof body.calendarId !== "string" || body.calendarId.length < 1 || body.calendarId.length > 512) {
             return json({ error: "Select a valid Google Calendar." }, 400);
