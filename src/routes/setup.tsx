@@ -936,6 +936,85 @@ faqs: parseFaqsField(faqs),
                 </div>
               ) : (
                 <>
+                  <div className="mt-4 rounded-xl border border-white/10 bg-black/20 p-3">
+                    <h3 className="text-sm font-semibold text-white">Import an existing Twilio number</h3>
+                    <p className="mt-1 text-xs leading-5 text-white/55">
+                      Use a number you already own in Twilio. This does not buy or rent a number. Febily sends the API key to Vapi for import and does not save it.
+                    </p>
+                    <label className="mt-3 block text-sm">
+                      Existing Twilio phone number
+                      <input
+                        type="tel"
+                        value={twilioPhoneNumber}
+                        onChange={(event) => setTwilioPhoneNumber(event.target.value)}
+                        disabled={vapiPhoneBusy}
+                        autoComplete="off"
+                        className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400 disabled:opacity-50"
+                        placeholder="+1 541 320 0014"
+                      />
+                    </label>
+                    <label className="mt-3 block text-sm">
+                      Twilio Account SID
+                      <input
+                        value={twilioAccountSid}
+                        onChange={(event) => setTwilioAccountSid(event.target.value)}
+                        disabled={vapiPhoneBusy}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400 disabled:opacity-50"
+                        placeholder="AC..."
+                      />
+                    </label>
+                    <label className="mt-3 block text-sm">
+                      Twilio API Key SID
+                      <input
+                        value={twilioApiKey}
+                        onChange={(event) => setTwilioApiKey(event.target.value)}
+                        disabled={vapiPhoneBusy}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400 disabled:opacity-50"
+                        placeholder="SK..."
+                      />
+                    </label>
+                    <label className="mt-3 block text-sm">
+                      Twilio API Key Secret
+                      <input
+                        type="password"
+                        value={twilioApiSecret}
+                        onChange={(event) => setTwilioApiSecret(event.target.value)}
+                        disabled={vapiPhoneBusy}
+                        autoComplete="new-password"
+                        spellCheck={false}
+                        className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400 disabled:opacity-50"
+                        placeholder="Paste the API Key Secret"
+                      />
+                    </label>
+                    <label className="mt-3 flex items-start gap-3 rounded-lg border border-amber-300/20 bg-amber-300/5 p-3 text-xs leading-5 text-white/75">
+                      <input
+                        type="checkbox"
+                        checked={confirmTwilioVoiceRouting}
+                        onChange={(event) => setConfirmTwilioVoiceRouting(event.target.checked)}
+                        disabled={vapiPhoneBusy}
+                        className="mt-1"
+                      />
+                      <span>
+                        I own or am authorised to manage this Twilio number, and I allow Vapi to configure its incoming voice route for Febily. I understand this changes the number's voice webhook; existing Twilio Studio/Flex or other voice flows may be replaced. SMS routing is left unchanged.
+                      </span>
+                    </label>
+                    <button
+                      type="button"
+                      onClick={() => void importTwilioPhoneNumber()}
+                      disabled={legalAcceptanceRequired || vapiPhoneBusy || !twilioPhoneNumber.trim() || !twilioAccountSid.trim() || !twilioApiKey.trim() || !twilioApiSecret || !confirmTwilioVoiceRouting}
+                      className="mt-3 rounded-xl border border-sky-300/40 px-4 py-2.5 text-sm font-semibold text-sky-200 hover:bg-sky-300/10 disabled:opacity-50"
+                    >
+                      {vapiPhoneBusy ? "Importing..." : "Import existing Twilio number"}
+                    </button>
+                    <p className="mt-2 text-xs leading-5 text-white/40">
+                      Create a Twilio API Key in the Twilio Console and use its SID and Secret. Do not enter your Twilio master Auth Token here. Vapi stores the provider credential on its imported-number resource; Febily does not retain it.
+                    </p>
+                  </div>
+
                   <label className="mt-4 block text-sm">
                     Vapi Phone Number ID
                     <input
@@ -963,7 +1042,7 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
-                For a Twilio number, first import it into Febily's configured Vapi organization, then paste the Vapi Phone Number ID shown under Vapi → Phone Numbers. Paste the ID, not the public phone number, Twilio Account SID, or Auth Token. Febily verifies the number's organization, current assignment, routing webhook, and business ownership before activating it. A connected call can use up to 10 minutes from the business's current Febily allowance.
+                After importing a Twilio number above, its Vapi Phone Number ID is filled in here. You can also paste an ID for a number that was imported manually in Vapi. Febily verifies the number's organization, provider, current assignment, assistant ownership and usage webhook before activating the business mapping. A connected call can use up to 10 minutes from the business's current Febily allowance.
               </p>
               <p className="mt-2 text-xs leading-5 text-white/45">
                 Disconnecting stops Febily from routing new calls to this receptionist. It does not delete the number from Vapi or cancel provider/telephony charges.
