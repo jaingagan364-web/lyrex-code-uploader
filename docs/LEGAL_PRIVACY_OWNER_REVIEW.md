@@ -13,13 +13,17 @@ The current `main` branch still contains the older Privacy Policy. These release
 
 ## Owner decisions and factual checks
 
-## Owner-confirmed operating facts — December 19, 2026
+## Public brand and operator-identity decision — December 22, 2026
 
-The owner clarified that Febily is currently operated by **Chandan Jain in Madhya Pradesh, India, under the individual's own name**, rather than through a Private Limited Company, LLP, or another incorporated entity. The product/brand presented to customers is **Febily**. The owner built the software product.
+The owner does not want a personal name, a family member's name, or a home location displayed in the public Privacy Policy or Terms. The customer-facing service name is **Febily**. The public legal-page drafts therefore identify the service by the Febily brand and use `febilysupport@gmail.com` as the privacy and support contact.
 
-For drafting and review, describe the contracting operator provisionally as **Chandan Jain, an individual operating the Febily service**. Do not invent a separate company name, company registration number, registered-office address, or US headquarters. The precise legal/tax classification and any required registrations or disclosures in India and the US customer markets should be confirmed with an appropriately qualified adviser before publication.
+Paddle's published Seller Handbook says a seller may use the company name or a sole proprietor's brand in its Terms and Conditions, while noting that the legal name is preferred for sole proprietors. The brand-only public wording is therefore a privacy-preserving drafting choice, not a fictitious identity and not a claim that Febily is a separately incorporated company. The private seller/contracting identity, age/capacity, address, tax classification, and provider-account verification details must remain accurate in Paddle and any required private legal/provider records. Never insert a made-up person, family member, US entity, or false address. Do not publish a personal or family name unless a specific applicable requirement makes it necessary and the person concerned has agreed.
 
-The existing Terms draft says it is governed by "the laws of the United States and the state in which Febily is headquartered." That wording must not be published as-is without legal review: the owner has identified Madhya Pradesh, India as the operator's location, and has not supplied a US headquarters or selected governing-law/venue clause.
+The owner has asked not to display the operator's country/location in the public policy. The current public draft therefore does not state a home country. This does not permit withholding accurate information from Paddle, regulators, courts, or a customer where applicable law requires it, and does not remove the need to disclose actual provider processing or international transfers where required. A qualified adviser must assess whether brand-only public identification is sufficient for each target market.
+
+If the person who will own/operate the service or accept customer/provider contracts is under the age of majority, do not assume that a parent or other adult is the operator. An adult or other legally authorised contracting party must knowingly and validly accept that role before live paid contracts, payment-provider ownership, or data-processing agreements are undertaken. Do not use a relative's name without that person's informed agreement.
+
+The Terms draft no longer contains the earlier US/state-headquarters placeholder. It now avoids selecting an exclusive governing law or forum; this is a cautious drafting choice, not a legal determination that no specific law applies. Counsel should advise whether a choice-of-law/forum clause is needed.
 
 ### India DPDP commencement note — verified against the official Gazette, December 20, 2026
 
