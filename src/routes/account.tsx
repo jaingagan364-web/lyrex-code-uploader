@@ -30,11 +30,12 @@ function AccountPage() {
 
         if (error) throw error;
 
-        setMessage(
-          data.session
-            ? "Account created and signed in successfully."
-            : "Account created. Check your email for a confirmation link, then sign in."
-        );
+        if (data.session) {
+          window.location.assign("/setup");
+          return;
+        }
+
+        setMessage("Account created. Check your email for a confirmation link, then sign in.");
       } else {
         const { error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -43,9 +44,8 @@ function AccountPage() {
 
         if (error) throw error;
 
-        setMessage(
-          "Signed in successfully. Your salon setup is the next step."
-        );
+        window.location.assign("/setup");
+        return;
       }
     } catch (error) {
       setMessage(
