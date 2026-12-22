@@ -21,6 +21,7 @@ const vapiSyncApi = read("../src/routes/api/vapi/sync-profile.ts");
 const vapiTokenApi = read("../src/routes/api/vapi/token.ts");
 const googleConnectApi = read("../src/routes/api/calendar/google/connect.ts");
 const googleSelectApi = read("../src/routes/api/calendar/google/select.ts");
+const googleCallbackApi = read("../src/routes/api/calendar/google/callback.ts");
 const phoneNumberApi = read("../src/routes/api/vapi/phone-number.ts");
 const calendarListApi = read("../src/routes/api/calendar/google/calendars.ts");
 const calendarToolsApi = read("../src/routes/api/vapi/calendar-tools.ts");
@@ -123,6 +124,15 @@ test("server write and paid-service entry points check the current policy versio
     assert.ok(source.includes("userHasCurrentLegalAcceptance(supabase"));
   }
   assert.match(phoneNumberApi, /POST: async[\s\S]*?userHasCurrentLegalAcceptance\(supabase, user\.id\)/);
+});
+
+test("Google OAuth callback rechecks the server-side policy acceptance before saving credentials", () => {
+  assert.ok(googleCallbackApi.includes("userHasCurrentLegalAcceptance(supabase, stateRecord.owner_id)"));
+  assert.ok(googleCallbackApi.includes('"legal_acceptance_required"'));
+  const acceptanceIndex = googleCallbackApi.indexOf("userHasCurrentLegalAcceptance(supabase, stateRecord.owner_id)");
+  const exchangeIndex = googleCallbackApi.indexOf('fetch("https://oauth2.googleapis.com/token"');
+  const saveIndex = googleCallbackApi.indexOf('.upsert({');
+  assert.ok(acceptanceIndex >= 0 && exchangeIndex > acceptanceIndex && saveIndex > acceptanceIndex);
 });
 
 test("billing cancellation, Google disconnect and phone disconnect paths remain available", () => {
