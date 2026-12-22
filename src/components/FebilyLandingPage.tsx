@@ -560,13 +560,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <button
+            <button type="button"
               onClick={scrollToForm}
               className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white/85 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] sm:inline-flex sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
             >
               Contact Sales
             </button>
-            <button
+            <button type="button"
               onClick={(event) => {
                 setMobileMenuOpen(false);
                 scrollToPricing(event);
@@ -650,13 +650,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               </p>
 
               <div className="mt-8 flex flex-col gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row sm:gap-4">
-                <button
+                <button type="button"
                   onClick={scrollToPricing}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
                 >
                   Get Started <ArrowRight className="h-4 w-4" />
                 </button>
-                <button
+                <button type="button"
                   onClick={scrollTo("demo")}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-4 max-md:text-[15px] max-md:active:bg-white/[0.1] sm:w-auto"
                 >
@@ -918,7 +918,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                     ))}
                   </div>
                   <div className="mt-auto pt-6 max-md:pt-5">
-                    <button
+                    <button type="button"
                      
   onClick={() => {
     if (plan.name === "Starter" || plan.name === "Growth" || plan.name === "Premium") {
@@ -956,7 +956,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           </div>
 
           <div className="mt-6 text-center text-sm text-white/50 max-md:mt-5 max-md:text-[13px] max-md:text-white/55">
-            Not sure which plan? <button onClick={scrollToForm} className="text-white underline-offset-4 transition-colors hover:underline">Contact sales</button> and we'll recommend the right fit.
+            Not sure which plan? <button type="button" onClick={scrollToForm} className="text-white underline-offset-4 transition-colors hover:underline">Contact sales</button> and we'll recommend the right fit.
           </div>
           </div>
         </section>
@@ -1022,7 +1022,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                           febilysupport@gmail.com
                         </a>.
                       </p>
-                      <button
+                      <button type="button"
                         onClick={() => setFormStatus("idle")}
                         className="mt-6 inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-3.5 max-md:active:bg-white/[0.1]"
                       >
@@ -1180,13 +1180,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                 </p>
 
                 <div className="mt-8 flex flex-col items-center justify-center gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row">
-                  <button
+                  <button type="button"
                     onClick={scrollToPricing}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
                   >
                     Get Started <ArrowRight className="h-4 w-4" />
                   </button>
-                  <button
+                  <button type="button"
                     onClick={scrollTo("demo")}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-4 max-md:text-[15px] max-md:active:bg-white/[0.1] sm:w-auto"
                   >
