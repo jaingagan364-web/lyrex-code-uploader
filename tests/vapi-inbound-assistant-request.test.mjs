@@ -74,6 +74,7 @@ function makeDependencies(supabase, overrides = {}) {
   return {
     env: { ...env, ...overrides },
     createSupabase: () => supabase.client,
+    hasLegalAcceptance: async () => true,
   };
 }
 
@@ -132,6 +133,26 @@ test("allows the Production inbound dispatcher only with both explicit opt-ins",
   assert.deepEqual(await responseBody(response), { assistantId });
   assert.equal(supabase.calls.length, 1);
   assert.equal(supabase.calls[0].name, "reserve_vapi_inbound_call_minutes");
+});
+
+test("fails closed before reserving minutes when the business has not accepted current policies", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: false,
+    },
+  });
+  const response = await handleVapiAssistantRequest(makeRequest(), {
+    ...makeDependencies(supabase),
+    hasLegalAcceptance: async () => false,
+  });
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /review updated service policies/i);
+  assert.equal(supabase.calls.length, 0);
 });
 
 test("accepts an idempotent active reservation for the same inbound call", async () => {
