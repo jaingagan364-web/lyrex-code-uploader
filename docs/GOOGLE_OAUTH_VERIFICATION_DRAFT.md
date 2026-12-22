@@ -36,6 +36,8 @@ Use only after the owner confirms the shared-calendar decision and legal/privacy
 
 Febily is an AI receptionist for salons and barber shops. A business owner connects a Google account and selects the calendar used for that business. When a caller requests an appointment, Febily reads events in the requested time range from that selected calendar to identify occupied times. After the caller confirms the service, date, time and required contact details, Febily creates an appointment event on that same calendar. Febily does not use this permission as a general-purpose calendar viewer.
 
+**Permission breadth and decision still required:** Google defines `calendar.events` as allowing an app to view and edit events on all calendars the connected account can access. The current Febily workflow sends event-list and event-write requests only for the single calendar selected for the business; other calendars are listed only to display their basic metadata as choices. The permission is therefore broader than the event data the current workflow uses. Before public OAuth verification, the owner must confirm whether writer-access shared calendars are a genuine product requirement. If they are not, evaluate `calendar.events.owned` and adjust the picker/feature behavior to reject calendars the account does not own.
+
 **Why required:** the implemented appointment workflow reads calendar events for availability and creates confirmed appointment events. Confirm whether writer-access shared calendars are a necessary product feature; otherwise evaluate the narrower owned-calendar option before submission.
 
 ### `calendar.calendarlist.readonly`

@@ -724,6 +724,14 @@ faqs: parseFaqsField(faqs),
                   descriptions, attendee details or locations for those checks.
                 </p>
                 <p className="mt-2">
+                  Google's current <code>calendar.events</code> permission allows Febily to view
+                  and edit events on all calendars your connected Google account can access.
+                  Febily's current workflow reads event data and creates bookings only in the
+                  single calendar you select for this business; it uses other calendars' basic
+                  metadata only to display choices. The permission is broader than the event data
+                  this workflow currently uses.
+                </p>
+                <p className="mt-2">
                   When a caller confirms an appointment and separately agrees to save their
                   callback number, Febily creates the appointment on the selected calendar with
                   the confirmed appointment details, customer name and callback number.

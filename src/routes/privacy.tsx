@@ -72,7 +72,12 @@ function PrivacyPage() {
       <h3>Google Calendar data and Limited Use</h3>
       <p>
         When a business owner connects Google Calendar, Febily uses the connected account's
-        verified email and calendar-list metadata to display calendar choices. For availability,
+        verified email and calendar-list metadata to display calendar choices. Google's current
+        <code>calendar.events</code> permission allows Febily to view and edit events on all
+        calendars the connected Google account can access. Febily's current workflow reads event
+        data and creates bookings only in the one calendar selected for that business; metadata
+        from other calendars is used only to display choices. The granted permission is broader
+        than the event data this workflow currently uses. For availability,
         Febily reads only the event fields needed to identify conflicts and avoid duplicate Febily
         bookings: event ID, start and end, status/transparency, and Febily's private booking
         marker. Febily does not request event titles, descriptions, attendees, or locations for
