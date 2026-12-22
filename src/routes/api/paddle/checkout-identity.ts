@@ -1,7 +1,7 @@
 import { createHmac } from "crypto";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 
 const json = (body: unknown, status = 200) =>
   Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -37,7 +37,7 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
         if (error || !data.user) {
           return json({ error: "Your sign-in session is invalid or expired." }, 401);
         }
-        if (!hasCurrentLegalAcceptance(data.user.user_metadata)) {
+        if (!(await userHasCurrentLegalAcceptance(supabase, data.user.id))) {
           return json({ error: "Review and accept the current Terms of Service and Privacy Policy before checkout." }, 403);
         }
 
