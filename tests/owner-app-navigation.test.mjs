@@ -24,6 +24,7 @@ test("owner navigation provides Setup, Dashboard, Receptionist and sign out", ()
 test("owner navigation handles sign-out errors and prevents duplicate submissions", () => {
   assert.ok(navigation.includes("if (signingOut || signOutDisabled) return;"));
   assert.ok(navigation.includes("Could not sign out. Check your connection and try again."));
+  assert.ok(navigation.includes("} catch {"));
   assert.ok(navigation.includes("disabled={signingOut || signOutDisabled}"));
   assert.ok(navigation.includes('role="alert"'));
 });
