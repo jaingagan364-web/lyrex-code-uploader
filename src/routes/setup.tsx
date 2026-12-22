@@ -100,7 +100,6 @@ const [faqs, setFaqs] = useState("");
   const [twilioApiKey, setTwilioApiKey] = useState("");
   const [twilioApiSecret, setTwilioApiSecret] = useState("");
   const [confirmTwilioVoiceRouting, setConfirmTwilioVoiceRouting] = useState(false);
-  const [twilioImportPending, setTwilioImportPending] = useState(false);
 
   async function loadCalendarConnection() {
     try {
@@ -352,6 +351,76 @@ const [faqs, setFaqs] = useState("");
       // verification failure. Refresh the authoritative active mapping state.
       await loadVapiPhoneNumber();
     } finally {
+      setVapiPhoneBusy(false);
+    }
+  }
+
+  async function importTwilioPhoneNumber() {
+    if (connectedVapiPhone) {
+      setVapiPhoneMessage("Disconnect the current Febily phone mapping before importing another number.");
+      return;
+    }
+    if (!twilioPhoneNumber.trim() || !twilioAccountSid.trim() || !twilioApiKey.trim() || !twilioApiSecret) {
+      setVapiPhoneMessage("Enter your existing Twilio number, Account SID, API Key SID and API Key Secret.");
+      return;
+    }
+    if (!confirmTwilioVoiceRouting) {
+      setVapiPhoneMessage("Confirm that Vapi may configure incoming voice routing before importing this number.");
+      return;
+    }
+
+    setVapiPhoneBusy(true);
+    setVapiPhoneMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        window.location.href = "/account";
+        return;
+      }
+
+      const response = await fetch("/api/vapi/import-twilio-number", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: "Bearer " + sessionData.session.access_token,
+        },
+        body: JSON.stringify({
+          phoneNumber: twilioPhoneNumber,
+          twilioAccountSid: twilioAccountSid,
+          twilioApiKey: twilioApiKey,
+          twilioApiSecret: twilioApiSecret,
+          confirmVoiceRoutingChange: confirmTwilioVoiceRouting,
+        }),
+      });
+      const result = await response.json().catch(() => ({})) as {
+        success?: boolean;
+        phoneNumberId?: string;
+        phoneNumber?: string;
+        status?: string;
+        message?: string;
+        error?: string;
+      };
+      if (!response.ok || !result.success || !result.phoneNumberId) {
+        throw new Error(result.error || "Could not import this Twilio number.");
+      }
+
+      setVapiPhoneNumberId(result.phoneNumberId);
+      setVapiPhoneMessage(
+        result.message ||
+        (result.status === "active"
+          ? "Twilio number imported. Connect it to this Febily business using the Vapi Phone Number ID below."
+          : "Twilio import is still activating. Connect the number after Vapi marks it active."),
+      );
+    } catch (error) {
+      setVapiPhoneMessage(error instanceof Error ? error.message : "Could not import this Twilio number.");
+    } finally {
+      // Do not keep Twilio credentials in component state after an import
+      // attempt. They are sent only to the authenticated server endpoint.
+      setTwilioApiKey("");
+      setTwilioApiSecret("");
+      setTwilioAccountSid("");
+      setTwilioPhoneNumber("");
+      setConfirmTwilioVoiceRouting(false);
       setVapiPhoneBusy(false);
     }
   }
