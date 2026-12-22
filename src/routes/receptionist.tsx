@@ -109,7 +109,13 @@ function ReceptionistPage() {
   }, []);
 
   async function startCall() {
-    if (phase === "loading" || phase === "connecting" || phase === "in-call") {
+    if (
+      vapiRef.current ||
+      phase === "loading" ||
+      phase === "connecting" ||
+      phase === "in-call" ||
+      phase === "ending"
+    ) {
       return;
     }
 
@@ -438,7 +444,7 @@ function ReceptionistPage() {
     }
   }
 
-  function endCall() {
+  async function endCall() {
     const client = vapiRef.current;
     if (!client) {
       setPhase("idle");
@@ -446,7 +452,29 @@ function ReceptionistPage() {
     }
     setPhase("ending");
     setMessage("Ending the voice session...");
-    void client.stop();
+
+    try {
+      await client.stop();
+      // Vapi normally emits call-end from stop(). If it resolves without that
+      // event, complete the local transition rather than leaving the owner in
+      // an indefinite "Ending" state.
+      if (vapiRef.current === client) {
+        client.removeAllListeners();
+        vapiRef.current = null;
+        setMuted(false);
+        setCanSyncProfile(true);
+        setPhase("idle");
+        setMessage("The voice session has ended.");
+      }
+    } catch {
+      // Keep the client reference and navigation lock. The owner can retry
+      // stopping the same session; do not offer a fresh call or let them leave
+      // while the provider's ended state is unconfirmed.
+      if (isMountedRef.current && vapiRef.current === client) {
+        setPhase("error");
+        setMessage("We could not confirm the voice session ended. Keep this page open and retry ending the session.");
+      }
+    }
   }
 
   function toggleMute() {
@@ -462,7 +490,10 @@ function ReceptionistPage() {
     phase === "loading" ||
     phase === "provisioning" ||
     phase === "connecting";
-  const isInCall = phase === "in-call" || phase === "ending";
+  const isInCall =
+    phase === "in-call" ||
+    phase === "ending" ||
+    (phase === "error" && vapiRef.current !== null);
 
   return (
     <main className="min-h-screen bg-[#050509] px-5 py-12 text-white">
@@ -473,7 +504,9 @@ function ReceptionistPage() {
           navigationDisabled={isBusy || isInCall}
           signOutDisabledReason={
             isInCall
-              ? "End the voice session before signing out."
+              ? phase === "error"
+                ? "The voice session has not been confirmed as ended. Retry ending it before leaving."
+                : "End the voice session before signing out."
               : isBusy
                 ? "Wait for the receptionist to finish connecting before signing out."
                 : undefined
@@ -519,21 +552,26 @@ function ReceptionistPage() {
           <div className="mt-8 flex flex-wrap gap-3">
             {isInCall ? (
               <>
-                <button
-                  type="button"
-                  onClick={toggleMute}
-                  disabled={phase === "ending"}
-                  className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10 disabled:opacity-50"
-                >
-                  {muted ? "Unmute microphone" : "Mute microphone"}
-                </button>
+                {phase === "in-call" && (
+                  <button
+                    type="button"
+                    onClick={toggleMute}
+                    className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
+                  >
+                    {muted ? "Unmute microphone" : "Mute microphone"}
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={endCall}
                   disabled={phase === "ending"}
                   className="rounded-xl bg-rose-500 px-5 py-3 text-sm font-semibold text-white hover:bg-rose-400 disabled:opacity-50"
                 >
-                  End session
+                  {phase === "ending"
+                    ? "Ending..."
+                    : phase === "error"
+                      ? "Retry ending session"
+                      : "End session"}
                 </button>
               </>
             ) : (
