@@ -24,9 +24,8 @@ function RefundPage() {
       <h2>1. Monthly Subscriptions</h2>
       <p>
         Febily subscriptions are billed monthly in advance and automatically renew until
-        cancelled. You can cancel through the Billing section of your signed-in business
-        dashboard, which opens Paddle's secure customer portal, or through Paddle's buyer
-        support service. Cancellation normally takes effect at the end of the current billing
+        cancelled. You can cancel through the subscription-management link in your Paddle receipt or
+        through Paddle's buyer portal at paddle.net. Cancellation normally takes effect at the end of the current billing
         period. You can continue to use the Service until the cancellation effective date shown
         by Paddle, unless the subscription is suspended or terminated earlier under the Terms.
       </p>
