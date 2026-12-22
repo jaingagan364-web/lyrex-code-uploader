@@ -677,6 +677,7 @@ faqs: parseFaqsField(faqs),
                 required
                 value={businessName}
                 onChange={(e) => { setBusinessName(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Your salon or barbershop"
               />
@@ -687,6 +688,7 @@ faqs: parseFaqsField(faqs),
               <select
                 value={businessType}
                 onChange={(e) => { setBusinessType(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-[#101014] px-4 py-3 outline-none focus:border-emerald-400"
               >
                 <option value="salon">Salon</option>
@@ -701,6 +703,7 @@ faqs: parseFaqsField(faqs),
                 type="tel"
                 value={phone}
                 onChange={(e) => { setPhone(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="+1..."
               />
@@ -712,6 +715,7 @@ faqs: parseFaqsField(faqs),
                 type="email"
                 value={email}
                 onChange={(e) => { setEmail(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Your business email"
               />
@@ -722,6 +726,7 @@ faqs: parseFaqsField(faqs),
               <input
                 value={address}
                 onChange={(e) => { setAddress(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Street, city, state"
               />
@@ -733,6 +738,7 @@ faqs: parseFaqsField(faqs),
                 required
                 value={timezone}
                 onChange={(e) => { setTimezone(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="e.g. America/New_York"
               />
@@ -743,6 +749,7 @@ faqs: parseFaqsField(faqs),
               <textarea
                 value={instructions}
                 onChange={(e) => { setInstructions(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
                 rows={4}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Services, booking rules, and how the receptionist should greet callers"
@@ -754,6 +761,7 @@ faqs: parseFaqsField(faqs),
   <textarea
     value={openingHours}
     onChange={(e) => { setOpeningHours(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
     rows={4}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"Monday: 9 AM - 5 PM\nTuesday: 9 AM - 5 PM\nWednesday: Closed"}
@@ -765,6 +773,7 @@ faqs: parseFaqsField(faqs),
   <textarea
     value={services}
     onChange={(e) => { setServices(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
     rows={4}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"Haircut - $25 - 30 minutes\nBeard trim - $15 - 15 minutes"}
@@ -779,6 +788,7 @@ faqs: parseFaqsField(faqs),
   <textarea
     value={staff}
     onChange={(e) => { setStaff(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
     rows={3}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"John - Barber\nSarah - Stylist"}
@@ -790,6 +800,7 @@ faqs: parseFaqsField(faqs),
   <textarea
     value={faqs}
     onChange={(e) => { setFaqs(e.target.value); setProfileDirty(true); }}
+                disabled={saving}
     rows={4}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"Do you accept walk-ins? | Yes, subject to availability."}
