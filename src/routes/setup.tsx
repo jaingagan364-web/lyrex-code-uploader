@@ -121,7 +121,11 @@ const [faqs, setFaqs] = useState("");
       setCalendarEmail(status.connectionStatus === "revoked" ? "" : (status.accountEmail ?? ""));
       setCalendarDisconnectPending(status.connectionStatus === "revoked");
       if (!status.connected) {
-        setCalendarStatus(status.connectionStatus === "reconnect_required" ? "reconnect_required" : "not_connected");
+        setCalendarStatus(
+          status.connectionStatus === "reconnect_required" || status.connectionStatus === "revoked"
+            ? "reconnect_required"
+            : "not_connected",
+        );
         setCalendars([]);
         return;
       }
