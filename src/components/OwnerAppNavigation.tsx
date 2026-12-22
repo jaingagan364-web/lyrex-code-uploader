@@ -30,14 +30,18 @@ export function OwnerAppNavigation({
     setSigningOut(true);
     setError("");
 
-    const { error: signOutError } = await supabase.auth.signOut();
-    if (signOutError) {
+    try {
+      const { error: signOutError } = await supabase.auth.signOut();
+      if (signOutError) {
+        setError("Could not sign out. Check your connection and try again.");
+        setSigningOut(false);
+        return;
+      }
+      window.location.assign("/");
+    } catch {
       setError("Could not sign out. Check your connection and try again.");
       setSigningOut(false);
-      return;
     }
-
-    window.location.assign("/");
   }
 
   return (
