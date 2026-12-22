@@ -41,6 +41,7 @@ function AccountPage() {
   const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [legalAcceptancePending, setLegalAcceptancePending] = useState(false);
@@ -54,6 +55,7 @@ function AccountPage() {
       if (event === "PASSWORD_RECOVERY" && active) {
         setMode("update-password");
         setPassword("");
+        setConfirmPassword("");
         setMessage("Choose a new password to finish resetting your account.");
       }
     });
@@ -71,6 +73,7 @@ function AccountPage() {
           return;
         }
         setMode("update-password");
+        setConfirmPassword("");
         setMessage("Choose a new password to finish resetting your account.");
         return;
       }
@@ -132,6 +135,10 @@ function AccountPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if ((mode === "signup" || mode === "update-password") && password !== confirmPassword) {
+      setMessage("Your passwords do not match.");
+      return;
+    }
     setLoading(true);
     setMessage("");
 
@@ -197,6 +204,8 @@ function AccountPage() {
         }
 
         setAcceptedCurrentPolicies(false);
+        setPassword("");
+        setConfirmPassword("");
         setSignupConfirmationPending(true);
         setMessage("Account created. Check your email for a confirmation link, then sign in. We'll ask you to accept the current policies after your email is confirmed.");
       } else {
@@ -294,6 +303,23 @@ function AccountPage() {
             </label>
           )}
 
+          {(mode === "signup" || mode === "update-password") && (
+            <label className="block text-sm">
+              Confirm {mode === "update-password" ? "new password" : "password"}
+              <input
+                type="password"
+                autoComplete="new-password"
+                minLength={6}
+                required
+                value={confirmPassword}
+                onChange={(event) => setConfirmPassword(event.target.value)}
+                className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
+                placeholder="Enter the password again"
+                disabled={legalAcceptancePending || loading}
+              />
+            </label>
+          )}
+
           {(mode === "signup" || legalAcceptancePending) && (
             <label className="flex items-start gap-3 text-sm leading-6 text-white/75">
               <input
@@ -365,6 +391,7 @@ function AccountPage() {
                 onClick={() => {
                   setMode("reset");
                   setPassword("");
+                  setConfirmPassword("");
                   setMessage("");
                 }}
                 className="font-medium text-white underline underline-offset-4"
@@ -383,6 +410,8 @@ function AccountPage() {
                 onClick={() => {
                   setMode(mode === "signin" ? "signup" : "signin");
                   setAcceptedCurrentPolicies(false);
+                  setPassword("");
+                  setConfirmPassword("");
                   setMessage("");
                 }}
                 className="font-medium text-white underline underline-offset-4"
