@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   createServerSupabase,
@@ -182,6 +183,9 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const supabase = createServerSupabase();
         const user = await requireUser(supabase, request);
         if (!user) return json({ error: "A signed-in business owner is required." }, 401);
+        if (!hasCurrentLegalAcceptance(user.user_metadata)) {
+          return json({ error: "Review and accept the current Terms of Service and Privacy Policy before connecting a phone number." }, 403);
+        }
 
         let rawBody: string;
         try {
