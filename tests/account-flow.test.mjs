@@ -28,3 +28,10 @@ test("pricing clearly resumes the selected plan after authentication", () => {
   assert.ok(landingPage.includes("Your account is ready. Continue with your {resumePlan} plan below to finish checkout."));
   assert.ok(landingPage.includes('resumePlan === plan.name ? "Continue to checkout" : plan.cta'));
 });
+
+
+test("a signed-in user with stale policy acceptance returns to account with the selected plan", () => {
+  const landingPage = readFileSync(new URL("../src/components/FebilyLandingPage.tsx", import.meta.url), "utf8");
+  assert.ok(landingPage.includes('identityResponse.status === 403'));
+  assert.ok(landingPage.includes('`/account?plan=${encodeURIComponent(plan)}`'));
+});
