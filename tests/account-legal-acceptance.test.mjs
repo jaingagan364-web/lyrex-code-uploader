@@ -45,7 +45,8 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(accountRoute.includes("acceptCurrentLegalPolicies("));
   assert.ok(accountRoute.includes("getCurrentLegalAcceptance("));
   assert.ok(!accountRoute.includes("user_metadata"));
-  assert.ok(accountRoute.includes('emailRedirectTo: (() => {'));
+  assert.ok(accountRoute.includes("function getAccountConfirmationUrl()"));
+  assert.ok(accountRoute.includes("emailRedirectTo: getAccountConfirmationUrl()"));
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22-v2");
   assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
