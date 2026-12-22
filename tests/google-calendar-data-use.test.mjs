@@ -50,7 +50,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
 test("Privacy Policy documents Google data use, sharing, safeguards, deletion and Limited Use", () => {
   assert.ok(privacyPolicy.includes("verified connected Google account email"));
   assert.ok(privacyPolicy.includes("<code>calendar.events</code> permission allows Febily to view and edit events"));
-  assert.ok(privacyPolicy.includes("all calendars the connected Google account can access"));
+  assert.match(privacyPolicy, /all\\s+calendars the connected Google account can access/);
   assert.ok(privacyPolicy.includes("event titles, descriptions, attendees, or locations"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
