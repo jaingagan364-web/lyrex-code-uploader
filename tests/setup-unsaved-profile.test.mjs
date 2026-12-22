@@ -31,6 +31,7 @@ test("Setup warns before unload and locks owner navigation while profile edits a
   assert.ok(setup.includes("navigationDisabled={saving || vapiPhoneBusy || calendarBusy || profileDirty}"));
   assert.ok(setup.includes("Save your business details before leaving Setup."));
   assert.ok(setup.includes("Save changes"));
+  assert.ok(setup.includes('businessId ? "No changes to save" : "Enter details to enable save"'));
 });
 
 test("all business profile fields are locked while the save request is in flight", () => {
