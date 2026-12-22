@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import type VapiClient from "@vapi-ai/web";
 import { supabase } from "@/lib/supabase";
-import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
 
 type Phase =
   | "checking"
@@ -71,16 +71,28 @@ function ReceptionistPage() {
     isMountedRef.current = true;
     let cancelled = false;
 
-    void supabase.auth.getUser().then(({ data, error }) => {
+    void supabase.auth.getSession().then(async ({ data, error }) => {
       if (cancelled) return;
-      const signedIn = !error && Boolean(data.user);
-      if (signedIn && !hasCurrentLegalAcceptance(data.user.user_metadata)) {
-        window.location.assign("/account?returnTo=%2Freceptionist");
+      const accessToken = data.session?.access_token;
+      if (error || !accessToken) {
         setPhase("signed-out");
         return;
       }
-      setPhase(signedIn ? "idle" : "signed-out");
-      setCanSyncProfile(signedIn);
+      try {
+        const accepted = await getCurrentLegalAcceptance(accessToken);
+        if (cancelled) return;
+        if (!accepted) {
+          window.location.assign("/account?returnTo=%2Freceptionist");
+          setPhase("signed-out");
+          return;
+        }
+        setPhase("idle");
+        setCanSyncProfile(true);
+      } catch {
+        if (cancelled) return;
+        setPhase("error");
+        setMessage("Could not verify the current Terms of Service and Privacy Policy. Please try again.");
+      }
     });
 
     return () => {
