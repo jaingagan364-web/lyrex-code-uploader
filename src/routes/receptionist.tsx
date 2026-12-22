@@ -470,6 +470,7 @@ function ReceptionistPage() {
         <OwnerAppNavigation
           activePage="receptionist"
           signOutDisabled={isBusy || isInCall}
+          navigationDisabled={isBusy || isInCall}
           signOutDisabledReason={
             isInCall
               ? "End the voice session before signing out."
