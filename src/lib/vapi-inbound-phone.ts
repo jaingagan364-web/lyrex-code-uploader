@@ -1,4 +1,5 @@
-import { createServerSupabase } from "./google-calendar-server.ts";
+import { createServerSupabase, type ServerSupabase } from "./google-calendar-server.ts";
+import { userHasCurrentLegalAcceptance } from "./legal-acceptance-server.ts";
 import { resolveVapiPhoneIdentity } from "./vapi-inbound-phone-identity.ts";
 import { isVapiPhoneLaunchEnabled } from "./vapi-phone-launch.ts";
 
@@ -40,6 +41,7 @@ type InboundSupabaseClient = {
 };
 type InboundAssistantRequestDependencies = {
   createSupabase?: () => unknown;
+  hasLegalAcceptance?: (identity: { phoneNumberId: string; phoneNumber: string }) => Promise<boolean>;
   env?: Record<string, string | undefined>;
 };
 
@@ -117,6 +119,41 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
       ).abortSignal(AbortSignal.timeout(900));
       if (error) throw error;
     };
+
+    // An already-provisioned phone must not keep processing caller audio after
+    // the business owner is required to re-accept a current Terms/Privacy pair.
+    // The mapping is resolved server-side from the verified number; never use a
+    // business or owner ID supplied in the Vapi webhook body.
+    const legalAcceptance = dependencies.hasLegalAcceptance
+      ? await dependencies.hasLegalAcceptance(identity)
+      : await (async () => {
+          const serviceSupabase = supabase as unknown as ServerSupabase;
+          const { data: phone, error: phoneError } = await serviceSupabase
+            .from("business_vapi_phone_numbers")
+            .select("business_id")
+            .eq("vapi_phone_number_id", identity.phoneNumberId)
+            .eq("phone_number", identity.phoneNumber)
+            .eq("status", "active")
+            .maybeSingle();
+          if (phoneError || !phone?.business_id) {
+            if (phoneError) throw phoneError;
+            return false;
+          }
+          const { data: business, error: businessError } = await serviceSupabase
+            .from("businesses")
+            .select("owner_id")
+            .eq("id", phone.business_id)
+            .maybeSingle();
+          if (businessError || !business?.owner_id) {
+            if (businessError) throw businessError;
+            return false;
+          }
+          return userHasCurrentLegalAcceptance(serviceSupabase, business.owner_id);
+        })();
+
+    if (!legalAcceptance) {
+      return spokenError("This business's receptionist is waiting for the business owner to review updated service policies. Please contact the business directly.");
+    }
 
     const { data: reservation, error: reservationError } = await supabase.rpc(
       "reserve_vapi_inbound_call_minutes",
