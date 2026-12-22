@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
 import { authorizeCalendarToolRequest } from "@/lib/vapi-calendar-tools";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
@@ -7,6 +8,12 @@ export const Route = createFileRoute("/api/vapi/assistant-request")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "VAPI_NETLIFY_CALLBACKS_ENABLED")) {
+          return Response.json(
+            { error: "Vapi assistant callbacks are not enabled for this Netlify deployment." },
+            { status: 503, headers: { "cache-control": "no-store" } },
+          );
+        }
         if (!authorizeCalendarToolRequest(request)) {
           return Response.json(
             { error: "Unauthorized Vapi assistant request." },

@@ -7,6 +7,7 @@ import { getPaddleTransactionOrderingBaseline } from "@/lib/paddle-transaction-o
 import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "@/lib/paddle-webhook-events";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import { verifyPaddleSignature } from "@/lib/paddle-webhook-signature";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 
 type PaddleData = {
   id?: string;
@@ -252,6 +253,9 @@ export const Route = createFileRoute("/api/paddle/webhook")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "PADDLE_NETLIFY_CALLBACKS_ENABLED")) {
+          return json({ error: "Paddle webhook delivery is not enabled for this Netlify deployment." }, 503);
+        }
         const webhookSecret = process.env["PADDLE_WEBHOOK_SECRET"];
         const identitySigningSecret = process.env["PADDLE_IDENTITY_SIGNING_SECRET"];
         if (!webhookSecret || !identitySigningSecret || identitySigningSecret.length < 32) {

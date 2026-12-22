@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { handleVapiAssistantRequest } from "@/lib/vapi-inbound-phone";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
@@ -90,6 +91,9 @@ export const Route = createFileRoute("/api/vapi/usage")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "VAPI_NETLIFY_CALLBACKS_ENABLED")) {
+          return json({ error: "Vapi webhook delivery is not enabled for this Netlify deployment." }, 503);
+        }
         if (!authorizeCalendarToolRequest(request)) {
           return json({ error: "Unauthorized Vapi usage report." }, 401);
         }

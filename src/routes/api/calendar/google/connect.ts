@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -8,6 +9,7 @@ import {
   GOOGLE_CALENDAR_SCOPES,
   requireOneActiveSubscription,
   requireUser,
+  isValidGoogleTokenEncryptionKey,
   sha256,
 } from "@/lib/google-calendar-server";
 
@@ -22,10 +24,16 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "GOOGLE_NETLIFY_CALLBACKS_ENABLED")) {
+          return json({ error: "Google Calendar OAuth is not enabled for this Netlify deployment." }, 503);
+        }
         const bearer = request.headers.get("authorization")?.match(/^Bearer\s+(\S+)$/i)?.[1];
         if (!bearer) return json({ error: "Sign in to connect a business calendar." }, 401);
         if (process.env["GOOGLE_CALENDAR_CONNECT_ENABLED"] !== "true") {
           return json({ error: "Google Calendar connection is not enabled for this Preview." }, 503);
+        }
+        if (!isValidGoogleTokenEncryptionKey(process.env["GOOGLE_TOKEN_ENCRYPTION_KEY"])) {
+          return json({ error: "Google Calendar connection is unavailable because token encryption is not configured for this environment." }, 503);
         }
 
         try {

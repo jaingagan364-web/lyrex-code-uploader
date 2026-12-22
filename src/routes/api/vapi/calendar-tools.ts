@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
@@ -57,6 +58,9 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isNetlifyExternalCallbackAllowed(process.env, "VAPI_NETLIFY_CALLBACKS_ENABLED")) {
+          return json({ error: "Vapi calendar callbacks are not enabled for this Netlify deployment.", results: [] }, 503);
+        }
         let rawBody: string;
         try {
           // The live transcript artifact accompanies booking tool calls; allow
