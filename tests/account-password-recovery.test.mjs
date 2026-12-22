@@ -27,7 +27,7 @@ test("the recovery callback handles the password-recovery auth event and require
   assert.ok(account.includes('event === "PASSWORD_RECOVERY"'));
   assert.ok(account.includes('mode === "update-password"'));
   assert.ok(account.includes('recoveryRequested'));
-  assert.ok(account.includes('new URLSearchParams(window.location.search).get("recovery") === "1"'));
+  assert.ok(account.includes('searchParams.get("recovery") === "1"'));
   assert.ok(account.includes("supabase.auth.updateUser({ password })"));
   assert.ok(account.includes('"new-password"'));
   assert.ok(account.includes('mode === "signup" || mode === "update-password"'));
