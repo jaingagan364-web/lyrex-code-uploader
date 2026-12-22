@@ -1088,7 +1088,7 @@ faqs: parseFaqsField(faqs),
               disabled={saving || legalAcceptanceRequired || !profileDirty}
               className="w-full rounded-xl bg-white px-4 py-3 font-semibold text-black disabled:opacity-50"
             >
-              {saving ? "Saving..." : profileDirty ? "Save changes" : "Business details saved"}
+              {saving ? "Saving..." : profileDirty ? "Save changes" : businessId ? "No changes to save" : "Enter details to enable save"}
             </button>
           </form>
         )}
