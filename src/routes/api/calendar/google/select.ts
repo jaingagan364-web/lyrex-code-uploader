@@ -3,16 +3,12 @@ import {
   GOOGLE_CALENDAR_SELECT_FIELDS,
   getBusinessCalendarAccess,
   getSingleOwnedBusiness,
-  googleCalendarRequest,
+  listGoogleCalendarItems,
   requireOneActiveSubscription,
   requireUser,
 } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
-
-type CalendarListResponse = {
-  items?: Array<{ id: string; accessRole?: string; primary?: boolean }>;
-};
 
 function json(body: Record<string, unknown>, status = 200) {
   return Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -41,15 +37,12 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           }
 
           const { accessToken } = await getBusinessCalendarAccess(supabase, business.id);
-          const calendarListParams = new URLSearchParams({
-            maxResults: "250",
-            fields: GOOGLE_CALENDAR_SELECT_FIELDS,
-          });
-          const result = await googleCalendarRequest<CalendarListResponse>(
-            "/users/me/calendarList?" + calendarListParams.toString(),
-            accessToken,
-          );
-          const chosen = (result.items ?? []).find((item) =>
+          const calendarItems = await listGoogleCalendarItems<{
+            id: string;
+            accessRole?: string;
+            primary?: boolean;
+          }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
+          const chosen = calendarItems.find((item) =>
             item.id === body.calendarId &&
             (item.accessRole === "owner" || item.accessRole === "writer" || item.primary === true)
           );
