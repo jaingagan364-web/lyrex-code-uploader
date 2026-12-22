@@ -50,3 +50,10 @@ test("the bottom receptionist link cannot bypass the unsaved-profile guard", () 
   assert.ok(setup.includes("aria-disabled={profileDirty || saving || undefined}"));
   assert.ok(setup.includes("if (profileDirty || saving) event.preventDefault()"));
 });
+
+test("phone import, connect and route repair wait until profile edits are saved", () => {
+  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty}"));
+  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim()"));
+  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}"));
+  assert.ok(setup.includes("Save your business details before importing, connecting or repairing phone routing. Disconnect remains available."));
+});
