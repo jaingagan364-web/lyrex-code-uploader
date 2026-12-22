@@ -29,7 +29,7 @@ for file in roles.sql schema.sql data.sql SHA256SUMS.txt; do
   [[ -s "$BACKUP/$file" ]] || fail "Required backup file is missing or empty: $BACKUP/$file"
 done
 
-printf 'Verifying Production backup checksums before reading any SQL...\\n'
+printf 'Verifying Production backup checksums before reading any SQL...\n'
 (
   cd "$BACKUP"
   sha256sum --check SHA256SUMS.txt
