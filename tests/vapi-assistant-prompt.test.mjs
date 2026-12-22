@@ -21,11 +21,14 @@ const businessProfile = {
   faqs: [],
 };
 
-test("introduces the receptionist as AI in the first spoken greeting", () => {
+test("introduces the receptionist as AI and discloses real-time voice processing in the first spoken greeting", () => {
+  const firstMessage = buildBusinessFirstMessage("Apex Style Studio");
+
   assert.equal(
-    buildBusinessFirstMessage("Apex Style Studio"),
-    "Thanks for calling Apex Style Studio. I'm the AI receptionist for Apex Style Studio. How can I help you today?",
+    firstMessage,
+    "Thanks for calling Apex Style Studio. I'm the AI receptionist for Apex Style Studio. Your voice is processed in real time by AI service providers to help with your call. How can I help you today?",
   );
+  assert.ok(firstMessage.indexOf("Your voice is processed in real time") < firstMessage.indexOf("How can I help"));
 });
 
 test("builds an end-of-call message using the saved business name", () => {
