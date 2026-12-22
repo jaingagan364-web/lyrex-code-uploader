@@ -5,6 +5,17 @@
 **Current decision:** **NO-GO for Production activation.** Preview evidence is strong, but the remaining external, operational, and owner-approval gates below are real launch requirements.
 
 
+## Latest product-copy accuracy checkpoint — December 22, 2026
+
+- Current PR #1 head: `558c39632f41be2e8fd3aec7d90ba7a0b3ef7770` on `fix/secure-paddle-subscription-linking`; PR remains Draft and unmerged.
+- Reviewed the public landing page against the actual assistant provisioning, inbound routing, calendar booking, and billing-metering code. Replaced the absolute hero guarantee ("Never Miss Another Booking") with "Turn More Calls Into Bookings"; removed the claim that calendar events appear "instantly"; the sync feature now says an appointment is added to the selected Google Calendar after confirmation.
+- The current assistant is provisioned with a hard `maxDurationSeconds` of 600, and both browser and inbound minute-reservation paths reserve exactly 600 seconds. Added an FAQ disclosure that each AI receptionist session is limited to 10 minutes and that the monthly allowance is shared across calls. Added matching regression coverage in `tests/landing-page-claims.test.mjs`.
+- Exact-head GitHub checks all passed: Quality checks #636, Production Paddle SQL compatibility #291, Release Chain quality #766 (PR) and #765 (push). This includes the production build, TypeScript, request-body and existing webhook regression suite, backend lint, and disposable PostgreSQL SQL compatibility rehearsal.
+- No new Vercel Preview was produced for this UI copy change: the Vercel free-plan daily deployment/build limit is active. The existing READY Preview at `dpl_FNR3wTMA14coNKyBhGDVvhoneVJV` predates these final hero/session-copy changes and must not be represented as showing them. Do not upgrade or pay to bypass the limit. The new code is covered by GitHub build/typecheck/tests; the updated visual page still needs a later free Preview build when Vercel allows it.
+- No plan prices, Paddle price IDs, billing logic, phone routing, provider resources, Production settings, database, DNS, or customer data changed. `main` remains unchanged. Production remains NO-GO.
+
+
+
 ## Latest verified checkpoint — December 22, 2026
 
 - Current PR #1 head: `d6dc7108b63df6dfb293b689eedb589238b27dfd` on `fix/secure-paddle-subscription-linking`. The latest code change only inserts explicit spacing between two adjacent Formspree links in the Privacy Policy; no application behavior, production configuration, or data flow changed.
