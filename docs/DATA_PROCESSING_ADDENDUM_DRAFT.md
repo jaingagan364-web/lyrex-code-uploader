@@ -167,17 +167,32 @@ Complete with verified Production facts:
 
 ## Annex 3 — Subprocessor and transfer schedule
 
-| Provider | Service | Data potentially processed | Current status |
-|---|---|---|---|
-| Supabase | Authentication and application database | Account, business, booking, calendar connection, usage, and subscription references | Actual account DPA/plan, region, logs, backups and retention require verification |
-| Vercel | Website hosting, server routes, deployment/infrastructure | Request metadata, application traffic, environment-backed integrations, server logs | Current plan and DPA coverage, region, logs and retention require verification |
-| Vapi | Voice-call orchestration and assistant runtime | Live call audio/speech, call metadata, webhook/API payloads | Usage Only / 14-day history last confirmed; ZDR not enabled; exact subproviders and logs require verification |
-| Configured AI/model provider(s) | LLM/reasoning for receptionist | Call text/context and requested booking information as configured | Exact provider(s), region, terms and training settings must be identified |
-| Configured transcription provider(s) | Speech-to-text | Live caller audio and generated speech text | Exact provider(s), region, terms and retention must be identified |
-| Configured voice provider(s) | Text-to-speech | Receptionist responses and generated voice audio | Exact provider(s), region, terms and retention must be identified |
-| Telephony carrier(s) | Call delivery/number routing | Caller/called numbers, call metadata, potentially call audio | Actual production carrier and region must be identified |
-| Google | Calendar API and connected account services | Account email, calendar metadata, event availability fields, confirmed appointment events | Customer-selected integration; exact regional/contract treatment requires review |
-| Paddle | Merchant of Record/payment administration | Buyer/order/transaction/subscription information | Separate order/payment role; confirm actual seller agreement and data terms |
-| Formspree | Website Contact Sales form | Name, business, email, phone | Current endpoint/account terms and retention must be verified; not part of salon caller booking processing |
+**Classification rule:** include a provider here only after confirming that the Service Provider engages it to process the Customer's Personal Data on the Service Provider's behalf for the DPA services. A provider can still need to appear in the public Privacy Policy or a separate data-flow notice without being a Subprocessor under this Addendum. Do not treat every integration, Merchant of Record, or website enquiry tool as a subprocessor.
 
-**Execution gate:** Annex 3 is incomplete. Do not sign this template or claim it is an active DPA until every provider that receives Customer Personal Data is identified, relevant contracts are confirmed, and the transfer/retention details are filled.
+### A. Candidate subprocessors for Customer Personal Data — confirmation required
+
+| Provider / chain | Service | Data potentially processed | Current status |
+|---|---|---|---|
+| Supabase | Authentication and application database | Account, business, booking/contact, calendar connection, usage, and subscription reference data | Candidate application-data subprocessor. Confirm actual project/region, DPA applicability, account plan, logs, backups, deletion and retention. |
+| Vercel | Website/server hosting, API routes, scheduled server functions | Application traffic, request metadata, processing performed by server routes, runtime/deployment logs | Candidate hosting/infrastructure subprocessor. Confirm plan/DPA coverage, function/log regions, access, backups and retention. |
+| Vapi | Voice-call orchestration and assistant runtime | Live caller audio/speech, call metadata, assistant/tool payloads, webhook/API data | Candidate voice-processing subprocessor. Last confirmed Usage Only / 14-day call-chat history; ZDR not enabled. Verify the current account, actual configuration and contractual chain. |
+| Vapi-configured model, transcriber, voice and telephony chain | LLM/reasoning, speech-to-text, text-to-speech and call delivery | Conversation context/text, live caller audio, generated speech/audio, caller/called numbers and call metadata as configured | Actual vendors, relationship to Vapi, countries/regions, data access, training, retention and applicable contractual protections are not verified. Determine which are Vapi's subprocessors and which are separately engaged by Febily before completing this schedule. |
+
+Do not guess the model/transcriber/voice/carrier vendors from common Vapi defaults. Inspect the exact Production template and number configuration. A subprocessor may itself use further subprocessors; map that chain to the extent required by applicable law and the contract accepted by the parties.
+
+### B. Connected or ancillary providers — not automatically authorised by this Annex
+
+| Provider | Separate purpose / data | Why it is separated from the current DPA subprocessor list | Required check |
+|---|---|---|---|
+| Google Calendar / OAuth | The Customer chooses and connects its own Google account; Febily reads selected-calendar availability fields and writes confirmed appointments. Google's service is directly provided to that account under Google's applicable terms. | It is a customer-selected connected service, not automatically a processor engaged by Febily. The actual roles can depend on the Customer's account type, contract and data flow. | Confirm Workspace/consumer account role, customer notice, OAuth scope, regional/transfer terms, token revocation, and whether any Google service processes data on Febily's behalf. |
+| Google Gmail / Groups support inbox | Support/privacy/billing messages sent to the Febily support mailbox or alias. | Support correspondence is an ancillary service channel, not automatically part of salon caller/booking processing. | Confirm account type, access, region, retention and the exact role for any customer personal data included in support messages. |
+| Paddle | Merchant of Record/reseller checkout, payment, subscription, invoice, customer portal and order/refund support data. | Paddle's contractual role is separate from processing caller/appointment data on a salon's behalf; it may act as reseller/seller and for its own payment/order purposes. | Confirm the accepted seller agreement, data roles, buyer-visible information, transfer terms and retention. Do not call Paddle a Febily Subprocessor in this DPA without a role-specific analysis. |
+| Formspree | Contact Sales enquiry fields: name, business, email and phone. | This is a website sales-enquiry flow, not the salon's customer-call/appointment processing service described by this DPA. | Confirm whether any Customer Personal Data is ever sent through this form; otherwise disclose and contract for it separately as appropriate. Confirm plan, region, DPA, access and deletion. |
+
+If a provider in Section B is later used to process Customer Personal Data on the Service Provider's behalf, reclassify it and obtain the contract/authorisation required before enabling that processing.
+
+### C. Transfer schedule
+
+For each confirmed Subprocessor in Section A, record: legal entity name, service, categories/data subjects, country/region of storage, country/region of remote access, further subprocessors, applicable DPA/transfer terms, retention/deletion schedule, and date of last verification. If a provider operates across multiple regions or can access data from another country, do not reduce the record to its primary hosting region.
+
+**Execution gate:** Annex 3 is incomplete. Do not sign this template or claim it is an active DPA until every provider that actually receives Customer Personal Data on the Service Provider's behalf is identified, the relevant contracts and transfer protections are confirmed, and the retention/deletion details are complete.
