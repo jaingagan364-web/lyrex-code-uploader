@@ -80,12 +80,14 @@ test("legal acceptance helper fails closed for partial, stale, malformed, or arr
 });
 
 
-test("existing signed-in users are redirected from protected pages until current policies are accepted", () => {
-  assert.ok(setupPage.includes('window.location.assign("/account?returnTo=%2Fsetup")'));
-  assert.ok(dashboardPage.includes('window.location.assign("/account?returnTo=%2Fdashboard")'));
+test("existing users are prompted for current policies while retaining account-management access", () => {
+  assert.ok(setupPage.includes("setLegalAcceptanceRequired(!hasCurrentLegalAcceptance(auth.user.user_metadata))"));
+  assert.ok(setupPage.includes('href="/account?returnTo=%2Fsetup"'));
+  assert.ok(setupPage.includes("You can still disconnect an existing Google Calendar or phone connection."));
+  assert.ok(dashboardPage.includes("setNeedsLegalAcceptance(!hasCurrentLegalAcceptance(sessionData.session.user.user_metadata))"));
+  assert.ok(dashboardPage.includes('href="/account?returnTo=%2Fdashboard"'));
+  assert.ok(dashboardPage.includes("You can still manage or cancel"));
   assert.ok(receptionistPage.includes('window.location.assign("/account?returnTo=%2Freceptionist")'));
-  assert.ok(setupPage.includes("hasCurrentLegalAcceptance(auth.user.user_metadata)"));
-  assert.ok(dashboardPage.includes("hasCurrentLegalAcceptance(sessionData.session.user.user_metadata)"));
   assert.ok(receptionistPage.includes("hasCurrentLegalAcceptance(data.user.user_metadata)"));
 });
 
