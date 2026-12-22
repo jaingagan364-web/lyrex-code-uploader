@@ -11,6 +11,7 @@ test("the sign-in screen exposes a dedicated forgot-password action", () => {
   assert.ok(account.includes('onClick={() => {\n                  setMode("reset")'));
   assert.ok(account.includes("Forgot password?"));
   assert.ok(account.includes('mode === "reset" ? "Back to sign in"'));
+  assert.ok(account.includes('setMode(mode === "signin" ? "signup" : "signin")'));
 });
 
 test("password reset emails return to the account page and preserve the requested destination", () => {
