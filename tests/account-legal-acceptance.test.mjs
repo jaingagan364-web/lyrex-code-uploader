@@ -54,6 +54,13 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
 });
 
+test("the policy-only acceptance screen does not require sign-in credentials again", () => {
+  assert.ok(accountRoute.includes('{mode !== "update-password" && !legalAcceptancePending && ('));
+  assert.ok(accountRoute.includes('{mode !== "reset" && !legalAcceptancePending && ('));
+  assert.ok(accountRoute.includes('(mode === "signup" || legalAcceptancePending)'));
+  assert.ok(accountRoute.includes('Accept and continue'));
+});
+
 test("existing accounts missing the current policy versions must accept before continuing", () => {
   assert.ok(accountRoute.includes("getCurrentLegalAcceptance(data.session.access_token)"));
   assert.ok(accountRoute.includes("setLegalAcceptancePending(true)"));
