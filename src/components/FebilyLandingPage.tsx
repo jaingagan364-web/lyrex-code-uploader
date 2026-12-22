@@ -324,12 +324,20 @@ export default function FebilyLandingPage() {
   const [formStatus, setFormStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [formError, setFormError] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [resumePlan, setResumePlan] = useState<"Starter" | "Growth" | "Premium" | null>(null);
 
   const handleMobileNavClick =
     (id: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
       setMobileMenuOpen(false);
       scrollTo(id)(event);
     };
+
+  useEffect(() => {
+    const plan = new URLSearchParams(window.location.search).get("resumePlan");
+    if (plan === "Starter" || plan === "Growth" || plan === "Premium") {
+      setResumePlan(plan);
+    }
+  }, []);
 
   useEffect(() => {
     if (!mobileMenuOpen) return;
@@ -417,7 +425,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       await supabase.auth.getSession();
 
     if (sessionError || !sessionData.session?.access_token) {
-      window.location.href = "/account";
+      window.location.assign(`/account?plan=${encodeURIComponent(plan)}`);
       return;
     }
 
@@ -861,6 +869,11 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
               Choose the monthly AI-minute allowance that fits your shop. Your phone provider may charge separately for number rental, forwarding, or calls. No long-term contracts.
             </p>
+            {resumePlan && (
+              <p role="status" className="mt-4 text-sm text-emerald-200">
+                Your account is ready. Continue with your {resumePlan} plan below to finish checkout.
+              </p>
+            )}
           </motion.div>
 
           <div className="mt-14 grid gap-5 max-md:mt-10 max-md:gap-4 lg:grid-cols-3 lg:items-stretch lg:gap-6">
@@ -911,7 +924,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       : "border border-white/[0.12] bg-white/[0.04] text-white shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] hover:border-white/20 hover:bg-white/[0.07] max-md:active:bg-white/[0.1]"
   }`}
 >
-  {plan.cta}
+  {resumePlan === plan.name ? "Continue to checkout" : plan.cta}
   <ArrowRight className="h-4 w-4" />
 </button>
                     
