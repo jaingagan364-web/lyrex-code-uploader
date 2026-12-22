@@ -20,21 +20,21 @@ test("accepts a consistent provider phone-number ID across Vapi payload location
   });
 });
 
-test("accepts a call-level provider phone-number ID when other payload locations omit it", () => {
+test("rejects a call-level provider phone-number ID when no phone number is present", () => {
   assert.deepEqual(
     resolveVapiPhoneIdentity({}, {}, { phoneNumberId: "phone-123" }),
-    { ok: true, phoneNumberId: "phone-123", phoneNumber: null },
+    { ok: false },
   );
 });
 
-test("accepts a consistent phone number when Vapi omits the provider phone-number ID", () => {
+test("rejects a consistent phone number when Vapi omits the provider phone-number ID", () => {
   assert.deepEqual(
     resolveVapiPhoneIdentity(
       { phoneNumber: { number: "+15413200014" } },
       { phoneNumber: { number: "+15413200014" } },
       {},
     ),
-    { ok: true, phoneNumberId: null, phoneNumber: "+15413200014" },
+    { ok: false },
   );
 });
 
