@@ -18,8 +18,9 @@ function TermsPage() {
         These Terms of Service ("Terms") govern your access to and use of Febily's website and
         AI receptionist services (collectively, the "Service"). Febily is the brand name under
         which the Service is offered; use of the brand name does not represent that Febily is a
-        separately incorporated company. By creating an account, accepting the checkout terms,
-        or using the Service, you agree to these Terms.
+        separately incorporated company. You agree to these Terms by selecting the required
+        acceptance checkbox during account creation or when Febily asks you to accept an updated
+        version before continuing to use restricted Service features.
       </p>
 
       <h2>1. The Service</h2>
