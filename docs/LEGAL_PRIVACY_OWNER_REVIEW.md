@@ -25,7 +25,7 @@ If the person who will own/operate the service or accept customer/provider contr
 
 The Terms draft no longer contains the earlier US/state-headquarters placeholder. It now avoids selecting an exclusive governing law or forum; this is a cautious drafting choice, not a legal determination that no specific law applies. Counsel should advise whether a choice-of-law/forum clause is needed.
 
-### India DPDP commencement note — verified against the official Gazette, December 20, 2026
+### DPDP Act and Rules commencement note — verified against the official Gazette, December 20, 2026
 
 The Digital Personal Data Protection Act, 2023 and Digital Personal Data Protection Rules, 2025 have phased commencement dates. Under G.S.R. 843(E), dated November 13, 2025, the Act's one-year provisions (Section 6(9) and Section 27(1)(d)) took effect on November 13, 2026; the remaining substantive sections listed in that notification are scheduled for May 13, 2027. Under G.S.R. 846(E), Rules 1, 2 and 17–21 took effect on November 13, 2025; Rule 4 took effect on November 13, 2026; and Rules 3, 5–16, 22 and 23 are scheduled for May 13, 2027.
 
