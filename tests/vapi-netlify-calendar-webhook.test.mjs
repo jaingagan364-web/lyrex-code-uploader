@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -153,6 +154,24 @@ test("callback-only mode rejects a Vapi URL that does not match the guarded host
       VAPI_PUBLIC_WEBHOOK_BASE_URL: publicWebhookBaseUrl,
     });
     assert.equal(configuration, null, publicWebhookBaseUrl);
+  }
+});
+
+
+test("Netlify provider callback routes require the matching explicit opt-in before processing", () => {
+  const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+  const routeGuards = [
+    ["../src/routes/api/paddle/webhook.ts", "PADDLE_NETLIFY_CALLBACKS_ENABLED"],
+    ["../src/routes/api/calendar/google/connect.ts", "GOOGLE_NETLIFY_CALLBACKS_ENABLED"],
+    ["../src/routes/api/calendar/google/callback.ts", "GOOGLE_NETLIFY_CALLBACKS_ENABLED"],
+    ["../src/routes/api/vapi/usage.ts", "VAPI_NETLIFY_CALLBACKS_ENABLED"],
+    ["../src/routes/api/vapi/calendar-tools.ts", "VAPI_NETLIFY_CALLBACKS_ENABLED"],
+    ["../src/routes/api/vapi/assistant-request.ts", "VAPI_NETLIFY_CALLBACKS_ENABLED"],
+  ];
+  for (const [path, optIn] of routeGuards) {
+    const source = read(path);
+    assert.match(source, /isNetlifyExternalCallbackAllowed/);
+    assert.ok(source.includes(optIn), path + " must require " + optIn);
   }
 });
 
