@@ -14,11 +14,14 @@ test("successful signup or sign-in returns the customer to a validated selected 
   assert.ok(accountRoute.includes('requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium"'));
   assert.ok(accountRoute.includes("\"/?resumePlan=\" + encodeURIComponent(requestedPlan) + \"#pricing\""));
   assert.ok(accountRoute.includes('confirmationUrl.searchParams.set("plan", requestedPlan)'));
+  assert.ok(accountRoute.includes("getRequestedReturnTo()"));
+  assert.ok(accountRoute.includes('confirmationUrl.searchParams.set("returnTo", returnTo)'));
+  assert.ok(accountRoute.includes('returnTo === "/setup" || returnTo === "/dashboard" || returnTo === "/receptionist"'));
   assert.ok(accountRoute.includes("supabase.auth.getSession()"));
 });
 
-test("account access without a pending checkout plan continues to business setup", () => {
-  assert.ok(accountRoute.includes(' : "/setup";'));
+test("account access without a pending checkout plan resumes only an allowed protected page or setup", () => {
+  assert.ok(accountRoute.includes("getRequestedReturnTo() ?? \"/setup\""));
 });
 
 test("pricing clearly resumes the selected plan after authentication", () => {
