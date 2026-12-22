@@ -8,6 +8,7 @@ import {
   googleCalendarRequest,
 } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 
 type CalendarListResponse = {
   items?: Array<{
@@ -34,6 +35,9 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
           if (!user) return json({ error: "Sign in to view calendars." }, 401);
           const { business } = await getSingleOwnedBusiness(supabase, user.id);
           if (!business) return json({ error: "A single business profile is required." }, 409);
+          if (!(await userHasCurrentLegalAcceptance(supabase, user.id))) {
+            return json({ error: "Review and accept the current Terms of Service and Privacy Policy before viewing calendars." }, 403);
+          }
           if (!(await requireOneActiveSubscription(supabase, user.id, business.id))) {
             return json({ error: "An active subscription linked to this business is required." }, 403);
           }
