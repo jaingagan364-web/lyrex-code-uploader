@@ -3,8 +3,8 @@ type JsonRecord = Record<string, unknown>;
 export type VapiPhoneIdentity =
   | {
       ok: true;
-      phoneNumberId: string | null;
-      phoneNumber: string | null;
+      phoneNumberId: string;
+      phoneNumber: string;
     }
   | { ok: false };
 
@@ -55,9 +55,12 @@ export function resolveVapiPhoneIdentity(
   const uniqueNumbers = [...new Set(numbers)];
   if (uniqueNumbers.length > 1) return { ok: false };
 
-  const phoneNumberId = uniqueIds[0] ?? null;
-  const phoneNumber = uniqueNumbers[0] ?? null;
-  if (!phoneNumberId && !phoneNumber) return { ok: false };
+  const phoneNumberId = uniqueIds[0];
+  const phoneNumber = uniqueNumbers[0];
+  // The inbound reservation RPC must match both the Vapi-owned number ID
+  // and its E.164 number to a single active business. A partial identity is
+  // insufficient and must fail closed before any billing reservation.
+  if (!phoneNumberId || !phoneNumber) return { ok: false };
 
   return { ok: true, phoneNumberId, phoneNumber };
 }
