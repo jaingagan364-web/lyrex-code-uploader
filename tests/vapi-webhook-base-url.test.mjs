@@ -30,3 +30,12 @@ test("rejects unsafe or non-canonical webhook base URLs in every environment", (
     assert.equal(isAllowedVapiWebhookBaseUrl(value, "preview"), false, value);
   }
 });
+
+
+test("Netlify is allowed only in Preview or development contexts", () => {
+  assert.equal(isAllowedVapiWebhookBaseUrl("https://lyrex-code-uploader.netlify.app", "preview"), true);
+  assert.equal(isAllowedVapiWebhookBaseUrl("https://lyrex-code-uploader.netlify.app", "development"), true);
+  assert.equal(isAllowedVapiWebhookBaseUrl("https://lyrex-code-uploader.netlify.app", "production"), false);
+  assert.equal(isAllowedVapiWebhookBaseUrl("https://attacker.example", "preview"), false);
+  assert.equal(isAllowedVapiWebhookBaseUrl("https://foo.netlify.app/path", "preview"), false);
+});
