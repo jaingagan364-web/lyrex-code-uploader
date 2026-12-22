@@ -562,6 +562,7 @@ setFaqs(
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!profileDirty || saving) return;
     if (legalAcceptanceRequired) {
       window.location.assign("/account?returnTo=%2Fsetup");
       return;
@@ -890,7 +891,7 @@ faqs: parseFaqsField(faqs),
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
-                  disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged}
+                  disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}
                   className="rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                 >
                   {calendarBusy
@@ -910,6 +911,11 @@ faqs: parseFaqsField(faqs),
                   </button>
                 )}
               </div>
+              {profileDirty && (
+                <p className="mt-3 text-xs leading-5 text-amber-200/80">
+                  Save your business details before connecting or reconnecting Google Calendar.
+                </p>
+              )}
               {calendarMessage && (
                 <p role="status" className="mt-3 text-sm leading-6 text-emerald-300">
                   {calendarMessage}
