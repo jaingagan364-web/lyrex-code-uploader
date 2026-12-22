@@ -47,13 +47,13 @@ const fadeUp = {
 const features = [
   {
     icon: PhoneCall,
-    title: "Call Answering That Fits Your Plan",
-    description: "Starter covers business hours; Growth and Premium include 24/7 call handling.",
+    title: "AI Call Answering",
+    description: "Calls routed to your Febily receptionist are answered using the business information you provide.",
   },
   {
     icon: CalendarDays,
     title: "Automatic Booking",
-    description: "Febily schedules, reschedules, and confirms appointments without lifting a finger.",
+    description: "Febily checks live availability and creates confirmed appointments in your connected Google Calendar.",
   },
   {
     icon: LayoutGrid,
@@ -68,7 +68,7 @@ const features = [
   {
     icon: MessageSquareMore,
     title: "Answers Customer Questions",
-    description: "Hours, pricing, directions, services — handled instantly and accurately.",
+    description: "Uses the hours, services, prices, and policies you save during setup. If information is missing, it will not guess.",
   },
   {
     icon: Bot,
@@ -90,13 +90,12 @@ const pricing = [
     name: "Starter",
     price: "$29",
     period: "/month",
-    description: "For solo barbers and small salons ready to stop missing calls.",
+    description: "For solo barbers and small salons starting with an AI receptionist.",
     features: [
-      "AI Receptionist (business hours)",
+      "AI Receptionist for inbound calls",
       "Automatic Appointment Booking",
       "Google Calendar Integration",
       "Up to 150 AI minutes per month",
-      "Email Support",
     ],
     cta: "Get Started",
     highlight: false,
@@ -105,14 +104,10 @@ const pricing = [
     name: "Growth",
     price: "$79",
     period: "/month",
-    description: "Full 24/7 coverage with the capacity most shops need to never miss a booking again.",
+    description: "For busier shops that need a larger monthly receptionist allowance.",
     features: [
       "Everything in Starter",
-      "24/7 Call Handling",
       "Up to 600 AI minutes per month",
-      "Custom Services, Prices & Stylists",
-      "SMS Booking Confirmations",
-      "Priority Support",
     ],
     cta: "Get Started",
     highlight: true,
@@ -122,14 +117,10 @@ const pricing = [
     name: "Premium",
     price: "$149",
     period: "/month",
-    description: "For multi-chair shops and multi-location brands.",
+    description: "For high-volume shops that need the largest monthly receptionist allowance.",
     features: [
       "Everything in Growth",
-      "Up to 1200 AI minutes per month",
-      "Multi-Location Support",
-      "Fully Custom AI Voice & Script",
-      "Dedicated Onboarding Specialist",
-      "Priority Feature Requests",
+      "Up to 1,200 AI minutes per month",
     ],
     cta: "Get Started",
     highlight: false,
@@ -138,8 +129,8 @@ const pricing = [
 
 const faqs = [
   {
-    q: "Does the AI really answer calls 24/7?",
-    a: "Coverage depends on your plan. Starter includes business-hours reception; Growth and Premium include 24/7 call handling.",
+    q: "When will calls reach the AI receptionist?",
+    a: "Calls reach Febily according to how your existing business number is routed. The current app does not enforce separate business-hours and 24/7 schedules by plan. All plans include the same core receptionist and booking features; they differ by monthly AI-minute allowance.",
   },
   {
     q: "Will it book directly into my calendar?",
@@ -151,11 +142,11 @@ const faqs = [
   },
   {
     q: "How long does setup take?",
-    a: "Setup time depends on your phone provider and how quickly your number can be routed. We'll guide you through connecting your existing business number and configuring your receptionist.",
+    a: "Setup time depends on your phone provider and how quickly your number can be routed. The setup flow walks you through saving business details and connecting Google Calendar; carrier routing may require separate steps with your phone provider.",
   },
   {
     q: "What if the AI can't answer something?",
-    a: "During onboarding, we'll help you decide how the receptionist should handle requests that need a person, such as taking a message or directing the caller to your team.",
+    a: "The assistant uses the business information you provide and must not guess when a detail is missing. It can direct callers to saved business contact details when configured, but the current service does not take, save, or forward a separate message.",
   },
   {
     q: "Can I cancel anytime?",
@@ -164,7 +155,7 @@ const faqs = [
 ];
 
 const heroTrust = [
-  "Guided onboarding",
+  "Step-by-step setup",
   "Google Calendar Sync",
   "No Contracts",
   "Human-like AI Receptionist",
@@ -632,7 +623,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                 Never Miss Another Booking.
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-8 text-white/70 max-md:mt-4 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/75 sm:text-xl">
-                Febily answers incoming calls, helps customers book appointments, and syncs confirmed bookings with Google Calendar. Starter includes business-hours reception; Growth and Premium add 24/7 coverage.
+                Febily answers calls routed to your receptionist, helps customers book appointments, and syncs confirmed bookings with Google Calendar. Your phone routing determines when calls reach Febily; all plans share the same core features and differ by monthly AI-minute allowance.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row sm:gap-4">
@@ -780,7 +771,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             {[
               { icon: Lock, text: "Secure booking process" },
               { icon: ShieldCheck, text: "No long-term contracts" },
-              { icon: Zap, text: "Fast 24-hour onboarding" },
+              { icon: Zap, text: "Step-by-step setup" },
               { icon: MapPin, text: "Built for US salons & barbers" },
             ].map((item) => {
               const Icon = item.icon;
