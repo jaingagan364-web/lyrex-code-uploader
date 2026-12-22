@@ -9,7 +9,7 @@ Do not treat a provider's published policy, public DPA, dashboard retention wind
 
 | Provider | Purpose in the release candidate | Information potentially processed | Account / contract / region status |
 |---|---|---|---|
-| Supabase | Owner authentication and application PostgreSQL database | Account email, business profile, subscriptions, booking/contact records, calendar connection metadata, encrypted Google refresh tokens, usage records | Verify actual project region, active plan, DPA coverage, support access, backups, and logs |
+| Supabase | Owner authentication and application PostgreSQL database | Account email, business profile, subscriptions, booking/contact records, calendar connection metadata, encrypted Google refresh tokens, usage records, and append-only Terms/Privacy version acceptance records with server-generated acceptance timestamps | Verify actual project region, active plan, DPA coverage, support access, backups, and logs |
 | Vercel | Website hosting, server routes, deployment and scheduled server functions | Web requests, IP/device/request metadata, server-side processing, deployment/runtime logs | Current project plan is Hobby/free; do not assume a paid-plan DPA applies. Verify region, logs, backups and retention |
 | Vapi | Assistant runtime, inbound call orchestration, webhooks, call metering metadata | Live caller audio/speech, call metadata, assistant conversation artifacts passed to tools, webhook/API payloads | Last confirmed setup: Usage Only, 14-day call/chat history availability, no ZDR; API/webhook logs have separate retention |
 | Google | Google OAuth, Calendar and support email | Connected-account email, calendar list metadata, selected calendar event fields, appointment events, support messages | Verify production OAuth status, scope approval, account/region handling and applicable terms |
@@ -41,6 +41,7 @@ Do not replace these entries with likely or commonly used Vapi vendors. Use the 
 | Data category | Current known handling | Missing decision or verification |
 |---|---|---|
 | Febily account records | Stored in Supabase for account access and service administration | Set inactive-account retention, deletion workflow and backup exception |
+| Terms/Privacy acceptance record | `legal_policy_acceptances` stores the authenticated user ID, Terms version, Privacy version and PostgreSQL-generated `accepted_at`; browser roles cannot read/write it; service role can SELECT/INSERT only | Decide legal retention after account deletion and any backup exception; Auth-user deletion cascades the row; retain the exact published policy content for each recorded version |
 | Salon business profile | Stored in Supabase; includes contact, business details, services, staff, FAQs and receptionist instructions | Set retention after cancellation and customer-request deletion route |
 | Booking/contact records | Customer name and callback number stored in Febily booking record after separate affirmative permission; selected Google Calendar event is created | Decide and implement a clear retention endpoint; confirm customer export/deletion |
 | Google OAuth refresh token | Encrypted by Febily using AES-256-GCM and stored with business connection | Confirm deletion after disconnect and test revocation/retry |
