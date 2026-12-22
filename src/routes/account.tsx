@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
-import { currentLegalAcceptanceMetadata, hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
+import { acceptCurrentLegalPolicies, getCurrentLegalAcceptance } from "@/lib/legal-acceptance-client";
 
 
 export const Route = createFileRoute("/account")({
@@ -40,16 +40,32 @@ function AccountPage() {
   useEffect(() => {
     if (!getRequestedCheckoutPlan() && !getRequestedReturnTo()) return;
     let active = true;
-    void supabase.auth.getSession().then(({ data, error }) => {
+
+    async function checkExistingSession() {
+      const { data, error } = await supabase.auth.getSession();
       if (!active || error || !data.session) return;
-      if (hasCurrentLegalAcceptance(data.session.user.user_metadata)) {
-        window.location.assign(getPostAuthDestination());
-        return;
+
+      try {
+        const accepted = await getCurrentLegalAcceptance(data.session.access_token);
+        if (!active) return;
+        if (accepted) {
+          window.location.assign(getPostAuthDestination());
+          return;
+        }
+        setMode("signin");
+        setLegalAcceptancePending(true);
+        setMessage("Please review and accept the current Terms of Service and Privacy Policy to continue.");
+      } catch (acceptanceError) {
+        if (!active) return;
+        setMode("signin");
+        setLegalAcceptancePending(true);
+        setMessage(acceptanceError instanceof Error
+          ? acceptanceError.message
+          : "Could not verify current policy acceptance. Please try again.");
       }
-      setMode("signin");
-      setLegalAcceptancePending(true);
-      setMessage("Please review and accept the current Terms of Service and Privacy Policy to continue.");
-    });
+    }
+
+    void checkExistingSession();
     return () => {
       active = false;
     };
@@ -71,10 +87,7 @@ function AccountPage() {
           setLegalAcceptancePending(false);
           throw new Error("Your sign-in session expired. Please sign in again.");
         }
-        const { error: acceptanceError } = await supabase.auth.updateUser({
-          data: currentLegalAcceptanceMetadata(),
-        });
-        if (acceptanceError) throw acceptanceError;
+        await acceptCurrentLegalPolicies(sessionData.session.access_token);
         window.location.assign(getPostAuthDestination());
         return;
       }
@@ -89,7 +102,6 @@ function AccountPage() {
           email: email.trim(),
           password,
           options: {
-            data: currentLegalAcceptanceMetadata(),
             emailRedirectTo: (() => {
               const confirmationUrl = new URL("/account", window.location.origin);
               const requestedPlan = getRequestedCheckoutPlan();
@@ -104,11 +116,13 @@ function AccountPage() {
         if (error) throw error;
 
         if (data.session) {
+          await acceptCurrentLegalPolicies(data.session.access_token);
           window.location.assign(getPostAuthDestination());
           return;
         }
 
-        setMessage("Account created. Check your email for a confirmation link, then sign in.");
+        setAcceptedCurrentPolicies(false);
+        setMessage("Account created. Check your email for a confirmation link, then sign in. We'll ask you to accept the current policies after your email is confirmed.");
       } else {
         const { data, error } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -117,7 +131,8 @@ function AccountPage() {
 
         if (error) throw error;
 
-        if (!hasCurrentLegalAcceptance(data.user?.user_metadata)) {
+        const accepted = await getCurrentLegalAcceptance(data.session.access_token);
+        if (!accepted) {
           setLegalAcceptancePending(true);
           setAcceptedCurrentPolicies(false);
           setMessage("Please review and accept the current Terms of Service and Privacy Policy to continue.");
