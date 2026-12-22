@@ -86,7 +86,8 @@ function AccountPage() {
       if (error || !data.session) {
         if (emailConfirmationRequested) {
           setMode("signin");
-          setMessage("Your email has been confirmed. Sign in to continue; Febily will check that you have accepted the current Terms of Service and Privacy Policy.");
+          setSignupConfirmationPending(true);
+          setMessage("We could not start a signed-in session from this confirmation link. Try signing in if your email is confirmed, or request another confirmation link below.");
         }
         return;
       }
