@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   quality:
-    name: Build, typecheck, and lint changed TypeScript
+    name: Build, typecheck, and lint changed TypeScript (${{ github.event_name }})
     runs-on: ubuntu-latest
     timeout-minutes: 15
 
