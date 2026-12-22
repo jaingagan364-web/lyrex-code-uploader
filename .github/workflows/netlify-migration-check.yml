@@ -39,6 +39,35 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
+      # archiver@8 consumes readdir-glob's default function/event API. This
+      # checks that the newer implementation remains a drop-in for that path.
+      - name: Verify readdir-glob v4 compatibility with archiver
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { mkdtemp, writeFile, rm } from "node:fs/promises";
+          import os from "node:os";
+          import path from "node:path";
+          import readdirGlob from "readdir-glob";
+
+          const root = await mkdtemp(path.join(os.tmpdir(), "febily-readdir-glob-"));
+          try {
+            await writeFile(path.join(root, "marker.txt"), "ok");
+            const matches = await new Promise((resolve, reject) => {
+              const found = [];
+              const globber = readdirGlob(root, { pattern: "*.txt" });
+              globber.on("match", (match) => found.push(match.relative));
+              globber.on("error", reject);
+              globber.on("end", () => resolve(found));
+            });
+            assert.deepEqual(matches, ["marker.txt"]);
+            assert.equal(typeof readdirGlob.ReaddirGlob, "function");
+            console.log("readdir-glob v4 default function, event API, and class export passed.");
+          } finally {
+            await rm(root, { recursive: true, force: true });
+          }
+          NODE
+
       # Report build-only advisories without hiding them or blocking the private
       # Netlify build. The separate production-only audit below remains a gate.
       - name: Report complete dependency audit findings (informational)
