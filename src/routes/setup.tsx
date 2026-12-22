@@ -83,6 +83,7 @@ const [staff, setStaff] = useState("");
 const [faqs, setFaqs] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [profileDirty, setProfileDirty] = useState(false);
   const [legalAcceptanceRequired, setLegalAcceptanceRequired] = useState(false);
   const [message, setMessage] = useState("");
   const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error">("loading");
@@ -547,6 +548,18 @@ setFaqs(
     };
   }, []);
 
+  useEffect(() => {
+    if (!profileDirty) return;
+
+    const warnBeforeLeaving = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+
+    window.addEventListener("beforeunload", warnBeforeLeaving);
+    return () => window.removeEventListener("beforeunload", warnBeforeLeaving);
+  }, [profileDirty]);
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (legalAcceptanceRequired) {
@@ -600,6 +613,7 @@ faqs: parseFaqsField(faqs),
       }
 
       if (result.businessId) setBusinessId(result.businessId);
+      setProfileDirty(false);
       setMessage(result.message || "Business details saved.");
     } catch (error) {
       setMessage(
@@ -617,12 +631,14 @@ faqs: parseFaqsField(faqs),
       <section className="mx-auto max-w-xl rounded-2xl border border-white/10 bg-white/[0.03] p-7">
         <OwnerAppNavigation
           activePage="setup"
-          signOutDisabled={saving || vapiPhoneBusy || calendarBusy}
-          navigationDisabled={saving || vapiPhoneBusy || calendarBusy}
+          signOutDisabled={saving || vapiPhoneBusy || calendarBusy || profileDirty}
+          navigationDisabled={saving || vapiPhoneBusy || calendarBusy || profileDirty}
           signOutDisabledReason={
-            saving || vapiPhoneBusy || calendarBusy
-              ? "Finish the current save or connection action before signing out."
-              : undefined
+            profileDirty
+              ? "Save your business details before leaving Setup."
+              : saving || vapiPhoneBusy || calendarBusy
+                ? "Finish the current save or connection action before signing out."
+                : undefined
           }
         />
 
@@ -659,7 +675,7 @@ faqs: parseFaqsField(faqs),
               <input
                 required
                 value={businessName}
-                onChange={(e) => setBusinessName(e.target.value)}
+                onChange={(e) => { setBusinessName(e.target.value); setProfileDirty(true); }}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Your salon or barbershop"
               />
@@ -669,7 +685,7 @@ faqs: parseFaqsField(faqs),
               Business type *
               <select
                 value={businessType}
-                onChange={(e) => setBusinessType(e.target.value)}
+                onChange={(e) => { setBusinessType(e.target.value); setProfileDirty(true); }}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-[#101014] px-4 py-3 outline-none focus:border-emerald-400"
               >
                 <option value="salon">Salon</option>
@@ -683,7 +699,7 @@ faqs: parseFaqsField(faqs),
               <input
                 type="tel"
                 value={phone}
-                onChange={(e) => setPhone(e.target.value)}
+                onChange={(e) => { setPhone(e.target.value); setProfileDirty(true); }}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="+1..."
               />
@@ -694,7 +710,7 @@ faqs: parseFaqsField(faqs),
               <input
                 type="email"
                 value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                onChange={(e) => { setEmail(e.target.value); setProfileDirty(true); }}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Your business email"
               />
@@ -704,7 +720,7 @@ faqs: parseFaqsField(faqs),
               Business address
               <input
                 value={address}
-                onChange={(e) => setAddress(e.target.value)}
+                onChange={(e) => { setAddress(e.target.value); setProfileDirty(true); }}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Street, city, state"
               />
@@ -715,7 +731,7 @@ faqs: parseFaqsField(faqs),
               <input
                 required
                 value={timezone}
-                onChange={(e) => setTimezone(e.target.value)}
+                onChange={(e) => { setTimezone(e.target.value); setProfileDirty(true); }}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="e.g. America/New_York"
               />
@@ -725,7 +741,7 @@ faqs: parseFaqsField(faqs),
               Receptionist instructions
               <textarea
                 value={instructions}
-                onChange={(e) => setInstructions(e.target.value)}
+                onChange={(e) => { setInstructions(e.target.value); setProfileDirty(true); }}
                 rows={4}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
                 placeholder="Services, booking rules, and how the receptionist should greet callers"
@@ -736,7 +752,7 @@ faqs: parseFaqsField(faqs),
   Opening hours
   <textarea
     value={openingHours}
-    onChange={(e) => setOpeningHours(e.target.value)}
+    onChange={(e) => { setOpeningHours(e.target.value); setProfileDirty(true); }}
     rows={4}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"Monday: 9 AM - 5 PM\nTuesday: 9 AM - 5 PM\nWednesday: Closed"}
@@ -747,7 +763,7 @@ faqs: parseFaqsField(faqs),
   Services and prices
   <textarea
     value={services}
-    onChange={(e) => setServices(e.target.value)}
+    onChange={(e) => { setServices(e.target.value); setProfileDirty(true); }}
     rows={4}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"Haircut - $25 - 30 minutes\nBeard trim - $15 - 15 minutes"}
@@ -761,7 +777,7 @@ faqs: parseFaqsField(faqs),
   Staff members
   <textarea
     value={staff}
-    onChange={(e) => setStaff(e.target.value)}
+    onChange={(e) => { setStaff(e.target.value); setProfileDirty(true); }}
     rows={3}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"John - Barber\nSarah - Stylist"}
@@ -772,7 +788,7 @@ faqs: parseFaqsField(faqs),
   Frequently asked questions
   <textarea
     value={faqs}
-    onChange={(e) => setFaqs(e.target.value)}
+    onChange={(e) => { setFaqs(e.target.value); setProfileDirty(true); }}
     rows={4}
     className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
     placeholder={"Do you accept walk-ins? | Yes, subject to availability."}
@@ -1056,12 +1072,17 @@ faqs: parseFaqsField(faqs),
               </p>
             </section>
 
+            {profileDirty && (
+              <p role="status" className="text-xs leading-5 text-amber-200/80">
+                You have unsaved business details. Save them before leaving this page.
+              </p>
+            )}
             <button
               type="submit"
-              disabled={saving || legalAcceptanceRequired}
+              disabled={saving || legalAcceptanceRequired || !profileDirty}
               className="w-full rounded-xl bg-white px-4 py-3 font-semibold text-black disabled:opacity-50"
             >
-              {saving ? "Saving..." : "Save business details"}
+              {saving ? "Saving..." : profileDirty ? "Save changes" : "Business details saved"}
             </button>
           </form>
         )}
@@ -1074,7 +1095,17 @@ faqs: parseFaqsField(faqs),
 
         <p className="mt-6 text-center text-sm text-white/60">
           Already set up?{" "}
-          <a href="/receptionist" className="font-medium text-white underline underline-offset-4">
+          <a
+            href="/receptionist"
+            aria-disabled={profileDirty || saving || undefined}
+            tabIndex={profileDirty || saving ? -1 : undefined}
+            onClick={(event) => {
+              if (profileDirty || saving) event.preventDefault();
+            }}
+            className={profileDirty || saving
+              ? "font-medium text-white underline underline-offset-4 opacity-40 pointer-events-none"
+              : "font-medium text-white underline underline-offset-4"}
+          >
             Open your receptionist dashboard
           </a>
         </p>
