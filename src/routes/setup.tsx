@@ -82,6 +82,7 @@ const [staff, setStaff] = useState("");
 const [faqs, setFaqs] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [legalAcceptanceRequired, setLegalAcceptanceRequired] = useState(false);
   const [message, setMessage] = useState("");
   const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
@@ -383,10 +384,7 @@ const [faqs, setFaqs] = useState("");
           window.location.href = "/account";
           return;
         }
-        if (!hasCurrentLegalAcceptance(auth.user.user_metadata)) {
-          window.location.assign("/account?returnTo=%2Fsetup");
-          return;
-        }
+        setLegalAcceptanceRequired(!hasCurrentLegalAcceptance(auth.user.user_metadata));
 
         const { data, error } = await supabase
           .from("businesses")
@@ -467,6 +465,10 @@ setFaqs(
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (legalAcceptanceRequired) {
+      window.location.assign("/account?returnTo=%2Fsetup");
+      return;
+    }
     setSaving(true);
     setMessage("");
 
@@ -545,6 +547,20 @@ faqs: parseFaqsField(faqs),
           Add your business details so we can prepare your personalized AI
           receptionist.
         </p>
+
+        {legalAcceptanceRequired && (
+          <section className="mt-5 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-4 text-sm leading-6 text-amber-100/90">
+            <p className="font-semibold">Please review Febily's updated policies</p>
+            <p className="mt-1">
+              Accept the current Terms of Service and acknowledge the Privacy Policy before
+              saving business changes, connecting services, or using the receptionist. You can
+              still disconnect an existing Google Calendar or phone connection.
+            </p>
+            <a href="/account?returnTo=%2Fsetup" className="mt-3 inline-flex font-semibold text-white underline underline-offset-4">
+              Review and accept policies
+            </a>
+          </section>
+        )}
 
         {loading ? (
           <p className="mt-6 text-sm text-white/70">
@@ -706,7 +722,7 @@ faqs: parseFaqsField(faqs),
                   <select
                     value={calendars.find((item) => item.selected)?.id ?? ""}
                     onChange={(event) => void selectGoogleCalendar(event.target.value)}
-                    disabled={calendarBusy}
+                    disabled={legalAcceptanceRequired || calendarBusy}
                     className="mt-2 w-full rounded-xl border border-white/15 bg-[#101014] px-4 py-3 outline-none focus:border-emerald-400 disabled:opacity-50"
                   >
                     {calendars.map((calendar) => (
@@ -772,7 +788,7 @@ faqs: parseFaqsField(faqs),
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
-                  disabled={calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged}
+                  disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged}
                   className="rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                 >
                   {calendarBusy
@@ -822,7 +838,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void connectVapiPhoneNumber(connectedVapiPhone.vapi_phone_number_id)}
-                    disabled={vapiPhoneBusy}
+                    disabled={legalAcceptanceRequired || vapiPhoneBusy}
                     className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Verifying routing..." : "Repair inbound routing"}
@@ -854,7 +870,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void connectVapiPhoneNumber()}
-                    disabled={vapiPhoneBusy || !vapiPhoneNumberId.trim()}
+                    disabled={legalAcceptanceRequired || vapiPhoneBusy || !vapiPhoneNumberId.trim()}
                     className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Connecting..." : "Connect Vapi phone number"}
@@ -877,7 +893,7 @@ faqs: parseFaqsField(faqs),
 
             <button
               type="submit"
-              disabled={saving}
+              disabled={saving || legalAcceptanceRequired}
               className="w-full rounded-xl bg-white px-4 py-3 font-semibold text-black disabled:opacity-50"
             >
               {saving ? "Saving..." : "Save business details"}
