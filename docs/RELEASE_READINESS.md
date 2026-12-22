@@ -398,3 +398,9 @@ This is a read-only snapshot. It does not approve a rollout.
 - The current READY Preview predates the Terms v3/runtime wording change. The Vercel Hobby deployment-rate limit still blocks a fresh Preview for this head. Do not pay or upgrade to bypass it; inspect the branch diff and CI results, and do not claim the newest Terms v3 page has been visually verified in Preview.
 - PR #1 remains open Draft and unmerged. No Production deployment, database migration, provider setting, Paddle transaction, phone activation, or paid provider action was performed. Production remains NO-GO pending the external legal, provider, database, OAuth, billing, and operations gates.
 
+
+
+## Rule 4(4) public grievance-officer identity review — December 22, 2026
+
+- A further review of the original 2020 Rules confirmed that Rule 4(4), which the 2026 amendment does not repeal, requires a covered e-commerce entity to appoint a grievance officer and display that officer's **name, contact details and designation** on the platform. This is separate from the entity's Rule 4(2) legal-name/address disclosure. The text does not expressly say the grievance officer must be an employee, but no authoritative source located here confirms that an outsourced/contracted individual is sufficient. An external appointment is only a counsel question, not a confirmed privacy workaround.
+- If Febily itself is covered, the owner may have to publish the name of a real grievance officer even if the seller/proprietor and family-member names stay private. The legal-identity question therefore has two parts: (1) whether the e-commerce entity's legal name and principal address must be shown; and (2) who can genuinely and lawfully be appointed as its grievance officer. Do not publish any person's name until the role, authority, consent and legal applicability are confirmed.
