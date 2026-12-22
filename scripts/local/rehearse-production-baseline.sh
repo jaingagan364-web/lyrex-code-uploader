@@ -22,17 +22,29 @@ fail() {
 
 command -v psql >/dev/null 2>&1 || fail "psql is not installed."
 command -v awk >/dev/null 2>&1 || fail "awk is not installed."
-[[ -s "$BACKUP/data.sql" ]] || fail "Backup data.sql was not found at: $BACKUP/data.sql"
+command -v sha256sum >/dev/null 2>&1 || fail "sha256sum is not installed."
+command -v node >/dev/null 2>&1 || fail "Node.js is required to validate local database URLs."
 
-case "$DB_URL" in
-  *127.0.0.1:54322/postgres) ;;
-  *) fail "DB_URL must point to local 127.0.0.1:54322/postgres. Refusing to connect." ;;
-esac
+for file in roles.sql schema.sql data.sql SHA256SUMS.txt; do
+  [[ -s "$BACKUP/$file" ]] || fail "Required backup file is missing or empty: $BACKUP/$file"
+done
 
-case "$BASELINE_URL" in
-  *127.0.0.1:54322/febily_production_baseline) ;;
-  *) fail "BASELINE_URL must point to local 127.0.0.1:54322/febily_production_baseline. Refusing to connect." ;;
-esac
+printf 'Verifying Production backup checksums before reading any SQL...\\n'
+(
+  cd "$BACKUP"
+  sha256sum --check SHA256SUMS.txt
+) || fail "Backup checksum verification failed. Do not use these files for a rehearsal."
+
+# Do not use a substring/pattern check here: a crafted remote URL could place
+# the expected localhost text in its query string. Parse the PostgreSQL URI and
+# require the exact loopback host, port, database path, and no override params.
+printf '%s' "$DB_URL" |
+  node "$ROOT/scripts/local/validate-local-db-url.mjs" postgres >/dev/null ||
+  fail "DB_URL must be a PostgreSQL URI for 127.0.0.1:54322/postgres with no query or fragment overrides."
+
+printf '%s' "$BASELINE_URL" |
+  node "$ROOT/scripts/local/validate-local-db-url.mjs" febily_production_baseline >/dev/null ||
+  fail "BASELINE_URL must be a PostgreSQL URI for 127.0.0.1:54322/febily_production_baseline with no query or fragment overrides."
 
 SOURCE_DB="$(psql -X -v ON_ERROR_STOP=1 -Atq "$DB_URL" -c 'select current_database()')" ||
   fail "Cannot connect to the local source database."
