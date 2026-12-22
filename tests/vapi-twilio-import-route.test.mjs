@@ -43,5 +43,8 @@ test("The imported provider resource remains unassigned until the existing conne
   assert.ok(importRoute.includes("It is not connected to a Febily business yet"));
   assert.ok(importRoute.includes("existing, separately verified Connect action"));
   assert.ok(!importRoute.includes('assistantId: null'));
-  assert.ok(!importRoute.includes('.from("business_vapi_phone_numbers")'));
+  assert.ok(importRoute.includes('.from("business_vapi_phone_numbers")'));
+  assert.ok(!importRoute.includes('.insert('));
+  assert.ok(!importRoute.includes('.upsert('));
+  assert.ok(!importRoute.includes('.update('));
 });
