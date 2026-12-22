@@ -36,7 +36,7 @@ test("Terms accurately describe inbound AI receptionist service and recurring mo
 test("Terms include Paddle's required Merchant of Record support and returns wording", () => {
   assert.match(
     terms,
-    /Our order process is conducted by our online reseller Paddle\.com\. Paddle\.com is the Merchant of Record for all our orders\. Paddle provides all customer service inquiries and handles returns\./,
+    /Our order process\s+is conducted by our online reseller Paddle\.com\.\s+Paddle\.com is the Merchant of Record\s+for all our orders\.\s+Paddle provides all customer service inquiries and handles returns\./,
   );
 });
 
