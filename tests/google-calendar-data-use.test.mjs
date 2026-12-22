@@ -52,7 +52,7 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("<code>calendar.events</code>"));
   assert.ok(privacyPolicy.includes("allows an app to view and edit events on all"));
   assert.ok(privacyPolicy.includes("calendars the connected Google account can access"));
-  assert.ok(privacyPolicy.includes("event titles, descriptions, attendees, or locations"));
+  assert.match(privacyPolicy, /event\\s+titles, descriptions, attendees, or locations/);
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
   assert.ok(privacyPolicy.includes("Disconnecting stops Febily from using that"));
@@ -62,5 +62,5 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("including the Limited Use requirements"));
   assert.ok(privacyPolicy.includes("not sold, used for"));
   assert.ok(privacyPolicy.includes("creditworthiness or lending decisions"));
-  assert.ok(privacyPolicy.includes("develop, train, or improve generalized, non-personalized AI"));
+  assert.match(privacyPolicy, /develop,\\s+train,\\s+or improve generalized, non-personalized AI/);
 });
