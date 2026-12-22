@@ -16,6 +16,9 @@ test("owner navigation provides Setup, Dashboard, Receptionist and sign out", ()
   assert.ok(navigation.includes('supabase.auth.signOut()'));
   assert.ok(navigation.includes('window.location.assign("/")'));
   assert.ok(navigation.includes('aria-current={active ? "page" : undefined}'));
+  assert.ok(navigation.includes("navigationDisabled"));
+  assert.ok(navigation.includes("tabIndex={navigationDisabled ? -1 : undefined}"));
+  assert.ok(navigation.includes("if (navigationDisabled) event.preventDefault()"));
 });
 
 test("owner navigation handles sign-out errors and prevents duplicate submissions", () => {
@@ -29,17 +32,20 @@ test("Setup disables sign out during save, calendar and phone operations", () =>
   assert.ok(setup.includes('import { OwnerAppNavigation } from "@/components/OwnerAppNavigation"'));
   assert.ok(setup.includes('activePage="setup"'));
   assert.ok(setup.includes("signOutDisabled={saving || vapiPhoneBusy || calendarBusy}"));
+  assert.ok(setup.includes("navigationDisabled={saving || vapiPhoneBusy || calendarBusy}"));
 });
 
 test("Dashboard disables sign out while a billing portal request is in progress", () => {
   assert.ok(dashboard.includes('import { OwnerAppNavigation } from "@/components/OwnerAppNavigation"'));
   assert.ok(dashboard.includes('activePage="dashboard"'));
   assert.ok(dashboard.includes("signOutDisabled={billingAction !== null}"));
+  assert.ok(dashboard.includes("navigationDisabled={billingAction !== null}"));
 });
 
 test("Receptionist disables sign out during voice calls and active connection work", () => {
   assert.ok(receptionist.includes('import { OwnerAppNavigation } from "@/components/OwnerAppNavigation"'));
   assert.ok(receptionist.includes('activePage="receptionist"'));
   assert.ok(receptionist.includes("signOutDisabled={isBusy || isInCall}"));
+  assert.ok(receptionist.includes("navigationDisabled={isBusy || isInCall}"));
   assert.ok(receptionist.includes("End the voice session before signing out."));
 });
