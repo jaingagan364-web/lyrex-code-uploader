@@ -8,6 +8,7 @@ import {
   sha256,
 } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
+import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 
 type GoogleTokenResponse = {
   access_token?: string;
@@ -22,6 +23,7 @@ type CalendarErrorReason =
   | "missing_state"
   | "state_database_error"
   | "state_invalid_or_expired"
+  | "legal_acceptance_required"
   | "google_consent_denied"
   | "missing_authorization_code"
   | "business_ownership_check_failed"
@@ -90,6 +92,10 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
           if (!stateRecord) {
             console.error("[google-calendar-callback] OAuth state was not found, was expired, or was already consumed");
             return appRedirect("error", "state_invalid_or_expired");
+          }
+          if (!(await userHasCurrentLegalAcceptance(supabase, stateRecord.owner_id))) {
+            console.error("[google-calendar-callback] Current Terms and Privacy acceptance is required");
+            return appRedirect("error", "legal_acceptance_required");
           }
           if (googleError) {
             console.error("[google-calendar-callback] Google consent returned an error", googleError);
