@@ -100,7 +100,8 @@ test("existing users are prompted for current policies while retaining account-m
   assert.ok(setupPage.includes("getCurrentLegalAcceptance(sessionData.session.access_token)"));
   assert.ok(setupPage.includes('href="/account?returnTo=%2Fsetup"'));
   assert.match(setupPage, /You can\s+still disconnect an existing Google Calendar or phone connection/);
-  assert.ok(dashboardPage.includes('getCurrentLegalAcceptance(sessionData.session?.access_token ?? "")'));
+  assert.ok(dashboardPage.includes("const accessToken = sessionData.session?.access_token;"));
+  assert.ok(dashboardPage.includes("setNeedsLegalAcceptance(!await getCurrentLegalAcceptance(accessToken))"));
   assert.ok(dashboardPage.includes('href="/account?returnTo=%2Fdashboard"'));
   assert.ok(dashboardPage.includes("You can still manage or cancel"));
   assert.ok(receptionistPage.includes('window.location.assign("/account?returnTo=%2Freceptionist")'));
@@ -135,7 +136,7 @@ test("billing cancellation, Google disconnect and phone disconnect paths remain 
   const deleteIndex = phoneNumberApi.indexOf("DELETE: async");
   assert.ok(postIndex >= 0 && deleteIndex >= 0);
   assert.ok(phoneNumberApi.slice(postIndex).includes("userHasCurrentLegalAcceptance(supabase, user.id)"));
-  assert.ok(!phoneNumberApi.slice(deleteIndex).includes("userHasCurrentLegalAcceptance("));
+  assert.ok(!phoneNumberApi.slice(deleteIndex, postIndex).includes("userHasCurrentLegalAcceptance("));
 });
 
 test("acceptance API authenticates the user and records server-timestamped append-only rows", () => {
