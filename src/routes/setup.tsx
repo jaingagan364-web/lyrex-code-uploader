@@ -1,6 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { hasCurrentLegalAcceptance } from "@/lib/legal-acceptance";
 
 export const Route = createFileRoute("/setup")({
   component: SetupPage,
@@ -380,6 +381,10 @@ const [faqs, setFaqs] = useState("");
 
         if (authError || !auth.user) {
           window.location.href = "/account";
+          return;
+        }
+        if (!hasCurrentLegalAcceptance(auth.user.user_metadata)) {
+          window.location.assign("/account?returnTo=%2Fsetup");
           return;
         }
 
