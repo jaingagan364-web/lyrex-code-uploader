@@ -624,7 +624,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <motion.div {...fadeUp}>
               <SectionLabel>AI Receptionists for US Salons & Barber Shops</SectionLabel>
               <h1 className="mt-6 max-w-3xl text-5xl font-semibold tracking-[-0.03em] text-balance text-white max-md:mt-4 max-md:text-[2.125rem] max-md:leading-[1.1] sm:text-6xl lg:text-7xl">
-                Never Miss Another Booking.
+                Turn More Calls Into Bookings.
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-8 text-white/70 max-md:mt-4 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/75 sm:text-xl">
                 Febily answers calls routed to your receptionist, helps customers book appointments, and syncs confirmed bookings with Google Calendar. Your phone routing determines when calls reach Febily; all plans share the same core features and differ by monthly AI-minute allowance.
@@ -738,10 +738,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           <motion.div {...fadeUp} className="max-w-2xl">
             <SectionLabel>Features</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-              Everything a busy shop needs to turn calls into bookings.
+              A receptionist that helps turn customer calls into confirmed bookings.
             </h2>
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-              One smart receptionist that handles your phones, your calendar, and your customers — built specifically for US salons and barber shops.
+              Febily answers calls routed to your receptionist, checks appointment availability, and adds confirmed bookings to your connected Google Calendar.
             </p>
           </motion.div>
 
