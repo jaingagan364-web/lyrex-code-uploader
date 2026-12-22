@@ -158,7 +158,7 @@ const faqs = [
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Plans are month-to-month. Manage or cancel securely from your business dashboard.",
+    a: "Yes. Subscriptions renew automatically each month until cancelled. Use the subscription-management link in your Paddle receipt or visit paddle.net. Cancellation normally takes effect at the end of the current billing period; Paddle shows the effective date.",
   },
 ];
 
@@ -933,6 +933,14 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               </motion.div>
             ))}
           </div>
+
+          <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-6 text-white/45 max-md:mt-6 max-md:px-2">
+            Monthly subscription renews automatically at the displayed plan price until cancelled.
+            Cancel using the subscription-management link in your Paddle receipt or at paddle.net.
+            Cancellation normally takes effect at the end of the current billing period; Paddle
+            shows the effective date. Applicable taxes, if any, are shown at checkout. Febily does
+            not currently charge automatic overage fees or upgrade your plan automatically.
+          </p>
 
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/50 max-md:mt-8 max-md:gap-x-4 max-md:gap-y-2.5 max-md:text-[13px] max-md:text-white/55">
             <span className="inline-flex items-center gap-2"><Lock className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Secure checkout</span>
