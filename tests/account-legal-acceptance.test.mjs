@@ -46,13 +46,13 @@ test("signup stores the policy versions that were shown at acceptance", () => {
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22");
   assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
   assert.ok(termsPage.includes('updated="December 22, 2026"'));
-  assert.ok(privacyPolicy.includes("versions of the Terms of Service and Privacy Policy acknowledged in the account flow"));
+  assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
 });
 
 test("existing accounts missing the current policy versions must accept before continuing", () => {
-  assert.ok(accountRoute.includes("hasCurrentLegalAcceptance(data.user?.user_metadata)"));
+  assert.ok(accountRoute.includes("getCurrentLegalAcceptance(data.session.access_token)"));
   assert.ok(accountRoute.includes("setLegalAcceptancePending(true)"));
-  assert.ok(accountRoute.includes('data: currentLegalAcceptanceMetadata()'));
+  assert.ok(accountRoute.includes("acceptCurrentLegalPolicies(sessionData.session.access_token)"));
   assert.ok(accountRoute.includes('Accept and continue'));
   assert.ok(accountRoute.includes("Please review and accept the current Terms of Service"));
 });
@@ -116,7 +116,7 @@ test("server write and paid-service entry points check the current policy versio
   ]) {
     assert.ok(source.includes("userHasCurrentLegalAcceptance(supabase"));
   }
-  assert.match(phoneNumberApi, /POST: async[\s\S]*?hasCurrentLegalAcceptance\(user\.user_metadata\)/);
+  assert.match(phoneNumberApi, /POST: async[\s\S]*?userHasCurrentLegalAcceptance\(supabase, user\.id\)/);
 });
 
 test("billing cancellation, Google disconnect and phone disconnect paths remain available", () => {
