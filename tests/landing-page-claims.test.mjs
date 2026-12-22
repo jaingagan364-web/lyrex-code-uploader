@@ -79,3 +79,11 @@ test("public copy discloses the 10-minute per-session limit", () => {
   assert.match(landingPage, /After confirmation, the appointment is added to your selected Google Calendar/);
   assert.doesNotMatch(landingPage, /Booking appears in your calendar instantly/);
 });
+
+test("public monthly plan prices stay aligned with the verified Paddle catalog", () => {
+  assert.match(landingPage, /name: "Starter",\s*price: "\$29",\s*period: "\/month"/);
+  assert.match(landingPage, /name: "Growth",\s*price: "\$79",\s*period: "\/month"/);
+  assert.match(landingPage, /name: "Premium",\s*price: "\$149",\s*period: "\/month"/);
+  assert.match(landingPage, /Plans are month-to-month/);
+  assert.match(landingPage, /Manage or cancel securely from your business dashboard/);
+});
