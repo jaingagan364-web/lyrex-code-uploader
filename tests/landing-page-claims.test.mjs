@@ -47,3 +47,13 @@ test("public copy explains that phone routing determines when calls reach Febily
     /does not enforce separate business-hours and 24\/7 schedules by plan/i,
   );
 });
+
+test("pricing discloses that phone-provider charges may be separate", () => {
+  assert.match(landingPage, /phone provider may charge separately for number rental, forwarding, or calls/i);
+  assert.match(landingPage, /Are phone-provider charges included in the monthly plan/);
+});
+
+test("pricing does not use unsupported booking-payback or absolute privacy claims", () => {
+  assert.doesNotMatch(landingPage, /Most shops cover their plan with just 1–2 saved bookings/i);
+  assert.doesNotMatch(landingPage, /Your info stays private/i);
+});

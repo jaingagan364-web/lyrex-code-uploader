@@ -141,6 +141,10 @@ const faqs = [
     a: "Yes. Febily is designed specifically for US-based salons and barber shops with US phone numbers and English-speaking AI.",
   },
   {
+    q: "Are phone-provider charges included in the monthly plan?",
+    a: "Your Febily subscription includes the AI-minute allowance shown for your plan. Your phone or number provider may charge separately for number rental, call forwarding, or carrier usage. Check that provider's terms and rates for your account.",
+  },
+  {
     q: "How long does setup take?",
     a: "Setup time depends on your phone provider and how quickly your number can be routed. The setup flow walks you through saving business details and connecting Google Calendar; carrier routing may require separate steps with your phone provider.",
   },
@@ -799,7 +803,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           <motion.div {...fadeUp} className="max-w-2xl">
             <SectionLabel>How It Works</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-              From ringing phone to booked appointment in seconds.
+              From customer call to confirmed calendar booking.
             </h2>
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
               Five simple steps. No new hardware, no apps for your customers to download.
@@ -851,7 +855,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               Simple monthly pricing. No long-term contracts.
             </h2>
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-              Most shops cover their plan with just 1–2 saved bookings per month. No contracts. No setup fees.
+              Choose the monthly AI-minute allowance that fits your shop. Your phone provider may charge separately for number rental, forwarding, or calls. No long-term contracts.
             </p>
           </motion.div>
 
@@ -966,7 +970,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                   </div>
 
                   <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/40 max-md:mt-6 max-md:text-[11px] max-md:text-white/50">
-                    <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" /> Your info stays private</span>
+                    <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" /> See our Privacy Policy for details</span>
                   </div>
                 </div>
 
@@ -1126,7 +1130,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                   Your next missed call could be your next best client.
                 </h2>
                 <p className="mx-auto mt-4 max-w-2xl leading-7 text-white/55 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-                  Get guided onboarding and choose the call coverage that fits your business.
+                  Set up your business profile, connect Google Calendar, and route calls from your existing business number to Febily.
                 </p>
 
                 <div className="mt-8 flex flex-col items-center justify-center gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row">
