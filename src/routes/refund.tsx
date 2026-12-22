@@ -5,7 +5,7 @@ export const Route = createFileRoute("/refund")({
   head: () => ({
     meta: [
       { title: "Refund Policy — Febily" },
-      { name: "description", content: "Febily's refund and cancellation policy for monthly subscriptions." },
+      { name: "description", content: "Refund and cancellation information for Febily subscriptions." },
     ],
   }),
   component: RefundPage,
@@ -15,62 +15,61 @@ function RefundPage() {
   return (
     <LegalLayout title="Refund Policy" updated="December 22, 2026">
       <p>
-        We want you to be delighted with Febily. This Refund Policy explains when and how you
-        can request a refund for your Febily subscription. Checkout and payment processing are
-        provided by Paddle, which acts as Merchant of Record for transactions. Paddle processes
-        the payment and may provide buyer support for order-related questions.
+        Paddle.com is the Merchant of Record for Febily orders and handles buyer order support
+        and returns. This Policy explains how monthly subscription cancellations and refund
+        requests are handled. Mandatory rights under applicable law are not limited by this
+        Policy.
       </p>
 
       <h2>1. Monthly Subscriptions</h2>
       <p>
-        Febily is billed monthly in advance. Because you can cancel anytime, we do not
-        automatically prorate or refund unused time in the current billing period once it has
-        started.
+        Febily subscriptions are billed monthly in advance and automatically renew until
+        cancelled. You can cancel through the Billing section of your signed-in business
+        dashboard, which opens Paddle's secure customer portal, or through Paddle's buyer
+        support service. Cancellation normally takes effect at the end of the current billing
+        period. You can continue to use the Service until the cancellation effective date shown
+        by Paddle, unless the subscription is suspended or terminated earlier under the Terms.
+      </p>
+      <p>
+        Febily does not automatically prorate or refund unused time in a billing period that
+        has already started. This does not limit any refund, cancellation, or other right that
+        cannot lawfully be excluded.
       </p>
 
-      <h2>2. Refund Eligibility</h2>
+      <h2>2. Refund Requests</h2>
       <p>
-        Refunds may be granted for duplicate charges, accidental purchases, billing errors, or
-        verified technical issues that prevent Febily from functioning as intended. Refund
-        requests are reviewed on a case-by-case basis.
+        Paddle reviews and handles refund requests under its Buyer Refund Policy and any
+        mandatory consumer or business rights that apply. A refund is not guaranteed solely
+        because a subscription was not used or was cancelled during a billing period. Paddle may
+        consider the circumstances of a request under its policy and applicable law.
       </p>
 
-      <h2>3. How to Request a Refund</h2>
+      <h2>3. How to Request a Refund or Order Support</h2>
       <p>
-        Email <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a> from the email
-        associated with your account. Please include your business name, the relevant Paddle
-        transaction or invoice, and the reason for the request. Febily reviews service-related
-        refund requests and, when approved, submits the refund through Paddle to the original
-        payment method. The time for the credit to appear depends on Paddle and the customer's
-        payment provider. For order or payment questions, buyers may also contact Paddle through
-        its buyer support service at <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>.
+        Use the support link in your Paddle receipt or visit{" "}
+        <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>. Include
+        the email address used for the purchase and the relevant order, receipt, or transaction
+        reference. You can also review Paddle's{" "}
+        <a href="https://www.paddle.com/legal/refund-policy" target="_blank" rel="noreferrer">Buyer Refund Policy</a>.
+        Paddle is responsible for buyer order support and handling returns. Febily can help
+        investigate a product or technical issue and provide relevant service information, but
+        a message to Febily is not a condition for contacting Paddle or exercising a right to
+        dispute a transaction.
       </p>
 
-      <h2>4. Cancellations</h2>
+      <h2>4. Chargebacks and Payment Disputes</h2>
       <p>
-        You can manage or cancel your subscription from the Billing section of your signed-in
-        business dashboard, which opens Paddle's secure customer portal. For an active
-        subscription, cancellation is normally scheduled for the end of the current billing
-        period. Paddle shows the effective date before the customer confirms.
+        You may contact Paddle or your payment provider to dispute a transaction under their
+        applicable rules and any rights provided by law. You may also contact Febily about a
+        product or technical problem, but doing so is optional and does not limit any right to
+        contact Paddle, your bank, card issuer, or another payment provider.
       </p>
 
-      <h2>5. Non-Refundable Charges</h2>
+      <h2>5. Product Support</h2>
       <p>
-        Unless required by applicable law, subscription payments are non-refundable once a billing
-        period has begun.
-      </p>
-
-      <h2>6. Chargebacks</h2>
-      <p>
-        You may contact us before initiating a chargeback so we can review the billing issue
-        and explain the available resolution options. This request does not limit any right you
-        may have to dispute a transaction with Paddle, your bank, card issuer, or another payment
-        provider under applicable rules or law.
-      </p>
-
-      <h2>7. Contact</h2>
-      <p>
-        Questions about refunds? Email <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>.
+        For setup, account access, call behavior, or technical support (rather than an order,
+        payment, refund, or cancellation request), contact{" "}
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>.
       </p>
     </LegalLayout>
   );
