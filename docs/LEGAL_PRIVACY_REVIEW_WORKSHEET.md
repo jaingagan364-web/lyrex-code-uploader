@@ -12,7 +12,7 @@ This worksheet records what the current application code does and separates it f
 ## 1. Product and customer context
 
 - Febily is an AI receptionist SaaS product for salons and barber shops, with a current target market of US businesses.
-- The service operator has previously been identified as **Chandan Jain**, operating as an individual business in Madhya Pradesh, India, rather than through a Private Limited Company or LLP. Confirm the precise name format to use on customer-facing contracts and a public business/contact address before publication; do not invent a company name or US headquarters.
+- The owner has chosen **Febily** as the public brand name and does not want personal or family names or a home location in the public Privacy Policy or Terms. Paddle's Seller Handbook permits a sole proprietor's brand in the Terms (while preferring the legal name); the private seller/contracting identity must still be accurate in Paddle and required legal/provider records. Do not invent a person, company, US address, or legal status. Public brand-only wording remains subject to market-specific legal review.
 - Business customers create accounts, enter their salon profile, connect Google Calendar, subscribe to a monthly plan, and connect a phone number to a dedicated receptionist.
 - Callers are members of the public who contact a salon. They may be different people from the business customer and may include minors.
 
@@ -78,7 +78,7 @@ The current draft identifies Supabase, Vercel, Vapi, Google, Paddle, and Formspr
 
 These are not wording-only issues. The policies must not claim they are resolved until the corresponding owner decision, provider setting, or control exists.
 
-1. **Controller/operator identity:** confirm the exact contracting name, public business address, and privacy contact details for the India-based individual operator. The support inbox `febilysupport@gmail.com` has passed basic inbound and outbound email testing, but a named privacy-request owner and response process are not yet verified.
+1. **Controller/operator identity:** the public draft uses the Febily brand and `febilysupport@gmail.com` as its privacy contact, without displaying a personal/family name or home location. This is consistent with Paddle's allowance for a sole proprietor's brand, but a qualified adviser must confirm whether brand-only identification is adequate in each target market. Keep the true contracting/seller identity accurate in private Paddle and legal records. Confirm adult legal capacity/authority, and assign a person to monitor and answer privacy requests; do not use a relative's name without that person's agreement.
 2. **Customer/caller roles:** decide and document when the salon is responsible for caller/customer information and when Febily acts on its own behalf for account, security, billing, and service administration. Confirm whether a separate data-processing addendum is needed and which customers/subprocessors it should cover.
 3. **US call notices and consent:** assess federal and state call-recording/interception, AI-disclosure, telemarketing, and consumer privacy obligations for each operating state. The appointment callback-number permission is purpose-limited and does not itself resolve consent to real-time audio/speech processing.
 4. **Minors:** the booking flow currently has no distinct parent/guardian consent process. Decide whether salons may book appointments for minors, what information may be collected, and what caller notice or guardian authorization is needed.
