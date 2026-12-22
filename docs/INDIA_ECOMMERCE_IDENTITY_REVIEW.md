@@ -41,12 +41,20 @@ The Consumer Protection (E-Commerce) (Amendment) Rules, 2026 (G.S.R. 789(E), dat
 
 This is a material potential obstacle to brand-only disclosure **if Febily itself is an e-commerce entity to which the rule applies**. Do not infer that the proprietor's personal name or home address must necessarily be published without determining the correct entity, business address, territorial reach, buyer/user scope, and current law. Conversely, do not mark brand-only public identification legally cleared until this classification is resolved.
 
+### Other relevant 2026 amendments
+
+The same Gazette amendment also:
+- inserts Rule 4(14), requiring every e-commerce entity to display clearly and prominently in its invoice the seller's name in the same font size as the e-commerce entity's name; and
+- substitutes Rule 5(3)(a), requiring a marketplace e-commerce entity to provide pre-purchase seller details, including the seller's business name (whether registered or not), geographic address, customer-care number, website details and email where available.
+
+Paddle's public Master Services Agreement says Paddle is the seller to the Buyer in a Paddle Transaction and that the supplier must not issue an invoice or demand payment from that Buyer. If that is also the actual accepted Paddle agreement and checkout flow for Febily, the Rule 4(14) invoice seller-name field may be Paddle's seller identity rather than the supplier's legal name. This does **not** resolve Rule 4(2) disclosure on Febily's own Supplier URL, nor does it decide whether a marketplace seller-detail obligation applies to the actual arrangement. Confirm actual buyer invoices and the account's accepted contract with Paddle.
+
 ## 4. Questions that need a qualified answer before public release
 
 1. Under the current product and checkout architecture, is Febily itself an e-commerce entity/platform for these Rules, is Paddle the relevant e-commerce entity as reseller, or can the Rules impose duties on both in different roles?
 2. Does the Indian rule apply to this supplier's website and a service sold through Paddle where the target customers are mainly US salon businesses, and what effect (if any) does the Act's consumer/commercial-purpose distinction have?
 3. If Febily has a public disclosure obligation, what is the exact legal name that must be shown and what genuine principal business address may lawfully be used without publishing a residential/home address? Do not invent a commercial address, use a misleading mailbox, or imply a registered office that does not exist.
-4. Does Paddle's account configuration expose the vendor's legal name to buyers on checkout, receipts, invoices, or other buyer-facing surfaces? Paddle's help page says the legal name is included on checkout and customer emails, while a Company Display Name can be used in customer emails; verify the exact present-day UI and settings with Paddle before making any privacy promise.
+4. Does Paddle's account configuration expose the vendor's legal name to buyers on checkout, receipts, or other buyer-facing surfaces? Paddle's help page says the Legal Name is included on checkout and customer emails, while a Company Display Name replaces it only in customer emails; the help page also describes Contact Name as the owner-of-account name used when Paddle staff contact the vendor. Verify actual present-day buyer screens and fields with Paddle before making any privacy promise. Do not assume that setting a Company Display Name hides the Legal Name on checkout.
 5. Who is in fact the Supplier and authorised account owner/signatory in the current Paddle account, and do the private supplier, Google developer, tax, and bank records consistently identify the person/entity that owns the product and is authorised to accept each agreement? Do not assume the same individual operates every account or infer authority from a family relationship.
 
 ## 5. Safeguards and release decision
@@ -67,4 +75,4 @@ This is a material potential obstacle to brand-only disclosure **if Febily itsel
 - [Paddle Seller Handbook](https://www.paddle.com/seller-guides/seller-handbook): brand-name wording recommendation for Terms.
 - [Paddle Master Services Agreement](https://www.paddle.com/legal/terms): current public MSA (last updated December 3, 2026); see clauses 2.1–2.2, 9.2–9.3, and 10.1.
 - [Paddle: The legal relationship between Paddle and you](https://www.paddle.com/help/start/intro-to-paddle/the-legal-relationship-between-paddle-and-you): authorised reseller description.
-- [Paddle: Changing your vendor account name](https://www.paddle.com/help/start/intro-to-paddle/how-do-i-change-my-vendor-account-name): legal and company display-name use on checkout/customer emails.
+- [Paddle: Changing your vendor account name](https://www.paddle.com/help/start/intro-to-paddle/how-do-i-change-my-vendor-account-name): the Legal Name appears on checkout and customer emails; Company Display Name replaces it only in customer emails; Contact Name is described as the owner-of-account name used when Paddle staff contact the vendor.
