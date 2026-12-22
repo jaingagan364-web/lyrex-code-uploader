@@ -12,6 +12,7 @@ test("Setup exposes the existing-number Twilio import without a purchase flow", 
   assert.ok(setup.includes("Twilio API Key SID"));
   assert.ok(setup.includes("Twilio API Key Secret"));
   assert.ok(setup.includes('type="password"'));
+  assert.ok(setup.includes("Create a Standard API Key in the Twilio Console"));
   assert.ok(setup.includes("Do not enter your Twilio master Auth Token here"));
   assert.ok(!setup.includes("twilioAuthToken"));
 });
