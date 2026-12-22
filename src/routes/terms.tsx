@@ -37,9 +37,10 @@ function TermsPage() {
       <h2>3. Subscriptions & Billing</h2>
       <ul>
         <li>Febily is offered on a monthly subscription basis. Plans and included AI minutes are described on our pricing page.</li>
-        <li>Fees are billed in advance each month and are non-refundable except as described in our Refund Policy.</li>
+        <li>Fees are billed in advance each month and are non-refundable except as described in our Refund Policy and subject to rights that cannot be excluded by applicable law.</li>
         <li>Each subscription includes a set number of AI receptionist minutes per billing period. When your included minutes have been used, or the remaining balance is insufficient for the required session reservation, Febily will decline new receptionist sessions and calls until your allowance renews or you change plans. Febily does not currently charge automatic overage fees or automatically upgrade your plan.</li>
         <li>You can manage your payment method, review invoices, or request subscription cancellation from the Billing section of your signed-in business dashboard. For an active subscription, cancellation is normally scheduled for the end of the current billing period; the effective date shown by Paddle controls if a subscription is already paused or past due.</li>
+        <li>Checkout and payment processing are provided by Paddle, which acts as Merchant of Record for transactions. Paddle processes buyer payment and order information and may provide order-related support, including payment, refund, and chargeback handling. Febily receives subscription, customer, transaction, and payment-status information needed to administer the Service.</li>
       </ul>
 
       <h2>4. Acceptable Use</h2>
@@ -53,11 +54,23 @@ function TermsPage() {
 
       <h2>5. Call Recording & Consent</h2>
       <p>
-        Febily's standard assistant configuration disables saved call recordings, generated
-        transcripts, detailed call logs, retained full message histories, and SIP packet captures. Audio and speech are still
-        processed in real time by our telephony and AI providers to deliver the Service. If you
-        separately enable recording or other persistent call artifacts through a provider or
-        custom configuration, you are responsible for all required notices and consents.
+        Febily's standard assistant configuration is intended to disable saved call recordings,
+        generated transcripts, detailed call logs, retained full message histories, and SIP packet
+        captures. Audio and speech are still processed in real time by Vapi and the telephony,
+        speech, voice, and AI providers configured for the Service. Provider-side call history,
+        delivery logs, and operational records may still be retained under the relevant provider's
+        settings and retention terms. You must verify the configuration actually enabled for your
+        assistant and provide callers with any notices required by applicable law.
+      </p>
+      <p>
+        Separately, when a caller makes an appointment, Febily reads back the booking details and
+        callback number and asks for permission to save the number only for appointment-related
+        contact. The Service saves the customer's name and callback number in the Febily booking
+        record and selected Google Calendar event only after the caller gives a clear affirmative
+        response. This limited permission is not a substitute for any notice or consent required
+        for real-time audio processing or any separately enabled recording or transcription. If
+        you separately enable recording or other persistent call artifacts through a provider or
+        custom configuration, you must ensure all required notices and consents are obtained.
       </p>
 
       <h2>6. Intellectual Property</h2>
@@ -69,8 +82,12 @@ function TermsPage() {
 
       <h2>7. Third-Party Services</h2>
       <p>
-        The Service may integrate with third-party providers (e.g., Google Calendar, telephony,
-        payment processors). Your use of those services is subject to their terms.
+        The Service uses third-party providers for account authentication and database hosting,
+        website hosting, voice AI, speech and telephony services, Google Calendar, payment
+        processing, and website enquiry forms. These currently include Supabase, Vercel, Vapi,
+        Google, Paddle, and Formspree, together with the telephony and AI sub-providers selected
+        for a particular configuration. Your use of connected third-party services is subject to
+        their applicable terms and privacy notices.
       </p>
 
       <h2>8. Disclaimers</h2>
