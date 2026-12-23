@@ -7,6 +7,18 @@ export function shouldRevokeGoogleGrant(hasOtherActiveConnections: boolean): boo
 }
 
 /**
+ * Escape PostgreSQL LIKE metacharacters before passing a Google email to
+ * PostgREST's case-insensitive pattern filter. Emails commonly contain "_";
+ * an unescaped "_" or "%" could falsely match a different Google account and
+ * cause disconnect to skip revoking a grant that no other business uses.
+ */
+export function escapeGoogleAccountEmailLikePattern(email: string): string {
+  return email.replace(/[\\%_]/g, "\\export function shouldRevokeGoogleGrant(hasOtherActiveConnections: boolean): boolean {
+  return !hasOtherActiveConnections;
+}");
+}
+
+/**
  * Google reports an already-revoked/expired token as HTTP 400 invalid_token.
  * Treat only that explicit response as an idempotent successful revocation.
  */
