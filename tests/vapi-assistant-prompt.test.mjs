@@ -66,6 +66,21 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
 });
 
 
+
+test("phone number attachment requires the full Febily runtime notice and privacy attestation", () => {
+  const importTwilioRoute = readFileSync(
+    new URL("../src/routes/api/vapi/import-twilio-number.ts", import.meta.url),
+    "utf8",
+  );
+  const phoneNumberRoute = readFileSync(
+    new URL("../src/routes/api/vapi/phone-number.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(importTwilioRoute, /hasFebilyRuntimeAssistantConfig\(verifiedAssistant\.assistant,\s*\{[\s\S]*?assistantId,\s*orgId,\s*businessId: business\.id,\s*businessName: business\.business_name/);
+  assert.match(phoneNumberRoute, /hasFebilyRuntimeAssistantConfig\(verifiedAssistant\.assistant,\s*\{[\s\S]*?assistantId: businessAssistantId,\s*orgId,\s*businessId: business\.id,\s*businessName: business\.business_name/);
+});
+
 test("runtime assistant attestation rejects out-of-band changes before a browser session can run", () => {
   const assistant = {
     id: "assistant-runtime-test",
