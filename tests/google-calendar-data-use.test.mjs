@@ -10,6 +10,18 @@ const calendarListRoute = read("../src/routes/api/calendar/google/calendars.ts")
 const calendarSelectRoute = read("../src/routes/api/calendar/google/select.ts");
 const setupRoute = read("../src/routes/setup.tsx");
 const privacyPolicy = read("../src/routes/privacy.tsx");
+const googleCalendarCallback = read("../src/routes/api/calendar/google/callback.ts");
+
+test("Google account switching cannot overwrite an undisconnected stored refresh token", () => {
+  const helper = read("../src/lib/google-calendar-disconnect.ts");
+  assert.ok(helper.includes("export function requiresGoogleAccountDisconnectBeforeSwitch("));
+  assert.ok(googleCalendarCallback.includes("requiresGoogleAccountDisconnectBeforeSwitch("));
+  const guardIndex = googleCalendarCallback.indexOf("requiresGoogleAccountDisconnectBeforeSwitch(");
+  const saveIndex = googleCalendarCallback.indexOf('.upsert({', guardIndex);
+  assert.ok(guardIndex >= 0 && saveIndex > guardIndex);
+  assert.ok(googleCalendarCallback.includes('"existing_google_account_must_be_disconnected"'));
+  assert.ok(setupRoute.includes("A different Google account is already connected. Disconnect the existing Google Calendar connection first"));
+});
 
 test("Google Calendar event requests return only the fields needed for availability and idempotency", () => {
   assert.ok(googleCalendarServer.includes(
