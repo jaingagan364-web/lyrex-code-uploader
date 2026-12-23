@@ -11,6 +11,8 @@ The repository currently contains **29 SQL migration files**. Staging's `supabas
 
 All 10 expected application tables exist and have RLS enabled. The inspected primary/unique/partial indexes, booking overlap exclusion constraint, Google Calendar resource-ownership uniqueness, Vapi phone mapping uniqueness, reservation and usage-ledger constraints are present and validated. The current schema is substantially ahead of its migration ledger.
 
+The exact `pg_policies` inventory contains six policies across three tables: three owner-scoped policies on `businesses` (authenticated INSERT, UPDATE and SELECT), one owner-scoped SELECT policy on `subscriptions`, and service-role INSERT/SELECT policies on `legal_policy_acceptances`. The other seven? No—there are **seven application tables with RLS enabled but no explicit policies**: `paddle_webhook_events`, the three Calendar tables, `business_calendar_booking_holds`, `business_vapi_phone_numbers`, `vapi_call_usage`, and `vapi_call_reservations` (six tables). These backend tables are accessed by the server role or restricted SECURITY DEFINER RPCs; browser roles do not have an RLS policy path to their rows. The candidate ACL migration preserves the four owner policies and two legal-acceptance service-role policies while stripping browser grants that would otherwise allow access to the owner tables.
+
 The safe outcome is not `supabase db push` and not mass insertion into `schema_migrations`. Reconstruct migration history only after a per-file schema/function/policy/ACL comparison and evidence of the path by which the live Staging schema was created. Treat the ledger as **unreconciled**, not as a reliable execution log.
 
 ## Migration-by-migration evidence
