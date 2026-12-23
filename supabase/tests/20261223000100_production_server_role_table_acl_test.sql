@@ -103,7 +103,7 @@ begin
       and policyname='Owners can view businesses'
       and cmd='SELECT'
       and 'authenticated' = any(roles)
-      and regexp_replace(lower(qual), '\\s+', '', 'g') = '(owner_id=(selectauth.uid()asuid))'
+      and regexp_replace(lower(qual), '\s+', '', 'g') = '(owner_id=(selectauth.uid()asuid))'
   ) or exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='businesses'
@@ -118,7 +118,7 @@ begin
       and policyname='Users can view their own subscriptions'
       and cmd='SELECT'
       and 'authenticated' = any(roles)
-      and regexp_replace(lower(qual), '\\s+', '', 'g') = '(user_id=(selectauth.uid()asuid))'
+      and regexp_replace(lower(qual), '\s+', '', 'g') = '(user_id=(selectauth.uid()asuid))'
   ) then
     raise exception 'Subscriptions SELECT policy is not owner-scoped to auth.uid()';
   end if;
