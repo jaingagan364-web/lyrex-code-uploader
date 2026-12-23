@@ -1,3 +1,8 @@
+// The caller must hear Febily's AI/real-time-processing disclosure before
+// speaking. Never inherit a template mode that waits for caller speech or
+// generates a different first message.
+export const FEBILY_FIRST_MESSAGE_MODE = "assistant-speaks-first" as const;
+
 export type BusinessPromptProfile = {
   business_name: string;
   business_type: string | null;

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt } from "@/lib/vapi-assistant-prompt";
+import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt, FEBILY_FIRST_MESSAGE_MODE } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
@@ -132,10 +132,7 @@ function createAssistantPayload(
     voice: safeVoice,
     firstMessage: buildBusinessFirstMessage(business.business_name),
     endCallMessage: buildBusinessEndCallMessage(business.business_name),
-    firstMessageMode:
-      typeof template.firstMessageMode === "string"
-        ? template.firstMessageMode
-        : "assistant-speaks-first",
+    firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
     clientMessages: [
       "conversation-update",
       "model-output",

@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
   buildBusinessEndCallMessage,
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
+  FEBILY_FIRST_MESSAGE_MODE,
 } from "../src/lib/vapi-assistant-prompt.ts";
 
 const businessProfile = {
@@ -20,6 +22,17 @@ const businessProfile = {
   staff: [],
   faqs: [],
 };
+
+test("forces the disclosed greeting to be spoken before caller speech, regardless of template mode", () => {
+  const provisioningRoute = readFileSync(
+    new URL("../src/routes/api/vapi/provision.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.equal(FEBILY_FIRST_MESSAGE_MODE, "assistant-speaks-first");
+  assert.match(provisioningRoute, /firstMessageMode:\\s*FEBILY_FIRST_MESSAGE_MODE/);
+  assert.doesNotMatch(provisioningRoute, /template\\.firstMessageMode/);
+});
 
 test("introduces the receptionist as AI and discloses real-time voice processing in the first spoken greeting", () => {
   const firstMessage = buildBusinessFirstMessage("Apex Style Studio");
