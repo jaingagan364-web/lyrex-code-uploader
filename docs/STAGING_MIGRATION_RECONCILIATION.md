@@ -85,6 +85,29 @@ A source audit covered all 22 files under `src/routes/api/` plus the shared serv
 
 Business setup and the Paddle webhook use a service-role client for business/subscription writes; browser sessions retain only owner-scoped SELECT on the two owner tables. The webhook claim RPC inserts/reclaims Paddle event claims under SECURITY DEFINER, so the route does not need direct INSERT on `paddle_webhook_events`. The OAuth-state callback uses UPDATE rather than DELETE. Calendar disconnect needs DELETE on connection rows. The usage/reservation state transitions remain in RPCs, while the stale-reservation reconciler uses direct SELECT and compare-and-set UPDATE. These observations support the exact grants, and the rollback-only ACL test independently asserts the full matrix.
 
+## Staging data integrity snapshot — December 23, 2026
+
+A read-only aggregate check was run after the object/ACL review. It did not select or disclose customer names, emails, phone numbers, provider IDs, call content or raw error text.
+
+| Check | Aggregate result |
+|---|---:|
+| Businesses | 3 |
+| Duplicate business-owner groups | 0 |
+| Subscriptions | 20 |
+| Subscriptions without owner or business link | 0 |
+| Subscriptions referencing a nonexistent business | 0 |
+| Active subscriptions | 3; all 3 have `current_period_start` populated |
+| Canceled subscriptions | 17; 16 have a NULL `current_period_start` |
+| Paddle webhook events | 127 total: 120 processed, 7 failed |
+| Failed Paddle events received in the last 7 days | 0 |
+| Failed Paddle event date range | November 4–19, 2026 |
+| Vapi call-usage rows | 11 |
+| Vapi call-reservation rows | 12: 9 recorded, 3 released |
+| Reservations referencing a nonexistent business or subscription | 0 |
+| Legal-policy acceptance rows | 1 |
+
+The NULL billing-period starts are confined to canceled subscriptions in this snapshot; the active rows satisfy the release's billing-period-start gate. The seven failed webhook ledger rows have non-empty error text and no `processed_at`, but this aggregate check intentionally did not reveal or classify their raw error messages. They are historical Staging records, not recent failures; preserve them for a separate targeted, redacted review. Do not bulk-retry, delete, or mark them processed as part of migration reconciliation. No data was modified.
+
 ### SECURITY DEFINER search paths
 
 All inspected server-side application SECURITY DEFINER RPCs remain execute-restricted to `service_role`, apart from `rls_auto_enable()`, which is an event-trigger function rather than a normal callable REST RPC. Four legacy application functions had older search paths: the seven-argument Paddle apply function, Paddle claim, Vapi provisioning claim and Vapi provisioning completion. The existing Paddle compatibility candidate hardens both Paddle overloads; new migration `20261223000200` hardens the other three without rewriting historical migration files.
