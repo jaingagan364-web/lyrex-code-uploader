@@ -394,6 +394,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             persisted.id !== business.vapi_assistant_id ||
             persisted.maxDurationSeconds !== 600 ||
             persisted.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
+            persisted.firstMessage !== buildBusinessFirstMessage(business.business_name) ||
             persisted.endCallMessage !== buildBusinessEndCallMessage(business.business_name) ||
             !isRecord(persisted.monitorPlan) ||
             persisted.monitorPlan["controlEnabled"] !== true ||
