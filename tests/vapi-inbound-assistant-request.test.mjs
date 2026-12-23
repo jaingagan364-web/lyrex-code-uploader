@@ -7,6 +7,8 @@ const callId = "call-inbound-test-001";
 const phoneId = "phone-apex-test-001";
 const phoneNumber = "+15413200014";
 const assistantId = "assistant-apex-test-001";
+const businessId = "business-apex-test-001";
+const businessName = "Apex Style Studio";
 const reservationId = "b2c8b7d2-48f0-4db1-8e31-54f8d44f9b20";
 
 const env = {
@@ -47,17 +49,74 @@ function makeRequest(options = {}) {
   });
 }
 
-function makeSupabase({ reserveData, reserveError = null, releaseError = null }) {
+function makeRuntimeAssistant(overrides = {}) {
+  return {
+    id: assistantId,
+    orgId: env.VAPI_ORG_ID,
+    metadata: { febilyBusinessId: businessId },
+    firstMessageMode: "assistant-speaks-first",
+    firstMessage: "Thanks for calling Apex Style Studio. I'm the AI receptionist for Apex Style Studio. Your voice is processed in real time by AI service providers to help with your call. How can I help you today?",
+    maxDurationSeconds: 600,
+    artifactPlan: {
+      recordingEnabled: false,
+      loggingEnabled: false,
+      pcapEnabled: false,
+      videoRecordingEnabled: false,
+      fullMessageHistoryEnabled: false,
+      transcriptPlan: { enabled: false },
+    },
+    ...overrides,
+  };
+}
+
+function makeSupabase({
+  reserveData,
+  reserveError = null,
+  releaseError = null,
+  businessData = {
+    id: businessId,
+    business_name: businessName,
+    vapi_assistant_id: assistantId,
+    vapi_provisioning_status: "provisioned",
+  },
+  businessLookupError = null,
+}) {
   const calls = [];
   return {
     calls,
     client: {
+      from(table) {
+        assert.equal(table, "businesses");
+        return {
+          select() {
+            const filters = [];
+            const query = {
+              eq(column, value) {
+                filters.push([column, value]);
+                return query;
+              },
+              async maybeSingle() {
+                assert.deepEqual(filters, [
+                  ["id", businessId],
+                  ["vapi_assistant_id", assistantId],
+                  ["vapi_provisioning_status", "provisioned"],
+                ]);
+                return { data: businessData, error: businessLookupError };
+              },
+            };
+            return query;
+          },
+        };
+      },
       rpc(name, args) {
         calls.push({ name, args });
         return {
           async abortSignal() {
             if (name === "reserve_vapi_inbound_call_minutes") {
-              return { data: reserveData ?? null, error: reserveError };
+              const data = reserveData && typeof reserveData === "object"
+                ? { business_id: businessId, ...reserveData }
+                : reserveData ?? null;
+              return { data, error: reserveError };
             }
             if (name === "release_vapi_inbound_call_reservation") {
               return { data: true, error: releaseError };
@@ -75,6 +134,10 @@ function makeDependencies(supabase, overrides = {}) {
     env: { ...env, ...overrides },
     createSupabase: () => supabase.client,
     hasLegalAcceptance: async () => true,
+    fetchAssistant: async (requestedAssistantId) => ({
+      assistant: makeRuntimeAssistant({ id: requestedAssistantId }),
+      businessId,
+    }),
   };
 }
 
@@ -171,6 +234,107 @@ test("accepts an idempotent active reservation for the same inbound call", async
   assert.equal(response.status, 200);
   assert.deepEqual(await responseBody(response), { assistantId });
   assert.equal(supabase.calls.length, 1);
+});
+
+
+test("fails closed and releases the reservation if the first-message mode drifts in Vapi", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+    },
+  });
+  const dependencies = makeDependencies(supabase);
+  dependencies.fetchAssistant = async () => ({
+    assistant: makeRuntimeAssistant({ firstMessageMode: "assistant-waits-for-user" }),
+    businessId,
+  });
+
+  const response = await handleVapiAssistantRequest(makeRequest(), dependencies);
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /temporarily unavailable/i);
+  assert.deepEqual(supabase.calls.map((call) => call.name), [
+    "reserve_vapi_inbound_call_minutes",
+    "release_vapi_inbound_call_reservation",
+  ]);
+});
+
+test("fails closed and releases the reservation if the greeting, privacy plan, or business mapping drifts", async () => {
+  const cases = [
+    {
+      assistant: makeRuntimeAssistant({ firstMessage: "Hello. How can I help?" }),
+      businessId,
+    },
+    {
+      assistant: makeRuntimeAssistant({
+        artifactPlan: {
+          recordingEnabled: true,
+          loggingEnabled: false,
+          pcapEnabled: false,
+          videoRecordingEnabled: false,
+          fullMessageHistoryEnabled: false,
+          transcriptPlan: { enabled: false },
+        },
+      }),
+      businessId,
+    },
+    {
+      assistant: makeRuntimeAssistant(),
+      businessId: "another-business",
+    },
+    {
+      assistant: makeRuntimeAssistant({ metadata: { febilyBusinessId: "another-business" } }),
+      businessId,
+    },
+  ];
+
+  for (const item of cases) {
+    const supabase = makeSupabase({
+      reserveData: {
+        state: "reserved",
+        reservation_id: reservationId,
+        assistant_id: assistantId,
+        max_duration_seconds: 600,
+      },
+    });
+    const dependencies = makeDependencies(supabase);
+    dependencies.fetchAssistant = async () => item;
+
+    const response = await handleVapiAssistantRequest(makeRequest(), dependencies);
+    assert.equal(response.status, 200);
+    assert.match((await responseBody(response)).error, /temporarily unavailable/i);
+    assert.deepEqual(supabase.calls.map((call) => call.name), [
+      "reserve_vapi_inbound_call_minutes",
+      "release_vapi_inbound_call_reservation",
+    ]);
+  }
+});
+
+test("fails closed and releases the reservation when the live Vapi assistant cannot be fetched", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+    },
+  });
+  const dependencies = makeDependencies(supabase);
+  dependencies.fetchAssistant = async () => {
+    throw new Error("simulated Vapi API timeout");
+  };
+
+  const response = await handleVapiAssistantRequest(makeRequest(), dependencies);
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /temporarily unavailable/i);
+  assert.deepEqual(supabase.calls.map((call) => call.name), [
+    "reserve_vapi_inbound_call_minutes",
+    "release_vapi_inbound_call_reservation",
+  ]);
 });
 
 test("does not query the database when phone identity conflicts across payload locations", async () => {
