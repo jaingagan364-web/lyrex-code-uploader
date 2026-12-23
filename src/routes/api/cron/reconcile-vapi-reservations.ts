@@ -235,7 +235,38 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
             wouldTerminate: 0,
             skipped: 0,
             failed: 0,
+            googleGrantStatesCleaned: 0,
+            googleGrantCleanupFailed: false,
           };
+
+          // Remove idle Google grant-coordination records only in the real
+          // Production cron. Preview dry-runs never perform this mutation.
+          // The database function retains records through OAuth expiry grace
+          // and refuses cleanup while any business connection row exists.
+          if (!dryRun && process.env["APP_DEPLOYMENT_ENV"] === "production") {
+            try {
+              const { data: cleanedCount, error: cleanupError } = await supabase.rpc(
+                "cleanup_stale_google_calendar_account_grant_states",
+              );
+              if (cleanupError) throw cleanupError;
+              if (
+                typeof cleanedCount !== "number" ||
+                !Number.isSafeInteger(cleanedCount) ||
+                cleanedCount < 0
+              ) {
+                throw new Error("Google grant-state cleanup returned an invalid row count.");
+              }
+              summary.googleGrantStatesCleaned = cleanedCount;
+            } catch (error) {
+              // Cleanup is best-effort and must not interrupt Vapi reservation
+              // settlement or live-call safety controls.
+              summary.googleGrantCleanupFailed = true;
+              console.error(
+                "[google-grant-state-cleanup] Production cleanup failed",
+                error instanceof Error ? error.message : "Unknown error",
+              );
+            }
+          }
 
           // Process a small batch concurrently. Every row is claimed with a
           // compare-and-set lease first, so duplicate cron deliveries cannot
