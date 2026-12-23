@@ -396,9 +396,13 @@ export const Route = createFileRoute("/api/vapi/provision")({
               `/assistant/${encodeURIComponent(assistant.id)}`,
               privateKey,
             );
-            if (!hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"])) {
+            if (
+              !hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"]) ||
+              savedAssistant.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
+              savedAssistant.firstMessage !== buildBusinessFirstMessage(business.business_name)
+            ) {
               throw new Error(
-                "Vapi did not persist Febily's privacy settings. The assistant was not linked to the business; retry safely or contact support.",
+                "Vapi did not persist Febily's privacy settings and required first-message notice. The assistant was not linked to the business; retry safely or contact support.",
               );
             }
 
