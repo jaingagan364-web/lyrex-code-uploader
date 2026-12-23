@@ -35,6 +35,10 @@ function configuredPrice(name: "STARTER" | "GROWTH" | "PREMIUM", env: Record<str
     null;
 }
 
+const INBOUND_LOOKUP_TIMEOUT_MS = 600;
+const INBOUND_RESERVATION_TIMEOUT_MS = 2_700;
+const INBOUND_CLEANUP_TIMEOUT_MS = 600;
+
 type InboundRpcResult = { data: unknown; error: { message: string } | null };
 type InboundSupabaseClient = {
   rpc(name: string, args: Record<string, unknown>): {
@@ -119,7 +123,7 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
       const { error } = await supabase.rpc(
         "release_vapi_inbound_call_reservation",
         { p_vapi_call_id: callId },
-      ).abortSignal(AbortSignal.timeout(900));
+      ).abortSignal(AbortSignal.timeout(INBOUND_CLEANUP_TIMEOUT_MS));
       if (error) throw error;
     };
 
@@ -137,7 +141,8 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
             .eq("vapi_phone_number_id", identity.phoneNumberId)
             .eq("phone_number", identity.phoneNumber)
             .eq("status", "active")
-            .maybeSingle();
+            .maybeSingle()
+            .abortSignal(AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS));
           if (phoneError || !phone?.business_id) {
             if (phoneError) throw phoneError;
             return false;
@@ -146,12 +151,17 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
             .from("businesses")
             .select("owner_id")
             .eq("id", phone.business_id)
-            .maybeSingle();
+            .maybeSingle()
+            .abortSignal(AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS));
           if (businessError || !business?.owner_id) {
             if (businessError) throw businessError;
             return false;
           }
-          return userHasCurrentLegalAcceptance(serviceSupabase, business.owner_id);
+          return userHasCurrentLegalAcceptance(
+            serviceSupabase,
+            business.owner_id,
+            AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS),
+          );
         })();
 
     if (!legalAcceptance) {
@@ -168,7 +178,7 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
         p_growth_price_id: configuredPrice("GROWTH", env),
         p_premium_price_id: configuredPrice("PREMIUM", env),
       },
-    ).abortSignal(AbortSignal.timeout(4200));
+    ).abortSignal(AbortSignal.timeout(INBOUND_RESERVATION_TIMEOUT_MS));
 
     if (reservationError) {
       // The reservation request may have completed server-side even if its
