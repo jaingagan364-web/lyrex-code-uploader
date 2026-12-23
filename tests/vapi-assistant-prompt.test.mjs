@@ -47,6 +47,9 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.match(provisioningRoute, /savedAssistant\.maxDurationSeconds !== 600/);
   assert.match(provisioningRoute, /savedAssistant\.monitorPlan\["controlEnabled"\] !== true/);
   assert.match(provisioningRoute, /savedAssistant\.monitorPlan\["controlAuthenticationEnabled"\] !== false/);
+  assert.match(provisioningRoute, /const template = await vapiRequest<VapiAssistant>/);
+  assert.match(provisioningRoute, /const payload = createAssistantPayload\([\s\S]*?if \(!assistant\)[\s\S]*?method: "POST"[\s\S]*?\} else \{[\s\S]*?body: JSON\.stringify\(payload\)/);
+  assert.match(provisioningRoute, /Reconcile its full prompt, voice\/transcriber, calendar tools, webhook credential\/server, messages/);
   assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /firstMessageInterruptionsEnabled:\s*FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
   assert.match(syncProfileRoute, /persisted\.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
