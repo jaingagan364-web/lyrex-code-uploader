@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
+import { hasFebilyRuntimeAssistantConfig } from "@/lib/vapi-assistant-prompt";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
 import {
   createServerSupabase,
@@ -258,7 +259,12 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         const verifiedAssistant = await fetchVapiAssistant(businessAssistantId);
         if (
           verifiedAssistant.businessId !== business.id ||
-          verifiedAssistant.assistant.maxDurationSeconds !== 600
+          !hasFebilyRuntimeAssistantConfig(verifiedAssistant.assistant, {
+            assistantId: businessAssistantId,
+            orgId,
+            businessId: business.id,
+            businessName: business.business_name,
+          })
         ) {
           return json({ error: "The receptionist ownership check failed. Contact support before connecting a phone number." }, 409);
         }
