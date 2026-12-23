@@ -4,6 +4,8 @@ import { SignJWT } from "jose";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 import { getAllowedVapiTokenOrigins } from "@/lib/vapi-token-origins.ts";
+import { fetchVapiAssistant } from "@/lib/vapi-calendar-tools";
+import { hasFebilyRuntimeAssistantConfig } from "@/lib/vapi-assistant-prompt";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 function json(body: Record<string, unknown>, status: number) {
@@ -60,7 +62,7 @@ export const Route = createFileRoute("/api/vapi/token")({
           const userId = authData.user.id;
           const { data: businesses, error: businessError } = await supabase
             .from("businesses")
-            .select("id,vapi_assistant_id,vapi_provisioning_status")
+            .select("id,business_name,vapi_assistant_id,vapi_provisioning_status")
             .eq("owner_id", userId)
             .limit(2);
 
@@ -113,6 +115,35 @@ export const Route = createFileRoute("/api/vapi/token")({
           if (!vapiPrivateKey || !orgId) {
             console.error("[vapi-token] Vapi server configuration is missing");
             return json({ error: "Receptionist access is temporarily unavailable." }, 503);
+          }
+
+          const assistantId = business.vapi_assistant_id;
+          if (typeof assistantId !== "string" || !assistantId.trim() ||
+              typeof business.business_name !== "string" || !business.business_name.trim()) {
+            return json({ error: "The receptionist configuration is incomplete. Sync the receptionist profile and try again." }, 503);
+          }
+
+          let liveAssistant: { assistant: unknown; businessId: string };
+          try {
+            liveAssistant = await fetchVapiAssistant(assistantId, 5_000);
+          } catch (error) {
+            console.error(
+              "[vapi-token] Could not verify the live assistant configuration",
+              error instanceof Error ? error.message : "Unknown error",
+            );
+            return json({ error: "The receptionist configuration could not be verified. Sync the receptionist profile and try again." }, 503);
+          }
+          if (!hasFebilyRuntimeAssistantConfig(liveAssistant.assistant, {
+            assistantId,
+            orgId,
+            businessId: business.id,
+            businessName: business.business_name,
+          }) || liveAssistant.businessId !== business.id) {
+            console.error("[vapi-token] Live assistant configuration does not match the saved Febily business profile", {
+              businessId: business.id,
+              assistantId,
+            });
+            return json({ error: "The receptionist configuration has changed. Sync the receptionist profile before starting a session." }, 503);
           }
 
           const { data: reservationResult, error: reservationError } = await supabase.rpc(
@@ -187,7 +218,6 @@ export const Route = createFileRoute("/api/vapi/token")({
             );
           }
 
-          const assistantId = business.vapi_assistant_id;
           const token = await new SignJWT({
             orgId,
             token: {
