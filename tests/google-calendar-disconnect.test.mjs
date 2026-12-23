@@ -2,6 +2,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
+const callbackSource = readFileSync(new URL("../src/routes/api/calendar/google/callback.ts", import.meta.url), "utf8");
+const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url), "utf8");
+
 import {
   canReuseStoredGoogleRefreshToken,
   escapeGoogleAccountEmailLikePattern,
@@ -73,6 +76,15 @@ test("escapes LIKE wildcards in Google account emails while preserving case-inse
   assert.ok(
     disconnectRoute.includes('.ilike("account_email", escapeGoogleAccountEmailLikePattern(accountEmail))'),
   );
+});
+
+
+test("blocks new OAuth while revoked Google connection cleanup is pending", () => {
+  assert.ok(connectSource.includes('existingConnection?.connection_status === "revoked"'));
+  assert.ok(connectSource.includes("cleanupPending: true"));
+  assert.ok(callbackSource.includes('existingConnection?.connection_status === "revoked"'));
+  assert.ok(callbackSource.includes('"google_disconnect_cleanup_pending"'));
+  assert.ok(callbackSource.includes('select("refresh_token_encrypted,calendar_id,account_email,connection_status")'));
 });
 
 test("treats only Google's explicit invalid_token response as already revoked", () => {
