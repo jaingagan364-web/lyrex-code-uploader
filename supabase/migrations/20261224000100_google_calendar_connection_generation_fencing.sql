@@ -177,7 +177,8 @@ begin
 
   insert into public.google_calendar_account_grant_states (account_email_normalized)
   values (v_normalized_email)
-  on conflict (account_email_normalized) do nothing;
+  on conflict (account_email_normalized) do update
+    set updated_at = clock_timestamp();
 
   select s.revocation_status, s.revocation_generation, s.revocation_started_at
     into v_grant_status, v_grant_generation, v_grant_started_at
@@ -309,7 +310,8 @@ begin
 
   insert into public.google_calendar_account_grant_states (account_email_normalized)
   values (v_normalized_email)
-  on conflict (account_email_normalized) do nothing;
+  on conflict (account_email_normalized) do update
+    set updated_at = clock_timestamp();
 
   select s.revocation_status, s.last_revocation_completed_at
     into v_grant_status, v_last_revocation_completed_at
@@ -470,21 +472,35 @@ set search_path = pg_catalog, public, pg_temp
 as $function$
 declare
   v_deleted_count integer := 0;
+  v_account_email_normalized text;
 begin
-  delete from public.google_calendar_account_grant_states s
-  where s.revocation_status = 'ready'
-    and s.updated_at < clock_timestamp() - interval '15 minutes'
-    and (
-      s.last_revocation_completed_at is null
-      or s.last_revocation_completed_at < clock_timestamp() - interval '15 minutes'
-    )
-    and not exists (
+  -- Save RPCs upsert and lock the same account-state row before writing a
+  -- connection. Lock each stale row before checking for connections so a
+  -- concurrent callback either finishes first (and is retained) or recreates
+  -- the state row after cleanup commits; no active callback loses its fence.
+  for v_account_email_normalized in
+    select s.account_email_normalized
+    from public.google_calendar_account_grant_states s
+    where s.revocation_status = 'ready'
+      and s.updated_at < clock_timestamp() - interval '15 minutes'
+      and (
+        s.last_revocation_completed_at is null
+        or s.last_revocation_completed_at < clock_timestamp() - interval '15 minutes'
+      )
+    order by s.account_email_normalized
+    for update skip locked
+  loop
+    if not exists (
       select 1
       from public.business_calendar_connections c
-      where lower(btrim(coalesce(c.account_email, ''))) = s.account_email_normalized
-    );
+      where lower(btrim(coalesce(c.account_email, ''))) = v_account_email_normalized
+    ) then
+      delete from public.google_calendar_account_grant_states
+      where account_email_normalized = v_account_email_normalized;
+      v_deleted_count := v_deleted_count + 1;
+    end if;
+  end loop;
 
-  get diagnostics v_deleted_count = row_count;
   return v_deleted_count;
 end;
 $function$;
