@@ -28,12 +28,13 @@ begin
     end if;
   end loop;
 
-  if not has_table_privilege('service_role', v_table, 'SELECT')
-    or not has_table_privilege('service_role', v_table, 'INSERT')
-    or not has_table_privilege('service_role', v_table, 'UPDATE')
-    or has_table_privilege('service_role', v_table, 'DELETE') then
-    raise exception 'Google Calendar generation table service_role ACL is not least-privilege';
-  end if;
+  foreach v_definition in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']
+  loop
+    if has_table_privilege('service_role', v_table, v_definition) <>
+      (v_definition = any(array['SELECT','INSERT','UPDATE']::text[])) then
+      raise exception 'Google Calendar generation table service_role privilege mismatch: %', v_definition;
+    end if;
+  end loop;
 
   select a.attnum into v_generation_attnum
   from pg_attribute a
