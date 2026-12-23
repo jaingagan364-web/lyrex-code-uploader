@@ -1,3 +1,5 @@
+import { hasFebilyPrivacyArtifactPlan } from "./vapi-artifact-policy.ts";
+
 // The caller must hear Febily's AI/real-time-processing disclosure before
 // speaking. Never inherit a template mode that waits for caller speech or
 // generates a different first message.
@@ -221,6 +223,42 @@ export function buildBusinessReceptionistPrompt(
 
 export function buildBusinessFirstMessage(businessName: string) {
   return "Thanks for calling " + businessName + ". I'm the AI receptionist for " + businessName + ". Your voice is processed in real time by AI service providers to help with your call. How can I help you today?";
+}
+
+
+export type FebilyRuntimeAssistantExpectation = {
+  assistantId: string;
+  orgId: string;
+  businessId: string;
+  businessName: string;
+};
+
+/**
+ * A provisioned assistant can still be edited directly in the Vapi dashboard.
+ * Re-check critical persisted settings immediately before issuing a browser
+ * session or selecting an inbound assistant, so out-of-band edits fail closed.
+ */
+export function hasFebilyRuntimeAssistantConfig(
+  value: unknown,
+  expected: FebilyRuntimeAssistantExpectation,
+): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const assistant = value as Record<string, unknown>;
+  const metadata = typeof assistant["metadata"] === "object" &&
+    assistant["metadata"] !== null &&
+    !Array.isArray(assistant["metadata"])
+    ? assistant["metadata"] as Record<string, unknown>
+    : null;
+
+  return (
+    assistant["id"] === expected.assistantId &&
+    assistant["orgId"] === expected.orgId &&
+    metadata?.["febilyBusinessId"] === expected.businessId &&
+    assistant["firstMessageMode"] === FEBILY_FIRST_MESSAGE_MODE &&
+    assistant["firstMessage"] === buildBusinessFirstMessage(expected.businessName) &&
+    assistant["maxDurationSeconds"] === 600 &&
+    hasFebilyPrivacyArtifactPlan(assistant["artifactPlan"])
+  );
 }
 
 export function buildBusinessEndCallMessage(businessName: string) {
