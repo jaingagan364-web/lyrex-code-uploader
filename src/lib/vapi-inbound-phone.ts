@@ -168,7 +168,7 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
         p_growth_price_id: configuredPrice("GROWTH", env),
         p_premium_price_id: configuredPrice("PREMIUM", env),
       },
-    ).abortSignal(AbortSignal.timeout(5500));
+    ).abortSignal(AbortSignal.timeout(4200));
 
     if (reservationError) {
       // The reservation request may have completed server-side even if its
