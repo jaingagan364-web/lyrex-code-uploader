@@ -4,6 +4,7 @@ import { hasFebilyPrivacyArtifactPlan } from "./vapi-artifact-policy.ts";
 // speaking. Never inherit a template mode that waits for caller speech or
 // generates a different first message.
 export const FEBILY_FIRST_MESSAGE_MODE = "assistant-speaks-first" as const;
+export const FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED = false as const;
 
 export type BusinessPromptProfile = {
   business_name: string;
@@ -255,6 +256,7 @@ export function hasFebilyRuntimeAssistantConfig(
     assistant["orgId"] === expected.orgId &&
     metadata?.["febilyBusinessId"] === expected.businessId &&
     assistant["firstMessageMode"] === FEBILY_FIRST_MESSAGE_MODE &&
+    assistant["firstMessageInterruptionsEnabled"] === FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED &&
     assistant["firstMessage"] === buildBusinessFirstMessage(expected.businessName) &&
     assistant["maxDurationSeconds"] === 600 &&
     hasFebilyPrivacyArtifactPlan(assistant["artifactPlan"])
