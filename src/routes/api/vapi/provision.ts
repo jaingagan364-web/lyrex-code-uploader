@@ -5,6 +5,7 @@ import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
 import { createFebilyArtifactPlan, hasFebilyPrivacyArtifactPlan } from "@/lib/vapi-artifact-policy";
+import { calendarToolSetMatches } from "@/lib/vapi-calendar-tool-verification";
 import {
   buildCalendarFunctionTools,
   getVapiUsageWebhookConfiguration,
@@ -108,7 +109,9 @@ function createAssistantPayload(
     }],
   };
 
-  if (calendarTools?.length) model["tools"] = calendarTools;
+  // Send an explicit empty list when calendar tools are unavailable so a
+  // recovered orphan cannot retain stale tools from an older provisioning run.
+  model["tools"] = calendarTools?.length ? calendarTools : [];
 
   for (const key of [
     "temperature",
@@ -405,7 +408,79 @@ export const Route = createFileRoute("/api/vapi/provision")({
               `/assistant/${encodeURIComponent(assistant.id)}`,
               privateKey,
             );
+            const expectedUsageServer = getVapiUsageWebhookConfiguration();
+            const expectedModel = isRecord(payload["model"]) ? payload["model"] : null;
+            const savedModel = isRecord(savedAssistant.model) ? savedAssistant.model : null;
+            const savedMetadata = isRecord(savedAssistant.metadata) ? savedAssistant.metadata : null;
+            const savedServer = isRecord(savedAssistant.server) ? savedAssistant.server : null;
+            const expectedModelMessages = Array.isArray(expectedModel?.["messages"])
+              ? expectedModel["messages"]
+              : [];
+            const savedModelMessages = Array.isArray(savedModel?.["messages"])
+              ? savedModel["messages"]
+              : [];
+            const expectedSystemPrompt = expectedModelMessages.find(
+              (item) => isRecord(item) && item["role"] === "system",
+            );
+            const savedSystemPrompt = savedModelMessages.find(
+              (item) => isRecord(item) && item["role"] === "system",
+            );
+            const savedServerMessages = Array.isArray(savedAssistant.serverMessages)
+              ? savedAssistant.serverMessages.filter((item): item is string => typeof item === "string")
+              : [];
+            const savedClientMessages = Array.isArray(savedAssistant.clientMessages)
+              ? savedAssistant.clientMessages.filter((item): item is string => typeof item === "string")
+              : [];
+            const expectedModelTools = Array.isArray(expectedModel?.["tools"])
+              ? expectedModel["tools"]
+              : [];
+            const savedModelTools = Array.isArray(savedModel?.["tools"])
+              ? savedModel["tools"]
+              : null;
+            const modelPromptMatches = Boolean(
+              expectedModel &&
+              savedModel &&
+              savedModel["provider"] === expectedModel["provider"] &&
+              savedModel["model"] === expectedModel["model"] &&
+              isRecord(expectedSystemPrompt) &&
+              isRecord(savedSystemPrompt) &&
+              savedSystemPrompt["content"] === expectedSystemPrompt["content"] &&
+              savedModelMessages.length === 1,
+            );
+            const modelToolsMatch = expectedModelTools.length === 0
+              ? Boolean(savedModelTools && savedModelTools.length === 0)
+              : calendarToolSetMatches(savedModelTools, expectedModelTools);
+            const savedBackoffPlan = savedServer && isRecord(savedServer["backoffPlan"])
+              ? savedServer["backoffPlan"]
+              : null;
+            const expectedExcludedCodes = expectedUsageServer?.backoffPlan.excludedStatusCodes ?? [];
+            const actualExcludedCodes = Array.isArray(savedBackoffPlan?.["excludedStatusCodes"])
+              ? savedBackoffPlan["excludedStatusCodes"]
+              : [];
+            const backoffPlanMatches = Boolean(
+              expectedUsageServer &&
+              savedBackoffPlan &&
+              savedBackoffPlan["type"] === expectedUsageServer.backoffPlan.type &&
+              savedBackoffPlan["maxRetries"] === expectedUsageServer.backoffPlan.maxRetries &&
+              savedBackoffPlan["baseDelaySeconds"] === expectedUsageServer.backoffPlan.baseDelaySeconds &&
+              expectedExcludedCodes.length === actualExcludedCodes.length &&
+              expectedExcludedCodes.every((code) => actualExcludedCodes.includes(code)),
+            );
             if (
+              savedAssistant.id !== assistant.id ||
+              savedAssistant.orgId !== orgId ||
+              savedMetadata?.["febilyBusinessId"] !== business.id ||
+              !modelPromptMatches ||
+              !modelToolsMatch ||
+              !expectedUsageServer ||
+              !savedServer ||
+              savedServer["url"] !== expectedUsageServer.url ||
+              savedServer["credentialId"] !== expectedUsageServer.credentialId ||
+              savedServer["timeoutSeconds"] !== expectedUsageServer.timeoutSeconds ||
+              !backoffPlanMatches ||
+              !savedServerMessages.includes("assistant.started") ||
+              !savedServerMessages.includes("end-of-call-report") ||
+              !savedClientMessages.includes("transcript") ||
               !hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"]) ||
               savedAssistant.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
               savedAssistant.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED ||
@@ -417,7 +492,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
               savedAssistant.monitorPlan["controlAuthenticationEnabled"] !== false
             ) {
               throw new Error(
-                "Vapi did not persist Febily's privacy settings and required first-message notice. The assistant was not linked to the business; retry safely or contact support.",
+                "Vapi did not persist Febily's prompt, calendar tools, assistant webhook, retry policy, event subscriptions, privacy settings, or required first-message notice. The assistant was not linked to the business; retry safely or contact support.",
               );
             }
 
