@@ -118,6 +118,7 @@ begin
 
   select lower(pg_get_functiondef(v_save)) into v_definition;
   if position('for update' in v_definition) = 0
+    or position('on conflict (account_email_normalized) do update' in v_definition) = 0
     or position('p_expected_generation' in v_definition) = 0
     or position('p_oauth_state_created_at' in v_definition) = 0
     or position('last_revocation_completed_at' in v_definition) = 0
@@ -135,6 +136,7 @@ begin
 
   select lower(pg_get_functiondef(v_cleanup)) into v_definition;
   if position('interval ''15 minutes''' in v_definition) = 0
+    or position('for update skip locked' in v_definition) = 0
     or position('not exists' in v_definition) = 0
     or position('business_calendar_connections' in v_definition) = 0
     or position('revocation_status = ''ready''' in v_definition) = 0 then
