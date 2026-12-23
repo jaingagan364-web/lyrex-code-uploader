@@ -1,5 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { revokeGoogleRefreshToken, shouldRevokeGoogleGrant } from "@/lib/google-calendar-disconnect";
+import {
+  escapeGoogleAccountEmailLikePattern,
+  revokeGoogleRefreshToken,
+  shouldRevokeGoogleGrant,
+} from "@/lib/google-calendar-disconnect";
 import {
   createServerSupabase,
   decryptRefreshToken,
@@ -68,7 +72,7 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           const { data: sharedConnections, error: sharedLookupError } = await supabase
             .from("business_calendar_connections")
             .select("business_id")
-            .ilike("account_email", accountEmail)
+            .ilike("account_email", escapeGoogleAccountEmailLikePattern(accountEmail))
             .eq("connection_status", "connected")
             .neq("business_id", business.id)
             .limit(1);
