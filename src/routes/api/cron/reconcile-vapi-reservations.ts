@@ -243,7 +243,10 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           // Production cron. Preview dry-runs never perform this mutation.
           // The database function retains records through OAuth expiry grace
           // and refuses cleanup while any business connection row exists.
-          if (!dryRun && process.env["APP_DEPLOYMENT_ENV"] === "production") {
+          const isProductionRuntime =
+            process.env["VERCEL_ENV"] === "production" ||
+            process.env["APP_DEPLOYMENT_ENV"] === "production";
+          if (!dryRun && isProductionRuntime) {
             try {
               const { data: cleanedCount, error: cleanupError } = await supabase.rpc(
                 "cleanup_stale_google_calendar_account_grant_states",
