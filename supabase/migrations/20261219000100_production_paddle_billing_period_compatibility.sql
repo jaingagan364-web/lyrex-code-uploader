@@ -4,9 +4,10 @@
 --   20261213000200_atomic_paddle_billing_period.sql
 --
 -- Purpose:
---   1. Add the nullable billing-period start required by usage metering.
---   2. Restrict the legacy seven-argument RPC to updates of already-linked subscriptions.
---   3. Add the eight-argument atomic RPC used by the release webhook.
+--   1. Restore least-privilege server access to business profiles for release routes.
+--   2. Add the nullable billing-period start required by usage metering.
+--   3. Restrict the legacy seven-argument RPC to updates of already-linked subscriptions.
+--   4. Add the eight-argument atomic RPC used by the release webhook.
 --
 -- Safety:
 --   - This is a candidate for review/rehearsal only. It has NOT been applied to Production.
