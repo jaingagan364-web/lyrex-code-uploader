@@ -6,6 +6,7 @@ import {
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
   FEBILY_FIRST_MESSAGE_MODE,
+  FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
 } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
@@ -341,6 +342,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 maxDurationSeconds: 600,
                 firstMessage: buildBusinessFirstMessage(business.business_name),
                 firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
+                firstMessageInterruptionsEnabled: FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
                 endCallMessage: buildBusinessEndCallMessage(business.business_name),
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
@@ -394,6 +396,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             persisted.id !== business.vapi_assistant_id ||
             persisted.maxDurationSeconds !== 600 ||
             persisted.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
+            persisted.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED ||
             persisted.firstMessage !== buildBusinessFirstMessage(business.business_name) ||
             persisted.endCallMessage !== buildBusinessEndCallMessage(business.business_name) ||
             !isRecord(persisted.monitorPlan) ||
