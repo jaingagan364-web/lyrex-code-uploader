@@ -1,18 +1,21 @@
 export type DeploymentEnvironment = "production" | "preview" | "development";
 
 /**
- * Resolve deployment context without letting a fallback variable from another
- * host override the platform's authoritative environment.
+ * Resolve deployment context without allowing a stale variable from another
+ * hosting provider to override the runtime host's environment.
  *
- * Vercel always supplies VERCEL_ENV in deployed functions, so it wins whenever
- * present. Netlify Functions use APP_DEPLOYMENT_ENV because VERCEL_ENV is absent.
+ * Netlify Functions identify themselves with SITE_ID and use
+ * APP_DEPLOYMENT_ENV. Vercel supplies VERCEL_ENV, which is authoritative there.
+ * Other runtimes use VERCEL_ENV when present and APP_DEPLOYMENT_ENV as fallback.
  */
 export function getDeploymentEnvironment(
   vercelEnvironment: string | undefined,
   appDeploymentEnvironment: string | undefined,
+  isNetlifyRuntime = false,
 ): DeploymentEnvironment | undefined {
   const vercel = vercelEnvironment?.trim().toLowerCase();
-  const candidate = vercel || appDeploymentEnvironment?.trim().toLowerCase();
+  const app = appDeploymentEnvironment?.trim().toLowerCase();
+  const candidate = isNetlifyRuntime ? app : (vercel || app);
 
   if (candidate === "production") return "production";
   if (candidate === "preview" || candidate === "deploy-preview") return "preview";
