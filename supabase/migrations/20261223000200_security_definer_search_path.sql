@@ -60,6 +60,22 @@ $harden$;
 do $revoke_platform_helper$
 begin
   if to_regprocedure('public.rls_auto_enable()') is not null then
+    if not exists (
+      select 1
+      from pg_proc p
+      join pg_event_trigger e on e.evtfoid = p.oid
+      where p.oid = to_regprocedure('public.rls_auto_enable()')
+        and p.prosecdef
+        and p.proowner = (select oid from pg_roles where rolname = current_user)
+        and p.proconfig @> ARRAY['search_path=pg_catalog']
+        and e.evtname = 'ensure_rls'
+        and e.evtevent = 'ddl_command_end'
+        and e.evtowner = (select oid from pg_roles where rolname = current_user)
+        and e.evtenabled = 'O'
+    ) then
+      raise exception 'Refusing to change privileges on an unexpected public.rls_auto_enable() function or event trigger';
+    end if;
+
     execute 'revoke all privileges on function public.rls_auto_enable() from public, anon, authenticated, service_role';
   end if;
 end;
