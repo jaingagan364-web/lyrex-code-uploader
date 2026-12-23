@@ -117,6 +117,33 @@ begin
     raise exception 'Subscriptions owner SELECT policy is missing';
   end if;
 
+  -- New postgres-owned public tables must not inherit unsafe/non-DML ACLs.
+  create table public.__febily_future_acl_test (id uuid primary key);
+  foreach v_table in array array['anon','authenticated','service_role']
+  loop
+    foreach v_privilege in array array[
+      'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
+    ]
+    loop
+      if has_table_privilege(v_table, 'public.__febily_future_acl_test', v_privilege) then
+        raise exception 'Future public tables still inherit % for role %', v_privilege, v_table;
+      end if;
+    end loop;
+  end loop;
+
+  if exists (
+    select 1
+    from aclexplode(coalesce(
+      (select relacl from pg_class where oid='public.__febily_future_acl_test'::regclass),
+      acldefault('r', (select relowner from pg_class where oid='public.__febily_future_acl_test'::regclass))
+    )) a
+    where a.grantee = 0
+  ) then
+    raise exception 'Future public tables still inherit PUBLIC ACLs';
+  end if;
+
+  drop table public.__febily_future_acl_test;
+
   -- Exact service_role grants derived from current server-route operations.
   for v_expected in
     select * from (values

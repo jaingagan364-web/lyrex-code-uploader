@@ -85,6 +85,16 @@ $preflight$;
 drop policy if exists "Owners can create businesses" on public.businesses;
 drop policy if exists "Owners can update businesses" on public.businesses;
 
+-- Stop postgres-owned future public objects from inheriting the legacy
+-- non-DML grants observed on Production. Every future application table must
+-- receive explicit, reviewed grants in its own migration.
+alter default privileges for role postgres in schema public
+  revoke all privileges on tables from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke all privileges on sequences from public, anon, authenticated, service_role;
+alter default privileges for role postgres in schema public
+  revoke execute on functions from public, anon, authenticated, service_role;
+
 -- Clear defaults and legacy grants on every application table, then add only
 -- the operations used directly by the current server routes. SECURITY DEFINER
 -- RPCs retain responsibility for writes to reservation, usage and webhook ledgers.
