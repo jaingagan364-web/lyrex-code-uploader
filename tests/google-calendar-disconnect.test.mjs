@@ -5,6 +5,7 @@ import test from "node:test";
 import {
   escapeGoogleAccountEmailLikePattern,
   isGoogleTokenAlreadyRevoked,
+  requiresGoogleAccountDisconnectBeforeSwitch,
   revokeGoogleRefreshToken,
   shouldRevokeGoogleGrant,
 } from "../src/lib/google-calendar-disconnect.ts";
@@ -15,6 +16,33 @@ test("does not revoke a Google grant while another active Febily business uses i
 
 test("revokes a Google grant when no other active Febily business uses it", () => {
   assert.equal(shouldRevokeGoogleGrant(false), true);
+});
+
+test("requires disconnect before overwriting a stored credential for a different Google account", () => {
+  assert.equal(
+    requiresGoogleAccountDisconnectBeforeSwitch(
+      " old.account@example.com ",
+      "NEW.account@example.com",
+      true,
+    ),
+    true,
+  );
+  assert.equal(
+    requiresGoogleAccountDisconnectBeforeSwitch(
+      "Owner@example.com",
+      "owner@EXAMPLE.com",
+      true,
+    ),
+    false,
+  );
+  assert.equal(
+    requiresGoogleAccountDisconnectBeforeSwitch(null, "new@example.com", true),
+    true,
+  );
+  assert.equal(
+    requiresGoogleAccountDisconnectBeforeSwitch("old@example.com", "new@example.com", false),
+    false,
+  );
 });
 
 test("escapes LIKE wildcards in Google account emails while preserving case-insensitive matching", () => {
