@@ -383,14 +383,27 @@ export const Route = createFileRoute("/api/vapi/provision")({
 
             if (!assistant?.id) throw new Error("Vapi did not return an assistant ID.");
 
-            // Apply the privacy policy to both newly-created assistants and any
-            // recovered orphan assistant before linking it to the business.
+            // Reapply the critical safety configuration to both new assistants
+            // and recovered orphan assistants before linking to the business.
+            // An interrupted older provisioning attempt must not retain an
+            // interruptible greeting, a longer call cap, or missing stop control.
             await vapiRequest<JsonRecord>(
               `/assistant/${encodeURIComponent(assistant.id)}`,
               privateKey,
               {
                 method: "PATCH",
-                body: JSON.stringify({ artifactPlan: createFebilyArtifactPlan() }),
+                body: JSON.stringify({
+                  artifactPlan: createFebilyArtifactPlan(),
+                  firstMessage: buildBusinessFirstMessage(business.business_name),
+                  firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
+                  firstMessageInterruptionsEnabled: FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
+                  endCallMessage: buildBusinessEndCallMessage(business.business_name),
+                  maxDurationSeconds: 600,
+                  monitorPlan: {
+                    controlEnabled: true,
+                    controlAuthenticationEnabled: false,
+                  },
+                }),
               },
             );
             const savedAssistant = await vapiRequest<JsonRecord>(
@@ -401,7 +414,12 @@ export const Route = createFileRoute("/api/vapi/provision")({
               !hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"]) ||
               savedAssistant.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
               savedAssistant.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED ||
-              savedAssistant.firstMessage !== buildBusinessFirstMessage(business.business_name)
+              savedAssistant.firstMessage !== buildBusinessFirstMessage(business.business_name) ||
+              savedAssistant.endCallMessage !== buildBusinessEndCallMessage(business.business_name) ||
+              savedAssistant.maxDurationSeconds !== 600 ||
+              !isRecord(savedAssistant.monitorPlan) ||
+              savedAssistant.monitorPlan["controlEnabled"] !== true ||
+              savedAssistant.monitorPlan["controlAuthenticationEnabled"] !== false
             ) {
               throw new Error(
                 "Vapi did not persist Febily's privacy settings and required first-message notice. The assistant was not linked to the business; retry safely or contact support.",
