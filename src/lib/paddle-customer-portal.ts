@@ -12,10 +12,12 @@ export function getPaddleApiBaseUrl(
   vercelEnvironment: string | undefined,
   paddleEnvironment: string | undefined,
   appDeploymentEnvironment?: string,
+  isNetlifyRuntime = false,
 ): string | null {
   const deploymentEnvironment = getDeploymentEnvironment(
     vercelEnvironment,
     appDeploymentEnvironment,
+    isNetlifyRuntime,
   );
   if (deploymentEnvironment === "production") {
     return paddleEnvironment === "production" ? "https://api.paddle.com" : null;
