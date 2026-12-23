@@ -46,25 +46,26 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
 });
 
 test("Google Calendar OAuth has an in-context disclosure and affirmative consent gate", () => {
-  assert.ok(setupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
-  assert.ok(setupRoute.includes("Google Calendar access"));
-  assert.ok(setupRoute.includes("account email and calendar list"));
-  assert.ok(setupRoute.includes("event start/end times and status"));
-  assert.ok(setupRoute.includes("not—titles, descriptions, attendees or locations"));
-  assert.ok(setupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
-  assert.ok(setupRoute.includes("all calendars your account can access"));
-  assert.ok(setupRoute.includes("bookings only in the calendar selected for this business"));
-  assert.ok(setupRoute.includes("requested service/date and availability"));
-  assert.ok(setupRoute.includes("not Google credentials or full calendar events"));
-  assert.ok(setupRoute.includes("encrypt the refresh token"));
-  assert.ok(setupRoute.includes("not used for advertising, sale, credit or lending decisions"));
-  assert.ok(setupRoute.includes("I authorize Febily to use this Google Calendar data"));
-  assert.ok(setupRoute.includes("checked={calendarConsentAcknowledged}"));
-  assert.ok(setupRoute.includes("if (!calendarConsentAcknowledged)"));
-  assert.ok(setupRoute.includes(
+  assert.ok(normalizedSetupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
+  const normalizedSetupRoute = setupRoute.replace(/\\s+/g, " ");
+  assert.ok(normalizedSetupRoute.includes("Google Calendar access"));
+  assert.ok(normalizedSetupRoute.includes("account email and calendar list"));
+  assert.ok(normalizedSetupRoute.includes("event start/end times and status"));
+  assert.ok(normalizedSetupRoute.includes("not—titles, descriptions, attendees or locations"));
+  assert.ok(normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
+  assert.ok(normalizedSetupRoute.includes("all calendars your account can access"));
+  assert.ok(normalizedSetupRoute.includes("bookings only in the calendar selected for this business"));
+  assert.ok(normalizedSetupRoute.includes("requested service/date and availability"));
+  assert.ok(normalizedSetupRoute.includes("not Google credentials or full calendar events"));
+  assert.ok(normalizedSetupRoute.includes("encrypt the refresh token"));
+  assert.ok(normalizedSetupRoute.includes("not used for advertising, sale, credit or lending decisions"));
+  assert.ok(normalizedSetupRoute.includes("I authorize Febily to use this Google Calendar data"));
+  assert.ok(normalizedSetupRoute.includes("checked={calendarConsentAcknowledged}"));
+  assert.ok(normalizedSetupRoute.includes("if (!calendarConsentAcknowledged)"));
+  assert.ok(normalizedSetupRoute.includes(
     'disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}',
   ));
-  assert.ok(setupRoute.includes('href="/privacy"'));
+  assert.ok(normalizedSetupRoute.includes('href="/privacy"'));
 });
 
 test("Privacy Policy documents Google data use, sharing, safeguards, deletion and Limited Use", () => {
