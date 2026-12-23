@@ -100,6 +100,7 @@ test("keeps assistant-request free of a Vapi API round-trip under its fixed 7.5-
   );
   assert.doesNotMatch(inboundSource, /fetchVapiAssistant/);
   assert.match(inboundSource, /7\.5-second end-to-end deadline/);
+  assert.match(inboundSource, /AbortSignal\.timeout\(4200\)/);
   assert.match(inboundSource, /reserve_vapi_inbound_call_minutes/);
 });
 
