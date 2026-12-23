@@ -22,6 +22,8 @@ declare
   v_stored_token text;
   v_oauth_started_at timestamptz := clock_timestamp() - interval '1 minute';
   v_grant_generation bigint;
+  v_shared_business_id uuid;
+  v_shared_generation bigint;
 begin
   if v_generation_table is null or v_grant_table is null or v_states is null then
     raise exception 'Google Calendar generation, grant-state, or OAuth state table is missing';
@@ -299,6 +301,102 @@ begin
   if v_result ->> 'result' IS DISTINCT FROM 'saved' then
     raise exception 'A fresh OAuth flow could not reconnect after account-wide grant revocation completed';
   end if;
+
+  -- A second business owned by the same fixture owner uses the same verified
+  -- Google account. Disconnecting the first business must not revoke that
+  -- shared account grant or mark the second business disconnected.
+  insert into public.businesses (
+    id, owner_id, business_name, business_type, timezone
+  )
+  values (
+    gen_random_uuid(),
+    v_owner_id,
+    'Febily shared Google grant fixture ' || gen_random_uuid()::text,
+    'salon',
+    'UTC'
+  )
+  returning id into v_shared_business_id;
+
+  insert into public.business_calendar_connection_generations (business_id, generation)
+  values (v_shared_business_id, 0);
+
+  v_oauth_started_at := clock_timestamp() + interval '1 second';
+  v_result := public.save_business_google_calendar_connection(
+    v_shared_business_id, v_owner_id, 0, v_oauth_started_at,
+    'primary', 'FEBILY-FENCE-TEST@example.invalid', 'synthetic-shared-refresh-token',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' IS DISTINCT FROM 'saved' then
+    raise exception 'A second business could not connect to the shared Google account';
+  end if;
+
+  v_before_generation := v_generation;
+  v_result := public.begin_business_google_calendar_disconnect(v_business_id, v_owner_id);
+  if v_result ->> 'result' IS DISTINCT FROM 'disconnected'
+    or v_result ->> 'connection_status' IS DISTINCT FROM 'revoked'
+    or (v_result ->> 'generation')::bigint IS DISTINCT FROM v_before_generation + 1
+    or (v_result ->> 'google_grant_revocation_required')::boolean IS DISTINCT FROM false
+    or (v_result ->> 'google_grant_revocation_pending')::boolean IS DISTINCT FROM false then
+    raise exception 'Disconnect revoked a shared Google grant still used by another business';
+  end if;
+
+  if not exists (
+    select 1
+    from public.business_calendar_connections c
+    where c.business_id = v_shared_business_id
+      and c.connection_status = 'connected'
+      and lower(btrim(c.account_email)) = 'febily-fence-test@example.invalid'
+  ) then
+    raise exception 'Disconnecting one business changed the other business shared Google connection';
+  end if;
+
+  delete from public.business_calendar_connections
+  where business_id = v_business_id;
+
+  v_result := public.begin_business_google_calendar_disconnect(v_shared_business_id, v_owner_id);
+  if v_result ->> 'result' IS DISTINCT FROM 'disconnected'
+    or v_result ->> 'connection_status' IS DISTINCT FROM 'revoked'
+    or (v_result ->> 'google_grant_revocation_required')::boolean IS DISTINCT FROM true
+    or (v_result ->> 'google_grant_revocation_pending')::boolean IS DISTINCT FROM false then
+    raise exception 'Final business disconnect did not acquire the shared Google grant revocation lease';
+  end if;
+  v_grant_generation := (v_result ->> 'google_grant_revocation_generation')::bigint;
+
+  -- Simulate a crashed owner of the provider-revocation lease. A retry after
+  -- the bounded lease expires must take over with a new generation.
+  update public.google_calendar_account_grant_states
+  set revocation_started_at = clock_timestamp() - interval '11 minutes'
+  where account_email_normalized = 'febily-fence-test@example.invalid'
+    and revocation_status = 'pending'
+    and revocation_generation = v_grant_generation;
+
+  v_result := public.begin_business_google_calendar_disconnect(v_shared_business_id, v_owner_id);
+  if v_result ->> 'result' IS DISTINCT FROM 'disconnected'
+    or (v_result ->> 'google_grant_revocation_required')::boolean IS DISTINCT FROM true
+    or (v_result ->> 'google_grant_revocation_pending')::boolean IS DISTINCT FROM false
+    or (v_result ->> 'google_grant_revocation_generation')::bigint IS DISTINCT FROM v_grant_generation + 1 then
+    raise exception 'An expired Google grant revocation lease was not safely taken over';
+  end if;
+  v_shared_generation := (v_result ->> 'google_grant_revocation_generation')::bigint;
+
+  v_complete_result := public.complete_business_google_calendar_grant_revocation(
+    'febily-fence-test@example.invalid', v_grant_generation
+  );
+  if v_complete_result ->> 'result' IS DISTINCT FROM 'google_account_grant_attempt_superseded' then
+    raise exception 'An expired revocation lease owner was allowed to complete after takeover';
+  end if;
+
+  v_complete_result := public.complete_business_google_calendar_grant_revocation(
+    'febily-fence-test@example.invalid', v_shared_generation
+  );
+  if v_complete_result ->> 'result' IS DISTINCT FROM 'completed' then
+    raise exception 'The current Google grant revocation lease owner could not complete safely';
+  end if;
+
+  delete from public.business_calendar_connections
+  where business_id = v_shared_business_id;
+  delete from public.businesses
+  where id = v_shared_business_id;
 end;
 $fencing_test$;
 
