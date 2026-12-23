@@ -125,6 +125,33 @@ jobs:
           CREATE SCHEMA auth;
           CREATE TABLE auth.users (id uuid PRIMARY KEY);
 
+          -- Minimal legacy SECURITY DEFINER RPC definitions matching the
+          -- signatures and pre-hardening search paths observed in Staging.
+          CREATE FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            RETURNS text LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS $ SELECT 'claimed'::text $;
+          CREATE FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
+            RETURNS jsonb LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS $ SELECT '{}'::jsonb $;
+          CREATE FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
+            RETURNS jsonb LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS $ SELECT '{}'::jsonb $;
+          REVOKE ALL ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            FROM PUBLIC, anon, authenticated;
+          REVOKE ALL ON FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
+            FROM PUBLIC, anon, authenticated;
+          REVOKE ALL ON FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
+            FROM PUBLIC, anon, authenticated;
+          GRANT EXECUTE ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            TO service_role;
+          GRANT EXECUTE ON FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
+            TO service_role;
+          GRANT EXECUTE ON FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
+            TO service_role;
+
           -- Mirror Production's postgres-owned public-table defaults: new
           -- application tables otherwise receive no ordinary DML grants.
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
@@ -276,6 +303,14 @@ jobs:
       - name: Reconcile exact Production server-role ACLs
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261223000100_production_server_role_table_acl.sql
+
+      - name: Pin legacy SECURITY DEFINER RPC search paths
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261223000200_security_definer_search_path.sql
+
+      - name: Verify hardened legacy SECURITY DEFINER RPC search paths
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000200_security_definer_search_path_test.sql
 
       - name: Verify least-privilege server-role ACLs
         run: |
