@@ -893,7 +893,8 @@ faqs: parseFaqsField(faqs),
                     its configured voice service.
                   </span>
                 </label>
-              </div>              <div className="mt-4 flex flex-wrap gap-3">
+              </div>
+              <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
