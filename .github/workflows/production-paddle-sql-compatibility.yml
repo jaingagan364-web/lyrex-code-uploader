@@ -328,7 +328,7 @@ jobs:
             echo "ACL migration unexpectedly accepted a permissive businesses policy" >&2
             exit 1
           fi
-          grep -Fq "businesses SELECT policy must enforce owner_id" "$log_file" || {
+          grep -Fq "Businesses must have one owner-scoped authenticated SELECT policy only" "$log_file" || {
             cat "$log_file"
             echo "ACL migration failed for an unexpected reason" >&2
             exit 1
@@ -343,7 +343,7 @@ jobs:
             echo "ACL migration unexpectedly accepted a permissive subscriptions policy" >&2
             exit 1
           fi
-          grep -Fq "subscriptions SELECT policy must enforce user_id" "$log_file" || {
+          grep -Fq "Subscriptions must have one owner-scoped authenticated SELECT policy only" "$log_file" || {
             cat "$log_file"
             echo "ACL migration failed for an unexpected reason" >&2
             exit 1
