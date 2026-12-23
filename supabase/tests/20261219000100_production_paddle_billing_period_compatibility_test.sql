@@ -93,6 +93,7 @@ create temporary table febily_production_paddle_compatibility_test (
   seven_argument_owner_guard_present boolean,
   eight_argument_owner_guard_present boolean,
   both_rpc_security_definer boolean,
+  both_rpc_safe_search_path boolean,
   service_role_can_execute_both boolean,
   authenticated_cannot_execute_both boolean,
   anon_cannot_execute_both boolean,
@@ -136,6 +137,7 @@ declare
   v_seven_owner_guard boolean;
   v_eight_owner_guard boolean;
   v_both_security_definer boolean;
+  v_both_search_path_safe boolean;
   v_service_execute boolean;
   v_authenticated_denied boolean;
   v_anon_denied boolean;
@@ -253,6 +255,19 @@ begin
       and p.proname = 'apply_paddle_subscription_event'
       and p.pronargs in (7, 8);
 
+  select bool_and(p.proconfig @> ARRAY['search_path=pg_catalog, public'])
+    into v_both_search_path_safe
+    from pg_proc p
+    join pg_namespace n on n.oid = p.pronamespace
+    where n.nspname = 'public'
+      and p.proname = 'apply_paddle_subscription_event'
+      and p.pronargs in (7, 8);
+
+  -- Both SECURITY DEFINER overloads must search pg_catalog before public.
+  if not coalesce(v_both_search_path_safe, false) then
+    raise exception 'Paddle RPC overloads must use search_path=pg_catalog, public';
+  end if;
+
   -- The legacy overload must refuse new rows and refuse to claim existing orphans.
   select
     position('if not found then' in lower(p.prosrc)) > 0
@@ -311,6 +326,7 @@ begin
     );
 
   if not v_both_security_definer
+    or not v_both_search_path_safe
     or not v_seven_owner_guard
     or not v_eight_owner_guard
     or not v_service_execute
@@ -520,6 +536,7 @@ begin
     v_seven_owner_guard,
     v_eight_owner_guard,
     v_both_security_definer,
+    v_both_search_path_safe,
     v_service_execute,
     v_authenticated_denied,
     v_anon_denied,
