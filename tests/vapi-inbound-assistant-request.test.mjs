@@ -100,8 +100,18 @@ test("keeps assistant-request free of a Vapi API round-trip under its fixed 7.5-
   );
   assert.doesNotMatch(inboundSource, /fetchVapiAssistant/);
   assert.match(inboundSource, /7\.5-second end-to-end deadline/);
-  assert.match(inboundSource, /AbortSignal\.timeout\(4200\)/);
+  assert.match(inboundSource, /INBOUND_LOOKUP_TIMEOUT_MS = 600/);
+  assert.match(inboundSource, /INBOUND_RESERVATION_TIMEOUT_MS = 2_700/);
+  assert.match(inboundSource, /INBOUND_CLEANUP_TIMEOUT_MS = 600/);
+  assert.match(inboundSource, /AbortSignal\.timeout\(INBOUND_LOOKUP_TIMEOUT_MS\)/);
+  assert.match(inboundSource, /AbortSignal\.timeout\(INBOUND_RESERVATION_TIMEOUT_MS\)/);
   assert.match(inboundSource, /reserve_vapi_inbound_call_minutes/);
+  assert.match(inboundSource, /userHasCurrentLegalAcceptance\([\s\S]*AbortSignal\.timeout\(INBOUND_LOOKUP_TIMEOUT_MS\)/);
+  const legalAcceptanceSource = readFileSync(
+    new URL("../src/lib/legal-acceptance-server.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(legalAcceptanceSource, /query\.abortSignal\(signal\)/);
 });
 
 test("returns the verified saved assistant for a valid inbound request", async () => {
