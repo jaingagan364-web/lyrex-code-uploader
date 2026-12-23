@@ -4,7 +4,7 @@ import { SignJWT } from "jose";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 import { getAllowedVapiTokenOrigins } from "@/lib/vapi-token-origins.ts";
-import { fetchVapiAssistant } from "@/lib/vapi-inbound-phone";
+import { fetchVapiAssistant } from "@/lib/vapi-assistant-runtime";
 import { hasFebilyRuntimeAssistantConfig } from "@/lib/vapi-assistant-prompt";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
