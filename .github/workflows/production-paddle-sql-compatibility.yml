@@ -149,6 +149,12 @@ jobs:
             owner_id uuid NOT NULL
           );
           ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "Owners can view businesses"
+            ON public.businesses FOR SELECT TO authenticated USING (true);
+          CREATE POLICY "Owners can create businesses"
+            ON public.businesses FOR INSERT TO authenticated WITH CHECK (true);
+          CREATE POLICY "Owners can update businesses"
+            ON public.businesses FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
           -- Model the observed Production baseline before the compatibility
           -- migration: owner-scoped authenticated DML plus excess non-DML grants.
           GRANT INSERT, SELECT, UPDATE, REFERENCES, TRIGGER, TRUNCATE
