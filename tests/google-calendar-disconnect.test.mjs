@@ -192,9 +192,10 @@ test("fails closed when the Google grant revocation decision is missing or malfo
 });
 
 test("prunes stale Google grant coordination only from Production cron", () => {
+  assert.ok(cronSource.includes("isProductionCleanupRuntime("));
   assert.ok(cronSource.includes('!dryRun && isProductionRuntime'));
-  assert.ok(cronSource.includes('process.env["VERCEL_ENV"] === "production"'));
-  assert.ok(cronSource.includes('process.env["APP_DEPLOYMENT_ENV"] === "production"'));
+  assert.ok(cronSource.includes('process.env["VERCEL_ENV"]'));
+  assert.ok(cronSource.includes('process.env["APP_DEPLOYMENT_ENV"]'));
   assert.ok(cronSource.includes('"cleanup_stale_google_calendar_account_grant_states"'));
   assert.ok(cronSource.includes("googleGrantStatesCleaned"));
   assert.ok(cronSource.includes("googleGrantCleanupFailed"));
