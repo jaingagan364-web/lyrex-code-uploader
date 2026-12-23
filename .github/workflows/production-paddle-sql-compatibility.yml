@@ -130,15 +130,15 @@ jobs:
           CREATE FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
             RETURNS text LANGUAGE sql SECURITY DEFINER
             SET search_path = public, pg_temp
-            AS $ SELECT 'claimed'::text $;
+            AS 'SELECT NULL::text';
           CREATE FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
             RETURNS jsonb LANGUAGE sql SECURITY DEFINER
             SET search_path = public, pg_temp
-            AS $ SELECT '{}'::jsonb $;
+            AS 'SELECT jsonb_build_object()';
           CREATE FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
             RETURNS jsonb LANGUAGE sql SECURITY DEFINER
             SET search_path = public, pg_temp
-            AS $ SELECT '{}'::jsonb $;
+            AS 'SELECT jsonb_build_object()';
           REVOKE ALL ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
             FROM PUBLIC, anon, authenticated;
           REVOKE ALL ON FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
