@@ -19,6 +19,7 @@ export function getVapiCalendarToolConfiguration(env: CalendarToolEnvironment) {
   const deploymentEnvironment = getDeploymentEnvironment(
     env["VERCEL_ENV"],
     env["APP_DEPLOYMENT_ENV"],
+    Boolean(env["SITE_ID"]?.trim()),
   );
   const isVercelPreview = env["VERCEL_ENV"] === "preview";
   const callbackOnlyHost = safeString(env["CALLBACK_ONLY_HOST"], 253);
