@@ -47,13 +47,19 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
 
 test("Google Calendar OAuth has an in-context disclosure and affirmative consent gate", () => {
   assert.ok(setupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
-  assert.ok(setupRoute.includes("How Febily uses your Google Calendar"));
-  assert.ok(setupRoute.includes("<code>calendar.events</code> permission can view and edit events across calendars"));
-  assert.ok(setupRoute.includes("your account can access"));
-  assert.ok(setupRoute.includes("calendar selected for this business"));
+  assert.ok(setupRoute.includes("Google Calendar access"));
+  assert.ok(setupRoute.includes("account email and calendar list"));
   assert.ok(setupRoute.includes("event start/end times and status"));
-  assert.ok(setupRoute.includes("resulting availability or time slots"));
-  assert.ok(setupRoute.includes("I authorize Febily to use my Google Calendar data"));
+  assert.ok(setupRoute.includes("not—titles, descriptions, attendees or locations"));
+  assert.ok(setupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
+  assert.ok(setupRoute.includes("all calendars your account can access"));
+  assert.ok(setupRoute.includes("bookings only in the calendar selected for this business"));
+  assert.ok(setupRoute.includes("requested service/date and availability"));
+  assert.ok(setupRoute.includes("not Google credentials or full calendar events"));
+  assert.ok(setupRoute.includes("encrypt the refresh token"));
+  assert.ok(setupRoute.includes("not used for advertising, sale, credit or lending decisions"));
+  assert.ok(setupRoute.includes("I authorize Febily to use this Google Calendar data"));
+  assert.ok(setupRoute.includes("checked={calendarConsentAcknowledged}"));
   assert.ok(setupRoute.includes("if (!calendarConsentAcknowledged)"));
   assert.ok(setupRoute.includes(
     'disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}',
