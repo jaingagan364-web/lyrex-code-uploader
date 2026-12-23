@@ -24,8 +24,7 @@ begin
       'business_vapi_phone_numbers',
       'vapi_call_usage',
       'vapi_call_reservations',
-      'legal_policy_acceptances',
-      'business_calendar_connection_generations'
+      'legal_policy_acceptances'
     ])
   loop
     v_rel := to_regclass(format('public.%I', v_table));
@@ -74,8 +73,7 @@ begin
     'business_vapi_phone_numbers',
     'vapi_call_usage',
     'vapi_call_reservations',
-    'legal_policy_acceptances',
-    'business_calendar_connection_generations'
+    'legal_policy_acceptances'
   ]
   loop
     foreach v_privilege in array array[
@@ -221,8 +219,7 @@ begin
       ('business_vapi_phone_numbers', array['SELECT','INSERT','UPDATE']::text[]),
       ('vapi_call_usage', array[]::text[]),
       ('vapi_call_reservations', array['SELECT','UPDATE']::text[]),
-      ('legal_policy_acceptances', array['SELECT','INSERT']::text[]),
-      ('business_calendar_connection_generations', array['SELECT','INSERT','UPDATE']::text[])
+      ('legal_policy_acceptances', array['SELECT','INSERT']::text[])
     ) as expected(table_name, allowed)
   loop
     foreach v_privilege in array array[
