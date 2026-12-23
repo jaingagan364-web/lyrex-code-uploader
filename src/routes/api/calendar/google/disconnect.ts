@@ -68,7 +68,16 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             }, 503);
           }
 
-          if (result.google_grant_revocation_required !== true) {
+          if (typeof result.google_grant_revocation_required !== "boolean") {
+            console.error("[google-calendar-disconnect] Account revocation decision is missing");
+            return json({
+              error: "Febily access is disabled, but Google account revocation could not be safely determined. Retry disconnecting.",
+              disconnected: false,
+              cleanupPending: true,
+            }, 503);
+          }
+
+          if (result.google_grant_revocation_required === false) {
             // Another business still uses this account-wide Google grant. Only
             // this business's local connection is removed; the shared grant stays.
             const { error: sharedDeleteError } = await supabase
