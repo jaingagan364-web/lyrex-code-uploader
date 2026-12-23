@@ -6,6 +6,7 @@ const callbackSource = readFileSync(new URL("../src/routes/api/calendar/google/c
 const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url), "utf8");
 const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
 const generationMigration = readFileSync(new URL("../supabase/migrations/20261224000100_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
+const cronSource = readFileSync(new URL("../src/routes/api/cron/reconcile-vapi-reservations.ts", import.meta.url), "utf8");
 
 import {
   canReuseStoredGoogleRefreshToken,
@@ -188,4 +189,13 @@ test("fails closed when the Google grant revocation decision is missing or malfo
   assert.ok(disconnectSource.includes(explicitNoRevocationCheck));
   assert.ok(disconnectSource.indexOf(requiredDecisionCheck) < disconnectSource.indexOf(explicitNoRevocationCheck));
   assert.ok(disconnectSource.includes("Google account revocation could not be safely determined"));
+});
+
+test("prunes stale Google grant coordination only from Production cron", () => {
+  assert.ok(cronSource.includes('!dryRun && process.env["APP_DEPLOYMENT_ENV"] === "production"'));
+  assert.ok(cronSource.includes('"cleanup_stale_google_calendar_account_grant_states"'));
+  assert.ok(cronSource.includes("googleGrantStatesCleaned"));
+  assert.ok(cronSource.includes("googleGrantCleanupFailed"));
+  assert.ok(generationMigration.includes("interval '15 minutes'"));
+  assert.ok(generationMigration.includes("not exists"));
 });
