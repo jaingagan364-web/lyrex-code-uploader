@@ -73,6 +73,42 @@ test("Vercel Production remains Production when APP_DEPLOYMENT_ENV conflicts wit
   assert.equal(url.searchParams.has("x-vercel-protection-bypass"), false);
 });
 
+test("Netlify Production ignores stale Vercel Preview routing values", () => {
+  const result = withEnvironment({
+    ...commonEnvironment(),
+    VERCEL_ENV: "preview",
+    APP_DEPLOYMENT_ENV: "production",
+    APP_BASE_URL: "https://febily.com",
+    VERCEL_BRANCH_URL: "preview-branch.vercel.app",
+    VERCEL_AUTOMATION_BYPASS_SECRET: "must-not-be-used",
+    SITE_ID: "netlify-site-id",
+    VAPI_NETLIFY_CALLBACKS_ENABLED: "true",
+  }, () => getVapiCalendarToolConfiguration(process.env));
+
+  assert.ok(result);
+  const url = new URL(result.webhookUrl);
+  assert.equal(url.hostname, "febily.com");
+  assert.equal(url.searchParams.has("x-vercel-protection-bypass"), false);
+});
+
+test("Netlify Preview ignores stale Vercel Production routing values", () => {
+  const result = withEnvironment({
+    ...commonEnvironment(),
+    VERCEL_ENV: "production",
+    APP_DEPLOYMENT_ENV: "deploy-preview",
+    APP_BASE_URL: "https://febily-preview.netlify.app",
+    VERCEL_BRANCH_URL: "production-branch.vercel.app",
+    VERCEL_AUTOMATION_BYPASS_SECRET: "must-not-be-used",
+    SITE_ID: "netlify-site-id",
+    VAPI_NETLIFY_CALLBACKS_ENABLED: "true",
+  }, () => getVapiCalendarToolConfiguration(process.env));
+
+  assert.ok(result);
+  const url = new URL(result.webhookUrl);
+  assert.equal(url.hostname, "febily-preview.netlify.app");
+  assert.equal(url.searchParams.has("x-vercel-protection-bypass"), false);
+});
+
 test("Netlify uses APP_DEPLOYMENT_ENV when VERCEL_ENV is absent", () => {
   const result = withEnvironment({
     ...commonEnvironment(),
