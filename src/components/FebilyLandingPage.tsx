@@ -449,6 +449,11 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       window.location.assign(`/account?plan=${encodeURIComponent(plan)}`);
       return;
     }
+    if (identityResponse.status === 409) {
+      alert(identity.error || "Your account already has an active subscription. Open the Dashboard to manage it.");
+      window.location.assign("/setup");
+      return;
+    }
     if (!identityResponse.ok || !identity.userId || !identity.signature) {
       throw new Error(identity.error || "Could not securely verify your checkout identity.");
     }

@@ -1,4 +1,5 @@
 import { createHmac } from "crypto";
+import { PADDLE_SUBSCRIPTION_STATES_BLOCKING_NEW_CHECKOUT } from "@/lib/paddle-checkout-guard";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
@@ -39,6 +40,30 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
         }
         if (!(await userHasCurrentLegalAcceptance(supabase, data.user.id))) {
           return json({ error: "Review and accept the current Terms of Service and Privacy Policy before checkout." }, 403);
+        }
+
+        // Never start a second recurring subscription when this account already
+        // has one in a live lifecycle state. Billing recovery or plan changes
+        // must go through the authenticated customer-portal flow.
+        const { data: existingSubscription, error: subscriptionLookupError } = await supabase
+          .from("subscriptions")
+          .select("id")
+          .eq("user_id", data.user.id)
+          .not("paddle_subscription_id", "is", null)
+          .in("status", [...PADDLE_SUBSCRIPTION_STATES_BLOCKING_NEW_CHECKOUT])
+          .limit(1)
+          .maybeSingle();
+
+        if (subscriptionLookupError) {
+          console.error("[paddle-checkout-identity] Subscription eligibility lookup failed", subscriptionLookupError.code ?? "unknown");
+          return json({ error: "Could not verify your current subscription. Please open your dashboard or try again." }, 503);
+        }
+
+        if (existingSubscription) {
+          return json({
+            error: "Your account already has a subscription. Open Setup or the Dashboard to continue.",
+            code: "subscription_already_exists",
+          }, 409);
         }
 
         // The signature proves this user ID was issued by our authenticated
