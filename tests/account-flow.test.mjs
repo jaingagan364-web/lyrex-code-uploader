@@ -55,7 +55,7 @@ test("pricing cards list the same core features and differ only by monthly AI-mi
 test("Google Calendar connection has an in-context disclosure and separate affirmative consent", () => {
   assert.ok(setupPage.includes("How Febily uses your Google Calendar"));
   assert.ok(setupPage.includes("Google's"));
-  assert.ok(setupPage.includes("`calendar.events`"));
+  assert.ok(setupPage.includes("<code>calendar.events</code>"));
   assert.ok(setupPage.includes("across calendars"));
   assert.ok(setupPage.includes("Vapi and its configured voice service"));
   assert.ok(setupPage.includes("encrypts the refresh token"));
