@@ -45,3 +45,19 @@ export function shouldSkipAutomaticVercelSchedule(
     vercelEnv !== "production"
   );
 }
+
+/**
+ * Identify the production host without allowing a stale variable from one
+ * hosting provider to override another provider's environment.
+ *
+ * Vercel always supplies VERCEL_ENV in deployed functions, so it is
+ * authoritative there. Netlify Functions use APP_DEPLOYMENT_ENV instead.
+ */
+export function isProductionCleanupRuntime(
+  vercelEnv: string | undefined,
+  appDeploymentEnv: string | undefined,
+): boolean {
+  const vercel = vercelEnv?.trim().toLowerCase();
+  if (vercel) return vercel === "production";
+  return appDeploymentEnv?.trim().toLowerCase() === "production";
+}
