@@ -20,7 +20,7 @@ test("public legal pages use the Febily brand without personal or home-location 
 });
 
 test("Privacy Policy matches the booking flow's name and callback-number consent scope", () => {
-  const normalizedPrivacy = privacy.replace(/\\s+/g, " ");
+  const normalizedPrivacy = privacy.replace(/\s+/g, " ");
   assert.match(normalizedPrivacy, /The name is used as an appointment detail in Febily's booking record and the selected Google Calendar event/);
   assert.match(normalizedPrivacy, /separately asks whether the callback number may be saved for appointment-related contact/);
   assert.match(normalizedPrivacy, /if the caller does not agree, the current flow does not create the appointment or save the contact details/);
