@@ -30,6 +30,7 @@ test("APP_DEPLOYMENT_ENV is a fallback when VERCEL_ENV is absent on other runtim
 test("unknown authoritative values fail closed", () => {
   assert.equal(getDeploymentEnvironment("unexpected", "production"), undefined);
   assert.equal(getDeploymentEnvironment(undefined, "unexpected"), undefined);
-  assert.equal(getDeploymentEnvironment("unexpected", "production", true), undefined);
+  assert.equal(getDeploymentEnvironment("production", "unexpected", true), undefined);
+  assert.equal(getDeploymentEnvironment("unexpected", undefined, true), undefined);
   assert.equal(getDeploymentEnvironment(undefined, undefined), undefined);
 });
