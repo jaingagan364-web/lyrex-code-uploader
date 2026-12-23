@@ -386,8 +386,12 @@ export const Route = createFileRoute("/api/vapi/provision")({
               // calendar tools, webhook credential/server, messages, privacy
               // plan, call cap and stop control to today's provisioning
               // payload before the database is allowed to link it.
+              const recoveredAssistantId = assistant.id;
+              if (!recoveredAssistantId) {
+                throw new Error("The recovered Vapi assistant has no valid ID.");
+              }
               await vapiRequest<JsonRecord>(
-                `/assistant/${encodeURIComponent(assistant.id)}`,
+                `/assistant/${encodeURIComponent(recoveredAssistantId)}`,
                 privateKey,
                 {
                   method: "PATCH",
