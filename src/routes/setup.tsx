@@ -849,40 +849,38 @@ faqs: parseFaqsField(faqs),
                 </label>
               )}
               <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/70">
-                <p className="font-semibold text-white">How Febily uses your Google Calendar</p>
+                <p className="font-semibold text-white">Google Calendar access</p>
+                <p className="mt-1">
+                  Febily uses your calendar to check availability and create confirmed appointments
+                  for this business.
+                </p>
                 <ul className="mt-2 list-disc space-y-1 pl-5">
                   <li>
-                    <strong className="text-white/85">What we access:</strong> your Google account
-                    email and calendar list (names, time zones and access roles). For the calendar
-                    you select, Febily reads event start/end times and status to check availability;
-                    it does not read event titles, descriptions, attendee details or locations for
-                    those checks.
+                    <strong className="text-white/85">Data accessed:</strong> your Google account
+                    email and calendar list. In the calendar you select, Febily reads event start/end
+                    times and status—not titles, descriptions, attendees or locations—to check
+                    availability.
                   </li>
                   <li>
                     <strong className="text-white/85">Permission scope:</strong> Google's{" "}
-                    <code>calendar.events</code> permission can view and edit events across calendars
-                    your account can access. Febily's current workflow reads event data and creates
-                    bookings only in the calendar selected for this business; it uses other
-                    calendars' basic metadata only to show your choices.
+                    <code>calendar.events</code> permission can view and edit events across all
+                    calendars your account can access. Febily's workflow reads event data and creates
+                    bookings only in the calendar selected for this business.
                   </li>
                   <li>
-                    <strong className="text-white/85">Sharing and bookings:</strong> to answer a call,
-                    Febily shares the requested service/date and resulting availability or time slots
-                    with Vapi and its configured voice service. It does not send Google OAuth
-                    credentials or full event details to that service. When a caller confirms a
-                    booking and separately agrees to save a callback number, the selected calendar
-                    event includes the appointment details, customer name and callback number.
-                  </li>
-                  <li>
-                    <strong className="text-white/85">Storage and limits:</strong> Febily stores your
-                    connected account email and selected calendar and encrypts the refresh token on
-                    its server. Google Calendar data is used for calendar and booking features—not
-                    advertising, sale, credit or lending decisions, or training generalized AI
-                    models. See the <a href="/privacy" className="text-emerald-300 underline">Privacy Policy</a>{" "}
-                    for sharing, retention and deletion details.
+                    <strong className="text-white/85">Sharing and storage:</strong> Febily sends the
+                    requested service/date and availability to Vapi and its configured voice service—not
+                    Google credentials or full calendar events. We store your account email and selected
+                    calendar, and encrypt the refresh token. A confirmed booking includes customer
+                    details only when the caller agrees to save them.
                   </li>
                 </ul>
-                <label className="mt-4 flex items-start gap-3 rounded-lg border border-white/10 p-3 text-sm text-white/80">
+                <p className="mt-2">
+                  Google Calendar data is not used for advertising, sale, credit or lending decisions,
+                  or generalized AI training. See the <a href="/privacy" className="text-emerald-300 underline">Privacy Policy</a>{" "}
+                  for sharing, retention and deletion details.
+                </p>
+                <label className="mt-3 flex items-start gap-3 rounded-lg border border-white/10 p-3 text-sm text-white/80">
                   <input
                     type="checkbox"
                     checked={calendarConsentAcknowledged}
@@ -890,13 +888,12 @@ faqs: parseFaqsField(faqs),
                     className="mt-1 h-4 w-4 shrink-0 accent-emerald-400"
                   />
                   <span>
-                    I authorize Febily to use my Google Calendar data as described above to check
-                    availability and create confirmed bookings, and to share requested service/date
-                    and availability with its configured voice service.
+                    I authorize Febily to use this Google Calendar data for availability checks and
+                    confirmed bookings, and to share the requested service/date and availability with
+                    its configured voice service.
                   </span>
                 </label>
-              </div>
-              <div className="mt-4 flex flex-wrap gap-3">
+              </div>              <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
