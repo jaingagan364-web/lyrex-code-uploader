@@ -849,41 +849,39 @@ faqs: parseFaqsField(faqs),
                 </label>
               )}
               <div className="mt-4 rounded-xl border border-white/10 bg-white/[0.03] p-4 text-sm leading-6 text-white/70">
-                <p className="font-semibold text-white">Before you connect Google Calendar</p>
-                <p className="mt-2">
-                  Febily will access your connected Google account email and the list of calendars
-                  available to that account (including calendar names, time zones and access roles)
-                  so you can choose the calendar for this business. For availability checks, Febily
-                  reads event start and end times and the status information needed to identify
-                  conflicts on the calendar you select. It does not request event titles,
-                  descriptions, attendee details or locations for those checks.
-                </p>
-                <p className="mt-2">
-                  Google's current <code>calendar.events</code> permission allows Febily to view
-                  and edit events on all calendars your connected Google account can access.
-                  Febily's current workflow reads event data and creates bookings only in the
-                  single calendar you select for this business; it uses other calendars' basic
-                  metadata only to display choices. The permission is broader than the event data
-                  this workflow currently uses.
-                </p>
-                <p className="mt-2">
-                  When a caller confirms an appointment and separately agrees to save their
-                  callback number, Febily creates the appointment on the selected calendar with
-                  the confirmed appointment details, customer name and callback number.
-                </p>
-                <p className="mt-2">
-                  To answer the call, Febily sends the requested service and date, together with
-                  the resulting availability or available time slots, to Vapi and the configured
-                  voice service. The calendar lookup does not send your Google OAuth credentials
-                  or full event details to that service. Febily stores the connected account email
-                  and selected calendar and encrypts the refresh token on its server.
-                </p>
-                <p className="mt-2">
-                  Google Calendar data is used for these visible calendar and booking features,
-                  not for advertising, sale, credit or lending decisions, or training generalized
-                  AI models. Read the <a href="/privacy" className="text-emerald-300 underline">Privacy Policy</a>{" "}
-                  for more information about use, sharing, retention and deletion.
-                </p>
+                <p className="font-semibold text-white">How Febily uses your Google Calendar</p>
+                <ul className="mt-2 list-disc space-y-1 pl-5">
+                  <li>
+                    <strong className="text-white/85">What we access:</strong> your Google account
+                    email and calendar list (names, time zones and access roles). For the calendar
+                    you select, Febily reads event start/end times and status to check availability;
+                    it does not read event titles, descriptions, attendee details or locations for
+                    those checks.
+                  </li>
+                  <li>
+                    <strong className="text-white/85">Permission scope:</strong> Google's{" "}
+                    <code>calendar.events</code> permission can view and edit events across calendars
+                    your account can access. Febily's current workflow reads event data and creates
+                    bookings only in the calendar selected for this business; it uses other
+                    calendars' basic metadata only to show your choices.
+                  </li>
+                  <li>
+                    <strong className="text-white/85">Sharing and bookings:</strong> to answer a call,
+                    Febily shares the requested service/date and resulting availability or time slots
+                    with Vapi and its configured voice service. It does not send Google OAuth
+                    credentials or full event details to that service. When a caller confirms a
+                    booking and separately agrees to save a callback number, the selected calendar
+                    event includes the appointment details, customer name and callback number.
+                  </li>
+                  <li>
+                    <strong className="text-white/85">Storage and limits:</strong> Febily stores your
+                    connected account email and selected calendar and encrypts the refresh token on
+                    its server. Google Calendar data is used for calendar and booking features—not
+                    advertising, sale, credit or lending decisions, or training generalized AI
+                    models. See the <a href="/privacy" className="text-emerald-300 underline">Privacy Policy</a>{" "}
+                    for sharing, retention and deletion details.
+                  </li>
+                </ul>
                 <label className="mt-4 flex items-start gap-3 rounded-lg border border-white/10 p-3 text-sm text-white/80">
                   <input
                     type="checkbox"
@@ -892,9 +890,9 @@ faqs: parseFaqsField(faqs),
                     className="mt-1 h-4 w-4 shrink-0 accent-emerald-400"
                   />
                   <span>
-                    I understand and authorize Febily to access this Google account and share
-                    the requested service/date and resulting availability information with its
-                    configured voice service to provide the receptionist and booking features.
+                    I authorize Febily to use my Google Calendar data as described above to check
+                    availability and create confirmed bookings, and to share requested service/date
+                    and availability with its configured voice service.
                   </span>
                 </label>
               </div>
