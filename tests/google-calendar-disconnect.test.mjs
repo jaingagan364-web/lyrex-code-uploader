@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -24,6 +25,15 @@ test("escapes LIKE wildcards in Google account emails while preserving case-inse
   assert.equal(
     escapeGoogleAccountEmailLikePattern("plain@example.com"),
     "plain@example.com",
+  );
+
+  const disconnectRoute = readFileSync(
+    new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(
+    disconnectRoute,
+    /\\.ilike\\("account_email", escapeGoogleAccountEmailLikePattern\\(accountEmail\\)\\)/,
   );
 });
 
