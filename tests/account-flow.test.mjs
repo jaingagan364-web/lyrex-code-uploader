@@ -4,6 +4,7 @@ import test from "node:test";
 
 const accountRoute = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
 const landingPage = readFileSync(new URL("../src/components/FebilyLandingPage.tsx", import.meta.url), "utf8");
+const setupPage = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
 
 test("pricing checkout preserves the selected plan when sign-in is required", () => {
   assert.ok(landingPage.includes("/account?plan=${encodeURIComponent(plan)}"));
@@ -49,4 +50,17 @@ test("pricing cards list the same core features and differ only by monthly AI-mi
   assert.ok(landingPage.includes("Up to 1,200 AI minutes per month"));
   assert.ok(!landingPage.includes("Everything in Starter"));
   assert.ok(!landingPage.includes("Everything in Growth"));
+});
+
+test("Google Calendar connection has an in-context disclosure and separate affirmative consent", () => {
+  assert.ok(setupPage.includes("How Febily uses your Google Calendar"));
+  assert.ok(setupPage.includes("Google's"));
+  assert.ok(setupPage.includes("`calendar.events`"));
+  assert.ok(setupPage.includes("across calendars"));
+  assert.ok(setupPage.includes("Vapi and its configured voice service"));
+  assert.ok(setupPage.includes("encrypts the refresh token"));
+  assert.ok(setupPage.includes("not—advertising") === false);
+  assert.ok(setupPage.includes("advertising, sale, credit or lending decisions"));
+  assert.ok(setupPage.includes("checked={calendarConsentAcknowledged}"));
+  assert.ok(setupPage.includes("!calendarConsentAcknowledged"));
 });
