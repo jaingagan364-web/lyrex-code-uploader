@@ -59,7 +59,7 @@ test("Google Calendar connection has an in-context disclosure and separate affir
   assert.ok(setupPage.includes("across calendars"));
   assert.ok(setupPage.includes("Vapi and its configured voice service"));
   assert.ok(setupPage.includes("encrypts the refresh token"));
-  assert.ok(setupPage.includes("not—advertising") === false);
+  assert.ok(setupPage.includes("features—not"));
   assert.ok(setupPage.includes("advertising, sale, credit or lending decisions"));
   assert.ok(setupPage.includes("checked={calendarConsentAcknowledged}"));
   assert.ok(setupPage.includes("!calendarConsentAcknowledged"));
