@@ -236,8 +236,10 @@ export type FebilyRuntimeAssistantExpectation = {
 
 /**
  * A provisioned assistant can still be edited directly in the Vapi dashboard.
- * Re-check critical persisted settings immediately before issuing a browser
- * session or selecting an inbound assistant, so out-of-band edits fail closed.
+ * Re-check critical persisted settings before issuing a browser-session token,
+ * so out-of-band edits fail closed before the customer reserves minutes.
+ * Inbound phone selection stays free of this extra API request because Vapi
+ * imposes a fixed 7.5-second deadline on its assistant-request webhook.
  */
 export function hasFebilyRuntimeAssistantConfig(
   value: unknown,
