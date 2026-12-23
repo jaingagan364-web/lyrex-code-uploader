@@ -8,6 +8,7 @@ const callId = "call-inbound-test-001";
 const phoneId = "phone-apex-test-001";
 const phoneNumber = "+15413200014";
 const assistantId = "assistant-apex-test-001";
+const businessId = "business-apex-test-001";
 const reservationId = "b2c8b7d2-48f0-4db1-8e31-54f8d44f9b20";
 
 const env = {
