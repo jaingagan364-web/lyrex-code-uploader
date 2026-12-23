@@ -253,6 +253,12 @@ export function hasFebilyRuntimeAssistantConfig(
     ? assistant["metadata"] as Record<string, unknown>
     : null;
 
+  const monitorPlan = typeof assistant["monitorPlan"] === "object" &&
+    assistant["monitorPlan"] !== null &&
+    !Array.isArray(assistant["monitorPlan"])
+    ? assistant["monitorPlan"] as Record<string, unknown>
+    : null;
+
   return (
     assistant["id"] === expected.assistantId &&
     assistant["orgId"] === expected.orgId &&
@@ -260,7 +266,10 @@ export function hasFebilyRuntimeAssistantConfig(
     assistant["firstMessageMode"] === FEBILY_FIRST_MESSAGE_MODE &&
     assistant["firstMessageInterruptionsEnabled"] === FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED &&
     assistant["firstMessage"] === buildBusinessFirstMessage(expected.businessName) &&
+    assistant["endCallMessage"] === buildBusinessEndCallMessage(expected.businessName) &&
     assistant["maxDurationSeconds"] === 600 &&
+    monitorPlan?.["controlEnabled"] === true &&
+    monitorPlan?.["controlAuthenticationEnabled"] === false &&
     hasFebilyPrivacyArtifactPlan(assistant["artifactPlan"])
   );
 }
