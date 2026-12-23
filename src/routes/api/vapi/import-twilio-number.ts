@@ -1,5 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
+import { hasFebilyRuntimeAssistantConfig } from "@/lib/vapi-assistant-prompt";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
@@ -206,7 +207,12 @@ export const Route = createFileRoute("/api/vapi/import-twilio-number")({
           const verifiedAssistant = await fetchVapiAssistant(assistantId);
           if (
             verifiedAssistant.businessId !== business.id ||
-            verifiedAssistant.assistant.maxDurationSeconds !== 600
+            !hasFebilyRuntimeAssistantConfig(verifiedAssistant.assistant, {
+              assistantId,
+              orgId,
+              businessId: business.id,
+              businessName: business.business_name,
+            })
           ) {
             return json({ error: "The receptionist ownership check failed. Sync the saved receptionist details before importing a phone number." }, 409);
           }
