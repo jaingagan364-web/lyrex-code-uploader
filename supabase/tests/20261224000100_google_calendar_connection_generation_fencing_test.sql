@@ -11,6 +11,7 @@ declare
   v_begin oid := to_regprocedure('public.begin_business_google_calendar_disconnect(uuid,uuid)');
   v_save oid := to_regprocedure('public.save_business_google_calendar_connection(uuid,uuid,bigint,timestamptz,text,text,text,text[])');
   v_complete oid := to_regprocedure('public.complete_business_google_calendar_grant_revocation(text,bigint)');
+  v_cleanup oid := to_regprocedure('public.cleanup_stale_google_calendar_account_grant_states()');
   v_definition text;
   v_generation_attnum smallint;
   v_business_id uuid;
@@ -24,6 +25,7 @@ declare
   v_grant_generation bigint;
   v_shared_business_id uuid;
   v_shared_generation bigint;
+  v_cleanup_count integer;
 begin
   if v_generation_table is null or v_grant_table is null or v_states is null then
     raise exception 'Google Calendar generation, grant-state, or OAuth state table is missing';
@@ -71,7 +73,7 @@ begin
     raise exception 'OAuth state generation must be a NOT NULL zero-default column';
   end if;
 
-  if v_begin is null or v_save is null or v_complete is null then
+  if v_begin is null or v_save is null or v_complete is null or v_cleanup is null then
     raise exception 'Google Calendar generation or account-grant RPCs are missing';
   end if;
 
@@ -81,9 +83,12 @@ begin
     or has_function_privilege('authenticated', v_save, 'EXECUTE')
     or has_function_privilege('anon', v_complete, 'EXECUTE')
     or has_function_privilege('authenticated', v_complete, 'EXECUTE')
+    or has_function_privilege('anon', v_cleanup, 'EXECUTE')
+    or has_function_privilege('authenticated', v_cleanup, 'EXECUTE')
     or not has_function_privilege('service_role', v_begin, 'EXECUTE')
     or not has_function_privilege('service_role', v_save, 'EXECUTE')
-    or not has_function_privilege('service_role', v_complete, 'EXECUTE') then
+    or not has_function_privilege('service_role', v_complete, 'EXECUTE')
+    or not has_function_privilege('service_role', v_cleanup, 'EXECUTE') then
     raise exception 'Google Calendar fencing RPC execution ACL is not service-role-only';
   end if;
 
@@ -95,7 +100,10 @@ begin
       from pg_proc p where p.oid = v_save)
     or not (select p.prosecdef
       and p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
-      from pg_proc p where p.oid = v_complete) then
+      from pg_proc p where p.oid = v_complete)
+    or not (select p.prosecdef
+      and p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+      from pg_proc p where p.oid = v_cleanup) then
     raise exception 'Google Calendar fencing RPCs must be SECURITY DEFINER with a pinned search_path';
   end if;
 
@@ -123,6 +131,14 @@ begin
     or position('active_shared_connection_found' in v_definition) = 0
     or position('last_revocation_completed_at = clock_timestamp()' in v_definition) = 0 then
     raise exception 'Completion RPC must lock the account state, recheck active connections, and stamp completion';
+  end if;
+
+  select lower(pg_get_functiondef(v_cleanup)) into v_definition;
+  if position('interval ''15 minutes''' in v_definition) = 0
+    or position('not exists' in v_definition) = 0
+    or position('business_calendar_connections' in v_definition) = 0
+    or position('revocation_status = ''ready''' in v_definition) = 0 then
+    raise exception 'Grant-state cleanup must retain pending/connected records through the OAuth expiry grace period';
   end if;
 
   if not exists (
@@ -393,10 +409,52 @@ begin
     raise exception 'The current Google grant revocation lease owner could not complete safely';
   end if;
 
+  -- Even after provider revocation is complete, retain the account marker
+  -- while any local connection row remains (including revoked cleanup).
+  update public.google_calendar_account_grant_states
+  set updated_at = clock_timestamp() - interval '16 minutes',
+      last_revocation_completed_at = clock_timestamp() - interval '16 minutes'
+  where account_email_normalized = 'febily-fence-test@example.invalid';
+  v_cleanup_count := public.cleanup_stale_google_calendar_account_grant_states();
+  if v_cleanup_count <> 0
+    or not exists (
+      select 1 from public.google_calendar_account_grant_states
+      where account_email_normalized = 'febily-fence-test@example.invalid'
+    ) then
+    raise exception 'Grant-state cleanup removed an account marker while a business connection row remained';
+  end if;
+
   delete from public.business_calendar_connections
   where business_id = v_shared_business_id;
   delete from public.businesses
   where id = v_shared_business_id;
+
+  v_cleanup_count := public.cleanup_stale_google_calendar_account_grant_states();
+  if v_cleanup_count <> 1
+    or exists (
+      select 1 from public.google_calendar_account_grant_states
+      where account_email_normalized = 'febily-fence-test@example.invalid'
+    ) then
+    raise exception 'Grant-state cleanup did not delete a completed idle account record after the grace period';
+  end if;
+
+  insert into public.google_calendar_account_grant_states (
+    account_email_normalized, revocation_status, revocation_generation, updated_at
+  )
+  values (
+    'febily-orphan-grant-test@example.invalid',
+    'ready',
+    0,
+    clock_timestamp() - interval '16 minutes'
+  );
+  v_cleanup_count := public.cleanup_stale_google_calendar_account_grant_states();
+  if v_cleanup_count <> 1
+    or exists (
+      select 1 from public.google_calendar_account_grant_states
+      where account_email_normalized = 'febily-orphan-grant-test@example.invalid'
+    ) then
+    raise exception 'Grant-state cleanup did not remove an idle stale OAuth coordination record';
+  end if;
 end;
 $fencing_test$;
 
