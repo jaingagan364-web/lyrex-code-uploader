@@ -10,6 +10,7 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
+import { requiresGoogleAccountDisconnectBeforeSwitch } from "@/lib/google-calendar-disconnect";
 
 type GoogleTokenResponse = {
   access_token?: string;
@@ -35,6 +36,7 @@ type CalendarErrorReason =
   | "required_calendar_scope_missing"
   | "refresh_token_missing"
   | "connection_record_lookup_failed"
+  | "existing_google_account_must_be_disconnected"
   | "refresh_token_decryption_failed"
   | "token_encryption_failed"
   | "connection_save_failed"
@@ -193,8 +195,19 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             return appRedirect("error", "connection_record_lookup_failed");
           }
 
+          const hasStoredRefreshToken = typeof existingConnection?.refresh_token_encrypted === "string" &&
+            existingConnection.refresh_token_encrypted.length > 0;
+          if (requiresGoogleAccountDisconnectBeforeSwitch(
+            existingConnection?.account_email,
+            identity.email,
+            hasStoredRefreshToken,
+          )) {
+            console.error("[google-calendar-callback] A different Google account is already connected; disconnect it before switching accounts");
+            return appRedirect("error", "existing_google_account_must_be_disconnected");
+          }
+
           let refreshToken = tokens.refresh_token;
-          const sameGoogleAccount = existingConnection?.account_email?.toLowerCase() === identity.email.toLowerCase();
+          const sameGoogleAccount = existingConnection?.account_email?.trim().toLowerCase() === identity.email.trim().toLowerCase();
           if (!refreshToken && sameGoogleAccount && existingConnection?.refresh_token_encrypted) {
             try {
               const helper = await import("@/lib/google-calendar-server");
