@@ -13,9 +13,7 @@ export function shouldRevokeGoogleGrant(hasOtherActiveConnections: boolean): boo
  * cause disconnect to skip revoking a grant that no other business uses.
  */
 export function escapeGoogleAccountEmailLikePattern(email: string): string {
-  return email.replace(/[\\%_]/g, "\\export function shouldRevokeGoogleGrant(hasOtherActiveConnections: boolean): boolean {
-  return !hasOtherActiveConnections;
-}");
+  return email.replace(/[\\%_]/g, (character) => "\\" + character);
 }
 
 /**
