@@ -20,7 +20,15 @@ Do not purchase an upgrade or repeatedly trigger duplicate deployments to work a
 
 ## Current PR Preview availability — December 23, 2026
 
-The current Draft release head `eab6e33a60b6505d8907642446b6c6128af164f2` has a Vercel Preview deployment in **READY** state: `dpl_DHJ8QFtZEnLRTMshVPhCGuFNjK4b` at `https://febily-code-uploader-e2hesstqp-febily.vercel.app`. The previous Hobby build-rate-limit response did not block this exact-head deployment. This confirms an available Preview build only; no fresh browser/visual/interactive smoke test was performed against this deployment, and prior smoke checks refer to earlier commits. Do not treat it as Production or a Netlify deployment. No plan upgrade was purchased.
+The current Draft release head `581127e9c49ec6f71c6eb262dc41e7acf92bbbd8` has a Vercel Preview deployment in **READY** state: `dpl_8JxTQ9Y9uthdToeD7xe57WKyK81k` at `https://febily-code-uploader-8pjwfd5mr-febily.vercel.app`. It was built from the exact current branch head. The latest commit changes release documentation only; application runtime code is unchanged from the December 23 owner smoke review. Do not treat this as Production or a Netlify deployment. No plan upgrade was purchased.
+
+
+
+## Netlify trial branch reconciliation — December 23, 2026
+
+The private site remains connected to `deploy/netlify-free-migration` at `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`. This is not the current release candidate. The release branch already contains the Netlify Vite adapter, `netlify.toml`, scheduled-function implementation, Netlify callback safety gates, and Netlify migration workflow, but a recursive Git tree comparison shows **60 differing paths** between the private trial branch and the current release branch. The release-only side includes the newer server-role table ACL migration and rollback-only test, SECURITY DEFINER search-path migration and test, Twilio-import flow, checkout guard, and additional account/security tests. The raw Git compare reports 1,315 commits ahead and one behind because this trial retained the pre-compaction history; do not use that commit count as a rebase/merge plan. **Do not merge or force-push these two histories.**
+
+The safe later cutover is to keep the site private and have its deploy-branch setting point to a clean, reviewed release candidate based on the current release tree, then run the Netlify build/runtime checks on that branch. This is an owner-visible Netlify site setting and can trigger a build; do not change it automatically. Do not make the site public, move DNS, move provider callbacks, or enable its scheduled function as part of this branch reconciliation. The existing callback-only Vercel Preview arrangement remains the tested Staging path. The Netlify trial's current secrets/settings remain its own Staging configuration and must be re-verified before any branch switch.
 
 ## Browser security response headers
 
