@@ -19,13 +19,15 @@ export async function fetchVapiAssistant(assistantId: string, timeoutMs = 8_000)
   if (
     typeof assistantValue !== "object" ||
     assistantValue === null ||
-    Array.isArray(assistantValue) ||
-    (assistantValue as Record<string, unknown>).id !== assistantId ||
-    (assistantValue as Record<string, unknown>).orgId !== orgId
+    Array.isArray(assistantValue)
   ) {
     throw new Error("The Vapi assistant organization check failed.");
   }
-  const metadata = (assistantValue as Record<string, unknown>).metadata;
+  const assistantRecord = assistantValue as Record<string, unknown>;
+  if (assistantRecord["id"] !== assistantId || assistantRecord["orgId"] !== orgId) {
+    throw new Error("The Vapi assistant organization check failed.");
+  }
+  const metadata = assistantRecord["metadata"];
   const metadataRecord = typeof metadata === "object" &&
     metadata !== null &&
     !Array.isArray(metadata)
@@ -38,5 +40,5 @@ export async function fetchVapiAssistant(assistantId: string, timeoutMs = 8_000)
     ? rawBusinessId.trim()
     : null;
   if (!businessId) throw new Error("The Vapi assistant is not linked to a Febily business.");
-  return { assistant: assistantValue, businessId };
+  return { assistant: assistantRecord, businessId };
 }
