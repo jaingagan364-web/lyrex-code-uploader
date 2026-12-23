@@ -7,6 +7,7 @@ import {
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
   FEBILY_FIRST_MESSAGE_MODE,
+  FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
   hasFebilyRuntimeAssistantConfig,
 } from "../src/lib/vapi-assistant-prompt.ts";
 
@@ -35,11 +36,16 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   );
 
   assert.equal(FEBILY_FIRST_MESSAGE_MODE, "assistant-speaks-first");
+  assert.equal(FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED, false);
   assert.match(provisioningRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
+  assert.match(provisioningRoute, /firstMessageInterruptionsEnabled:\s*FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
+  assert.match(provisioningRoute, /savedAssistant\.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
   assert.doesNotMatch(provisioningRoute, /template\.firstMessageMode/);
   assert.match(provisioningRoute, /savedAssistant\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(provisioningRoute, /savedAssistant\.firstMessage !== buildBusinessFirstMessage/);
   assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
+  assert.match(syncProfileRoute, /firstMessageInterruptionsEnabled:\s*FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
+  assert.match(syncProfileRoute, /persisted\.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
   assert.match(syncProfileRoute, /persisted\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /persisted\.firstMessage !== buildBusinessFirstMessage/);
 });
@@ -51,6 +57,7 @@ test("runtime assistant attestation rejects out-of-band changes before either se
     orgId: "org-runtime-test",
     metadata: { febilyBusinessId: "business-runtime-test" },
     firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
+    firstMessageInterruptionsEnabled: FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
     firstMessage: buildBusinessFirstMessage("Runtime Test Salon"),
     maxDurationSeconds: 600,
     artifactPlan: {
@@ -77,6 +84,10 @@ test("runtime assistant attestation rejects out-of-band changes before either se
   assert.equal(hasFebilyRuntimeAssistantConfig({
     ...assistant,
     firstMessage: "Hello",
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    firstMessageInterruptionsEnabled: true,
   }, expected), false);
   assert.equal(hasFebilyRuntimeAssistantConfig({
     ...assistant,
