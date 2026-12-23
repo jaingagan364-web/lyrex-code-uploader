@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { getDeploymentEnvironment } from "../src/lib/deployment-environment.ts";
 
-test("Vercel's built-in deployment context is authoritative when present", () => {
+test("Vercel's built-in deployment context is authoritative on Vercel", () => {
   assert.equal(getDeploymentEnvironment("production", undefined), "production");
   assert.equal(getDeploymentEnvironment("preview", undefined), "preview");
   assert.equal(getDeploymentEnvironment("development", undefined), "development");
@@ -12,15 +12,24 @@ test("Vercel's built-in deployment context is authoritative when present", () =>
   assert.equal(getDeploymentEnvironment("development", "production"), "development");
 });
 
-test("Netlify contexts use APP_DEPLOYMENT_ENV when VERCEL_ENV is absent", () => {
+test("Netlify Functions use APP_DEPLOYMENT_ENV even if a stale Vercel value exists", () => {
+  assert.equal(getDeploymentEnvironment("production", "preview", true), "preview");
+  assert.equal(getDeploymentEnvironment("preview", "production", true), "production");
+  assert.equal(getDeploymentEnvironment("production", "deploy-preview", true), "preview");
+  assert.equal(getDeploymentEnvironment(undefined, "dev", true), "development");
+  assert.equal(getDeploymentEnvironment("production", undefined, true), undefined);
+});
+
+test("APP_DEPLOYMENT_ENV is a fallback when VERCEL_ENV is absent on other runtimes", () => {
   assert.equal(getDeploymentEnvironment(undefined, "production"), "production");
   assert.equal(getDeploymentEnvironment(undefined, "preview"), "preview");
   assert.equal(getDeploymentEnvironment(undefined, "deploy-preview"), "preview");
   assert.equal(getDeploymentEnvironment(undefined, "dev"), "development");
 });
 
-test("an unknown authoritative Vercel value does not fall back to another host's setting", () => {
+test("unknown authoritative values fail closed", () => {
   assert.equal(getDeploymentEnvironment("unexpected", "production"), undefined);
   assert.equal(getDeploymentEnvironment(undefined, "unexpected"), undefined);
+  assert.equal(getDeploymentEnvironment("unexpected", "production", true), undefined);
   assert.equal(getDeploymentEnvironment(undefined, undefined), undefined);
 });
