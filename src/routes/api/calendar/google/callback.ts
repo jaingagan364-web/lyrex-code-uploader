@@ -40,6 +40,7 @@ type CalendarErrorReason =
   | "refresh_token_missing"
   | "connection_record_lookup_failed"
   | "existing_google_account_must_be_disconnected"
+  | "google_disconnect_cleanup_pending"
   | "refresh_token_decryption_failed"
   | "token_encryption_failed"
   | "connection_save_failed"
@@ -196,6 +197,10 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
           if (existingError) {
             console.error("[google-calendar-callback] Existing calendar connection lookup failed", existingError.code ?? "unknown");
             return appRedirect("error", "connection_record_lookup_failed");
+          }
+          if (existingConnection?.connection_status === "revoked") {
+            console.error("[google-calendar-callback] Revoked Google connection cleanup is still pending; refusing to replace the stored credential");
+            return appRedirect("error", "google_disconnect_cleanup_pending");
           }
 
           const hasStoredRefreshToken = typeof existingConnection?.refresh_token_encrypted === "string" &&
