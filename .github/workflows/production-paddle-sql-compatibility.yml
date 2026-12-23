@@ -148,6 +148,13 @@ jobs:
             id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
             owner_id uuid NOT NULL
           );
+          ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+          -- Model the observed Production baseline before the compatibility
+          -- migration: owner-scoped authenticated DML plus excess non-DML grants.
+          GRANT INSERT, SELECT, UPDATE, REFERENCES, TRIGGER, TRUNCATE
+            ON TABLE public.businesses TO authenticated;
+          GRANT REFERENCES, TRIGGER, TRUNCATE
+            ON TABLE public.businesses TO anon, service_role;
 
           -- Deliberately model the observed Production baseline: current_period_end
           -- and event ordering exist, but current_period_start does not.
