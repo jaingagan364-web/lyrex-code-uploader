@@ -572,7 +572,7 @@ function ReceptionistPage() {
                           ? "Needs attention"
                           : phase === "checking"
                             ? "Checking session"
-                            : "Ready when activated"}
+                            : "Ready to start"}
             </span>
           </div>
 
