@@ -121,9 +121,14 @@ jobs:
           psql --set ON_ERROR_STOP=1 <<'SQL'
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
-          CREATE ROLE service_role NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
           CREATE SCHEMA auth;
           CREATE TABLE auth.users (id uuid PRIMARY KEY);
+
+          -- Mirror Production's postgres-owned public-table defaults: new
+          -- application tables otherwise receive no ordinary DML grants.
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
 
           -- Match the inspected existing Production webhook ledger baseline.
           CREATE TABLE public.paddle_webhook_events (
@@ -178,6 +183,24 @@ jobs:
             created_at timestamptz NOT NULL DEFAULT now(),
             updated_at timestamptz NOT NULL DEFAULT now()
           );
+          ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "Users can view their own subscriptions"
+            ON public.subscriptions FOR SELECT TO authenticated USING (true);
+          GRANT SELECT ON TABLE public.subscriptions TO authenticated;
+          GRANT SELECT, INSERT, UPDATE, TRUNCATE ON TABLE public.subscriptions TO service_role;
+
+          -- Minimal placeholders for backend tables created in earlier steps
+          -- of the full runbook. Their default ACLs intentionally mirror Production.
+          CREATE TABLE public.business_calendar_connections (business_id uuid PRIMARY KEY);
+          ALTER TABLE public.business_calendar_connections ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_calendar_oauth_states (state_hash text PRIMARY KEY);
+          ALTER TABLE public.business_calendar_oauth_states ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_calendar_booking_holds (id uuid PRIMARY KEY);
+          ALTER TABLE public.business_calendar_booking_holds ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_vapi_phone_numbers (id uuid PRIMARY KEY);
+          ALTER TABLE public.business_vapi_phone_numbers ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.vapi_call_reservations (id uuid PRIMARY KEY);
+          ALTER TABLE public.vapi_call_reservations ENABLE ROW LEVEL SECURITY;
 
           INSERT INTO public.businesses (id, owner_id)
           VALUES (
@@ -249,3 +272,11 @@ jobs:
       - name: Verify policy acceptance ledger access controls
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/tests/20261222000100_legal_policy_acceptances_test.sql
+
+      - name: Reconcile exact Production server-role ACLs
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261223000100_production_server_role_table_acl.sql
+
+      - name: Verify least-privilege server-role ACLs
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000100_production_server_role_table_acl_test.sql
