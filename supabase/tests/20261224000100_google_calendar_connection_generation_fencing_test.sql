@@ -143,9 +143,9 @@ begin
   -- Disconnect must advance the generation even when no connection row
   -- exists, so an OAuth callback started earlier cannot recreate a grant.
   v_result := public.begin_business_google_calendar_disconnect(v_business_id, v_owner_id);
-  if v_result ->> 'result' <> 'disconnected'
+  if v_result ->> 'result' IS DISTINCT FROM 'disconnected'
     or v_result ->> 'connection_status' is not null
-    or (v_result ->> 'generation')::bigint <> v_before_generation + 1 then
+    or (v_result ->> 'generation')::bigint IS DISTINCT FROM v_before_generation + 1 then
     raise exception 'Disconnect without a saved connection did not advance the generation';
   end if;
 
@@ -154,7 +154,7 @@ begin
     'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-1',
     ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
   );
-  if v_result ->> 'result' <> 'google_connection_attempt_superseded'
+  if v_result ->> 'result' IS DISTINCT FROM 'google_connection_attempt_superseded'
     or exists (
       select 1 from public.business_calendar_connections
       where business_id = v_business_id
@@ -173,7 +173,7 @@ begin
     'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-1',
     ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
   );
-  if v_result ->> 'result' <> 'saved' then
+  if v_result ->> 'result' IS DISTINCT FROM 'saved' then
     raise exception 'A current OAuth generation could not save a fresh connection';
   end if;
 
@@ -183,13 +183,13 @@ begin
     'different-google-account@example.invalid', 'synthetic-encrypted-refresh-token-2',
     ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
   );
-  if v_result ->> 'result' <> 'existing_google_account_must_be_disconnected' then
+  if v_result ->> 'result' IS DISTINCT FROM 'existing_google_account_must_be_disconnected' then
     raise exception 'A different Google account overwrote an active stored grant';
   end if;
   select c.refresh_token_encrypted into v_stored_token
   from public.business_calendar_connections c
   where c.business_id = v_business_id;
-  if v_stored_token <> 'synthetic-encrypted-refresh-token-1' then
+  if v_stored_token IS DISTINCT FROM 'synthetic-encrypted-refresh-token-1' then
     raise exception 'Rejected account switching changed the stored refresh token';
   end if;
 
@@ -198,8 +198,8 @@ begin
   v_before_generation := v_generation;
   v_result := public.begin_business_google_calendar_disconnect(v_business_id, v_owner_id);
   if v_result ->> 'result' <> 'disconnected'
-    or v_result ->> 'connection_status' <> 'revoked'
-    or v_result ->> 'refresh_token_encrypted' <> 'synthetic-encrypted-refresh-token-1'
+    or v_result ->> 'connection_status' IS DISTINCT FROM 'revoked'
+    or v_result ->> 'refresh_token_encrypted' IS DISTINCT FROM 'synthetic-encrypted-refresh-token-1'
     or (v_result ->> 'generation')::bigint <> v_before_generation + 1 then
     raise exception 'Disconnect did not atomically fence and return the disabled grant';
   end if;
@@ -221,7 +221,7 @@ begin
     'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-3',
     ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
   );
-  if v_result ->> 'result' <> 'google_disconnect_cleanup_pending' then
+  if v_result ->> 'result' IS DISTINCT FROM 'google_disconnect_cleanup_pending' then
     raise exception 'OAuth save did not remain blocked while the revoked connection awaits cleanup';
   end if;
 
