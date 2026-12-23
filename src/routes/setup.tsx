@@ -443,7 +443,9 @@ const [faqs, setFaqs] = useState("");
         ? "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business."
         : calendarParam === "error" && calendarReason === "existing_google_account_must_be_disconnected"
           ? "A different Google account is already connected. Disconnect the existing Google Calendar connection first, then connect the other account."
-          : calendarParam === "error"
+          : calendarParam === "error" && calendarReason === "google_disconnect_cleanup_pending"
+            ? "Google disconnect cleanup is still pending. Retry Google disconnect before reconnecting."
+            : calendarParam === "error"
           ? "Google Calendar could not be connected. Check the OAuth configuration and try again."
           : calendarParam === "cancelled"
             ? "Google Calendar connection was cancelled."
@@ -900,7 +902,7 @@ faqs: parseFaqsField(faqs),
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
-                  disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}
+                  disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty || calendarDisconnectPending}
                   className="rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                 >
                   {calendarBusy
@@ -920,6 +922,11 @@ faqs: parseFaqsField(faqs),
                   </button>
                 )}
               </div>
+              {calendarDisconnectPending && (
+                <p className="mt-3 text-xs leading-5 text-amber-200/80">
+                  Google access is disabled in Febily, but disconnect cleanup is not complete. Retry Google disconnect before reconnecting.
+                </p>
+              )}
               {profileDirty && (
                 <p className="mt-3 text-xs leading-5 text-amber-200/80">
                   Save your business details before connecting or reconnecting Google Calendar.
