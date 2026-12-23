@@ -12,11 +12,15 @@
 - Keeps Netlify Deploy Preview Vapi callback registration disabled until URL protection and callback routing have been tested.
 - Allows only the configured canonical Netlify `.netlify.app` origin in the Vapi browser-token allowlist when the app deployment context is explicitly `preview`; existing Vercel Preview origins and production allowlists remain unchanged.
 
-## Vercel Preview build availability — December 21, 2026
+## Historical Vercel Preview build availability — December 21, 2026
 
-The Febily Vercel team is on the **Hobby** plan. The Vercel check for the current migration Preview head `4f716ef2383d819086aeeffd526b50b60d467f1e` and the Draft release head `4389647714fdef6290a8e9565f87169703c71c7d` currently returns a failure link containing `upgradeToPro=build-rate-limit`. The recent deployment inventory does not contain a READY deployment for either current head; the latest READY migration-branch Preview is an earlier commit. GitHub CI still passes the migration build and test suite and the release build/typecheck/SQL workflows, but this does not replace an actual Vercel Preview deployment or runtime-header check.
+The Febily Vercel team is on the **Hobby** plan. On December 21, older migration/release Preview commits hit the `upgradeToPro=build-rate-limit` response. This is historical evidence, not the current state of the latest release candidate.
 
-Do not purchase an upgrade or repeatedly trigger deployments to work around this. Keep the current Staging callback host and Production deployment unchanged. Retry Vercel Preview validation only when the Hobby build allowance permits it; no owner action is required for the code/test work already completed.
+Do not purchase an upgrade or repeatedly trigger duplicate deployments to work around an old rate-limit response. The current exact-head Preview status is recorded below.
+
+## Current PR Preview availability — December 23, 2026
+
+The current Draft release head `eab6e33a60b6505d8907642446b6c6128af164f2` has a Vercel Preview deployment in **READY** state: `dpl_DHJ8QFtZEnLRTMshVPhCGuFNjK4b` at `https://febily-code-uploader-e2hesstqp-febily.vercel.app`. The previous Hobby build-rate-limit response did not block this exact-head deployment. This confirms an available Preview build only; no fresh browser/visual/interactive smoke test was performed against this deployment, and prior smoke checks refer to earlier commits. Do not treat it as Production or a Netlify deployment. No plan upgrade was purchased.
 
 ## Browser security response headers
 
@@ -226,8 +230,8 @@ controlled inbound Vapi call verification against the newly synced Staging callb
 The forward-port described above records the successful **initial** trial integration at `9b0b118`; it does not mean the private trial branch has every later release-candidate change. A fresh GitHub comparison confirms:
 
 - `deploy/netlify-free-migration` remains at `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`.
-- `fix/secure-paddle-subscription-linking` (PR #1) is now 89 commits ahead across 39 changed files. The delta includes subsequent backend work, password recovery/confirmation, owner navigation, Setup unsaved-change protection, Dashboard readiness and Receptionist stop recovery.
-- No later forward-port or Netlify build has been triggered for this 89-commit delta. The branch remains a private hosting baseline, not the latest visual/interactive Preview of the application.
+- `fix/secure-paddle-subscription-linking` (PR #1) is now 92 commits ahead across 41 changed files. The delta includes subsequent backend work, password recovery/confirmation, owner navigation, Setup unsaved-change protection, Dashboard readiness and Receptionist stop recovery.
+- No later forward-port or Netlify build has been triggered for this 92-commit delta. The branch remains a private hosting baseline, not the latest visual/interactive Preview of the application.
 - Do not push the delta while application code is still changing. After a code freeze, the release owner should approve one deliberate forward-port/build, confirm Netlify branch deploy/publish semantics and Free-credit impact, then perform the owner-only visual and interactive Preview review. Keep the site private; external callbacks, Google Calendar, Vapi phone/launch and Netlify scheduled reconciliation remain disabled as documented above.
 - This is not permission to enable Production features, move DNS, make the site public, or merge PR #1. The lower-cost Netlify choice is retained; no hosting upgrade or paid add-on is required for this comparison.
 
