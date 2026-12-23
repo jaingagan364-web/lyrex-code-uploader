@@ -89,7 +89,7 @@ begin
       and policyname = 'Owners can view businesses'
       and cmd = 'SELECT'
       and 'authenticated' = any(roles)
-      and regexp_replace(lower(qual), '\\s+', '', 'g') = '(owner_id=(selectauth.uid()asuid))'
+      and regexp_replace(lower(qual), '\s+', '', 'g') = '(owner_id=(selectauth.uid()asuid))'
   ) then
     raise exception 'The businesses SELECT policy must enforce owner_id = (SELECT auth.uid()) for authenticated users';
   end if;
@@ -101,7 +101,7 @@ begin
       and policyname = 'Users can view their own subscriptions'
       and cmd = 'SELECT'
       and 'authenticated' = any(roles)
-      and regexp_replace(lower(qual), '\\s+', '', 'g') = '(user_id=(selectauth.uid()asuid))'
+      and regexp_replace(lower(qual), '\s+', '', 'g') = '(user_id=(selectauth.uid()asuid))'
   ) then
     raise exception 'The subscriptions SELECT policy must enforce user_id = (SELECT auth.uid()) for authenticated users';
   end if;
