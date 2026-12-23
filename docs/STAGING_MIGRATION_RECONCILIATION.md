@@ -108,9 +108,17 @@ A read-only aggregate check was run after the object/ACL review. It did not sele
 
 The NULL billing-period starts are confined to canceled subscriptions in this snapshot; the active rows satisfy the release's billing-period-start gate. The seven failed webhook ledger rows have non-empty error text and no `processed_at`, but this aggregate check intentionally did not reveal or classify their raw error messages. They are historical Staging records, not recent failures; preserve them for a separate targeted, redacted review. Do not bulk-retry, delete, or mark them processed as part of migration reconciliation. No data was modified.
 
+A further redacted grouping shows the seven failed events comprise one `subscription.activated`, two `subscription.canceled`, two `subscription.created`, and two `subscription.updated` events. All seven are more than 30 days old. None of their stored error messages matched the inspected SQLSTATE, uniqueness, permission, timeout, or signature-error patterns. That does not identify the root cause; retain these records for later message-level review under appropriate access controls.
+
 ### SECURITY DEFINER search paths
 
 All inspected server-side application SECURITY DEFINER RPCs remain execute-restricted to `service_role`, apart from `rls_auto_enable()`, which is an event-trigger function rather than a normal callable REST RPC. Four legacy application functions had older search paths: the seven-argument Paddle apply function, Paddle claim, Vapi provisioning claim and Vapi provisioning completion. The existing Paddle compatibility candidate hardens both Paddle overloads; new migration `20261223000200` hardens the other three without rewriting historical migration files.
+
+### Exact SECURITY DEFINER function-body comparison
+
+The 19 live application SECURITY DEFINER functions were compared against the relevant migration definitions in the release branch. Seventeen bodies match the applicable source definition exactly. The seven-argument `apply_paddle_subscription_event` body matches the older Staging definition from `20261030000002_require_verified_subscription_owner.sql`, not the newer Production compatibility definition in `20261219000100_production_paddle_billing_period_compatibility.sql`; this is the already-confirmed legacy no-new-row/owner-link guard gap, not unexplained code drift. The `reserve_vapi_inbound_call_minutes` body has the same executable SQL as `20261211000300_vapi_inbound_phone_metering.sql`; only two explanatory comment lines differ. The eight-argument Paddle overload matches the Production candidate body exactly. The three legacy functions hardened by `20261223000200` retain their original migration bodies; only their per-function `search_path` configuration is changed by the new forward migration.
+
+This accounts for all 19 application functions. `rls_auto_enable()` is excluded from that count because it is a PostgreSQL event-trigger function supplied by the platform, not an application RPC. This source comparison supports that the migration ledger's uncertainty is historical provenance/order, rather than a general unexplained function-body rewrite.
 
 ## Rollback-only Staging rehearsal
 
