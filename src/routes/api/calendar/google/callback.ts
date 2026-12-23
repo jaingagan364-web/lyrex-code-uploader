@@ -10,7 +10,10 @@ import {
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
-import { requiresGoogleAccountDisconnectBeforeSwitch } from "@/lib/google-calendar-disconnect";
+import {
+  canReuseStoredGoogleRefreshToken,
+  requiresGoogleAccountDisconnectBeforeSwitch,
+} from "@/lib/google-calendar-disconnect";
 
 type GoogleTokenResponse = {
   access_token?: string;
@@ -187,7 +190,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
 
           const { data: existingConnection, error: existingError } = await supabase
             .from("business_calendar_connections")
-            .select("refresh_token_encrypted,calendar_id,account_email")
+            .select("refresh_token_encrypted,calendar_id,account_email,connection_status")
             .eq("business_id", stateRecord.business_id)
             .maybeSingle();
           if (existingError) {
@@ -208,7 +211,11 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
 
           let refreshToken = tokens.refresh_token;
           const sameGoogleAccount = existingConnection?.account_email?.trim().toLowerCase() === identity.email.trim().toLowerCase();
-          if (!refreshToken && sameGoogleAccount && existingConnection?.refresh_token_encrypted) {
+          if (!refreshToken && canReuseStoredGoogleRefreshToken(
+            existingConnection?.connection_status,
+            sameGoogleAccount,
+            hasStoredRefreshToken,
+          ) && existingConnection?.refresh_token_encrypted) {
             try {
               const helper = await import("@/lib/google-calendar-server");
               refreshToken = helper.decryptRefreshToken(existingConnection.refresh_token_encrypted);
