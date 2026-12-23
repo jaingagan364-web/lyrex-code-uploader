@@ -89,7 +89,12 @@ test("runtime assistant attestation rejects out-of-band changes before a browser
     firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
     firstMessageInterruptionsEnabled: FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
     firstMessage: buildBusinessFirstMessage("Runtime Test Salon"),
+    endCallMessage: buildBusinessEndCallMessage("Runtime Test Salon"),
     maxDurationSeconds: 600,
+    monitorPlan: {
+      controlEnabled: true,
+      controlAuthenticationEnabled: false,
+    },
     artifactPlan: {
       recordingEnabled: false,
       loggingEnabled: false,
@@ -118,6 +123,18 @@ test("runtime assistant attestation rejects out-of-band changes before a browser
   assert.equal(hasFebilyRuntimeAssistantConfig({
     ...assistant,
     firstMessageInterruptionsEnabled: true,
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    endCallMessage: "Goodbye",
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    monitorPlan: { ...assistant.monitorPlan, controlEnabled: false },
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    monitorPlan: { ...assistant.monitorPlan, controlAuthenticationEnabled: true },
   }, expected), false);
   assert.equal(hasFebilyRuntimeAssistantConfig({
     ...assistant,
