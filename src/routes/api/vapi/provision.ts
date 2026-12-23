@@ -347,65 +347,56 @@ export const Route = createFileRoute("/api/vapi/provision")({
             let calendarToolsEnabled = false;
             const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
 
+            const template = await vapiRequest<VapiAssistant>(
+              `/assistant/${encodeURIComponent(templateAssistantId)}`,
+              privateKey,
+            );
+            if (template.orgId && template.orgId !== orgId) {
+              throw new Error("The Vapi template belongs to a different organization.");
+            }
+
+            let calendarTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
+            if (calendarTools) {
+              try {
+                // Confirm the encrypted refresh token can actually be
+                // decrypted and refreshed before telling the assistant that
+                // live booking is available.
+                await getBusinessCalendarAccess(supabase, business.id);
+              } catch {
+                calendarTools = null;
+              }
+            }
+
+            calendarToolsEnabled = Boolean(calendarTools?.length);
+            const payload = createAssistantPayload(
+              template,
+              business,
+              calendarTools,
+              stagingTestPhoneEnabled,
+            );
+
             if (!assistant) {
-              const template = await vapiRequest<VapiAssistant>(
-                `/assistant/${encodeURIComponent(templateAssistantId)}`,
-                privateKey,
-              );
-              if (template.orgId && template.orgId !== orgId) {
-                throw new Error("The Vapi template belongs to a different organization.");
-              }
-
-              let calendarTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
-              if (calendarTools) {
-                try {
-                  // Confirm the encrypted refresh token can actually be
-                  // decrypted and refreshed before telling the assistant that
-                  // live booking is available.
-                  await getBusinessCalendarAccess(supabase, business.id);
-                } catch {
-                  calendarTools = null;
-                }
-              }
-
-              calendarToolsEnabled = Boolean(calendarTools?.length);
-              const payload = createAssistantPayload(
-                template,
-                business,
-                calendarTools,
-                stagingTestPhoneEnabled,
-              );
               assistant = await vapiRequest<VapiAssistant>("/assistant", privateKey, {
                 method: "POST",
                 body: JSON.stringify(payload),
               });
+            } else {
+              // A recovered orphan may have been created by an interrupted
+              // older flow. Reconcile its full prompt, voice/transcriber,
+              // calendar tools, webhook credential/server, messages, privacy
+              // plan, call cap and stop control to today's provisioning
+              // payload before the database is allowed to link it.
+              await vapiRequest<JsonRecord>(
+                `/assistant/${encodeURIComponent(assistant.id)}`,
+                privateKey,
+                {
+                  method: "PATCH",
+                  body: JSON.stringify(payload),
+                },
+              );
             }
 
             if (!assistant?.id) throw new Error("Vapi did not return an assistant ID.");
-
-            // Reapply the critical safety configuration to both new assistants
-            // and recovered orphan assistants before linking to the business.
-            // An interrupted older provisioning attempt must not retain an
-            // interruptible greeting, a longer call cap, or missing stop control.
-            await vapiRequest<JsonRecord>(
-              `/assistant/${encodeURIComponent(assistant.id)}`,
-              privateKey,
-              {
-                method: "PATCH",
-                body: JSON.stringify({
-                  artifactPlan: createFebilyArtifactPlan(),
-                  firstMessage: buildBusinessFirstMessage(business.business_name),
-                  firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
-                  firstMessageInterruptionsEnabled: FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
-                  endCallMessage: buildBusinessEndCallMessage(business.business_name),
-                  maxDurationSeconds: 600,
-                  monitorPlan: {
-                    controlEnabled: true,
-                    controlAuthenticationEnabled: false,
-                  },
-                }),
-              },
-            );
             const savedAssistant = await vapiRequest<JsonRecord>(
               `/assistant/${encodeURIComponent(assistant.id)}`,
               privateKey,
