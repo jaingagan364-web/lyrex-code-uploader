@@ -17,6 +17,24 @@ export function escapeGoogleAccountEmailLikePattern(email: string): string {
 }
 
 /**
+ * Do not overwrite the only stored credential for a different Google account.
+ * The owner must first use the normal disconnect path, which preserves grants
+ * still used by another business and revokes grants that are no longer used.
+ */
+export function requiresGoogleAccountDisconnectBeforeSwitch(
+  existingAccountEmail: string | null | undefined,
+  nextAccountEmail: string,
+  hasStoredRefreshToken: boolean,
+): boolean {
+  if (!hasStoredRefreshToken) return false;
+  const existing = typeof existingAccountEmail === "string"
+    ? existingAccountEmail.trim().toLowerCase()
+    : "";
+  const next = nextAccountEmail.trim().toLowerCase();
+  return !existing || !next || existing !== next;
+}
+
+/**
  * Google reports an already-revoked/expired token as HTTP 400 invalid_token.
  * Treat only that explicit response as an idempotent successful revocation.
  */
