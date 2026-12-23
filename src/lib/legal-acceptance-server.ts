@@ -11,11 +11,10 @@ export async function readCurrentLegalAcceptance(
     .select("terms_version,privacy_version,accepted_at")
     .eq("user_id", userId)
     .eq("terms_version", CURRENT_TERMS_VERSION)
-    .eq("privacy_version", CURRENT_PRIVACY_VERSION)
-    .maybeSingle();
+    .eq("privacy_version", CURRENT_PRIVACY_VERSION);
   const { data, error } = signal
-    ? await query.abortSignal(signal)
-    : await query;
+    ? await query.abortSignal(signal).maybeSingle()
+    : await query.maybeSingle();
 
   if (error) throw error;
   return data;
