@@ -7,6 +7,7 @@ import {
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
   FEBILY_FIRST_MESSAGE_MODE,
+  hasFebilyRuntimeAssistantConfig,
 } from "../src/lib/vapi-assistant-prompt.ts";
 
 const businessProfile = {
@@ -41,6 +42,67 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /persisted\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /persisted\.firstMessage !== buildBusinessFirstMessage/);
+});
+
+
+test("runtime assistant attestation rejects out-of-band changes before either session path can run", () => {
+  const assistant = {
+    id: "assistant-runtime-test",
+    orgId: "org-runtime-test",
+    metadata: { febilyBusinessId: "business-runtime-test" },
+    firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
+    firstMessage: buildBusinessFirstMessage("Runtime Test Salon"),
+    maxDurationSeconds: 600,
+    artifactPlan: {
+      recordingEnabled: false,
+      loggingEnabled: false,
+      pcapEnabled: false,
+      videoRecordingEnabled: false,
+      fullMessageHistoryEnabled: false,
+      transcriptPlan: { enabled: false },
+    },
+  };
+  const expected = {
+    assistantId: "assistant-runtime-test",
+    orgId: "org-runtime-test",
+    businessId: "business-runtime-test",
+    businessName: "Runtime Test Salon",
+  };
+
+  assert.equal(hasFebilyRuntimeAssistantConfig(assistant, expected), true);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    firstMessageMode: "assistant-waits-for-user",
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    firstMessage: "Hello",
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    maxDurationSeconds: 900,
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    metadata: { febilyBusinessId: "other-business" },
+  }, expected), false);
+  assert.equal(hasFebilyRuntimeAssistantConfig({
+    ...assistant,
+    artifactPlan: { ...assistant.artifactPlan, recordingEnabled: true },
+  }, expected), false);
+});
+
+test("browser token issuance verifies live Vapi settings before reserving paid minutes", () => {
+  const tokenRoute = readFileSync(
+    new URL("../src/routes/api/vapi/token.ts", import.meta.url),
+    "utf8",
+  );
+  const verificationIndex = tokenRoute.indexOf("hasFebilyRuntimeAssistantConfig");
+  const reservationIndex = tokenRoute.indexOf('"reserve_vapi_call_minutes"');
+
+  assert.match(tokenRoute, /fetchVapiAssistant\(assistantId, 5_000\)/);
+  assert.ok(verificationIndex >= 0);
+  assert.ok(reservationIndex > verificationIndex);
 });
 
 test("introduces the receptionist as AI and discloses real-time voice processing in the first spoken greeting", () => {
