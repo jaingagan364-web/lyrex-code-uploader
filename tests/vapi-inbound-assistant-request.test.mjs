@@ -8,8 +8,6 @@ const callId = "call-inbound-test-001";
 const phoneId = "phone-apex-test-001";
 const phoneNumber = "+15413200014";
 const assistantId = "assistant-apex-test-001";
-const businessId = "business-apex-test-001";
-const businessName = "Apex Style Studio";
 const reservationId = "b2c8b7d2-48f0-4db1-8e31-54f8d44f9b20";
 
 const env = {
@@ -54,41 +52,11 @@ function makeSupabase({
   reserveData,
   reserveError = null,
   releaseError = null,
-  businessData = {
-    id: businessId,
-    business_name: businessName,
-    vapi_assistant_id: assistantId,
-    vapi_provisioning_status: "provisioned",
-  },
-  businessLookupError = null,
 }) {
   const calls = [];
   return {
     calls,
     client: {
-      from(table) {
-        assert.equal(table, "businesses");
-        return {
-          select() {
-            const filters = [];
-            const query = {
-              eq(column, value) {
-                filters.push([column, value]);
-                return query;
-              },
-              async maybeSingle() {
-                assert.deepEqual(filters, [
-                  ["id", businessId],
-                  ["vapi_assistant_id", assistantId],
-                  ["vapi_provisioning_status", "provisioned"],
-                ]);
-                return { data: businessData, error: businessLookupError };
-              },
-            };
-            return query;
-          },
-        };
-      },
       rpc(name, args) {
         calls.push({ name, args });
         return {
