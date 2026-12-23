@@ -14,7 +14,7 @@ create or replace function public.apply_paddle_subscription_event(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_subscription public.subscriptions%rowtype;
