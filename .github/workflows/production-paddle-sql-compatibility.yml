@@ -314,6 +314,43 @@ jobs:
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/tests/20261222000100_legal_policy_acceptances_test.sql
 
+      - name: Prove ACL preflight rejects permissive owner-read policies
+        run: |
+          set -euo pipefail
+          migration="supabase/migrations/20261223000100_production_server_role_table_acl.sql"
+          log_file="$(mktemp)"
+          trap 'rm -f "$log_file"' EXIT
+
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Owners can view businesses" ON public.businesses USING (true)'
+          if psql --set ON_ERROR_STOP=1 --file "$migration" >"$log_file" 2>&1; then
+            cat "$log_file"
+            echo "ACL migration unexpectedly accepted a permissive businesses policy" >&2
+            exit 1
+          fi
+          grep -Fq "businesses SELECT policy must enforce owner_id" "$log_file" || {
+            cat "$log_file"
+            echo "ACL migration failed for an unexpected reason" >&2
+            exit 1
+          }
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Owners can view businesses" ON public.businesses USING (owner_id = (SELECT auth.uid() AS uid))'
+
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Users can view their own subscriptions" ON public.subscriptions USING (true)'
+          if psql --set ON_ERROR_STOP=1 --file "$migration" >"$log_file" 2>&1; then
+            cat "$log_file"
+            echo "ACL migration unexpectedly accepted a permissive subscriptions policy" >&2
+            exit 1
+          fi
+          grep -Fq "subscriptions SELECT policy must enforce user_id" "$log_file" || {
+            cat "$log_file"
+            echo "ACL migration failed for an unexpected reason" >&2
+            exit 1
+          }
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Users can view their own subscriptions" ON public.subscriptions USING (user_id = (SELECT auth.uid() AS uid))'
+
       - name: Reconcile exact Production server-role ACLs
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261223000100_production_server_role_table_acl.sql
