@@ -2,7 +2,7 @@
 --
 -- The inspected Production database has postgres-owned default privileges that
 -- do not give service_role ordinary DML on newly created public tables. Reconcile
--- all application table grants explicitly after the complete 22-step schema
+-- all application table grants explicitly after the complete 23-step schema
 -- sequence, instead of relying on broad dashboard/restore defaults.
 --
 -- This migration changes ACLs and removes direct authenticated business writes;
