@@ -36,15 +36,21 @@ test("Production only uses the Paddle live API with an explicit production setti
 });
 
 test("Netlify Preview uses Paddle Sandbox even without Vercel environment variables", () => {
-  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "preview"), "https://sandbox-api.paddle.com");
-  assert.equal(getPaddleApiBaseUrl(undefined, "production", "preview"), null);
-  assert.equal(getPaddleApiBaseUrl("production", "sandbox", "preview"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "preview", true), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "production", "preview", true), null);
+  assert.equal(getPaddleApiBaseUrl("production", "sandbox", "preview", true), "https://sandbox-api.paddle.com");
 });
 
 test("Netlify Preview uses the Paddle Sandbox API without Vercel environment variables", () => {
-  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "preview"), "https://sandbox-api.paddle.com");
-  assert.equal(getPaddleApiBaseUrl(undefined, "production", "preview"), null);
-  assert.equal(getPaddleApiBaseUrl("production", "sandbox", "preview"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "preview", true), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "production", "preview", true), null);
+  assert.equal(getPaddleApiBaseUrl("production", "sandbox", "preview", true), "https://sandbox-api.paddle.com");
+});
+
+test("Vercel's environment remains authoritative over a conflicting app fallback", () => {
+  assert.equal(getPaddleApiBaseUrl("preview", "sandbox", "production"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl("preview", "production", "production"), null);
+  assert.equal(getPaddleApiBaseUrl("production", "production", "preview"), "https://api.paddle.com");
 });
 
 test("Preview and development only use the Paddle sandbox API", () => {
