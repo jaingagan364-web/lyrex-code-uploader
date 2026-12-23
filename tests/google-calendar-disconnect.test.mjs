@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  canReuseStoredGoogleRefreshToken,
   escapeGoogleAccountEmailLikePattern,
   isGoogleTokenAlreadyRevoked,
   requiresGoogleAccountDisconnectBeforeSwitch,
@@ -43,6 +44,16 @@ test("requires disconnect before overwriting a stored credential for a different
     requiresGoogleAccountDisconnectBeforeSwitch("old@example.com", "new@example.com", false),
     false,
   );
+});
+
+
+test("reuses a stored Google refresh token only for an active same-account connection", () => {
+  assert.equal(canReuseStoredGoogleRefreshToken("connected", true, true), true);
+  assert.equal(canReuseStoredGoogleRefreshToken("connected", false, true), false);
+  assert.equal(canReuseStoredGoogleRefreshToken("connected", true, false), false);
+  assert.equal(canReuseStoredGoogleRefreshToken("revoked", true, true), false);
+  assert.equal(canReuseStoredGoogleRefreshToken("reconnect_required", true, true), false);
+  assert.equal(canReuseStoredGoogleRefreshToken(null, true, true), false);
 });
 
 test("escapes LIKE wildcards in Google account emails while preserving case-insensitive matching", () => {
