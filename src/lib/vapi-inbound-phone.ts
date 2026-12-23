@@ -141,8 +141,8 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
             .eq("vapi_phone_number_id", identity.phoneNumberId)
             .eq("phone_number", identity.phoneNumber)
             .eq("status", "active")
-            .maybeSingle()
-            .abortSignal(AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS));
+            .abortSignal(AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS))
+            .maybeSingle();
           if (phoneError || !phone?.business_id) {
             if (phoneError) throw phoneError;
             return false;
@@ -151,8 +151,8 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
             .from("businesses")
             .select("owner_id")
             .eq("id", phone.business_id)
-            .maybeSingle()
-            .abortSignal(AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS));
+            .abortSignal(AbortSignal.timeout(INBOUND_LOOKUP_TIMEOUT_MS))
+            .maybeSingle();
           if (businessError || !business?.owner_id) {
             if (businessError) throw businessError;
             return false;
