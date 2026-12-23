@@ -31,9 +31,8 @@ test("escapes LIKE wildcards in Google account emails while preserving case-inse
     new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url),
     "utf8",
   );
-  assert.match(
-    disconnectRoute,
-    /\\.ilike\\("account_email", escapeGoogleAccountEmailLikePattern\\(accountEmail\\)\\)/,
+  assert.ok(
+    disconnectRoute.includes('.ilike("account_email", escapeGoogleAccountEmailLikePattern(accountEmail))'),
   );
 });
 
