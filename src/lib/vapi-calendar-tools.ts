@@ -345,14 +345,14 @@ export function authorizeCalendarToolRequest(request: Request) {
   return Boolean(expected && match?.[1] && sameSecret(match[1], expected));
 }
 
-export async function fetchVapiAssistant(assistantId: string) {
+export async function fetchVapiAssistant(assistantId: string, timeoutMs = 8_000) {
   const privateKey = process.env["VAPI_PRIVATE_KEY"];
   const orgId = process.env["VAPI_ORG_ID"];
   if (!privateKey || !orgId) throw new Error("Vapi server configuration is incomplete.");
 
   const response = await fetch(VAPI_API_BASE + "/assistant/" + encodeURIComponent(assistantId), {
     headers: { authorization: "Bearer " + privateKey },
-    signal: AbortSignal.timeout(8_000),
+    signal: AbortSignal.timeout(Math.max(1_000, Math.min(timeoutMs, 8_000))),
   });
   if (!response.ok) throw new Error("Could not verify the Vapi assistant.");
   const assistant = await response.json() as JsonRecord;
