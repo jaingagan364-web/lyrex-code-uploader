@@ -144,6 +144,53 @@ begin
 
   drop table public.__febily_future_acl_test;
 
+  -- New postgres-owned public sequences must not inherit access either.
+  create sequence public.__febily_future_acl_sequence;
+  foreach v_table in array array['anon','authenticated','service_role']
+  loop
+    foreach v_privilege in array array['USAGE','SELECT','UPDATE']
+    loop
+      if has_sequence_privilege(v_table, 'public.__febily_future_acl_sequence', v_privilege) then
+        raise exception 'Future public sequences still inherit % for role %', v_privilege, v_table;
+      end if;
+    end loop;
+  end loop;
+
+  if exists (
+    select 1
+    from aclexplode(coalesce(
+      (select relacl from pg_class where oid='public.__febily_future_acl_sequence'::regclass),
+      acldefault('S', (select relowner from pg_class where oid='public.__febily_future_acl_sequence'::regclass))
+    )) a
+    where a.grantee = 0
+  ) then
+    raise exception 'Future public sequences still inherit PUBLIC ACLs';
+  end if;
+  drop sequence public.__febily_future_acl_sequence;
+
+  -- PostgreSQL normally grants PUBLIC EXECUTE on new functions. The default
+  -- privilege revocation must keep that grant out of future application RPCs.
+  create function public.__febily_future_acl_function()
+  returns integer language sql as 'select 1';
+  foreach v_table in array array['anon','authenticated','service_role']
+  loop
+    if has_function_privilege(v_table, 'public.__febily_future_acl_function()', 'EXECUTE') then
+      raise exception 'Future public functions still inherit EXECUTE for role %', v_table;
+    end if;
+  end loop;
+
+  if exists (
+    select 1
+    from aclexplode(coalesce(
+      (select proacl from pg_proc where oid='public.__febily_future_acl_function()'::regprocedure),
+      acldefault('f', (select proowner from pg_proc where oid='public.__febily_future_acl_function()'::regprocedure))
+    )) a
+    where a.grantee = 0
+  ) then
+    raise exception 'Future public functions still inherit PUBLIC EXECUTE';
+  end if;
+  drop function public.__febily_future_acl_function();
+
   -- Exact service_role grants derived from current server-route operations.
   for v_expected in
     select * from (values
