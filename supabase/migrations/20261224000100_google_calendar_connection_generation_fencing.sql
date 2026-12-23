@@ -458,6 +458,37 @@ begin
 end;
 $function$;
 
+-- Grant coordination needs to survive only while an OAuth state or connection
+-- can still depend on it. OAuth states expire after 10 minutes; retain the
+-- state for 15 minutes after its last update, and never prune while any local
+-- connection row (including revoked/reconnect_required) still exists.
+create or replace function public.cleanup_stale_google_calendar_account_grant_states()
+returns integer
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_deleted_count integer := 0;
+begin
+  delete from public.google_calendar_account_grant_states s
+  where s.revocation_status = 'ready'
+    and s.updated_at < clock_timestamp() - interval '15 minutes'
+    and (
+      s.last_revocation_completed_at is null
+      or s.last_revocation_completed_at < clock_timestamp() - interval '15 minutes'
+    )
+    and not exists (
+      select 1
+      from public.business_calendar_connections c
+      where lower(btrim(coalesce(c.account_email, ''))) = s.account_email_normalized
+    );
+
+  get diagnostics v_deleted_count = row_count;
+  return v_deleted_count;
+end;
+$function$;
+
 revoke all privileges on function public.begin_business_google_calendar_disconnect(uuid, uuid)
   from public, anon, authenticated, service_role;
 revoke all privileges on function public.save_business_google_calendar_connection(
@@ -473,6 +504,13 @@ grant execute on function public.save_business_google_calendar_connection(
 ) to service_role;
 grant execute on function public.complete_business_google_calendar_grant_revocation(text, bigint)
   to service_role;
+revoke all privileges on function public.cleanup_stale_google_calendar_account_grant_states()
+  from public, anon, authenticated, service_role;
+grant execute on function public.cleanup_stale_google_calendar_account_grant_states()
+  to service_role;
+
+comment on function public.cleanup_stale_google_calendar_account_grant_states() is
+  'Deletes idle account-wide Google grant coordination rows only after the 10-minute OAuth-state lifetime plus a 5-minute grace period, and only when no business retains a connection row.';
 
 comment on function public.begin_business_google_calendar_disconnect(uuid, uuid) is
   'Atomically advances the per-business OAuth generation, disables the local connection, and acquires the normalized account-wide grant-revocation lease only when no other business uses it.';
