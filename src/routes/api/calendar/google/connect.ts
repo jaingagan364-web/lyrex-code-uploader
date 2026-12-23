@@ -56,6 +56,21 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
           const eligible = await requireOneActiveSubscription(supabase, user.id, business.id);
           if (!eligible) return json({ error: "An active subscription linked to this business is required." }, 403);
 
+          // A revoked row means provider revocation or local cleanup is still
+          // pending. Finish Retry Google disconnect before creating a new grant.
+          const { data: existingConnection, error: existingConnectionError } = await supabase
+            .from("business_calendar_connections")
+            .select("connection_status")
+            .eq("business_id", business.id)
+            .maybeSingle();
+          if (existingConnectionError) throw existingConnectionError;
+          if (existingConnection?.connection_status === "revoked") {
+            return json({
+              error: "Finish retrying Google disconnect before reconnecting this calendar.",
+              cleanupPending: true,
+            }, 409);
+          }
+
           const config = googleOAuthConfig();
           const state = randomBytes(32).toString("base64url");
           const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
