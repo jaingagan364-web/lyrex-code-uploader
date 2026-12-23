@@ -97,6 +97,8 @@ A read-only aggregate check was run after the object/ACL review. It did not sele
 | Subscriptions without owner or business link | 0 |
 | Subscriptions referencing a nonexistent business | 0 |
 | Active subscriptions | 3; all 3 have `current_period_start` populated |
+| Active subscriptions with a currently valid billing period | 3 of 3 |
+| Owners/businesses with more than one active subscription | 0 / 0 |
 | Canceled subscriptions | 17; 16 have a NULL `current_period_start` |
 | Paddle webhook events | 127 total: 120 processed, 7 failed |
 | Failed Paddle events received in the last 7 days | 0 |
@@ -104,6 +106,7 @@ A read-only aggregate check was run after the object/ACL review. It did not sele
 | Vapi call-usage rows | 11 |
 | Vapi call-reservation rows | 12: 9 recorded, 3 released |
 | Reservations referencing a nonexistent business or subscription | 0 |
+| Nonterminal Vapi call reservations (including expired nonterminal rows) | 0 / 0 |
 | Legal-policy acceptance rows | 1 |
 
 The NULL billing-period starts are confined to canceled subscriptions in this snapshot; the active rows satisfy the release's billing-period-start gate. The seven failed webhook ledger rows have non-empty error text and no `processed_at`, but this aggregate check intentionally did not reveal or classify their raw error messages. They are historical Staging records, not recent failures; preserve them for a separate targeted, redacted review. Do not bulk-retry, delete, or mark them processed as part of migration reconciliation. No data was modified.
