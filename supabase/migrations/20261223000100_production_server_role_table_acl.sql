@@ -13,6 +13,10 @@ declare
   v_missing text[];
   v_rls_missing text[];
 begin
+  if current_user <> 'postgres' then
+    raise exception 'Run the Production ACL migration as postgres so its default-privilege changes apply to the role creating application objects';
+  end if;
+
   select array_agg(required.table_name order by required.table_name)
     into v_missing
   from (values
