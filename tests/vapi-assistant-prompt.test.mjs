@@ -28,10 +28,16 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
     new URL("../src/routes/api/vapi/provision.ts", import.meta.url),
     "utf8",
   );
+  const syncProfileRoute = readFileSync(
+    new URL("../src/routes/api/vapi/sync-profile.ts", import.meta.url),
+    "utf8",
+  );
 
   assert.equal(FEBILY_FIRST_MESSAGE_MODE, "assistant-speaks-first");
   assert.match(provisioningRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.doesNotMatch(provisioningRoute, /template\.firstMessageMode/);
+  assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
+  assert.match(syncProfileRoute, /persisted\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
 });
 
 test("introduces the receptionist as AI and discloses real-time voice processing in the first spoken greeting", () => {
