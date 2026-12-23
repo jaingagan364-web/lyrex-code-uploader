@@ -51,7 +51,7 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
 });
 
 
-test("runtime assistant attestation rejects out-of-band changes before either session path can run", () => {
+test("runtime assistant attestation rejects out-of-band changes before a browser session can run", () => {
   const assistant = {
     id: "assistant-runtime-test",
     orgId: "org-runtime-test",
