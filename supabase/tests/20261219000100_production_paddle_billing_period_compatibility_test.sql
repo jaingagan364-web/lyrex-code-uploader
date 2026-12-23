@@ -255,7 +255,7 @@ begin
       and p.proname = 'apply_paddle_subscription_event'
       and p.pronargs in (7, 8);
 
-  select bool_and(p.proconfig @> ARRAY['search_path=pg_catalog, public'])
+  select bool_and(p.proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp'])
     into v_both_search_path_safe
     from pg_proc p
     join pg_namespace n on n.oid = p.pronamespace
@@ -265,7 +265,7 @@ begin
 
   -- Both SECURITY DEFINER overloads must search pg_catalog before public.
   if not coalesce(v_both_search_path_safe, false) then
-    raise exception 'Paddle RPC overloads must use search_path=pg_catalog, public';
+    raise exception 'Paddle RPC overloads must use search_path=pg_catalog, public, pg_temp';
   end if;
 
   -- The legacy overload must refuse new rows and refuse to claim existing orphans.
