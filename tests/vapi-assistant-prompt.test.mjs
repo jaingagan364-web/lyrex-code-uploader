@@ -36,8 +36,11 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.equal(FEBILY_FIRST_MESSAGE_MODE, "assistant-speaks-first");
   assert.match(provisioningRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.doesNotMatch(provisioningRoute, /template\.firstMessageMode/);
+  assert.match(provisioningRoute, /savedAssistant\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
+  assert.match(provisioningRoute, /savedAssistant\.firstMessage !== buildBusinessFirstMessage/);
   assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /persisted\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
+  assert.match(syncProfileRoute, /persisted\.firstMessage !== buildBusinessFirstMessage/);
 });
 
 test("introduces the receptionist as AI and discloses real-time voice processing in the first spoken greeting", () => {
