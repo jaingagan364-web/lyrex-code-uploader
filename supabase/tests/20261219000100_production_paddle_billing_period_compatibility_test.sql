@@ -6,6 +6,68 @@
 
 begin;
 
+-- The production migration must restore the server-side business-profile
+-- operations required by the current release while leaving browser access
+-- owner-scoped and removing broad table-level privileges.
+do $business_access$
+declare
+  v_rls_enabled boolean;
+begin
+  select coalesce((
+    select c.relrowsecurity
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = 'businesses'
+  ), false) into v_rls_enabled;
+
+  if not v_rls_enabled then
+    raise exception 'Businesses RLS must remain enabled';
+  end if;
+
+  if not has_table_privilege('service_role', 'public.businesses', 'SELECT')
+    or not has_table_privilege('service_role', 'public.businesses', 'INSERT')
+    or not has_table_privilege('service_role', 'public.businesses', 'UPDATE')
+  then
+    raise exception 'service_role is missing required SELECT/INSERT/UPDATE access to businesses';
+  end if;
+
+  if has_table_privilege('service_role', 'public.businesses', 'DELETE')
+    or has_table_privilege('service_role', 'public.businesses', 'TRUNCATE')
+    or has_table_privilege('service_role', 'public.businesses', 'REFERENCES')
+    or has_table_privilege('service_role', 'public.businesses', 'TRIGGER')
+  then
+    raise exception 'service_role retains unnecessary businesses privileges';
+  end if;
+
+  if has_table_privilege('anon', 'public.businesses', 'SELECT')
+    or has_table_privilege('anon', 'public.businesses', 'INSERT')
+    or has_table_privilege('anon', 'public.businesses', 'UPDATE')
+    or has_table_privilege('anon', 'public.businesses', 'DELETE')
+    or has_table_privilege('anon', 'public.businesses', 'TRUNCATE')
+    or has_table_privilege('anon', 'public.businesses', 'REFERENCES')
+    or has_table_privilege('anon', 'public.businesses', 'TRIGGER')
+  then
+    raise exception 'anon retains businesses table privileges';
+  end if;
+
+  if not has_table_privilege('authenticated', 'public.businesses', 'SELECT')
+    or not has_table_privilege('authenticated', 'public.businesses', 'INSERT')
+    or not has_table_privilege('authenticated', 'public.businesses', 'UPDATE')
+  then
+    raise exception 'authenticated lost required owner-scoped businesses operations';
+  end if;
+
+  if has_table_privilege('authenticated', 'public.businesses', 'DELETE')
+    or has_table_privilege('authenticated', 'public.businesses', 'TRUNCATE')
+    or has_table_privilege('authenticated', 'public.businesses', 'REFERENCES')
+    or has_table_privilege('authenticated', 'public.businesses', 'TRIGGER')
+  then
+    raise exception 'authenticated retains unnecessary businesses privileges';
+  end if;
+end;
+$business_access$;
+
 create temporary table febily_production_paddle_compatibility_test (
   has_period_start_column boolean,
   seven_argument_rpc_present boolean,
