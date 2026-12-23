@@ -50,6 +50,7 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.match(provisioningRoute, /const template = await vapiRequest<VapiAssistant>/);
   assert.match(provisioningRoute, /const payload = createAssistantPayload\([\s\S]*?if \(!assistant\)[\s\S]*?method: "POST"[\s\S]*?\} else \{[\s\S]*?body: JSON\.stringify\(payload\)/);
   assert.match(provisioningRoute, /A recovered orphan may have been created by an interrupted[\s\S]*?Reconcile its full prompt, voice\/transcriber, calendar tools, webhook credential\/server, messages/);
+  assert.match(provisioningRoute, /assistantName: typeof savedAssistant\.name === "string"/);
   assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /firstMessageInterruptionsEnabled:\s*FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
   assert.match(syncProfileRoute, /persisted\.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
