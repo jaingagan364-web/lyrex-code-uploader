@@ -1,9 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
-import {
-  escapeGoogleAccountEmailLikePattern,
-  revokeGoogleRefreshToken,
-  shouldRevokeGoogleGrant,
-} from "@/lib/google-calendar-disconnect";
+import { revokeGoogleRefreshToken } from "@/lib/google-calendar-disconnect";
 import {
   createServerSupabase,
   decryptRefreshToken,
@@ -31,8 +27,9 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           const { business } = await getSingleOwnedBusiness(supabase, user.id);
           if (!business) return json({ error: "A single business profile is required." }, 409);
 
-          // Advance the generation even when no connection row exists. The
-          // RPC lock serializes disconnect with an in-flight callback save.
+          // This RPC fences the business callback and obtains the normalized
+          // account-wide revocation lease, while serializing against all saves
+          // or disconnects for the same Google account.
           const { data: disconnectResult, error: disconnectError } = await supabase.rpc(
             "begin_business_google_calendar_disconnect",
             { p_business_id: business.id, p_owner_id: user.id },
@@ -51,18 +48,9 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           if (result.connection_status === null) {
             return json({ success: true, disconnected: true });
           }
-          const connection = {
-            refresh_token_encrypted: typeof result.refresh_token_encrypted === "string"
-              ? result.refresh_token_encrypted
-              : "",
-            account_email: result.account_email,
-          };
 
-          // Google token revocation can remove the OAuth grant for this Google
-          // account and Febily OAuth client, not just one business record. Do
-          // not revoke it while another Febily business still uses this account.
-          const accountEmail = typeof connection.account_email === "string"
-            ? connection.account_email.trim()
+          const accountEmail = typeof result.account_email === "string"
+            ? result.account_email.trim()
             : "";
           if (!accountEmail) {
             return json({
@@ -72,24 +60,17 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             }, 503);
           }
 
-          const { data: sharedConnections, error: sharedLookupError } = await supabase
-            .from("business_calendar_connections")
-            .select("business_id")
-            .ilike("account_email", escapeGoogleAccountEmailLikePattern(accountEmail))
-            .eq("connection_status", "connected")
-            .neq("business_id", business.id)
-            .limit(1);
-
-          if (sharedLookupError) {
-            console.error("[google-calendar-disconnect] Could not check shared Google account usage", sharedLookupError.code ?? "unknown");
+          if (result.google_grant_revocation_pending === true) {
             return json({
-              error: "Febily access is disabled, but shared Google-account usage could not be checked. Retry disconnecting.",
+              error: "Google account revocation is already being processed. Retry Google disconnect if it remains pending.",
               disconnected: false,
               cleanupPending: true,
             }, 503);
           }
 
-          if (!shouldRevokeGoogleGrant(Boolean(sharedConnections && sharedConnections.length > 0))) {
+          if (result.google_grant_revocation_required !== true) {
+            // Another business still uses this account-wide Google grant. Only
+            // this business's local connection is removed; the shared grant stays.
             const { error: sharedDeleteError } = await supabase
               .from("business_calendar_connections")
               .delete()
@@ -112,11 +93,25 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             });
           }
 
+          const grantGeneration = Number(result.google_grant_revocation_generation);
+          if (!Number.isSafeInteger(grantGeneration) || grantGeneration < 1) {
+            console.error("[google-calendar-disconnect] Account revocation lease is missing a valid generation");
+            return json({
+              error: "Febily access is disabled, but Google account revocation could not be safely completed. Retry disconnecting.",
+              disconnected: false,
+              cleanupPending: true,
+            }, 503);
+          }
+
           let refreshToken: string;
           try {
-            refreshToken = decryptRefreshToken(connection.refresh_token_encrypted);
+            const encryptedToken = result.refresh_token_encrypted;
+            if (typeof encryptedToken !== "string" || encryptedToken.length === 0) {
+              throw new Error("Encrypted refresh token is missing.");
+            }
+            refreshToken = decryptRefreshToken(encryptedToken);
           } catch {
-            console.error("[google-calendar-disconnect] Stored refresh token could not be decrypted; connection remains disabled");
+            console.error("[google-calendar-disconnect] Stored refresh token could not be decrypted; account revocation remains pending");
             return json({
               error: "Febily access is disabled, but Google access could not be automatically revoked. Contact support to finish disconnecting.",
               disconnected: false,
@@ -127,7 +122,7 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           const revocation = await revokeGoogleRefreshToken(refreshToken);
           if (!revocation.ok) {
             if (revocation.status === 0) {
-              console.error("[google-calendar-disconnect] Google token revocation request failed; connection remains disabled");
+              console.error("[google-calendar-disconnect] Google token revocation request failed; account revocation remains pending");
               return json({
                 error: "Febily access is disabled, but Google could not be reached to revoke access. Retry disconnecting.",
                 disconnected: false,
@@ -144,6 +139,29 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
               disconnected: false,
               cleanupPending: true,
             }, 502);
+          }
+
+          // Complete the provider-revocation lease before removing the local
+          // row. The database rechecks that no business remains connected and
+          // fences callbacks created before/during the provider operation.
+          const { data: completionResult, error: completionError } = await supabase.rpc(
+            "complete_business_google_calendar_grant_revocation",
+            {
+              p_account_email: accountEmail,
+              p_expected_generation: grantGeneration,
+            },
+          );
+          if (completionError) throw completionError;
+          const completionStatus = completionResult && typeof completionResult === "object" && !Array.isArray(completionResult)
+            ? (completionResult as Record<string, unknown>).result
+            : null;
+          if (completionStatus !== "completed" && completionStatus !== "already_completed") {
+            console.error("[google-calendar-disconnect] Account-wide revocation completion was rejected", completionStatus ?? "unknown");
+            return json({
+              error: "Google may have revoked access, but Febily could not safely finalize the shared account state. Retry Google disconnect.",
+              disconnected: false,
+              cleanupPending: true,
+            }, 503);
           }
 
           const { error: deleteError } = await supabase
@@ -172,3 +190,4 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
     },
   },
 });
+

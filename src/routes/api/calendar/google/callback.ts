@@ -42,6 +42,8 @@ type CalendarErrorReason =
   | "existing_google_account_must_be_disconnected"
   | "google_disconnect_cleanup_pending"
   | "google_connection_attempt_superseded"
+  | "google_account_grant_revocation_pending"
+  | "google_account_grant_attempt_superseded"
   | "refresh_token_decryption_failed"
   | "token_encryption_failed"
   | "connection_save_failed"
@@ -93,7 +95,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             .eq("state_hash", sha256(state))
             .is("consumed_at", null)
             .gt("expires_at", now)
-            .select("business_id,owner_id,connection_generation")
+            .select("business_id,owner_id,connection_generation,created_at")
             .maybeSingle();
 
           if (stateError) {
@@ -252,6 +254,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
               p_business_id: stateRecord.business_id,
               p_owner_id: stateRecord.owner_id,
               p_expected_generation: stateRecord.connection_generation,
+              p_oauth_state_created_at: stateRecord.created_at,
               p_calendar_id: selectedCalendarId,
               p_account_email: identity.email,
               p_refresh_token_encrypted: encryptedRefreshToken,
@@ -278,6 +281,14 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
           if (saveStatus === "google_connection_attempt_superseded") {
             console.error("[google-calendar-callback] Disconnect superseded this in-flight Google OAuth attempt");
             return appRedirect("error", "google_connection_attempt_superseded");
+          }
+          if (saveStatus === "google_account_grant_revocation_pending") {
+            console.error("[google-calendar-callback] The shared Google account grant is being revoked; refusing to save a new credential");
+            return appRedirect("error", "google_account_grant_revocation_pending");
+          }
+          if (saveStatus === "google_account_grant_attempt_superseded") {
+            console.error("[google-calendar-callback] This OAuth flow began before a completed account-wide Google grant revocation");
+            return appRedirect("error", "google_account_grant_attempt_superseded");
           }
           if (saveStatus === "existing_google_account_must_be_disconnected") {
             console.error("[google-calendar-callback] A different Google account is already connected; it must be disconnected first");

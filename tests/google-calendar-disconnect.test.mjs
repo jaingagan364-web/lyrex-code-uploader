@@ -61,7 +61,7 @@ test("reuses a stored Google refresh token only for an active same-account conne
   assert.equal(canReuseStoredGoogleRefreshToken(null, true, true), false);
 });
 
-test("escapes LIKE wildcards in Google account emails while preserving case-insensitive matching", () => {
+test("escapes LIKE wildcards in Google account emails for any remaining pattern filters", () => {
   assert.equal(
     escapeGoogleAccountEmailLikePattern("first_last%tag@example.com"),
     "first\\_last\\%tag@example.com",
@@ -75,9 +75,8 @@ test("escapes LIKE wildcards in Google account emails while preserving case-inse
     new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url),
     "utf8",
   );
-  assert.ok(
-    disconnectRoute.includes('.ilike("account_email", escapeGoogleAccountEmailLikePattern(accountEmail))'),
-  );
+  assert.ok(disconnectRoute.includes("google_grant_revocation_required"));
+  assert.ok(!disconnectRoute.includes('.ilike("account_email", escapeGoogleAccountEmailLikePattern(accountEmail))'));
 });
 
 
@@ -160,7 +159,8 @@ test("does not treat other Google errors or network failures as successful revoc
 test("fences an in-flight OAuth callback against disconnect, including when no connection row exists", () => {
   assert.ok(connectSource.includes('from("business_calendar_connection_generations")'));
   assert.ok(connectSource.includes("connection_generation: generationRecord.generation"));
-  assert.ok(callbackSource.includes('.select("business_id,owner_id,connection_generation")'));
+  assert.ok(callbackSource.includes('.select("business_id,owner_id,connection_generation,created_at")'));
+  assert.ok(callbackSource.includes("p_oauth_state_created_at: stateRecord.created_at"));
   assert.ok(callbackSource.includes('rpc(\n            "save_business_google_calendar_connection"'));
   assert.ok(callbackSource.includes("p_expected_generation: stateRecord.connection_generation"));
   assert.ok(!callbackSource.includes('.from("business_calendar_connections")\n            .upsert({'));
@@ -169,4 +169,13 @@ test("fences an in-flight OAuth callback against disconnect, including when no c
   assert.ok(generationMigration.includes("for update"));
   assert.ok(generationMigration.includes("connection_status = 'revoked'"));
   assert.ok(generationMigration.includes("google_connection_attempt_superseded"));
+  assert.ok(generationMigration.includes("google_calendar_account_grant_states"));
+  assert.ok(generationMigration.includes("complete_business_google_calendar_grant_revocation"));
+  assert.ok(generationMigration.includes("last_revocation_completed_at"));
+  assert.ok(generationMigration.includes("interval '10 minutes'"));
+  assert.ok(disconnectSource.includes('rpc(\n            "complete_business_google_calendar_grant_revocation"'));
+  assert.ok(disconnectSource.includes("google_grant_revocation_pending"));
+  assert.ok(disconnectSource.indexOf("complete_business_google_calendar_grant_revocation") < disconnectSource.indexOf('.from("business_calendar_connections")\n            .delete()'));
+  assert.ok(callbackSource.includes('"google_account_grant_revocation_pending"'));
+  assert.ok(callbackSource.includes('"google_account_grant_attempt_superseded"'));
 });
