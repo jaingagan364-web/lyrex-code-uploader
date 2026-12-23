@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
-import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt, FEBILY_FIRST_MESSAGE_MODE } from "@/lib/vapi-assistant-prompt";
+import { buildBusinessEndCallMessage, buildBusinessFirstMessage, buildBusinessReceptionistPrompt, FEBILY_FIRST_MESSAGE_MODE, FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
@@ -131,8 +131,9 @@ function createAssistantPayload(
     transcriber: safeTranscriber,
     voice: safeVoice,
     firstMessage: buildBusinessFirstMessage(business.business_name),
-    endCallMessage: buildBusinessEndCallMessage(business.business_name),
     firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
+    firstMessageInterruptionsEnabled: FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED,
+    endCallMessage: buildBusinessEndCallMessage(business.business_name),
     clientMessages: [
       "conversation-update",
       "model-output",
@@ -399,6 +400,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
             if (
               !hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"]) ||
               savedAssistant.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
+              savedAssistant.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED ||
               savedAssistant.firstMessage !== buildBusinessFirstMessage(business.business_name)
             ) {
               throw new Error(
