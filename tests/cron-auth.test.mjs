@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   isCronRequestAuthorized,
+  isProductionCleanupRuntime,
   shouldSkipAutomaticVercelSchedule,
 } from "../src/lib/cron-auth.ts";
 
@@ -87,4 +88,18 @@ test("keeps manually authenticated Preview reconciliation requests available", (
     shouldSkipAutomaticVercelSchedule(new Headers(), "preview"),
     false,
   );
+});
+
+
+test("uses Vercel's deployment environment as authoritative for cleanup", () => {
+  assert.equal(isProductionCleanupRuntime("production", undefined), true);
+  assert.equal(isProductionCleanupRuntime("preview", undefined), false);
+  assert.equal(isProductionCleanupRuntime("preview", "production"), false);
+  assert.equal(isProductionCleanupRuntime("development", "production"), false);
+});
+
+test("uses APP_DEPLOYMENT_ENV for Netlify when Vercel is not present", () => {
+  assert.equal(isProductionCleanupRuntime(undefined, "production"), true);
+  assert.equal(isProductionCleanupRuntime(undefined, " deploy-preview "), false);
+  assert.equal(isProductionCleanupRuntime(undefined, undefined), false);
 });
