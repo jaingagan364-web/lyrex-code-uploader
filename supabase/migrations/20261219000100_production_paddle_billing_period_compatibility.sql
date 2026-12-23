@@ -26,6 +26,10 @@ begin
     raise exception 'Expected public.paddle_webhook_events ledger is missing; do not recreate it in this compatibility migration';
   end if;
 
+  if to_regclass('public.businesses') is null then
+    raise exception 'Expected public.businesses table is missing';
+  end if;
+
   if to_regclass('public.subscriptions') is null then
     raise exception 'Expected public.subscriptions table is missing';
   end if;
@@ -57,6 +61,17 @@ $preflight$;
 
 alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
+
+-- The release server routes read, create, and update business profiles with
+-- the service-role client. The restored Production baseline omitted those three
+-- grants for service_role, which would make Setup, Dashboard, provisioning,
+-- Calendar, and phone operations fail after the code cutover. Keep the existing
+-- authenticated owner workflow under its RLS policies, remove anonymous access,
+-- and remove unnecessary DELETE/TRUNCATE/REFERENCES/TRIGGER privileges.
+revoke all privileges on table public.businesses
+  from public, anon, authenticated, service_role;
+grant select, insert, update on table public.businesses
+  to authenticated, service_role;
 
 -- The webhook handler uses only SELECT/INSERT/UPDATE on this event ledger.
 -- A restored Production schema can carry broad legacy grants for browser roles.
