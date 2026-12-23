@@ -68,6 +68,23 @@ The live Staging grants were compared table-by-table. In particular:
 
 The candidate ACL migration was checked against current route code: business profile changes use the authenticated server endpoint; Google Calendar disconnect requires DELETE on connection rows; OAuth callback consumes state via UPDATE; reservation and usage mutations use SECURITY DEFINER RPCs; and the usage ledger has no required direct route access.
 
+A source audit covered all 22 files under `src/routes/api/` plus the shared server helpers used by those handlers. The resulting direct table-operation matrix matches the candidate migration's service-role allowlist:
+
+| Table | Direct server-route operations observed | Candidate service_role grants |
+|---|---|---|
+| `businesses` | SELECT, INSERT, UPDATE | SELECT, INSERT, UPDATE |
+| `subscriptions` | SELECT, UPDATE | SELECT, UPDATE |
+| `paddle_webhook_events` | SELECT, UPDATE | SELECT, UPDATE |
+| `business_calendar_connections` | SELECT, INSERT, UPDATE, DELETE | SELECT, INSERT, UPDATE, DELETE |
+| `business_calendar_oauth_states` | INSERT, UPDATE (callback consumes the OAuth state with UPDATE) | SELECT, INSERT, UPDATE |
+| `business_calendar_booking_holds` | SELECT | SELECT |
+| `business_vapi_phone_numbers` | SELECT, INSERT, UPDATE | SELECT, INSERT, UPDATE |
+| `vapi_call_usage` | No direct table access; reads/writes use restricted RPCs | No direct grant |
+| `vapi_call_reservations` | SELECT, UPDATE (reconciliation compare-and-set) | SELECT, UPDATE |
+| `legal_policy_acceptances` | SELECT, INSERT (upsert uses `ignoreDuplicates: true`, not UPDATE) | SELECT, INSERT |
+
+Business setup and the Paddle webhook use a service-role client for business/subscription writes; browser sessions retain only owner-scoped SELECT on the two owner tables. The webhook claim RPC inserts/reclaims Paddle event claims under SECURITY DEFINER, so the route does not need direct INSERT on `paddle_webhook_events`. The OAuth-state callback uses UPDATE rather than DELETE. Calendar disconnect needs DELETE on connection rows. The usage/reservation state transitions remain in RPCs, while the stale-reservation reconciler uses direct SELECT and compare-and-set UPDATE. These observations support the exact grants, and the rollback-only ACL test independently asserts the full matrix.
+
 ### SECURITY DEFINER search paths
 
 All inspected server-side application SECURITY DEFINER RPCs remain execute-restricted to `service_role`, apart from `rls_auto_enable()`, which is an event-trigger function rather than a normal callable REST RPC. Four legacy application functions had older search paths: the seven-argument Paddle apply function, Paddle claim, Vapi provisioning claim and Vapi provisioning completion. The existing Paddle compatibility candidate hardens both Paddle overloads; new migration `20261223000200` hardens the other three without rewriting historical migration files.
