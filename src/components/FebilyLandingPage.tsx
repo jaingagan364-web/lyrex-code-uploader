@@ -106,7 +106,9 @@ const pricing = [
     period: "/month",
     description: "For busier shops that need a larger monthly receptionist allowance.",
     features: [
-      "Everything in Starter",
+      "AI Receptionist for inbound calls",
+      "Automatic Appointment Booking",
+      "Google Calendar Integration",
       "Up to 600 AI minutes per month",
     ],
     cta: "Get Started",
@@ -119,7 +121,9 @@ const pricing = [
     period: "/month",
     description: "For high-volume shops that need the largest monthly receptionist allowance.",
     features: [
-      "Everything in Growth",
+      "AI Receptionist for inbound calls",
+      "Automatic Appointment Booking",
+      "Google Calendar Integration",
       "Up to 1,200 AI minutes per month",
     ],
     cta: "Get Started",

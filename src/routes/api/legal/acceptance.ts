@@ -11,6 +11,25 @@ import {
 } from "@/lib/legal-acceptance";
 import { readCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 
+function safeAcceptanceError(error: unknown): { name?: string; code?: string; message: string } {
+  if (error instanceof Error) {
+    const value = error as Error & { code?: unknown };
+    return {
+      name: value.name.slice(0, 80),
+      ...(typeof value.code === "string" ? { code: value.code.slice(0, 40) } : {}),
+      message: value.message.slice(0, 240),
+    };
+  }
+  if (typeof error === "object" && error !== null) {
+    const value = error as Record<string, unknown>;
+    return {
+      ...(typeof value.name === "string" ? { name: value.name.slice(0, 80) } : {}),
+      ...(typeof value.code === "string" ? { code: value.code.slice(0, 40) } : {}),
+      message: typeof value.message === "string" ? value.message.slice(0, 240) : "Unknown database/client error",
+    };
+  }
+  return { message: typeof error === "string" ? error.slice(0, 240) : "Unknown acceptance error" };
+}
 function json(body: Record<string, unknown>, status = 200) {
   return Response.json(body, {
     status,
@@ -38,7 +57,7 @@ export const Route = createFileRoute("/api/legal/acceptance")({
             acceptance,
           });
         } catch (error) {
-          console.error("[legal-acceptance] Could not read current acceptance", error instanceof Error ? error.message : "unknown");
+          console.error("[legal-acceptance] Could not read current acceptance", safeAcceptanceError(error));
           return json({ error: "Could not verify current policy acceptance." }, 503);
         }
       },
@@ -104,7 +123,7 @@ export const Route = createFileRoute("/api/legal/acceptance")({
             acceptance,
           });
         } catch (error) {
-          console.error("[legal-acceptance] Could not save current acceptance", error instanceof Error ? error.message : "unknown");
+          console.error("[legal-acceptance] Could not save current acceptance", safeAcceptanceError(error));
           return json({ error: "Could not save your policy acceptance. Please try again." }, 503);
         }
       },
