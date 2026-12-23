@@ -74,7 +74,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("I authorize Febily to use this Google Calendar data"));
   assert.ok(normalizedSetupRoute.includes("checked={calendarConsentAcknowledged}"));
   assert.ok(normalizedSetupRoute.includes("if (!calendarConsentAcknowledged)"));
-  assert.ok(normalizedSetupRoute.includes('disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}'));
+  assert.ok(normalizedSetupRoute.includes('disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty || calendarDisconnectPending}'));
   assert.ok(normalizedSetupRoute.includes('href="/privacy"'));
 });
 
