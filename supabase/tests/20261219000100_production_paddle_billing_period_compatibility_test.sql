@@ -51,19 +51,37 @@ begin
     raise exception 'anon retains businesses table privileges';
   end if;
 
-  if not has_table_privilege('authenticated', 'public.businesses', 'SELECT')
-    or not has_table_privilege('authenticated', 'public.businesses', 'INSERT')
-    or not has_table_privilege('authenticated', 'public.businesses', 'UPDATE')
-  then
-    raise exception 'authenticated lost required owner-scoped businesses operations';
+  if not has_table_privilege('authenticated', 'public.businesses', 'SELECT') then
+    raise exception 'authenticated lost owner-scoped businesses SELECT access';
   end if;
 
-  if has_table_privilege('authenticated', 'public.businesses', 'DELETE')
+  if has_table_privilege('authenticated', 'public.businesses', 'INSERT')
+    or has_table_privilege('authenticated', 'public.businesses', 'UPDATE')
+    or has_table_privilege('authenticated', 'public.businesses', 'DELETE')
     or has_table_privilege('authenticated', 'public.businesses', 'TRUNCATE')
     or has_table_privilege('authenticated', 'public.businesses', 'REFERENCES')
     or has_table_privilege('authenticated', 'public.businesses', 'TRIGGER')
   then
-    raise exception 'authenticated retains unnecessary businesses privileges';
+    raise exception 'authenticated retains direct business-profile write or excess privileges';
+  end if;
+
+  if not exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'businesses'
+      and policyname = 'Owners can view businesses'
+      and cmd = 'SELECT'
+  ) then
+    raise exception 'Owner-scoped business SELECT policy is missing';
+  end if;
+
+  if exists (
+    select 1 from pg_policies
+    where schemaname = 'public'
+      and tablename = 'businesses'
+      and policyname in ('Owners can create businesses', 'Owners can update businesses')
+  ) then
+    raise exception 'Direct authenticated business INSERT/UPDATE policies remain';
   end if;
 end;
 $business_access$;

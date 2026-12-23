@@ -63,16 +63,17 @@ $preflight$;
 alter table public.subscriptions
   add column if not exists current_period_start timestamptz;
 
--- The release server routes read, create, and update business profiles with
--- the service-role client. The restored Production baseline omitted those three
--- grants for service_role, which would make Setup, Dashboard, provisioning,
--- Calendar, and phone operations fail after the code cutover. Keep the existing
--- authenticated owner workflow under its RLS policies, remove anonymous access,
--- and remove unnecessary DELETE/TRUNCATE/REFERENCES/TRIGGER privileges.
+-- The browser Setup page reads the owner's business profile, but all
+-- profile writes go through the authenticated server API. Do not let browser
+-- sessions directly insert or update internal provisioning columns. Keep the
+-- owner-scoped SELECT policy, remove browser write policies, and give only the
+-- service-role server client the SELECT/INSERT/UPDATE access it needs.
+drop policy if exists "Owners can create businesses" on public.businesses;
+drop policy if exists "Owners can update businesses" on public.businesses;
 revoke all privileges on table public.businesses
   from public, anon, authenticated, service_role;
-grant select, insert, update on table public.businesses
-  to authenticated, service_role;
+grant select on table public.businesses to authenticated;
+grant select, insert, update on table public.businesses to service_role;
 
 -- The webhook handler uses only SELECT/INSERT/UPDATE on this event ledger.
 -- A restored Production schema can carry broad legacy grants for browser roles.
