@@ -43,6 +43,10 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.doesNotMatch(provisioningRoute, /template\.firstMessageMode/);
   assert.match(provisioningRoute, /savedAssistant\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(provisioningRoute, /savedAssistant\.firstMessage !== buildBusinessFirstMessage/);
+  assert.match(provisioningRoute, /savedAssistant\.endCallMessage !== buildBusinessEndCallMessage/);
+  assert.match(provisioningRoute, /savedAssistant\.maxDurationSeconds !== 600/);
+  assert.match(provisioningRoute, /savedAssistant\.monitorPlan\["controlEnabled"\] !== true/);
+  assert.match(provisioningRoute, /savedAssistant\.monitorPlan\["controlAuthenticationEnabled"\] !== false/);
   assert.match(syncProfileRoute, /firstMessageMode:\s*FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /firstMessageInterruptionsEnabled:\s*FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
   assert.match(syncProfileRoute, /persisted\.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
