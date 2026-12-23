@@ -296,3 +296,14 @@ export const GOOGLE_CALENDAR_SCOPES = [
   "email",
   ...GOOGLE_CALENDAR_REQUIRED_SCOPES,
 ];
+
+/**
+ * OAuth 2.0 permits the token response to omit `scope` when it is identical
+ * to the scope requested by the client. If Google explicitly returns a scope
+ * string, honour that exact grant so partial consent still fails closed.
+ */
+export function resolveGoogleGrantedScopes(scopeResponse: unknown): string[] {
+  if (scopeResponse === undefined) return [...GOOGLE_CALENDAR_SCOPES];
+  if (typeof scopeResponse !== "string") return [];
+  return scopeResponse.split(/\s+/).filter(Boolean);
+}

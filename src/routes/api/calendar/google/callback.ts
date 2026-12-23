@@ -3,7 +3,7 @@ import {
   encryptRefreshToken,
   googleOAuthConfig,
   GOOGLE_CALENDAR_REQUIRED_SCOPES,
-  GOOGLE_CALENDAR_SCOPES,
+  resolveGoogleGrantedScopes,
   requireOneActiveSubscription,
   sha256,
 } from "@/lib/google-calendar-server";
@@ -176,7 +176,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             return appRedirect("error", "google_identity_verification_failed");
           }
 
-          const grantedScopes = tokens.scope?.split(" ").filter(Boolean) ?? [];
+          const grantedScopes = resolveGoogleGrantedScopes(tokens.scope);
           const missingScopes = GOOGLE_CALENDAR_REQUIRED_SCOPES.filter((scope) => !grantedScopes.includes(scope));
           if (missingScopes.length > 0) {
             console.error("[google-calendar-callback] Google did not grant all required Calendar scopes", missingScopes);
