@@ -51,7 +51,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("Google Calendar access"));
   assert.ok(normalizedSetupRoute.includes("account email and calendar list"));
   assert.ok(normalizedSetupRoute.includes("event start/end times and status"));
-  assert.ok(normalizedSetupRoute.includes("not—titles, descriptions, attendees or locations"));
+  assert.ok(normalizedSetupRoute.includes("status—not titles, descriptions, attendees or locations"));
   assert.ok(normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
   assert.ok(normalizedSetupRoute.includes("all calendars your account can access"));
   assert.ok(normalizedSetupRoute.includes("bookings only in the calendar selected for this business"));
