@@ -48,8 +48,8 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(accountRoute.includes("function getAccountConfirmationUrl()"));
   assert.ok(accountRoute.includes("emailRedirectTo: getAccountConfirmationUrl()"));
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
-  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22-v2");
-  assert.ok(privacyPolicy.includes('updated="December 22, 2026"'));
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-23-v1");
+  assert.ok(privacyPolicy.includes('updated="December 23, 2026"'));
   assert.ok(termsPage.includes('updated="December 22, 2026"'));
   assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
 });
@@ -72,11 +72,11 @@ test("existing accounts missing the current policy versions must accept before c
 
 test("server acceptance records validate both policy versions and a database timestamp", () => {
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
-  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-22-v2");
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-23-v1");
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22-v3",
-    privacy_version: "2026-12-22-v2",
-    accepted_at: "2026-12-22T00:00:00.000Z",
+    privacy_version: "2026-12-23-v1",
+    accepted_at: "2026-12-23T00:00:00.000Z",
   }), true);
 });
 
