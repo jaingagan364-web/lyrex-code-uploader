@@ -1,6 +1,6 @@
 // Bump each identifier whenever its policy wording changes, even on the same calendar date.
 export const CURRENT_TERMS_VERSION = "2026-12-22-v3";
-export const CURRENT_PRIVACY_VERSION = "2026-12-23-v1";
+export const CURRENT_PRIVACY_VERSION = "2026-12-23-v2";
 
 export type LegalPolicyAcceptance = {
   terms_version?: unknown;
