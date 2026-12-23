@@ -20,7 +20,7 @@ create or replace function public.claim_vapi_assistant_provisioning(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_business public.businesses%rowtype;
@@ -72,7 +72,7 @@ create or replace function public.complete_vapi_assistant_provisioning(
 returns jsonb
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_updated_id uuid;
