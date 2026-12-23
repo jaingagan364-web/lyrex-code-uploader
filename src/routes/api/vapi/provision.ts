@@ -438,7 +438,9 @@ export const Route = createFileRoute("/api/vapi/provision")({
             return json({
               success: true,
               provisioningStatus: "provisioned",
-              assistantName: assistant.name ?? assistantName(business.business_name),
+              assistantName: typeof savedAssistant.name === "string" && savedAssistant.name.trim()
+                ? savedAssistant.name
+                : assistantName(business.business_name),
               message: calendarToolsEnabled
                 ? "Your dedicated receptionist was created with its business calendar tools."
                 : "Your dedicated receptionist was created. Live calendar booking remains disabled until the business calendar and Vapi tool credential are configured.",
