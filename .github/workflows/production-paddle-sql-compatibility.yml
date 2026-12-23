@@ -157,8 +157,8 @@ jobs:
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
             GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
 
-          # Exercise the migration's sequence/function cleanup defensively.
-          # Production's inspected current defaults are narrower for these types.
+          -- Exercise the migration's sequence/function cleanup defensively.
+          -- Production's inspected current defaults are narrower for these types.
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
             GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role;
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
