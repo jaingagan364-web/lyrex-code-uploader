@@ -5,6 +5,7 @@ import {
   buildBusinessEndCallMessage,
   buildBusinessFirstMessage,
   buildBusinessReceptionistPrompt,
+  FEBILY_FIRST_MESSAGE_MODE,
 } from "@/lib/vapi-assistant-prompt";
 import { getBusinessCalendarAccess } from "@/lib/google-calendar-server";
 import { isFebilyStagingVerificationBusiness } from "@/lib/staging-test-phone";
@@ -339,6 +340,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
                 model: updatedModel,
                 maxDurationSeconds: 600,
                 firstMessage: buildBusinessFirstMessage(business.business_name),
+                firstMessageMode: FEBILY_FIRST_MESSAGE_MODE,
                 endCallMessage: buildBusinessEndCallMessage(business.business_name),
                 // Vapi requires these message subscriptions for server-based
                 // Function tools to reach tool.server.url and for the Web SDK
@@ -391,6 +393,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             updated.id !== business.vapi_assistant_id ||
             persisted.id !== business.vapi_assistant_id ||
             persisted.maxDurationSeconds !== 600 ||
+            persisted.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
             persisted.endCallMessage !== buildBusinessEndCallMessage(business.business_name) ||
             !isRecord(persisted.monitorPlan) ||
             persisted.monitorPlan["controlEnabled"] !== true ||
@@ -406,7 +409,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             !persistedClientMessages.includes("transcript") ||
             !persistedToolsMatch
           ) {
-            throw new Error("Vapi did not persist the expected calendar tools, assistant webhook, privacy artifact policy, live transcript client event, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
+            throw new Error("Vapi did not persist the expected first-message notice mode, calendar tools, assistant webhook, privacy artifact policy, live transcript client event, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
           }
 
           return json({
