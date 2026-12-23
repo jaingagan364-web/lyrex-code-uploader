@@ -323,7 +323,7 @@ begin
   v_oauth_started_at := clock_timestamp() + interval '1 second';
   v_result := public.save_business_google_calendar_connection(
     v_shared_business_id, v_owner_id, 0, v_oauth_started_at,
-    'primary', 'FEBILY-FENCE-TEST@example.invalid', 'synthetic-shared-refresh-token',
+    'secondary-calendar-fixture-id', 'FEBILY-FENCE-TEST@example.invalid', 'synthetic-shared-refresh-token',
     ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
   );
   if v_result ->> 'result' IS DISTINCT FROM 'saved' then
