@@ -87,6 +87,8 @@ A source audit covered all 22 files under `src/routes/api/` plus the shared serv
 
 Business setup and the Paddle webhook use a service-role client for business/subscription writes; browser sessions retain only owner-scoped SELECT on the two owner tables. The webhook claim RPC inserts/reclaims Paddle event claims under SECURITY DEFINER, so the route does not need direct INSERT on `paddle_webhook_events`. The OAuth-state callback uses UPDATE rather than DELETE. Calendar disconnect needs DELETE on connection rows. The usage/reservation state transitions remain in RPCs, while the stale-reservation reconciler uses direct SELECT and compare-and-set UPDATE. These observations support the exact grants, and the rollback-only ACL test independently asserts the full matrix.
 
+The ACL migration also revokes the global PostgreSQL default `PUBLIC EXECUTE` grant for future functions created by role `postgres`; schema-scoped REVOKEs alone cannot remove that built-in global grant. Existing functions are not altered by this default-privilege change. Explicit defaults already configured for other schemas remain schema-specific entries. The disposable PostgreSQL test confirms a future public function has no inherited EXECUTE grant for PUBLIC, anon, authenticated or service_role.
+
 ## Staging data integrity snapshot — December 23, 2026
 
 A read-only aggregate check was run after the object/ACL review. It did not select or disclose customer names, emails, phone numbers, provider IDs, call content or raw error text.
@@ -133,11 +135,12 @@ The following three candidates and all three associated regression tests were ru
 2. `20261223000100_production_server_role_table_acl.sql` and its ACL test.
 3. `20261223000200_security_definer_search_path.sql` and its new search-path test.
 
-All completed successfully. The outer transaction was rolled back. Post-rehearsal checks confirmed:
+All completed successfully. After the ACL candidate was strengthened to revoke PostgreSQL's global `PUBLIC EXECUTE` default for functions created by `postgres`, the ACL migration and complete rollback-only regression test were run again inside a single outer transaction against the actual Staging schema. The test now creates and checks a future table, sequence and function, in addition to verifying the exact service-role grant matrix. The outer transaction was rolled back. Post-rehearsal reads confirmed:
 
 - none of the candidate migration versions were added to the ledger;
-- the old function search paths remained unchanged;
-- the broad table ACLs remained unchanged; and
+- the legacy function search paths remained unchanged;
+- the broad table ACLs and both global/schema-scoped default-privilege records remained unchanged;
+- the temporary table, sequence and function used by the ACL test left no objects behind; and
 - the synthetic Paddle probe row count remained zero.
 
 This proves the candidates and tests execute against the current Staging schema. It does not prove the unrecorded historical migrations ran in a particular order.
