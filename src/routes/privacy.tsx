@@ -13,7 +13,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="December 22, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 23, 2026">
       <p>
         Febily ("Febily," "we," "us," or "our") is the brand name under which an AI receptionist
         service is offered to salons and barber shops. Use of the Febily name identifies the
@@ -58,6 +58,17 @@ function PrivacyPage() {
         configured Vapi assistant. We do not claim that every provider receives every category
         of information. Providers may also process information for security, fraud prevention,
         legal compliance, or support under their applicable terms.
+      </p>
+      <p>
+        Vapi's published Terms of Service state that Vapi uses content handled through its
+        platform to improve service performance and call-improvement features, including speech
+        recognition accuracy, end-of-turn detection, interruption detection, and latency
+        reduction. Vapi states that this processing is conducted in a manner that does not
+        identify the business or caller or disclose the business's proprietary information, and
+        that it does not share such content with third-party services for their independent
+        model-training purposes. The configured model, speech-to-text, voice, and telephony
+        providers can vary and may have their own terms and data practices. See Vapi's{" "}
+        <a href="https://vapi.ai/terms-of-service" target="_blank" rel="noreferrer">published Terms of Service</a>.
       </p>
       <p>
         For Contact Sales enquiries, Formspree receives the name, business name, email address,

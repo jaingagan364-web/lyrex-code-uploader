@@ -27,6 +27,14 @@ test("Privacy Policy distinguishes assistant artifacts from Vapi call and reques
   assert.match(normalizedPrivacy, /history-availability window is not a promise that every related provider record is deleted/);
 });
 
+test("Privacy Policy discloses Vapi's published service-improvement use and provider distinction", () => {
+  const normalizedPrivacy = privacy.replace(/\s+/g, " ");
+  assert.match(normalizedPrivacy, /Vapi's published Terms of Service state that Vapi uses content handled through its platform to improve service performance and call-improvement features/);
+  assert.match(normalizedPrivacy, /does not identify the business or caller or disclose the business's proprietary information/);
+  assert.match(normalizedPrivacy, /does not share such content with third-party services for their independent model-training purposes/);
+  assert.match(normalizedPrivacy, /configured model, speech-to-text, voice, and telephony providers can vary and may have their own terms and data practices/);
+});
+
 test("Privacy Policy exposes only the established Febily privacy contact", () => {
   assert.match(privacy, /mailto:febilysupport@gmail\.com/);
   assert.match(privacy, /Febily Privacy Contact/);
