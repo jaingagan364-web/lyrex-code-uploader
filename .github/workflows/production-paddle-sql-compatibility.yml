@@ -157,6 +157,13 @@ jobs:
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
             GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
 
+          # Exercise the migration's sequence/function cleanup defensively.
+          # Production's inspected current defaults are narrower for these types.
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT EXECUTE ON FUNCTIONS TO PUBLIC, anon, authenticated, service_role;
+
           -- Match the inspected existing Production webhook ledger baseline.
           CREATE TABLE public.paddle_webhook_events (
             event_id text PRIMARY KEY,
