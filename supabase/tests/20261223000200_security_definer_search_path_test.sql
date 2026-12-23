@@ -1,5 +1,7 @@
--- Rollback-only assertions for every Febily application SECURITY DEFINER RPC.
--- Run only in the isolated SQL rehearsal or a controlled migration rehearsal.
+-- Rollback-only assertions for every application SECURITY DEFINER RPC
+-- present in the selected migration fixture.
+-- The focused Production fixture contains the three legacy RPCs; the full
+-- release rehearsal contains the broader application RPC set.
 
 begin;
 
@@ -16,8 +18,14 @@ begin
     and p.prosecdef
     and p.proname <> 'rls_auto_enable';
 
-  if v_function_count <> 19 then
-    raise exception 'Expected exactly 19 application SECURITY DEFINER RPCs; found %', v_function_count;
+  if v_function_count < 3 then
+    raise exception 'Expected at least three application SECURITY DEFINER RPCs; found %', v_function_count;
+  end if;
+
+  if to_regprocedure('public.claim_paddle_webhook_event(text,text,timestamptz)') is null
+    or to_regprocedure('public.claim_vapi_assistant_provisioning(uuid,uuid)') is null
+    or to_regprocedure('public.complete_vapi_assistant_provisioning(uuid,uuid,text)') is null then
+    raise exception 'Expected legacy Paddle/provisioning RPCs are missing';
   end if;
 
   select array_agg(p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ')')
@@ -39,8 +47,6 @@ begin
       array_to_string(v_unsafe_functions, ', ');
   end if;
 
-  -- This Supabase-owned helper is intentionally not an application RPC.
-  -- It must keep its pg_catalog-only path rather than inheriting public.
   if not exists (
     select 1
     from pg_proc p
