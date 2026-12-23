@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
-import { isCronRequestAuthorized, shouldSkipAutomaticVercelSchedule } from "@/lib/cron-auth";
+import { isCronRequestAuthorized, isProductionCleanupRuntime, shouldSkipAutomaticVercelSchedule } from "@/lib/cron-auth";
 import { fetchVapiCall } from "@/lib/vapi-calendar-tools";
 import { getTrustedVapiCallControlUrl } from "@/lib/vapi-call-control";
 import {
@@ -243,9 +243,10 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           // Production cron. Preview dry-runs never perform this mutation.
           // The database function retains records through OAuth expiry grace
           // and refuses cleanup while any business connection row exists.
-          const isProductionRuntime =
-            process.env["VERCEL_ENV"] === "production" ||
-            process.env["APP_DEPLOYMENT_ENV"] === "production";
+          const isProductionRuntime = isProductionCleanupRuntime(
+            process.env["VERCEL_ENV"],
+            process.env["APP_DEPLOYMENT_ENV"],
+          );
           if (!dryRun && isProductionRuntime) {
             try {
               const { data: cleanedCount, error: cleanupError } = await supabase.rpc(
