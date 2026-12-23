@@ -1,0 +1,76 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+
+const privacy = read("../src/routes/privacy.tsx");
+const terms = read("../src/routes/terms.tsx");
+const refund = read("../src/routes/refund.tsx");
+
+test("public legal pages use the Febily brand without personal or home-location disclosure", () => {
+  for (const [name, content] of [
+    ["Privacy Policy", privacy],
+    ["Terms", terms],
+    ["Refund Policy", refund],
+  ]) {
+    assert.match(content, /Febily/);
+    assert.doesNotMatch(content, /Chandan Jain|Madhya Pradesh|India|mother'?s name/i, name);
+  }
+});
+
+test("Privacy Policy distinguishes assistant artifacts from Vapi call and request-log retention", () => {
+  const normalizedPrivacy = privacy.replace(/\s+/g, " ");
+  assert.match(normalizedPrivacy, /call and chat\/session history is available in Vapi for a 14-day history window/);
+  assert.match(normalizedPrivacy, /webhook and API request logs independently of the assistant's artifact settings/);
+  assert.match(normalizedPrivacy, /follow the longer of the call and chat history windows/);
+  assert.match(normalizedPrivacy, /history-availability window is not a promise that every related provider record is deleted/);
+});
+
+test("Privacy Policy discloses Vapi's published service-improvement use and provider distinction", () => {
+  const normalizedPrivacy = privacy.replace(/\s+/g, " ");
+  assert.match(normalizedPrivacy, /Vapi's published Terms of Service state that Vapi uses content handled through its platform to improve service performance and call-improvement features/);
+  assert.match(normalizedPrivacy, /does not identify the business or caller or disclose the business's proprietary information/);
+  assert.match(normalizedPrivacy, /does not share such content with third-party services for their independent model-training purposes/);
+  assert.match(normalizedPrivacy, /configured model, speech-to-text, voice, and telephony providers can vary and may have their own terms and data practices/);
+});
+
+test("Privacy Policy exposes only the established Febily privacy contact", () => {
+  assert.match(privacy, /mailto:febilysupport@gmail\.com/);
+  assert.match(privacy, /Febily Privacy Contact/);
+});
+
+test("Terms describe the explicit account acceptance process rather than implied acceptance by use", () => {
+  assert.match(terms, /required\s+acceptance checkbox during account creation/i);
+  assert.match(terms, /when Febily asks you to accept an updated\s+version/i);
+  assert.doesNotMatch(terms, /or using the Service, you agree to these Terms/i);
+});
+
+test("Terms accurately describe inbound AI receptionist service and recurring monthly billing", () => {
+  assert.match(terms, /answers inbound calls/i);
+  assert.match(terms, /does not place outbound AI marketing or telemarketing calls/i);
+  assert.match(terms, /automatically renew each month until cancelled/i);
+  assert.match(terms, /Starter: \$29 USD\/month/);
+  assert.match(terms, /Growth: \$79 USD\/month/);
+  assert.match(terms, /Premium: \$149 USD\/month/);
+});
+
+test("Terms include Paddle's required Merchant of Record support and returns wording", () => {
+  assert.match(
+    terms,
+    /Our order process\s+is conducted by our online reseller Paddle\.com\.\s+Paddle\.com is the Merchant of Record\s+for all our orders\.\s+Paddle provides all customer service inquiries and handles returns\./,
+  );
+});
+
+test("Terms cancellation instructions use the verified Paddle buyer channels", () => {
+  const termination = terms.split('<h2>10. Suspension & Termination</h2>')[1]?.split('<h2>11. Applicable Law</h2>')[0] ?? "";
+  assert.match(termination, /subscription-management link in your Paddle receipt/i);
+  assert.match(termination, /Paddle's buyer portal at\s+paddle\.net/i);
+  assert.doesNotMatch(termination, /Billing section/i);
+});
+
+test("Refund Policy keeps buyer disputes independent of contacting Febily", () => {
+  assert.match(refund, /Paddle reviews and handles refund requests/i);
+  assert.match(refund, /doing so is optional and does not limit any right/i);
+  assert.match(refund, /paddle\.net/);
+});

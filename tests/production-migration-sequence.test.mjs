@@ -1,0 +1,85 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import test from "node:test";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const script = readFileSync(
+  join(root, "scripts/local/rehearse-production-baseline.sh"),
+  "utf8",
+);
+const runbook = readFileSync(
+  join(root, "docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md"),
+  "utf8",
+);
+
+test("guarded local rehearsal applies the complete 23-migration runbook sequence in order", () => {
+  const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
+  assert.ok(migrationBlock, "script migration array must exist");
+
+  const scriptMigrations = [...migrationBlock.matchAll(/"([^"]+\.sql)"/g)]
+    .map((match) => match[1]);
+
+  const runbookSection = runbook.match(
+    /^## 3\. Proposed application order\n([\s\S]*?)^## 4\./m,
+  )?.[1];
+  assert.ok(runbookSection, "runbook migration order section must exist");
+
+  const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
+    .map((match) => match[1]);
+
+  assert.equal(scriptMigrations.length, 23);
+  assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
+  assert.deepEqual(scriptMigrations, runbookMigrations);
+
+  for (const migration of scriptMigrations) {
+    assert.ok(
+      existsSync(join(root, "supabase/migrations", migration)),
+      "missing migration file: " + migration,
+    );
+  }
+});
+
+test("guarded local rehearsal runs all eight documented rollback-only SQL regressions", () => {
+  const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
+    .map((match) => match[1]);
+
+  assert.equal(scriptTests.length, 8);
+  assert.equal(new Set(scriptTests).size, scriptTests.length);
+
+  const paddleCompatibilityMigration = script.indexOf(
+    'if [[ "$migration" == "20261219000100_production_paddle_billing_period_compatibility.sql" ]]',
+  );
+  const paddleCompatibilityTest = script.indexOf(
+    'run_test "20261219000100_production_paddle_billing_period_compatibility_test.sql"',
+    paddleCompatibilityMigration,
+  );
+  const migrationLoopEnd = script.indexOf("\ndone", paddleCompatibilityMigration);
+  assert.ok(paddleCompatibilityMigration >= 0, "Paddle compatibility stage guard must exist");
+  assert.ok(paddleCompatibilityTest > paddleCompatibilityMigration);
+  assert.ok(migrationLoopEnd > paddleCompatibilityTest, "Paddle compatibility test must run inside the migration loop");
+  assert.equal(
+    scriptTests.filter((name) => name === "20261219000100_production_paddle_billing_period_compatibility_test.sql").length,
+    1,
+  );
+  assert.ok(scriptTests.includes("20261219000400_vapi_dashboard_recent_call_history_test.sql"));
+  assert.ok(scriptTests.includes("20261222000100_legal_policy_acceptances_test.sql"));
+  assert.ok(scriptTests.includes("20261223000100_production_server_role_table_acl_test.sql"));
+  assert.ok(scriptTests.includes("20261223000200_security_definer_search_path_test.sql"));
+
+  for (const testFile of scriptTests) {
+    assert.ok(
+      existsSync(join(root, "supabase/tests", testFile)),
+      "missing rollback-only test file: " + testFile,
+    );
+  }
+});
+
+test("local baseline guard rejects a partially applied dashboard history migration", () => {
+  assert.ok(
+    script.includes("to_regprocedure('public.get_vapi_recent_call_history(uuid,uuid,integer)') is null"),
+  );
+  assert.ok(script.includes("to_regclass('public.legal_policy_acceptances') is null"));
+  assert.ok(script.includes("Do not rerun this script automatically."));
+});

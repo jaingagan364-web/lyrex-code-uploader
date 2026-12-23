@@ -17,9 +17,25 @@ import {
   Zap,
   Lock,
   MapPin,
+  Menu,
+  X,
 } from "lucide-react";
 import FebilyVideoPlayer from "@/components/FebilyVideoPlayer";
 import { supabase } from "@/lib/supabase";
+
+type PaddleCheckoutOptions = {
+  items: Array<{ priceId: string; quantity: number }>;
+  customData: { user_id: string; user_id_signature: string };
+  settings: { successUrl: string };
+};
+
+type PaddleClient = {
+  Environment: { set: (environment: "sandbox") => void };
+  Initialize: (options: { token: string }) => void;
+  Checkout: { open: (options: PaddleCheckoutOptions) => void };
+};
+
+type PaddleWindow = Window & { Paddle?: PaddleClient };
 
 const fadeUp = {
   initial: { opacity: 0, y: 28 },
@@ -31,18 +47,18 @@ const fadeUp = {
 const features = [
   {
     icon: PhoneCall,
-    title: "24/7 Call Answering",
-    description: "Every call answered instantly — nights, weekends, and during your busiest hours.",
+    title: "AI Call Answering",
+    description: "Calls routed to your Febily receptionist are answered using the business information you provide.",
   },
   {
     icon: CalendarDays,
     title: "Automatic Booking",
-    description: "Febily schedules, reschedules, and confirms appointments without lifting a finger.",
+    description: "Febily checks live availability and creates confirmed appointments in your connected Google Calendar.",
   },
   {
     icon: LayoutGrid,
     title: "Google Calendar Sync",
-    description: "Live two-way sync. Double-bookings become a thing of the past.",
+    description: "Checks availability and syncs confirmed appointments with your connected Google Calendar.",
   },
   {
     icon: Mic,
@@ -52,21 +68,21 @@ const features = [
   {
     icon: MessageSquareMore,
     title: "Answers Customer Questions",
-    description: "Hours, pricing, directions, services — handled instantly and accurately.",
+    description: "Uses the hours, services, prices, and policies you save during setup. If information is missing, it will not guess.",
   },
   {
     icon: Bot,
-    title: "Trained On Your Shop",
-    description: "Knows your services, stylists, prices, and policies from day one.",
+    title: "Configured for Your Shop",
+    description: "Uses the services, prices, and policies you provide during business setup.",
   },
 ];
 
 const steps = [
-  { title: "Customer Calls", description: "Your existing number rings — no new hardware." },
-  { title: "AI Answers Instantly", description: "Picked up in under a second with a friendly greeting." },
+  { title: "Customer Calls", description: "Your existing business number can be routed to Febily during setup." },
+  { title: "AI Answers", description: "Febily greets the caller and asks how it can help." },
   { title: "AI Checks Availability", description: "Pulls live openings from your Google Calendar." },
-  { title: "Appointment Booked", description: "Customer is confirmed on the call." },
-  { title: "Syncs To Your Calendar", description: "Booking appears in your calendar instantly." },
+  { title: "Appointment Booked", description: "After the customer confirms, Febily creates the appointment." },
+  { title: "Syncs To Your Calendar", description: "After confirmation, the appointment is added to your selected Google Calendar." },
 ];
 
 const pricing = [
@@ -74,13 +90,12 @@ const pricing = [
     name: "Starter",
     price: "$29",
     period: "/month",
-    description: "For solo barbers and small salons ready to stop missing calls.",
+    description: "For solo barbers and small salons starting with an AI receptionist.",
     features: [
-      "AI Receptionist (business hours)",
+      "AI Receptionist for inbound calls",
       "Automatic Appointment Booking",
       "Google Calendar Integration",
       "Up to 150 AI minutes per month",
-      "Email Support",
     ],
     cta: "Get Started",
     highlight: false,
@@ -89,14 +104,12 @@ const pricing = [
     name: "Growth",
     price: "$79",
     period: "/month",
-    description: "Full 24/7 coverage with the capacity most shops need to never miss a booking again.",
+    description: "For busier shops that need a larger monthly receptionist allowance.",
     features: [
-      "Everything in Starter",
-      "24/7 Call Handling",
+      "AI Receptionist for inbound calls",
+      "Automatic Appointment Booking",
+      "Google Calendar Integration",
       "Up to 600 AI minutes per month",
-      "Custom Services, Prices & Stylists",
-      "SMS Booking Confirmations",
-      "Priority Support",
     ],
     cta: "Get Started",
     highlight: true,
@@ -106,14 +119,12 @@ const pricing = [
     name: "Premium",
     price: "$149",
     period: "/month",
-    description: "For multi-chair shops and multi-location brands.",
+    description: "For high-volume shops that need the largest monthly receptionist allowance.",
     features: [
-      "Everything in Growth",
-      "Up to 1200 AI minutes per month",
-      "Multi-Location Support",
-      "Fully Custom AI Voice & Script",
-      "Dedicated Onboarding Specialist",
-      "Priority Feature Requests",
+      "AI Receptionist for inbound calls",
+      "Automatic Appointment Booking",
+      "Google Calendar Integration",
+      "Up to 1,200 AI minutes per month",
     ],
     cta: "Get Started",
     highlight: false,
@@ -122,8 +133,8 @@ const pricing = [
 
 const faqs = [
   {
-    q: "Does the AI really answer calls 24/7?",
-    a: "Yes. Febily picks up every call instantly, day or night, including weekends and holidays.",
+    q: "When will calls reach the AI receptionist?",
+    a: "Calls reach Febily according to how your existing business number is routed. The current app does not enforce separate business-hours and 24/7 schedules by plan. All plans include the same core receptionist and booking features; they differ by monthly AI-minute allowance.",
   },
   {
     q: "Will it book directly into my calendar?",
@@ -134,21 +145,29 @@ const faqs = [
     a: "Yes. Febily is designed specifically for US-based salons and barber shops with US phone numbers and English-speaking AI.",
   },
   {
+    q: "How long can one receptionist call last?",
+    a: "Each AI receptionist session is limited to 10 minutes. The plan's monthly allowance is shared across calls during the billing period.",
+  },
+  {
+    q: "Are phone-provider charges included in the monthly plan?",
+    a: "Your Febily subscription includes the AI-minute allowance shown for your plan. Your phone or number provider may charge separately for number rental, call forwarding, or carrier usage. Check that provider's terms and rates for your account.",
+  },
+  {
     q: "How long does setup take?",
-    a: "Most shops go live in under 24 hours. We handle everything — training the AI and forwarding your number.",
+    a: "Setup time depends on your phone provider and how quickly your number can be routed. The setup flow walks you through saving business details and connecting Google Calendar; carrier routing may require separate steps with your phone provider.",
   },
   {
     q: "What if the AI can't answer something?",
-    a: "Febily takes a message and forwards it to you by email or SMS — so you never lose the lead.",
+    a: "The assistant uses the business information you provide and must not guess when a detail is missing. It can direct callers to saved business contact details when configured, but the current service does not take, save, or forward a separate message.",
   },
   {
     q: "Can I cancel anytime?",
-    a: "Yes. Month-to-month pricing with no long-term contracts. Cancel in one click.",
+    a: "Yes. Subscriptions renew automatically each month until cancelled. Use the subscription-management link in your Paddle receipt or visit paddle.net. Cancellation normally takes effect at the end of the current billing period; Paddle shows the effective date.",
   },
 ];
 
 const heroTrust = [
-  "Live in under 24 hours",
+  "Step-by-step setup",
   "Google Calendar Sync",
   "No Contracts",
   "Human-like AI Receptionist",
@@ -184,15 +203,61 @@ function Card({
   );
 }
 
+let activeScrollFrame: number | null = null;
+
 const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
   e.preventDefault();
   const element = document.getElementById(id);
-  if (element) {
-    element.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (!element) return;
+
+  const stickyHeader = document.querySelector("header");
+  const headerOffset = stickyHeader instanceof HTMLElement ? stickyHeader.offsetHeight : 0;
+  const isPricingHeading = id === "pricing-heading";
+  const targetOffset = isPricingHeading ? 20 : headerOffset + 16;
+  const targetPosition = Math.max(
+    0,
+    element.getBoundingClientRect().top + window.scrollY - targetOffset,
+  );
+
+  if (activeScrollFrame !== null) {
+    window.cancelAnimationFrame(activeScrollFrame);
+    activeScrollFrame = null;
   }
+
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    window.scrollTo({ top: targetPosition, behavior: "auto" });
+    return;
+  }
+
+  const startPosition = window.scrollY;
+  const distance = targetPosition - startPosition;
+  if (Math.abs(distance) < 4) return;
+
+  const duration = Math.min(950, Math.max(500, Math.abs(distance) * 0.5));
+  let startTime: number | null = null;
+
+  const animateScroll = (timestamp: number) => {
+    if (startTime === null) startTime = timestamp;
+    const progress = Math.min((timestamp - startTime) / duration, 1);
+    const easedProgress =
+      progress < 0.5
+        ? 4 * progress * progress * progress
+        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+    window.scrollTo(0, startPosition + distance * easedProgress);
+
+    if (progress < 1) {
+      activeScrollFrame = window.requestAnimationFrame(animateScroll);
+    } else {
+      activeScrollFrame = null;
+    }
+  };
+
+  activeScrollFrame = window.requestAnimationFrame(animateScroll);
 };
 
 const scrollToForm = scrollTo("request-demo");
+const scrollToPricing = scrollTo("pricing-heading");
 
 function HeroChat() {
   const [visible, setVisible] = useState(1);
@@ -220,7 +285,7 @@ function HeroChat() {
   return (
     <div
       ref={scrollRef}
-      className="mt-6 h-[232px] space-y-2.5 overflow-y-auto pr-1 [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/10"
+      className="mt-6 h-[232px] max-md:mt-4 max-md:h-[176px] space-y-2.5 overflow-y-auto pr-1 [scrollbar-width:thin] [-ms-overflow-style:none] [&::-webkit-scrollbar]:w-1 [&::-webkit-scrollbar-thumb]:rounded-full [&::-webkit-scrollbar-thumb]:bg-white/10"
     >
       <AnimatePresence initial={false}>
         {chatScript.slice(0, visible).map((msg, i) => (
@@ -262,41 +327,148 @@ function HeroChat() {
 export default function FebilyLandingPage() {
   const [formStatus, setFormStatus] = useState<"idle" | "submitting" | "success" | "error">("idle");
   const [formError, setFormError] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [resumePlan, setResumePlan] = useState<"Starter" | "Growth" | "Premium" | null>(null);
+
+  const handleMobileNavClick =
+    (id: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+      setMobileMenuOpen(false);
+      scrollTo(id)(event);
+    };
+
+  useEffect(() => {
+    const plan = new URLSearchParams(window.location.search).get("resumePlan");
+    if (plan === "Starter" || plan === "Growth" || plan === "Premium") {
+      setResumePlan(plan);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    };
+
+    window.addEventListener("keydown", closeOnEscape);
+    return () => window.removeEventListener("keydown", closeOnEscape);
+  }, [mobileMenuOpen]);
+
+const paddleClientToken = import.meta.env.VITE_PADDLE_CLIENT_TOKEN as string | undefined;
+const paddleEnvironment = import.meta.env.VITE_PADDLE_ENVIRONMENT as string | undefined;
+const paddlePriceIds = {
+  Starter: import.meta.env.VITE_PADDLE_PRICE_STARTER as string | undefined,
+  Growth: import.meta.env.VITE_PADDLE_PRICE_GROWTH as string | undefined,
+  Premium: import.meta.env.VITE_PADDLE_PRICE_PREMIUM as string | undefined,
+};
+
 useEffect(() => {
-  const script = document.createElement("script");
-  script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
-  script.async = true;
+  if (!paddleClientToken) {
+    console.error("[paddle] VITE_PADDLE_CLIENT_TOKEN is not configured");
+    return;
+  }
 
-  script.onload = () => {
-    // @ts-ignore
-    window.Paddle.Initialize({
-      token: "live_29dd363e7d44cdfef734b1949b3",
-    });
-  };
+  if (paddleEnvironment !== "sandbox" && paddleEnvironment !== "production") {
+    console.error("[paddle] Set VITE_PADDLE_ENVIRONMENT explicitly to sandbox or production");
+    return;
+  }
 
-  document.body.appendChild(script);
-}, []);
+  let active = true;
 
-const checkout = async (priceId: string) => {
-  try {
-    const { data, error } = await supabase.auth.getUser();
+  const initializePaddle = () => {
+    if (!active) return;
 
-    if (error || !data.user) {
-      window.location.href = "/account";
+    const paddle = (window as PaddleWindow).Paddle;
+    if (!paddle) {
+      console.error("[paddle] Paddle.js loaded without exposing window.Paddle");
       return;
     }
 
-    // @ts-ignore
-    if (!window.Paddle) {
+    // Paddle requires sandbox mode to be set before Initialize when using a test_ token.
+    if (paddleEnvironment === "sandbox") {
+      paddle.Environment.set("sandbox");
+    }
+
+    paddle.Initialize({ token: paddleClientToken });
+  };
+
+  const existingScript = document.querySelector<HTMLScriptElement>(
+    'script[data-paddle-sdk="true"]',
+  );
+
+  if ((window as PaddleWindow).Paddle) {
+    initializePaddle();
+  } else if (existingScript) {
+    existingScript.addEventListener("load", initializePaddle, { once: true });
+  } else {
+    const script = document.createElement("script");
+    script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+    script.async = true;
+    script.dataset.paddleSdk = "true";
+    script.onload = initializePaddle;
+    script.onerror = () => console.error("[paddle] Failed to load Paddle.js");
+    document.body.appendChild(script);
+  }
+
+  return () => {
+    active = false;
+    existingScript?.removeEventListener("load", initializePaddle);
+  };
+}, [paddleClientToken, paddleEnvironment]);
+
+const checkout = async (plan: keyof typeof paddlePriceIds) => {
+  const priceId = paddlePriceIds[plan];
+
+  if (!paddleClientToken || !priceId) {
+    alert("Checkout is not configured for this environment yet.");
+    return;
+  }
+
+  try {
+    const { data: sessionData, error: sessionError } =
+      await supabase.auth.getSession();
+
+    if (sessionError || !sessionData.session?.access_token) {
+      window.location.assign(`/account?plan=${encodeURIComponent(plan)}`);
+      return;
+    }
+
+    const identityResponse = await fetch("/api/paddle/checkout-identity", {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${sessionData.session.access_token}`,
+      },
+    });
+    const identity = (await identityResponse.json().catch(() => ({}))) as {
+      userId?: string;
+      signature?: string;
+      error?: string;
+    };
+
+    if (identityResponse.status === 403) {
+      window.location.assign(`/account?plan=${encodeURIComponent(plan)}`);
+      return;
+    }
+    if (identityResponse.status === 409) {
+      alert(identity.error || "Your account already has an active subscription. Open the Dashboard to manage it.");
+      window.location.assign("/setup");
+      return;
+    }
+    if (!identityResponse.ok || !identity.userId || !identity.signature) {
+      throw new Error(identity.error || "Could not securely verify your checkout identity.");
+    }
+
+    const paddle = (window as PaddleWindow).Paddle;
+    if (!paddle) {
       alert("Checkout is loading. Please try again.");
       return;
     }
 
-    // @ts-ignore
-    window.Paddle.Checkout.open({
+    paddle.Checkout.open({
       items: [{ priceId, quantity: 1 }],
       customData: {
-        user_id: data.user.id,
+        user_id: identity.userId,
+        user_id_signature: identity.signature,
       },
       settings: {
         successUrl: `${window.location.origin}/setup`,
@@ -304,7 +476,7 @@ const checkout = async (priceId: string) => {
     });
   } catch (error) {
     console.error("Checkout sign-in verification failed:", error);
-    alert("Could not verify your sign-in. Please sign in again.");
+    alert(error instanceof Error ? error.message : "Could not verify your sign-in. Please sign in again.");
   }
 };
 
@@ -319,10 +491,26 @@ const checkout = async (priceId: string) => {
     const business = String(formData.get("business") || "").trim();
     const email = String(formData.get("email") || "").trim();
     const phone = String(formData.get("phone") || "").trim();
+    // Pass Formspree's hidden honeypot field through unchanged so its server
+    // can silently discard bot submissions that fill it.
+    const gotcha = String(formData.get("_gotcha") || "").trim();
 
     if (!name || !business || !email || !phone) {
       setFormStatus("error");
-      setFormError("Please fill in all fields before submitting.");
+      setFormError("Please complete all four fields before submitting.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      setFormStatus("error");
+      setFormError("Enter a valid email address so we can reply to you.");
+      return;
+    }
+
+    const phoneDigits = phone.replace(/\D/g, "");
+    if (phoneDigits.length < 7 || phoneDigits.length > 15) {
+      setFormStatus("error");
+      setFormError("Enter a phone number with 7 to 15 digits, including your country code when needed.");
       return;
     }
 
@@ -330,10 +518,10 @@ const checkout = async (priceId: string) => {
     setFormError(null);
 
     try {
-      const response = await fetch("https://formspree.io/f/mzdlrbbr", {
+      const response = await fetch("https://formspree.io/f/myejnegg", {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify({ name, business, email, phone }),
+        body: JSON.stringify({ name, business, email, phone, _gotcha: gotcha }),
       });
 
       if (response.ok) {
@@ -343,7 +531,7 @@ const checkout = async (priceId: string) => {
         const payload = await response.json().catch(() => null);
         const message =
           (payload && Array.isArray(payload.errors) && payload.errors[0]?.message) ||
-          "We couldn't submit your request. Please try again or email support@febily.com.";
+          "We couldn't submit your request. Please try again or email febilysupport@gmail.com.";
         setFormError(message);
         setFormStatus("error");
       }
@@ -362,7 +550,7 @@ const checkout = async (priceId: string) => {
 
       <header className="sticky top-0 z-50 border-b border-white/[0.06] bg-[#030306]/70 shadow-[0_1px_0_0_rgba(255,255,255,0.04)_inset,0_8px_32px_-8px_rgba(0,0,0,0.6)] backdrop-blur-2xl backdrop-saturate-150 max-md:bg-[#030306]/85">
         <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 max-md:px-4 max-md:py-3 sm:px-6 sm:py-4 lg:px-8">
-          <a href="#" onClick={(e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex items-center gap-2 rounded-full bg-white/[0.97] px-3.5 py-1.5 shadow-[0_2px_16px_-2px_rgba(255,255,255,0.15)] ring-1 ring-white/20 transition hover:bg-white sm:px-4 sm:py-2">
+          <a href="#" onClick={(e) => { e.preventDefault(); setMobileMenuOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="flex items-center gap-2 rounded-full bg-white/[0.97] px-3.5 py-1.5 shadow-[0_2px_16px_-2px_rgba(255,255,255,0.15)] ring-1 ring-white/20 transition hover:bg-white sm:px-4 sm:py-2">
             <img
               src="/febily-logo.png"
               alt="Febily"
@@ -373,28 +561,81 @@ const checkout = async (priceId: string) => {
             />
           </a>
 
-          <nav className="hidden items-center gap-8 text-sm text-white/60 md:flex">
-            <a href="#demo" className="transition-colors duration-200 hover:text-white">Sample Call</a>
-            <a href="#features" className="transition-colors duration-200 hover:text-white">Features</a>
-            <a href="#pricing" className="transition-colors duration-200 hover:text-white">Pricing</a>
-            <a href="#faq" className="transition-colors duration-200 hover:text-white">FAQ</a>
+          <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm text-white/60 md:flex">
+            <a href="#demo" onClick={scrollTo("demo")} className="transition-colors duration-200 hover:text-white">Sample Call</a>
+            <a href="#features" onClick={scrollTo("features")} className="transition-colors duration-200 hover:text-white">Features</a>
+            <a href="#pricing" onClick={scrollToPricing} className="transition-colors duration-200 hover:text-white">Pricing</a>
+            <a href="#faq" onClick={scrollTo("faq")} className="transition-colors duration-200 hover:text-white">FAQ</a>
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-3">
-            <button
+            <button type="button"
               onClick={scrollToForm}
               className="hidden shrink-0 items-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white/85 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] sm:inline-flex sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm"
             >
               Contact Sales
             </button>
-            <button
-              onClick={scrollToForm}
+            <button type="button"
+              onClick={(event) => {
+                setMobileMenuOpen(false);
+                scrollToPricing(event);
+              }}
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-[0_2px_20px_-2px_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_28px_-2px_rgba(255,255,255,0.35)] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm max-md:px-4 max-md:py-2.5 max-md:text-[13px] max-md:active:scale-[0.98]"
             >
               Get Started <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             </button>
+            <button
+              type="button"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-white/85 transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:hidden"
+              aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+              aria-expanded={mobileMenuOpen}
+              aria-controls="febily-mobile-navigation"
+              onClick={() => setMobileMenuOpen((open) => !open)}
+            >
+              {mobileMenuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div
+            id="febily-mobile-navigation"
+            className="border-t border-white/[0.07] bg-[#07070b]/95 px-4 pb-4 pt-3 shadow-[0_18px_36px_-20px_rgba(0,0,0,0.9)] backdrop-blur-2xl md:hidden"
+          >
+            <nav aria-label="Mobile navigation" className="mx-auto grid max-w-7xl grid-cols-2 gap-2">
+              {[
+                { label: "Sample Call", id: "demo" },
+                { label: "Features", id: "features" },
+                { label: "Pricing", id: "pricing" },
+                { label: "FAQ", id: "faq" },
+              ].map((item) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={handleMobileNavClick(item.id)}
+                  className="flex min-h-11 items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.035] px-3.5 text-sm font-medium text-white/80 transition-colors hover:border-white/[0.16] hover:bg-white/[0.07] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+                >
+                  {item.label}
+                  <ChevronRight className="h-4 w-4 text-white/35" />
+                </a>
+              ))}
+            </nav>
+            <button
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen(false);
+                document.getElementById("request-demo")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "start",
+                });
+              }}
+              className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl bg-white px-4 text-sm font-semibold text-black transition hover:bg-white/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
+            >
+              Contact Sales
+              <ArrowRight className="ml-2 h-4 w-4" />
+            </button>
+          </div>
+        )}
       </header>
 
       <main className="relative z-10">
@@ -411,20 +652,20 @@ const checkout = async (priceId: string) => {
             <motion.div {...fadeUp}>
               <SectionLabel>AI Receptionists for US Salons & Barber Shops</SectionLabel>
               <h1 className="mt-6 max-w-3xl text-5xl font-semibold tracking-[-0.03em] text-balance text-white max-md:mt-4 max-md:text-[2.125rem] max-md:leading-[1.1] sm:text-6xl lg:text-7xl">
-                Never Miss Another Booking.
+                Turn More Calls Into Bookings.
               </h1>
               <p className="mt-6 max-w-2xl text-lg leading-8 text-white/70 max-md:mt-4 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/75 sm:text-xl">
-                Febily is a human-like AI receptionist that answers every call, books appointments directly into your Google Calendar, and turns missed calls into paying clients—24/7.
+                Febily answers calls routed to your receptionist, helps customers book appointments, and syncs confirmed bookings with Google Calendar. Your phone routing determines when calls reach Febily; all plans share the same core features and differ by monthly AI-minute allowance.
               </p>
 
               <div className="mt-8 flex flex-col gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row sm:gap-4">
-                <button
-                  onClick={scrollToForm}
+                <button type="button"
+                  onClick={scrollToPricing}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
                 >
                   Get Started <ArrowRight className="h-4 w-4" />
                 </button>
-                <button
+                <button type="button"
                   onClick={scrollTo("demo")}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-4 max-md:text-[15px] max-md:active:bg-white/[0.1] sm:w-auto"
                 >
@@ -433,10 +674,10 @@ const checkout = async (priceId: string) => {
               </div>
 
               <div className="mt-8 grid grid-cols-2 gap-2 text-sm text-white/65 max-md:mt-6 max-md:gap-2 max-md:text-[12.5px] sm:flex sm:flex-wrap sm:gap-2.5">
-                {heroTrust.map((item) => (
+                {heroTrust.map((item, index) => (
                   <div
                     key={item}
-                    className="flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] backdrop-blur-sm max-md:justify-center max-md:px-2.5 max-md:py-2"
+                    className={`flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] backdrop-blur-sm max-md:justify-center max-md:px-2.5 max-md:py-2 ${index >= 3 ? "max-md:hidden" : ""}`}
                   >
                     <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-300/90" /> <span className="min-w-0">{item}</span>
                   </div>
@@ -445,7 +686,7 @@ const checkout = async (priceId: string) => {
             </motion.div>
 
             <motion.div {...fadeUp} transition={{ duration: 0.8, ease: "easeOut" as const, delay: 0.1 }}>
-              <Card className="relative overflow-hidden p-5 sm:p-7 lg:p-8">
+              <Card className="relative overflow-hidden p-4 sm:p-7 lg:p-8">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(99,102,241,0.15)_0%,transparent_50%),radial-gradient(ellipse_at_bottom_left,rgba(59,130,246,0.08)_0%,transparent_45%)]" />
                 <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/20 to-transparent" />
                 <div className="relative z-10">
@@ -455,23 +696,23 @@ const checkout = async (priceId: string) => {
                         <Headphones className="h-6 w-6 max-md:h-5 max-md:w-5" />
                       </div>
                       <div className="min-w-0">
-                        <div className="truncate text-sm text-white/50 max-md:text-xs">Live call · Elite Fade Barbershop</div>
+                        <div className="truncate text-sm text-white/50 max-md:text-xs">Example conversation · Elite Fade Barbershop</div>
                         <div className="text-lg font-semibold max-md:text-base">Febily AI is on the line</div>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2 rounded-full border border-emerald-400/25 bg-emerald-400/[0.08] px-3 py-1 text-xs font-medium text-emerald-300 shadow-[0_0_20px_-4px_rgba(52,211,153,0.3)]">
-                      <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-emerald-400" />
-                      Live
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
+                      Example
                     </div>
                   </div>
 
                   <HeroChat />
 
-                  <div className="mt-8 grid grid-cols-3 gap-3 max-md:mt-5 max-md:gap-2 sm:grid-cols-3 sm:gap-4">
+                  <div className="mt-8 grid grid-cols-3 gap-3 max-md:hidden sm:grid-cols-3 sm:gap-4">
                     {[
-                      { label: "Calls answered", value: "100%" },
-                      { label: "Avg. pickup", value: "< 1s" },
-                      { label: "Lost bookings", value: "Zero" },
+                      { label: "Starter", value: "150 min/mo" },
+                      { label: "Growth", value: "600 min/mo" },
+                      { label: "Premium", value: "1,200 min/mo" },
                     ].map((stat) => (
                       <div key={stat.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] max-md:rounded-xl max-md:p-2.5">
                         <div className="text-sm text-white/45 max-md:text-[10px] max-md:leading-tight">{stat.label}</div>
@@ -487,7 +728,7 @@ const checkout = async (priceId: string) => {
         </section>
 
         {/* AUDIO DEMO */}
-        <section id="demo" className="relative overflow-hidden">
+        <section id="demo" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-1/2 h-[600px] w-[800px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.12)_0%,rgba(99,102,241,0.05)_40%,transparent_70%)] blur-3xl max-md:h-[360px] max-md:w-[120%] max-md:bg-[radial-gradient(circle,rgba(139,92,246,0.1)_0%,transparent_65%)]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,rgba(3,3,6,0)_0%,rgba(3,3,6,0.3)_50%,rgba(3,3,6,0)_100%)]" />
@@ -495,26 +736,26 @@ const checkout = async (priceId: string) => {
           </div>
           <div className="relative z-10 mx-auto max-w-5xl px-4 py-28 max-md:px-5 max-md:py-16 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
           <motion.div {...fadeUp} className="text-center">
-            <SectionLabel>Sample Recording</SectionLabel>
+            <SectionLabel>Product Demo</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl lg:text-5xl">
-              Hear a Real Customer Call
+              See Febily in Action
             </h2>
             <p className="mx-auto mt-4 max-w-2xl leading-7 text-white/60 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/70">
-              Listen to an actual customer conversation handled by Febily.
+              Watch a short overview of how Febily handles customer calls and supports appointment booking.
             </p>
           </motion.div>
 
           <motion.div {...fadeUp} transition={{ duration: 0.8, ease: "easeOut" as const, delay: 0.1 }} className="mt-10 max-md:mt-8">
             <FebilyVideoPlayer />
             <p className="mt-5 text-center text-sm text-white/50 max-md:mt-4 max-md:text-[13px] max-md:text-white/60">
-              A real customer conversation demonstrating how Febily answers calls professionally.
+              A short product overview showing how Febily can support a salon or barbershop's front desk.
             </p>
           </motion.div>
           </div>
         </section>
 
         {/* FEATURES */}
-        <section id="features" className="relative overflow-hidden">
+        <section id="features" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-10%] top-[20%] h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.1)_0%,transparent_65%)] blur-3xl max-md:left-[-30%] max-md:top-[10%] max-md:h-[280px] max-md:w-[280px]" />
             <div className="absolute right-[-5%] bottom-[10%] h-[450px] w-[450px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.08)_0%,transparent_65%)] blur-3xl max-md:right-[-25%] max-md:bottom-[5%] max-md:h-[240px] max-md:w-[240px]" />
@@ -525,10 +766,10 @@ const checkout = async (priceId: string) => {
           <motion.div {...fadeUp} className="max-w-2xl">
             <SectionLabel>Features</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-              Everything a busy shop needs to turn calls into bookings.
+              A receptionist that helps turn customer calls into confirmed bookings.
             </h2>
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-              One smart receptionist that handles your phones, your calendar, and your customers — built specifically for US salons and barber shops.
+              Febily answers calls routed to your receptionist, checks appointment availability, and adds confirmed bookings to your connected Google Calendar.
             </p>
           </motion.div>
 
@@ -541,12 +782,14 @@ const checkout = async (priceId: string) => {
                   {...fadeUp}
                   transition={{ duration: 0.65, delay: index * 0.05 }}
                 >
-                  <Card className="group h-full p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/[0.14] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset,0_40px_100px_-20px_rgba(0,0,0,0.8),0_0_60px_-20px_rgba(99,102,241,0.12)] sm:p-6 max-md:p-4">
-                    <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/[0.1] bg-gradient-to-br from-blue-500/[0.12] to-violet-500/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset] transition-colors duration-300 group-hover:border-white/[0.15] max-md:h-10 max-md:w-10 max-md:rounded-xl">
+                  <Card className="group h-full p-5 transition-all duration-300 hover:-translate-y-1 hover:border-white/[0.14] hover:shadow-[0_0_0_1px_rgba(255,255,255,0.06)_inset,0_40px_100px_-20px_rgba(0,0,0,0.8),0_0_60px_-20px_rgba(99,102,241,0.12)] sm:p-6 max-md:flex max-md:items-start max-md:gap-3 max-md:p-3.5">
+                    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/[0.1] bg-gradient-to-br from-blue-500/[0.12] to-violet-500/[0.06] shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset] transition-colors duration-300 group-hover:border-white/[0.15] max-md:h-9 max-md:w-9 max-md:rounded-xl">
                       <Icon className="h-5 w-5 text-white/90 max-md:h-4 max-md:w-4" />
                     </div>
-                    <h3 className="mt-4 text-lg font-semibold sm:text-xl max-md:mt-3 max-md:text-[17px]">{feature.title}</h3>
-                    <p className="mt-2 text-[15px] leading-6 text-white/55 max-md:text-[14px] max-md:leading-[1.6] max-md:text-white/65">{feature.description}</p>
+                    <div className="min-w-0 max-md:flex-1">
+                      <h3 className="mt-4 text-lg font-semibold sm:text-xl max-md:mt-0 max-md:text-[15px]">{feature.title}</h3>
+                      <p className="mt-2 text-[15px] leading-6 text-white/55 max-md:mt-1 max-md:text-[12px] max-md:leading-[1.5] max-md:text-white/60">{feature.description}</p>
+                    </div>
                   </Card>
                 </motion.div>
               );
@@ -555,12 +798,12 @@ const checkout = async (priceId: string) => {
 
           <motion.div
             {...fadeUp}
-            className="mt-10 grid gap-3 rounded-3xl border border-white/[0.08] bg-gradient-to-r from-white/[0.04] via-white/[0.02] to-white/[0.04] p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset,0_24px_60px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4 max-md:mt-8 max-md:gap-2.5 max-md:rounded-2xl max-md:p-4"
+            className="mt-10 grid gap-3 rounded-3xl border border-white/[0.08] bg-gradient-to-r from-white/[0.04] via-white/[0.02] to-white/[0.04] p-5 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset,0_24px_60px_-20px_rgba(0,0,0,0.5)] backdrop-blur-xl sm:grid-cols-2 lg:grid-cols-4 max-md:hidden"
           >
             {[
               { icon: Lock, text: "Secure booking process" },
               { icon: ShieldCheck, text: "No long-term contracts" },
-              { icon: Zap, text: "Fast 24-hour onboarding" },
+              { icon: Zap, text: "Step-by-step setup" },
               { icon: MapPin, text: "Built for US salons & barbers" },
             ].map((item) => {
               const Icon = item.icon;
@@ -588,7 +831,7 @@ const checkout = async (priceId: string) => {
           <motion.div {...fadeUp} className="max-w-2xl">
             <SectionLabel>How It Works</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
-              From ringing phone to booked appointment in seconds.
+              From customer call to confirmed calendar booking.
             </h2>
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
               Five simple steps. No new hardware, no apps for your customers to download.
@@ -604,10 +847,10 @@ const checkout = async (priceId: string) => {
                   key={step.title}
                   {...fadeUp}
                   transition={{ duration: 0.65, delay: index * 0.08 }}
-                  className="relative max-md:rounded-2xl max-md:border max-md:border-white/[0.06] max-md:bg-white/[0.02] max-md:p-4 max-md:shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset]"
+                  className="relative max-md:border-b max-md:border-white/[0.07] max-md:pb-3 max-md:last:border-b-0 max-md:last:pb-0"
                 >
                   <div className="flex flex-col items-start max-md:flex-row max-md:items-start max-md:gap-4">
-                    <div className="relative z-10 flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#0f0f14] to-[#08080c] shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset,0_16px_48px_-12px_rgba(0,0,0,0.6),0_0_40px_-12px_rgba(99,102,241,0.15)] max-md:h-14 max-md:w-14 max-md:rounded-xl">
+                    <div className="relative z-10 flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-2xl border border-white/[0.12] bg-gradient-to-b from-[#0f0f14] to-[#08080c] shadow-[0_0_0_1px_rgba(255,255,255,0.04)_inset,0_16px_48px_-12px_rgba(0,0,0,0.6),0_0_40px_-12px_rgba(99,102,241,0.15)] max-md:h-10 max-md:w-10 max-md:rounded-lg max-md:bg-white/[0.03] max-md:shadow-none">
                       <span className="bg-gradient-to-b from-white to-white/70 bg-clip-text text-lg font-bold tracking-tight text-transparent max-md:text-base">0{index + 1}</span>
                     </div>
                     <div className="max-md:min-w-0 max-md:flex-1">
@@ -626,7 +869,7 @@ const checkout = async (priceId: string) => {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="relative overflow-hidden">
+        <section id="pricing" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-[30%] h-[700px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.1)_0%,rgba(139,92,246,0.05)_35%,transparent_65%)] blur-3xl max-md:top-[20%] max-md:h-[400px] max-md:w-[120%]" />
             <div className="absolute right-[-8%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.07)_0%,transparent_65%)] blur-3xl max-md:right-[-20%] max-md:h-[200px] max-md:w-[200px]" />
@@ -634,14 +877,19 @@ const checkout = async (priceId: string) => {
             <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-violet-400/10 to-transparent" />
           </div>
           <div className="relative z-10 mx-auto max-w-7xl px-4 py-28 max-md:px-5 max-md:py-16 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
-          <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+          <motion.div id="pricing-heading" {...fadeUp} className="mx-auto max-w-2xl text-center">
             <SectionLabel>Pricing</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
               Simple monthly pricing. No long-term contracts.
             </h2>
             <p className="mt-4 text-white/55 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-              Most shops cover their plan with just 1–2 saved bookings per month. No contracts. No setup fees.
+              Choose the monthly AI-minute allowance that fits your shop. Your phone provider may charge separately for number rental, forwarding, or calls. No long-term contracts.
             </p>
+            {resumePlan && (
+              <p role="status" className="mt-4 text-sm text-emerald-200">
+                Your account is ready. Continue with your {resumePlan} plan below to finish checkout.
+              </p>
+            )}
           </motion.div>
 
           <div className="mt-14 grid gap-5 max-md:mt-10 max-md:gap-4 lg:grid-cols-3 lg:items-stretch lg:gap-6">
@@ -679,15 +927,11 @@ const checkout = async (priceId: string) => {
                     ))}
                   </div>
                   <div className="mt-auto pt-6 max-md:pt-5">
-                    <button
+                    <button type="button"
                      
   onClick={() => {
-    if (plan.name === "Starter") {
-      checkout("pri_01kx87tjr05yndbsnfgdwee46v");
-    } else if (plan.name === "Growth") {
-      checkout("pri_01kx882g8nv2xmxwn8h611pwvp");
-    } else if (plan.name === "Premium") {
-      checkout("pri_01kx88gp65gwkh5d65hwtf0tyg");
+    if (plan.name === "Starter" || plan.name === "Growth" || plan.name === "Premium") {
+      void checkout(plan.name);
     }
   }}
   className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-all duration-200 max-md:py-3.5 max-md:text-[15px] max-md:active:scale-[0.98] ${
@@ -696,7 +940,7 @@ const checkout = async (priceId: string) => {
       : "border border-white/[0.12] bg-white/[0.04] text-white shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] hover:border-white/20 hover:bg-white/[0.07] max-md:active:bg-white/[0.1]"
   }`}
 >
-  {plan.cta}
+  {resumePlan === plan.name ? "Continue to checkout" : plan.cta}
   <ArrowRight className="h-4 w-4" />
 </button>
                     
@@ -706,20 +950,28 @@ const checkout = async (priceId: string) => {
             ))}
           </div>
 
+          <p className="mx-auto mt-8 max-w-3xl text-center text-xs leading-6 text-white/45 max-md:mt-6 max-md:px-2">
+            Monthly subscription renews automatically at the displayed plan price until cancelled.
+            Cancel using the subscription-management link in your Paddle receipt or at paddle.net.
+            Cancellation normally takes effect at the end of the current billing period; Paddle
+            shows the effective date. Applicable taxes, if any, are shown at checkout. Febily does
+            not currently charge automatic overage fees or upgrade your plan automatically.
+          </p>
+
           <div className="mt-10 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-sm text-white/50 max-md:mt-8 max-md:gap-x-4 max-md:gap-y-2.5 max-md:text-[13px] max-md:text-white/55">
             <span className="inline-flex items-center gap-2"><Lock className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Secure checkout</span>
             <span className="inline-flex items-center gap-2"><ShieldCheck className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> No long-term contracts</span>
-            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Live in 24 hours</span>
+            <span className="inline-flex items-center gap-2"><Zap className="h-4 w-4 max-md:h-3.5 max-md:w-3.5" /> Guided onboarding</span>
           </div>
 
           <div className="mt-6 text-center text-sm text-white/50 max-md:mt-5 max-md:text-[13px] max-md:text-white/55">
-            Not sure which plan? <button onClick={scrollToForm} className="text-white underline-offset-4 transition-colors hover:underline">Contact sales</button> and we'll recommend the right fit.
+            Not sure which plan? <button type="button" onClick={scrollToForm} className="text-white underline-offset-4 transition-colors hover:underline">Contact sales</button> and we'll recommend the right fit.
           </div>
           </div>
         </section>
 
         {/* CONTACT SALES */}
-        <section id="request-demo" className="relative overflow-hidden">
+        <section id="request-demo" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-[-5%] top-[20%] h-[500px] w-[500px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.1)_0%,transparent_65%)] blur-3xl max-md:left-[-25%] max-md:top-[10%] max-md:h-[280px] max-md:w-[280px]" />
             <div className="absolute right-[-5%] bottom-[10%] h-[450px] w-[450px] rounded-full bg-[radial-gradient(circle,rgba(139,92,246,0.08)_0%,transparent_65%)] blur-3xl max-md:right-[-25%] max-md:bottom-[5%] max-md:h-[240px] max-md:w-[240px]" />
@@ -737,16 +989,14 @@ const checkout = async (priceId: string) => {
                     Contact Sales
                   </h2>
                   <p className="mt-4 max-w-2xl leading-7 text-white/55 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-                    Have questions about pricing, setup, integrations, or whether Febily is right for your business? Leave your details and our team will get back to you within one business day.
+                    Have questions about pricing, setup, integrations, or whether Febily is right for your business? Tell us a little about your salon and the best way to reach you.
                   </p>
 
                   <div className="mt-8 space-y-3 max-md:mt-6 max-md:space-y-2">
                     {[
-                      "Setup guidance",
-                      "Pricing questions",
-                      "Existing business number support",
-                      "Google Calendar integration help",
-                      "Usually replies within one business day",
+                      "Setup and phone-number guidance",
+                      "Plan and pricing recommendations",
+                      "Google Calendar and integration support",
                     ].map((item) => (
                       <div
                         key={item}
@@ -761,7 +1011,7 @@ const checkout = async (priceId: string) => {
                   </div>
 
                   <div className="mt-8 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/40 max-md:mt-6 max-md:text-[11px] max-md:text-white/50">
-                    <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" /> Your info stays private</span>
+                    <span className="inline-flex items-center gap-1.5"><Lock className="h-3.5 w-3.5" /> See our Privacy Policy for details</span>
                   </div>
                 </div>
 
@@ -773,9 +1023,15 @@ const checkout = async (priceId: string) => {
                       </div>
                       <h3 className="mt-6 text-xl font-semibold">Thank you!</h3>
                       <p className="mt-3 text-white/65 max-md:text-white/75">
-                        Thanks for contacting Febily. Our team will review your inquiry and get back to you within one business day.
+                        Thanks for contacting Febily. Your submission was received.
                       </p>
-                      <button
+                      <p className="mt-3 max-w-sm text-sm leading-6 text-white/50 max-md:text-white/60">
+                        For a time-sensitive enquiry or if you do not receive a reply, email{" "}
+                        <a href="mailto:febilysupport@gmail.com" className="text-white/80 underline underline-offset-4">
+                          febilysupport@gmail.com
+                        </a>.
+                      </p>
+                      <button type="button"
                         onClick={() => setFormStatus("idle")}
                         className="mt-6 inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-3.5 max-md:active:bg-white/[0.1]"
                       >
@@ -784,8 +1040,16 @@ const checkout = async (priceId: string) => {
                     </div>
                   ) : (
                     <form onSubmit={handleRequestDemo} noValidate className="space-y-3 max-md:space-y-4">
+                      <input
+                        type="text"
+                        name="_gotcha"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        aria-hidden="true"
+                        className="absolute -left-[10000px] top-auto h-px w-px overflow-hidden"
+                      />
                       {formStatus === "error" && formError && (
-                        <div className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
+                        <div role="alert" aria-live="polite" className="rounded-2xl border border-red-400/20 bg-red-400/10 p-4 text-sm text-red-300">
                           {formError}
                         </div>
                       )}
@@ -795,10 +1059,12 @@ const checkout = async (priceId: string) => {
                         <input
                           id="name"
                           name="name"
+                          type="text"
+                          autoComplete="name"
                           required
                           maxLength={100}
                           placeholder="Jordan Smith"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -807,10 +1073,11 @@ const checkout = async (priceId: string) => {
                         <input
                           id="business"
                           name="business"
+                          autoComplete="organization"
                           required
                           maxLength={120}
                           placeholder="Elite Fade Barbershop"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -820,10 +1087,13 @@ const checkout = async (priceId: string) => {
                           id="email"
                           name="email"
                           type="email"
+                          autoComplete="email"
+                          inputMode="email"
+                          autoCapitalize="none"
                           required
                           maxLength={255}
                           placeholder="you@yourshop.com"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
 
@@ -833,12 +1103,19 @@ const checkout = async (priceId: string) => {
                           id="phone"
                           name="phone"
                           type="tel"
+                          autoComplete="tel"
+                          inputMode="tel"
                           required
-                          maxLength={20}
+                          maxLength={25}
                           placeholder="(555) 123-4567"
-                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5"
+                          className="w-full rounded-2xl border border-white/[0.1] bg-[#08080c]/80 px-4 py-2.5 text-sm text-white shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] outline-none placeholder:text-white/30 transition-colors focus:border-blue-400/30 focus:shadow-[0_0_0_3px_rgba(59,130,246,0.08)] max-md:rounded-xl max-md:px-4 max-md:py-3.5 max-md:text-base"
                         />
                       </div>
+
+                      <p className="text-center text-xs leading-5 text-white/45 max-md:text-white/55">
+                        Contact form submissions are processed by Formspree. See our{" "}
+                        <a href="/privacy" className="underline underline-offset-4 hover:text-white/80">Privacy Policy</a>.
+                      </p>
 
                       <button
                         type="submit"
@@ -849,9 +1126,6 @@ const checkout = async (priceId: string) => {
                         {formStatus !== "submitting" && <ArrowRight className="h-4 w-4" />}
                       </button>
 
-                      <div className="text-center text-xs text-white/45 max-md:pt-1 max-md:text-white/55">
-                        We'll get back to you within one business day.
-                      </div>
                     </form>
                   )}
                 </Card>
@@ -862,7 +1136,7 @@ const checkout = async (priceId: string) => {
         </section>
 
         {/* FAQ */}
-        <section id="faq" className="relative overflow-hidden">
+        <section id="faq" className="relative scroll-mt-24 overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 bottom-0 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(139,92,246,0.06)_0%,transparent_70%)] blur-3xl max-md:h-[240px] max-md:w-[110%]" />
             <div className="absolute inset-0 bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.4)_100%)] max-md:bg-[linear-gradient(to_bottom,transparent_0%,rgba(3,3,6,0.5)_100%)]" />
@@ -911,17 +1185,17 @@ const checkout = async (priceId: string) => {
                   Your next missed call could be your next best client.
                 </h2>
                 <p className="mx-auto mt-4 max-w-2xl leading-7 text-white/55 max-md:mt-3 max-md:text-[15px] max-md:leading-[1.65] max-md:text-white/65">
-                  Set up Febily in under 24 hours and never miss another booking.
+                  Set up your business profile, connect Google Calendar, and route calls from your existing business number to Febily.
                 </p>
 
                 <div className="mt-8 flex flex-col items-center justify-center gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row">
-                  <button
-                    onClick={scrollToForm}
+                  <button type="button"
+                    onClick={scrollToPricing}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
                   >
                     Get Started <ArrowRight className="h-4 w-4" />
                   </button>
-                  <button
+                  <button type="button"
                     onClick={scrollTo("demo")}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-4 max-md:text-[15px] max-md:active:bg-white/[0.1] sm:w-auto"
                   >
@@ -974,8 +1248,8 @@ const checkout = async (priceId: string) => {
               <ul className="mt-4 space-y-2 text-sm text-white/60 max-md:space-y-2.5 max-md:text-[13px] max-md:text-white/65">
                 <li>
                   Email:{" "}
-                  <a href="mailto:support@febily.com" className="text-white/90 hover:text-white">
-                    support@febily.com
+                  <a href="mailto:febilysupport@gmail.com" className="text-white/90 hover:text-white">
+                    febilysupport@gmail.com
                   </a>
                 </li>
               </ul>

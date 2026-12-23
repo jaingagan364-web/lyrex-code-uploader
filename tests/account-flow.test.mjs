@@ -1,0 +1,65 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const accountRoute = readFileSync(new URL("../src/routes/account.tsx", import.meta.url), "utf8");
+const landingPage = readFileSync(new URL("../src/components/FebilyLandingPage.tsx", import.meta.url), "utf8");
+const setupPage = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
+
+test("pricing checkout preserves the selected plan when sign-in is required", () => {
+  assert.ok(landingPage.includes("/account?plan=${encodeURIComponent(plan)}"));
+});
+
+test("successful signup or sign-in returns the customer to a validated selected plan", () => {
+  assert.ok(accountRoute.includes("getPostAuthDestination()"));
+  assert.ok(accountRoute.includes('requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium"'));
+  assert.ok(accountRoute.includes("\"/?resumePlan=\" + encodeURIComponent(requestedPlan) + \"#pricing\""));
+  assert.ok(accountRoute.includes('confirmationUrl.searchParams.set("plan", requestedPlan)'));
+  assert.ok(accountRoute.includes("getRequestedReturnTo()"));
+  assert.ok(accountRoute.includes('confirmationUrl.searchParams.set("returnTo", returnTo)'));
+  assert.ok(accountRoute.includes('returnTo === "/setup" || returnTo === "/dashboard" || returnTo === "/receptionist"'));
+  assert.ok(accountRoute.includes("supabase.auth.getSession()"));
+});
+
+test("account access without a pending checkout plan resumes only an allowed protected page or setup", () => {
+  assert.ok(accountRoute.includes("getRequestedReturnTo() ?? \"/setup\""));
+});
+
+test("pricing clearly resumes the selected plan after authentication", () => {
+  assert.ok(landingPage.includes("Your account is ready. Continue with your {resumePlan} plan below to finish checkout."));
+  assert.ok(landingPage.includes('resumePlan === plan.name ? "Continue to checkout" : plan.cta'));
+});
+
+
+test("a signed-in user with stale policy acceptance returns to account with the selected plan", () => {
+  const landingPage = readFileSync(new URL("../src/components/FebilyLandingPage.tsx", import.meta.url), "utf8");
+  assert.ok(landingPage.includes('identityResponse.status === 403'));
+  assert.ok(landingPage.includes('`/account?plan=${encodeURIComponent(plan)}`'));
+});
+
+test("pricing cards list the same core features and differ only by monthly AI-minute allowance", () => {
+  for (const feature of [
+    "AI Receptionist for inbound calls",
+    "Automatic Appointment Booking",
+    "Google Calendar Integration",
+  ]) {
+    assert.equal(landingPage.split(JSON.stringify(feature)).length - 1, 3);
+  }
+  assert.ok(landingPage.includes("Up to 150 AI minutes per month"));
+  assert.ok(landingPage.includes("Up to 600 AI minutes per month"));
+  assert.ok(landingPage.includes("Up to 1,200 AI minutes per month"));
+  assert.ok(!landingPage.includes("Everything in Starter"));
+  assert.ok(!landingPage.includes("Everything in Growth"));
+});
+
+test("Google Calendar connection has an in-context disclosure and separate affirmative consent", () => {
+  const normalizedSetupPage = setupPage.replace(/\s+/g, " ");
+  assert.ok(normalizedSetupPage.includes("Google Calendar access"));
+  assert.ok(normalizedSetupPage.includes("<code>calendar.events</code>"));
+  assert.ok(normalizedSetupPage.includes("across all"));
+  assert.ok(normalizedSetupPage.includes("Vapi and its configured voice service"));
+  assert.ok(normalizedSetupPage.includes("encrypt the refresh token"));
+  assert.ok(normalizedSetupPage.includes("not used for advertising, sale, credit or lending decisions"));
+  assert.ok(normalizedSetupPage.includes("checked={calendarConsentAcknowledged}"));
+  assert.ok(normalizedSetupPage.includes("!calendarConsentAcknowledged"));
+});

@@ -1,0 +1,161 @@
+# Febily Staging migration reconciliation
+
+**Audit date:** December 23, 2026  
+**Project:** `Febily-Staging` (`qrffqubafezdiabydaep`)  
+**Database:** PostgreSQL 17.11  
+**Method:** read-only catalog inspection plus rollback-only transactional rehearsals. No Staging migration, ledger repair, ACL update, function change, or persistent data change was performed.
+
+## Executive result
+
+The repository currently contains **29 SQL migration files**. Staging's `supabase_migrations.schema_migrations` ledger records only `20261222000100_legal_policy_acceptances`. Therefore 28 files have no ledger record in Staging. This does **not** mean all 28 should be applied or blindly marked applied: the repository includes Production-specific compatibility variants, and many corresponding schema effects already exist in Staging from earlier Staging/Preview migrations or manual setup.
+
+All 10 expected application tables exist and have RLS enabled. The inspected primary/unique/partial indexes, booking overlap exclusion constraint, Google Calendar resource-ownership uniqueness, Vapi phone mapping uniqueness, reservation and usage-ledger constraints are present and validated. A narrower source comparison found one non-blocking historical definition difference: the booking exclusion constraint lacks the partial predicate in the source migration, but the table's validated CHECK currently restricts rows to the same two statuses. Record this as migration-history drift; do not rebuild the live constraint solely to make its printed definition identical. The current schema is substantially ahead of its migration ledger.
+
+### Exact index and generated-column comparison
+
+The 11 named application indexes declared by the inspected migration files match the live Staging definitions, including the partial predicates on assistant IDs, active phone mappings, lease rows and canonical Calendar resources, plus the descending call-history time index. All 27 inspected application indexes report both `indisvalid = true` and `indisready = true`. The additional phone-number, Vapi phone-ID and Vapi call-ID unique indexes are supplied by inline table constraints; the business-owner index is part of the pre-existing baseline. The generated `business_calendar_connections.calendar_resource_key` expression also matches the source migration: `primary` resolves to the normalized account email, email-shaped calendar IDs are lowercased, and opaque IDs are trimmed.
+
+The exact `pg_policies` inventory contains six policies across three tables: three owner-scoped policies on `businesses` (authenticated INSERT, UPDATE and SELECT), one owner-scoped SELECT policy on `subscriptions`, and service-role INSERT/SELECT policies on `legal_policy_acceptances`. The remaining **seven application tables have RLS enabled but no explicit policies**: `paddle_webhook_events`, the three Calendar tables, `business_calendar_booking_holds`, `business_vapi_phone_numbers`, `vapi_call_usage`, and `vapi_call_reservations`. These backend tables are accessed by the server role or restricted SECURITY DEFINER RPCs; browser roles do not have an RLS policy path to their rows. The candidate ACL migration preserves the four owner policies and two legal-acceptance service-role policies while stripping browser grants that would otherwise allow access to the owner tables.
+
+The safe outcome is not `supabase db push` and not mass insertion into `schema_migrations`. Reconstruct migration history only after a per-file schema/function/policy/ACL comparison and evidence of the path by which the live Staging schema was created. Treat the ledger as **unreconciled**, not as a reliable execution log.
+
+## Migration-by-migration evidence
+
+“Footprint present” means the corresponding principal table, column, index, constraint, or function signature was found in the live database. It is not proof that the named file ran, ran in order, or produced an identical function body.
+
+| Migration | Observed Staging evidence | Reconciliation |
+|---|---|---|
+| `20261030000000_paddle_webhook_events.sql` | `paddle_webhook_events` and its processing-status/received index exist; subscription event-ordering field exists. | Footprint present; ledger unrecorded. |
+| `20261030000001_paddle_event_rpc.sql` | `claim_paddle_webhook_event` and both `apply_paddle_subscription_event` overloads exist. The claim RPC and seven-argument overload still have `search_path=public, pg_temp`. | Functions present; security configuration drift. |
+| `20261030000002_require_verified_subscription_owner.sql` | Seven-argument RPC checks for a missing owner, but its body still permits a new subscription row when an owner UUID is supplied and does not reject an existing orphan before owner attachment. | Partial/unsafe legacy behavior; superseded by the reviewed compatibility candidate. |
+| `20261106000000_business_vapi_assistant.sql` | Vapi assistant/provisioning columns and the partial unique assistant-ID index exist. | Footprint present; ledger unrecorded. |
+| `20261111000000_vapi_provisioning_lease.sql` | Claim/complete provisioning RPCs and lease/status columns exist. Both functions retain `search_path=public, pg_temp`. | Footprint present; security configuration drift. |
+| `20261112000000_business_google_calendar_connections.sql` | Calendar connection and OAuth-state tables, expected columns and OAuth expiry index exist. | Footprint present; ledger unrecorded. |
+| `20261116000000_business_calendar_booking_holds.sql` | Booking-holds table, idempotency/lease indexes, reserve/complete/release RPCs, and the GiST no-overlap exclusion constraint exist. The live exclusion constraint has no partial predicate, unlike the source migration's `WHERE status IN ('creating','confirmed')`; the validated status CHECK currently permits only those two states. | Footprint present; semantically equivalent under the current status CHECK, but exact constraint-definition drift remains. |
+| `20261121000000_business_calendar_booking_customer_contact.sql` | Customer name/phone fields and validated name/E.164 constraints exist; the original four-argument contact RPC was subsequently superseded. | Footprint present; superseded by consent migration. |
+| `20261121000100_booking_contact_consent.sql` | Consent timestamp exists and the five-argument contact RPC includes an explicit consent boolean. | Footprint present; ledger unrecorded. |
+| `20261211000000_vapi_call_usage_metering.sql` | Usage table, period columns, indexes and usage-seconds RPC exist. | Footprint present; inspect data provenance separately before any backfill assumption. |
+| `20261211000100_vapi_call_reservations.sql` | Reservations table, period/status constraints, unique call ID and active-period index exist; reservation RPCs exist. | Footprint present; ledger unrecorded. |
+| `20261211000200_vapi_call_reservation_release.sql` | Owner-scoped reservation-release RPC exists. | Function present; ledger unrecorded. |
+| `20261211000300_vapi_inbound_phone_metering.sql` | Phone-mapping table, provider/status/number checks and one-active-per-business index exist; inbound reservation RPC exists. | Footprint present; ledger unrecorded. |
+| `20261211000400_vapi_call_usage_atomic_settlement.sql` | Atomic usage-record/settlement RPC exists. | Function present; body/version verification remains part of exact history reconstruction. |
+| `20261211000500_vapi_duplicate_usage_integrity.sql` | Usage ledger has a primary key on `vapi_call_id`; atomic settlement RPC exists. | Idempotency footprint present; exact function body/version still needs migration-source comparison. |
+| `20261213000100_vapi_inbound_reservation_release.sql` | Inbound reservation-release RPC exists. | Function present; ledger unrecorded. |
+| `20261213000200_atomic_paddle_billing_period.sql` | Nullable `subscriptions.current_period_start` and the eight-argument atomic Paddle RPC exist. | Footprint present; ledger unrecorded. |
+| `20261213000300_require_current_billing_period_start.sql` | Current reservation RPC signature exists. | Function present; exact source-body comparison remains part of history reconstruction. |
+| `20261213000400_require_current_period_for_booking_holds.sql` | Calendar booking reservation RPC exists. | Function present; exact source-body comparison remains part of history reconstruction. |
+| `20261214000100_atomic_dashboard_usage_snapshot.sql` | Dashboard usage-snapshot RPC exists. | Function present; ledger unrecorded. |
+| `20261216000100_paddle_transaction_event_ordering.sql` | `subscriptions.paddle_transaction_event_occurred_at` exists. | Footprint present; ledger unrecorded. |
+| `20261216000200_unique_business_calendar_resource_owner.sql` | Unique partial index on non-null Calendar resource key exists. | Footprint present; ledger unrecorded. |
+| `20261219000100_production_paddle_billing_period_compatibility.sql` | Billing-period column and both RPC overloads exist, but the live seven-argument RPC lacks the update-only/no-new-row guard. Its eight-argument overload has the older `pg_catalog, public` setting. | Production-specific candidate not applied; required legacy guard is missing. |
+| `20261219000200_production_vapi_call_usage_no_estimated_backfill.sql` | Usage table and usage-seconds RPC exist. This is explicitly the Production variant that omits estimated historical period-start backfill; Staging's earlier metering migration is a separate path. | Do not treat as a Staging migration to replay. Keep its no-estimate behavior for the Production plan. |
+| `20261219000300_production_paddle_transaction_event_ordering.sql` | Transaction event ordering column exists from the earlier Staging migration. | Production-specific idempotent footprint already exists in Staging; not evidence of this file's execution. |
+| `20261219000400_vapi_dashboard_recent_call_history.sql` | Bounded recent-call-history RPC exists and is service-role-only. | Function present; ledger unrecorded. |
+| `20261222000100_legal_policy_acceptances.sql` | Table, RLS, service-role SELECT/INSERT policies and restricted grants exist; this is the only recorded Staging migration version. | Recorded and footprint present. |
+| `20261223000100_production_server_role_table_acl.sql` | Live ACLs still include broad service-role access to backend tables, direct browser writes on businesses, and excess non-DML grants. | Production-specific candidate not applied to Staging; least-privilege ACL drift confirmed. |
+| `20261223000200_security_definer_search_path.sql` | The Paddle claim RPC and two Vapi provisioning RPCs still have `search_path=public, pg_temp`. | New forward-only hardening migration; rehearsed but not applied. |
+
+## Confirmed live drift
+
+### Legacy Paddle owner guard
+
+A controlled rollback-only call to the seven-argument Paddle RPC, with a synthetic previously unseen subscription ID and a supplied owner UUID, returned evidence that a new row would be created. The surrounding transaction was rolled back. A separate post-rollback read confirmed zero synthetic subscription or webhook rows persisted.
+
+This RPC is callable only by `service_role`, and the current release webhook calls the eight-argument overload. Nevertheless, the legacy signature is a service-role trust-boundary defect and must be made update-only before release compatibility is accepted.
+
+### Table and default ACLs
+
+The live Staging grants were compared table-by-table. In particular:
+
+- `anon` has TRUNCATE/REFERENCES/TRIGGER on `businesses` and `subscriptions`.
+- `authenticated` has direct INSERT/UPDATE plus excess non-DML grants on `businesses`; on `subscriptions` it has SELECT plus excess non-DML grants.
+- `service_role` has all table privileges on most backend tables, including the Vapi usage ledger, rather than the narrower route-specific grants in the candidate migration.
+- PostgreSQL's `postgres` default table ACLs also inherit non-DML privileges to `anon`, `authenticated` and `service_role` for future public tables.
+
+The candidate ACL migration was checked against current route code: business profile changes use the authenticated server endpoint; Google Calendar disconnect requires DELETE on connection rows; OAuth callback consumes state via UPDATE; reservation and usage mutations use SECURITY DEFINER RPCs; and the usage ledger has no required direct route access.
+
+A source audit covered all 22 files under `src/routes/api/` plus the shared server helpers used by those handlers. The resulting direct table-operation matrix matches the candidate migration's service-role allowlist:
+
+| Table | Direct server-route operations observed | Candidate service_role grants |
+|---|---|---|
+| `businesses` | SELECT, INSERT, UPDATE | SELECT, INSERT, UPDATE |
+| `subscriptions` | SELECT, UPDATE | SELECT, UPDATE |
+| `paddle_webhook_events` | SELECT, UPDATE | SELECT, UPDATE |
+| `business_calendar_connections` | SELECT, INSERT, UPDATE, DELETE | SELECT, INSERT, UPDATE, DELETE |
+| `business_calendar_oauth_states` | INSERT, UPDATE (callback consumes the OAuth state with UPDATE) | SELECT, INSERT, UPDATE |
+| `business_calendar_booking_holds` | SELECT | SELECT |
+| `business_vapi_phone_numbers` | SELECT, INSERT, UPDATE | SELECT, INSERT, UPDATE |
+| `vapi_call_usage` | No direct table access; reads/writes use restricted RPCs | No direct grant |
+| `vapi_call_reservations` | SELECT, UPDATE (reconciliation compare-and-set) | SELECT, UPDATE |
+| `legal_policy_acceptances` | SELECT, INSERT (upsert uses `ignoreDuplicates: true`, not UPDATE) | SELECT, INSERT |
+
+Business setup and the Paddle webhook use a service-role client for business/subscription writes; browser sessions retain only owner-scoped SELECT on the two owner tables. The webhook claim RPC inserts/reclaims Paddle event claims under SECURITY DEFINER, so the route does not need direct INSERT on `paddle_webhook_events`. The OAuth-state callback uses UPDATE rather than DELETE. Calendar disconnect needs DELETE on connection rows. The usage/reservation state transitions remain in RPCs, while the stale-reservation reconciler uses direct SELECT and compare-and-set UPDATE. These observations support the exact grants, and the rollback-only ACL test independently asserts the full matrix.
+
+The ACL migration also revokes the global PostgreSQL default `PUBLIC EXECUTE` grant for future functions created by role `postgres`; schema-scoped REVOKEs alone cannot remove that built-in global grant. Existing functions are not altered by this default-privilege change. Explicit defaults already configured for other schemas remain schema-specific entries. The disposable PostgreSQL test confirms a future public function has no inherited EXECUTE grant for PUBLIC, anon, authenticated or service_role.
+The live catalog confirms all ten application tables in Staging are owned by `postgres` and have RLS enabled; the three existing Production application tables are also postgres-owned with RLS enabled. The ACL migration now asserts both `current_user = 'postgres'` and postgres ownership of all ten application tables before changing grants/defaults. The live default-privilege inventory also shows separate platform-managed `supabase_admin` defaults in `public`, including broad table, sequence and function grants to `anon`, `authenticated` and `service_role`. These are not the `postgres` defaults targeted by the application migration and are not modified, because `supabase_admin` is a reserved platform role. Both live SQL sessions reported `current_user = session_user = postgres`; the ACL migration now asserts this role at preflight and fails closed if run under another creator context. The application release migrations must be executed as `postgres`; otherwise the reserved-role defaults may apply to newly created objects and the intended ACL contract would not be guaranteed.
+
+## Staging data integrity snapshot — December 23, 2026
+
+A read-only aggregate check was run after the object/ACL review. It did not select or disclose customer names, emails, phone numbers, provider IDs, call content or raw error text.
+
+| Check | Aggregate result |
+|---|---:|
+| Businesses | 3 |
+| Duplicate business-owner groups | 0 |
+| Subscriptions | 20 |
+| Subscriptions without owner or business link | 0 |
+| Subscriptions referencing a nonexistent business | 0 |
+| Active subscriptions | 3; all 3 have `current_period_start` populated |
+| Active subscriptions with a currently valid billing period | 3 of 3 |
+| Owners/businesses with more than one active subscription | 0 / 0 |
+| Canceled subscriptions | 17; 16 have a NULL `current_period_start` |
+| Paddle webhook events | 127 total: 120 processed, 7 failed |
+| Failed Paddle events received in the last 7 days | 0 |
+| Failed Paddle event date range | November 4–19, 2026 |
+| Vapi call-usage rows | 11 |
+| Vapi call-reservation rows | 12: 9 recorded, 3 released |
+| Reservations referencing a nonexistent business or subscription | 0 |
+| Nonterminal Vapi call reservations (including expired nonterminal rows) | 0 / 0 |
+| Legal-policy acceptance rows | 1 |
+
+The NULL billing-period starts are confined to canceled subscriptions in this snapshot; the active rows satisfy the release's billing-period-start gate. The seven failed webhook ledger rows have non-empty error text and no `processed_at`, but this aggregate check intentionally did not reveal or classify their raw error messages. They are historical Staging records, not recent failures; preserve them for a separate targeted, redacted review. Do not bulk-retry, delete, or mark them processed as part of migration reconciliation. No data was modified.
+
+A further redacted grouping shows the seven failed events comprise one `subscription.activated`, two `subscription.canceled`, two `subscription.created`, and two `subscription.updated` events. All seven are more than 30 days old. None of their stored error messages matched the inspected SQLSTATE, uniqueness, permission, timeout, or signature-error patterns. That does not identify the root cause; retain these records for later message-level review under appropriate access controls.
+
+### SECURITY DEFINER search paths
+
+All inspected server-side application SECURITY DEFINER RPCs remain execute-restricted to `service_role`, apart from `rls_auto_enable()`, which is an event-trigger function rather than a normal callable REST RPC. Four legacy application functions had older search paths: the seven-argument Paddle apply function, Paddle claim, Vapi provisioning claim and Vapi provisioning completion. The existing Paddle compatibility candidate hardens both Paddle overloads; new migration `20261223000200` hardens the other three without rewriting historical migration files.
+
+### Exact SECURITY DEFINER function-body comparison
+
+The 19 live application SECURITY DEFINER functions were compared against the relevant migration definitions in the release branch. Eighteen bodies match an applicable source definition exactly; the remaining `reserve_vapi_inbound_call_minutes` body has the same executable SQL as its migration source and differs only in two explanatory comment lines. The seven-argument `apply_paddle_subscription_event` body matches the older Staging definition from `20261030000002_require_verified_subscription_owner.sql`, not the newer Production compatibility definition in `20261219000100_production_paddle_billing_period_compatibility.sql`; this is the already-confirmed legacy no-new-row/owner-link guard gap, not unexplained code drift. The eight-argument Paddle overload matches the Production candidate body exactly. The three legacy functions hardened by `20261223000200` retain their original migration bodies; only their per-function `search_path` configuration is changed by the new forward migration.
+
+This accounts for all 19 application functions. `rls_auto_enable()` is excluded from that count because it is a PostgreSQL event-trigger function supplied by the platform, not an application RPC. This source comparison supports that the migration ledger's uncertainty is historical provenance/order, rather than a general unexplained function-body rewrite.
+
+## Rollback-only Staging rehearsal
+
+The following three candidates and all three associated regression tests were run sequentially inside a single transaction against the actual Staging schema:
+
+1. `20261219000100_production_paddle_billing_period_compatibility.sql` and its compatibility test.
+2. `20261223000100_production_server_role_table_acl.sql` and its ACL test.
+3. `20261223000200_security_definer_search_path.sql` and its new search-path test.
+
+All completed successfully. After the ACL candidate was strengthened to revoke PostgreSQL's global `PUBLIC EXECUTE` default for functions created by `postgres`, the ACL migration and complete rollback-only regression test were run again inside a single outer transaction against the actual Staging schema. The test now creates and checks a future table, sequence and function, in addition to verifying the exact service-role grant matrix. The outer transaction was rolled back. Post-rehearsal reads confirmed:
+
+- none of the candidate migration versions were added to the ledger;
+- the legacy function search paths remained unchanged;
+- the broad table ACLs and both global/schema-scoped default-privilege records remained unchanged;
+- the temporary table, sequence and function used by the ACL test left no objects behind; and
+- the synthetic Paddle probe row count remained zero.
+
+This proves the candidates and tests execute against the current Staging schema. It does not prove the unrecorded historical migrations ran in a particular order.
+
+## Safe next step
+
+1. Preserve a fresh Staging backup and capture a schema-only/catalog snapshot before any repair.
+2. Compare every historical Staging migration body against the current function definitions, constraints, indexes, RLS policies and grants; distinguish Staging migrations from Production-specific variants.
+3. Determine whether the missing ledger rows were never written because SQL was run manually, or whether schema restore/import bypassed the migration tracker.
+4. Prepare an explicit, reviewed ledger-reconciliation/forward-repair proposal with checksums and object-level evidence.
+5. Only after separate owner approval, apply the narrow forward fixes in an approved order. Do not mass-mark 28 versions applied, run `supabase db push`, or replay the full migration directory.
+
+**No Staging or Production database change is authorized or performed by this reconciliation.**

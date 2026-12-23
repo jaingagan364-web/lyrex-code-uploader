@@ -1,0 +1,83 @@
+name: Release chain quality
+
+on:
+  pull_request:
+  push:
+    branches:
+      - fix/secure-paddle-subscription-linking
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-chain-quality-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  quality:
+    name: Build, typecheck, and lint changed TypeScript (${{ github.event_name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+
+      # Prefer Bun's frozen lockfile when it matches the manifest. Some stacked
+      # feature branches also carry a synchronized npm lockfile; use that exact
+      # lockfile as a deterministic fallback when bun.lock predates a dependency.
+      - name: Set up Bun
+        if: hashFiles('bun.lock') != ''
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+
+      - name: Install locked dependencies
+        shell: bash
+        run: |
+          if [[ -f bun.lock ]]; then
+            if bun install --frozen-lockfile; then
+              exit 0
+            fi
+            if [[ -f package-lock.json ]]; then
+              echo "Bun lockfile is not synchronized; falling back to npm ci with package-lock.json."
+              npm ci
+            else
+              echo "Bun frozen install failed and no package-lock.json is available."
+              exit 1
+            fi
+          elif [[ -f package-lock.json ]]; then
+            npm ci
+          else
+            echo "No supported dependency lockfile found."
+            exit 1
+          fi
+
+      # TanStack Router generates the route tree during the build.
+      - name: Production build
+        run: npm run build
+
+      - name: Typecheck
+        run: npm exec -- tsc --noEmit
+
+      # Existing unrelated files have legacy Prettier differences. Lint only
+      # TypeScript changed by this PR, while leaving the rest of ESLint active.
+      - name: Lint changed TypeScript files
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          mapfile -t changed_files < <(
+            git diff --name-only --diff-filter=ACMR "${BASE_SHA}...${HEAD_SHA}" -- '*.ts' '*.tsx'
+          )
+          if (("${#changed_files[@]}" > 0)); then
+            npm exec -- eslint "${changed_files[@]}" --rule 'prettier/prettier: off'
+          else
+            echo "No changed TypeScript files to lint."
+          fi

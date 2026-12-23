@@ -1,0 +1,39 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const dashboardApi = read("../src/routes/api/business/dashboard.ts");
+const dashboardPage = read("../src/routes/dashboard.tsx");
+
+test("dashboard readiness reads receptionist state only for the signed-in owner's business", () => {
+  assert.ok(dashboardApi.includes('.from("businesses")'));
+  assert.ok(dashboardApi.includes('.select("vapi_assistant_id,vapi_provisioning_status")'));
+  assert.ok(dashboardApi.includes('.eq("id", business.id)'));
+  assert.ok(dashboardApi.includes('.eq("owner_id", user.id)'));
+  assert.ok(dashboardApi.includes("receptionistReadinessResult.data?.vapi_provisioning_status"));
+  assert.ok(dashboardApi.includes("receptionistProvisioned:"));
+  assert.ok(!dashboardApi.includes("vapi_assistant_id: receptionistReadinessResult.data"));
+});
+
+test("dashboard readiness reports selected calendar state without exposing OAuth credentials", () => {
+  assert.ok(dashboardApi.includes('.from("business_calendar_connections")'));
+  assert.ok(dashboardApi.includes('.select("calendar_id,connection_status")'));
+  assert.ok(dashboardApi.includes('.eq("business_id", business.id)'));
+  assert.ok(dashboardApi.includes("calendarSelected:"));
+  assert.ok(dashboardApi.includes('connection_status === "connected"'));
+  assert.ok(!dashboardApi.includes("refresh_token"));
+  assert.ok(!dashboardApi.includes("refresh_token_encrypted"));
+});
+
+test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
+  assert.ok(dashboardPage.includes("Receptionist readiness"));
+  assert.ok(dashboardPage.includes("Subscription"));
+  assert.ok(dashboardPage.includes("AI receptionist"));
+  assert.ok(dashboardPage.includes("Google Calendar"));
+  assert.ok(dashboardPage.includes("Phone number"));
+  assert.ok(dashboardPage.includes('href="/receptionist"'));
+  assert.ok(dashboardPage.includes('href="/setup"'));
+  assert.ok(dashboardPage.includes("Not created"));
+  assert.ok(dashboardPage.includes("Reconnect"));
+});

@@ -66,10 +66,10 @@ function ThankYouPage() {
         <p className="mt-8 text-xs text-white/40">
           Questions? Email{" "}
           <a
-            href="mailto:support@febily.com"
+            href="mailto:febilysupport@gmail.com"
             className="text-white/70 underline-offset-4 hover:underline"
           >
-            support@febily.com
+            febilysupport@gmail.com
           </a>
         </p>
       </main>

@@ -1,0 +1,130 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const landingPage = readFileSync(
+  new URL("../src/components/FebilyLandingPage.tsx", import.meta.url),
+  "utf8",
+);
+
+const rootRoute = readFileSync(
+  new URL("../src/routes/__root.tsx", import.meta.url),
+  "utf8",
+);
+
+const indexRoute = readFileSync(
+  new URL("../src/routes/index.tsx", import.meta.url),
+  "utf8",
+);
+
+const usageMetering = readFileSync(
+  new URL("../src/lib/vapi-usage.ts", import.meta.url),
+  "utf8",
+);
+
+test("public plan tiers advertise the implemented monthly minute allowances", () => {
+  assert.match(landingPage, /Up to 150 AI minutes per month/);
+  assert.match(landingPage, /Up to 600 AI minutes per month/);
+  assert.match(landingPage, /Up to 1,200 AI minutes per month/);
+});
+
+test("public marketing does not promise unimplemented plan-only features", () => {
+  for (const unsupportedClaim of [
+    "AI Receptionist (business hours)",
+    "24/7 Call Handling",
+    "SMS Booking Confirmations",
+    "Priority Support",
+    "Multi-Location Support",
+    "Fully Custom AI Voice",
+    "Dedicated Onboarding Specialist",
+    "Priority Feature Requests",
+    "Fast 24-hour onboarding",
+  ]) {
+    assert.ok(
+      !landingPage.includes(unsupportedClaim),
+      `Landing page must not advertise unsupported claim: ${unsupportedClaim}`,
+    );
+  }
+});
+
+test("public copy does not promise message forwarding or appointment rescheduling", () => {
+  assert.doesNotMatch(landingPage, /schedules, reschedules, and confirms/i);
+  assert.match(
+    landingPage,
+    /does not take, save, or forward a separate message/i,
+  );
+});
+
+test("public copy explains that phone routing determines when calls reach Febily", () => {
+  assert.match(landingPage, /Your phone routing determines when calls reach Febily/);
+  assert.match(
+    landingPage,
+    /does not enforce separate business-hours and 24\/7 schedules by plan/i,
+  );
+});
+
+test("pricing discloses that phone-provider charges may be separate", () => {
+  assert.match(landingPage, /phone provider may charge separately for number rental, forwarding, or calls/i);
+  assert.match(landingPage, /Are phone-provider charges included in the monthly plan/);
+});
+
+test("pricing does not use unsupported booking-payback or absolute privacy claims", () => {
+  assert.doesNotMatch(landingPage, /Most shops cover their plan with just 1–2 saved bookings/i);
+  assert.doesNotMatch(landingPage, /Your info stays private/i);
+});
+
+test("contact form fallback uses the active Febily support inbox for errors and missing replies", () => {
+  assert.match(landingPage, /https:\/\/formspree\.io\/f\/myejnegg/);
+  assert.match(landingPage, /Please try again or email febilysupport@gmail\.com/);
+  assert.match(landingPage, /For a time-sensitive enquiry or if you do not receive a reply, email/);
+  assert.match(landingPage, /mailto:febilysupport@gmail\.com/);
+  assert.doesNotMatch(landingPage, /support@febily\.com/);
+});
+
+test("Contact Sales forwards Formspree's hidden honeypot field for server-side spam filtering", () => {
+  assert.match(landingPage, /name="_gotcha"/);
+  assert.match(landingPage, /tabIndex=\{?-1\}?/);
+  assert.match(landingPage, /aria-hidden="true"/);
+  assert.match(landingPage, /formData\.get\("_gotcha"\)/);
+  assert.match(landingPage, /_gotcha:\s*gotcha/);
+});
+
+test("hero copy does not guarantee that no bookings will be missed", () => {
+  assert.match(landingPage, /Turn More Calls Into Bookings\./);
+  assert.doesNotMatch(landingPage, /Never Miss Another Booking/i);
+  assert.match(
+    landingPage,
+    /checks appointment availability, and adds confirmed bookings to your connected Google Calendar/i,
+  );
+});
+
+test("public copy discloses the 10-minute per-session limit", () => {
+  assert.match(landingPage, /Each AI receptionist session is limited to 10 minutes/);
+  assert.match(landingPage, /After confirmation, the appointment is added to your selected Google Calendar/);
+  assert.doesNotMatch(landingPage, /Booking appears in your calendar instantly/);
+});
+
+test("public monthly plan prices stay aligned with the verified Paddle catalog", () => {
+  assert.match(landingPage, /name: "Starter",\s*price: "\$29",\s*period: "\/month"/);
+  assert.match(landingPage, /name: "Growth",\s*price: "\$79",\s*period: "\/month"/);
+  assert.match(landingPage, /name: "Premium",\s*price: "\$149",\s*period: "\/month"/);
+  assert.match(landingPage, /Monthly subscription renews automatically at the displayed plan price until cancelled/);
+  assert.match(landingPage, /subscription-management link in your Paddle receipt or at paddle\.net/);
+  assert.match(landingPage, /Cancellation normally takes effect at the end of the current billing period/);
+  assert.match(landingPage, /Applicable taxes, if any, are shown at checkout/);
+});
+
+test("server-side included minutes match the public Starter, Growth, and Premium tiers", () => {
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_STARTER[^\n]*150/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_GROWTH[^\n]*600/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_PREMIUM[^\n]*1200/);
+});
+
+
+test("SEO descriptions do not promise plan-based business-hours or 24/7 coverage", () => {
+  for (const routeMetadata of [rootRoute, indexRoute]) {
+    assert.doesNotMatch(routeMetadata, /24\/7/i);
+    assert.doesNotMatch(routeMetadata, /business.hours.*plan/i);
+    assert.match(routeMetadata, /call coverage determined by (your )?phone routing/i);
+  }
+});

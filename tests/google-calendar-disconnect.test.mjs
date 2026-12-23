@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  isGoogleTokenAlreadyRevoked,
+  revokeGoogleRefreshToken,
+  shouldRevokeGoogleGrant,
+} from "../src/lib/google-calendar-disconnect.ts";
+
+test("does not revoke a Google grant while another active Febily business uses it", () => {
+  assert.equal(shouldRevokeGoogleGrant(true), false);
+});
+
+test("revokes a Google grant when no other active Febily business uses it", () => {
+  assert.equal(shouldRevokeGoogleGrant(false), true);
+});
+
+test("treats only Google's explicit invalid_token response as already revoked", () => {
+  assert.equal(isGoogleTokenAlreadyRevoked(400, "invalid_token"), true);
+  assert.equal(isGoogleTokenAlreadyRevoked(200, "invalid_token"), false);
+  assert.equal(isGoogleTokenAlreadyRevoked(400, "access_denied"), false);
+  assert.equal(isGoogleTokenAlreadyRevoked(500, "invalid_token"), false);
+  assert.equal(isGoogleTokenAlreadyRevoked(400, null), false);
+});
+
+test("sends Google refresh tokens only in a form-encoded POST body", async () => {
+  let capturedUrl;
+  let capturedInit;
+  const result = await revokeGoogleRefreshToken(
+    "synthetic-refresh-token-for-test",
+    async (url, init) => {
+      capturedUrl = String(url);
+      capturedInit = init;
+      return new Response(null, { status: 200 });
+    },
+  );
+
+  assert.deepEqual(result, {
+    ok: true,
+    alreadyRevoked: false,
+    status: 200,
+  });
+  assert.equal(capturedUrl, "https://oauth2.googleapis.com/revoke");
+  assert.equal(capturedInit.method, "POST");
+  assert.equal(capturedInit.headers["content-type"], "application/x-www-form-urlencoded");
+  assert.equal(capturedInit.body.get("token"), "synthetic-refresh-token-for-test");
+  assert.equal(capturedUrl.includes("synthetic-refresh-token-for-test"), false);
+});
+
+test("treats Google's explicit invalid_token response as idempotent success", async () => {
+  const result = await revokeGoogleRefreshToken(
+    "synthetic-refresh-token-for-test",
+    async () => new Response(JSON.stringify({ error: "invalid_token" }), {
+      status: 400,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+
+  assert.deepEqual(result, {
+    ok: true,
+    alreadyRevoked: true,
+    status: 400,
+  });
+});
+
+test("does not treat other Google errors or network failures as successful revocation", async () => {
+  const rejected = await revokeGoogleRefreshToken(
+    "synthetic-refresh-token-for-test",
+    async () => new Response(JSON.stringify({ error: "invalid_request" }), {
+      status: 400,
+      headers: { "content-type": "application/json" },
+    }),
+  );
+  assert.deepEqual(rejected, { ok: false, status: 400, error: "invalid_request" });
+
+  const networkFailure = await revokeGoogleRefreshToken(
+    "synthetic-refresh-token-for-test",
+    async () => {
+      throw new Error("simulated network failure");
+    },
+  );
+  assert.deepEqual(networkFailure, { ok: false, status: 0, error: "network_error" });
+});

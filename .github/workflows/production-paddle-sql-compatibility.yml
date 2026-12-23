@@ -1,0 +1,573 @@
+name: Production Paddle SQL compatibility
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  detect-sql-changes:
+    name: Determine whether Production Paddle SQL checks are needed
+    runs-on: ubuntu-latest
+    outputs:
+      sql_changed: ${{ steps.detect.outputs.sql_changed }}
+    steps:
+      - name: Check out repository history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Detect SQL compatibility inputs
+        id: detect
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        shell: bash
+        run: |
+          is_sql_compatibility_input() {
+            case "$1" in
+              supabase/migrations/*.sql|\
+              supabase/tests/*.sql|\
+              scripts/local/rehearse-production-baseline.sh|\
+              scripts/local/inspect-production-backup.sh|\
+              .github/workflows/production-paddle-sql-compatibility.yml)
+                return 0
+                ;;
+              *)
+                return 1
+                ;;
+            esac
+          }
+
+          # Guard the detector itself: future-dated SQL filenames must match,
+          # while unrelated application changes must not trigger the DB job.
+          for sample in \
+            supabase/migrations/20990101000000_future_migration.sql \
+            supabase/tests/20990101000000_future_migration_test.sql \
+            scripts/local/rehearse-production-baseline.sh \
+            scripts/local/inspect-production-backup.sh \
+            .github/workflows/production-paddle-sql-compatibility.yml; do
+            if ! is_sql_compatibility_input "$sample"; then
+              echo "Expected SQL compatibility path to match: $sample" >&2
+              exit 1
+            fi
+          done
+          if is_sql_compatibility_input "src/routes/privacy.tsx"; then
+            echo "Unrelated application file incorrectly matched SQL compatibility paths." >&2
+            exit 1
+          fi
+
+          mapfile -t changed_files < <(
+            git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA"
+          )
+          sql_changed=false
+          for file in "${changed_files[@]}"; do
+            if is_sql_compatibility_input "$file"; then
+              sql_changed=true
+              break
+            fi
+          done
+
+          echo "sql_changed=$sql_changed" >> "$GITHUB_OUTPUT"
+          echo "Production SQL compatibility inputs changed: $sql_changed"
+
+  postgres-paddle-compatibility:
+    name: Rehearse Production Paddle RPC migration on disposable PostgreSQL
+    needs: detect-sql-changes
+    if: needs.detect-sql-changes.outputs.sql_changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: febily_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d febily_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: febily_test
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate local Production backup scripts syntax
+        run: |
+          bash -n scripts/local/rehearse-production-baseline.sh
+          bash -n scripts/local/inspect-production-backup.sh
+
+      - name: Install PostgreSQL client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes postgresql-client
+
+      - name: Create a minimal Production-baseline fixture
+        run: |
+          psql --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE anon NOLOGIN;
+          CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN BYPASSRLS;
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid
+            LANGUAGE sql STABLE AS 'SELECT NULL::uuid';
+
+          -- Minimal legacy SECURITY DEFINER RPC definitions matching the
+          -- signatures and pre-hardening search paths observed in Staging.
+          CREATE FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            RETURNS text LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS 'SELECT NULL::text';
+          CREATE FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
+            RETURNS jsonb LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS 'SELECT jsonb_build_object()';
+          CREATE FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
+            RETURNS jsonb LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS 'SELECT jsonb_build_object()';
+          REVOKE ALL ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            FROM PUBLIC, anon, authenticated;
+          REVOKE ALL ON FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
+            FROM PUBLIC, anon, authenticated;
+          REVOKE ALL ON FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
+            FROM PUBLIC, anon, authenticated;
+          GRANT EXECUTE ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            TO service_role;
+          GRANT EXECUTE ON FUNCTION public.claim_vapi_assistant_provisioning(uuid, uuid)
+            TO service_role;
+          GRANT EXECUTE ON FUNCTION public.complete_vapi_assistant_provisioning(uuid, uuid, text)
+            TO service_role;
+
+          -- Mirror Production's postgres-owned public-table defaults: new
+          -- application tables otherwise receive no ordinary DML grants.
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
+
+          -- Exercise the migration's sequence/function cleanup defensively.
+          -- Production's inspected current defaults are narrower for these types.
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT EXECUTE ON FUNCTIONS TO PUBLIC, anon, authenticated, service_role;
+
+          -- Match the inspected existing Production webhook ledger baseline.
+          CREATE TABLE public.paddle_webhook_events (
+            event_id text PRIMARY KEY,
+            event_type text NOT NULL,
+            occurred_at timestamptz NOT NULL,
+            received_at timestamptz NOT NULL DEFAULT now(),
+            processing_status text NOT NULL DEFAULT 'processing'
+              CHECK (processing_status IN ('processing', 'processed', 'failed')),
+            processed_at timestamptz,
+            last_error text
+          );
+          CREATE INDEX paddle_webhook_events_status_received_idx
+            ON public.paddle_webhook_events (processing_status, received_at);
+          ALTER TABLE public.paddle_webhook_events ENABLE ROW LEVEL SECURITY;
+          -- Model the broad ACLs found when restoring the Production backup.
+          -- The candidate migration must remove browser-role access itself.
+          GRANT ALL ON TABLE public.paddle_webhook_events TO anon, authenticated, service_role;
+          GRANT ALL ON TABLE public.paddle_webhook_events TO PUBLIC;
+
+          CREATE TABLE public.businesses (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            owner_id uuid NOT NULL
+          );
+          ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "Owners can view businesses"
+            ON public.businesses FOR SELECT TO authenticated
+            USING (owner_id = (SELECT auth.uid() AS uid));
+          CREATE POLICY "Owners can create businesses"
+            ON public.businesses FOR INSERT TO authenticated
+            WITH CHECK (owner_id = (SELECT auth.uid() AS uid));
+          CREATE POLICY "Owners can update businesses"
+            ON public.businesses FOR UPDATE TO authenticated
+            USING (owner_id = (SELECT auth.uid() AS uid))
+            WITH CHECK (owner_id = (SELECT auth.uid() AS uid));
+          -- Model the observed Production baseline before the compatibility
+          -- migration: owner-scoped authenticated DML plus excess non-DML grants.
+          GRANT INSERT, SELECT, UPDATE, REFERENCES, TRIGGER, TRUNCATE
+            ON TABLE public.businesses TO authenticated;
+          GRANT REFERENCES, TRIGGER, TRUNCATE
+            ON TABLE public.businesses TO anon, service_role;
+
+          -- Deliberately model the observed Production baseline: current_period_end
+          -- and event ordering exist, but current_period_start does not.
+          CREATE TABLE public.subscriptions (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id uuid,
+            business_id uuid REFERENCES public.businesses(id),
+            paddle_customer_id text,
+            paddle_transaction_id text,
+            paddle_subscription_id text NOT NULL UNIQUE,
+            status text NOT NULL,
+            price_id text,
+            current_period_end timestamptz,
+            paddle_subscription_event_occurred_at timestamptz,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "Users can view their own subscriptions"
+            ON public.subscriptions FOR SELECT TO authenticated
+            USING (user_id = (SELECT auth.uid() AS uid));
+          GRANT SELECT ON TABLE public.subscriptions TO authenticated;
+          GRANT SELECT, INSERT, UPDATE, TRUNCATE ON TABLE public.subscriptions TO service_role;
+
+          -- Minimal placeholders for backend tables created in earlier steps
+          -- of the full runbook. Their default ACLs intentionally mirror Production.
+          CREATE TABLE public.business_calendar_connections (business_id uuid PRIMARY KEY);
+          ALTER TABLE public.business_calendar_connections ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_calendar_oauth_states (state_hash text PRIMARY KEY);
+          ALTER TABLE public.business_calendar_oauth_states ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_calendar_booking_holds (id uuid PRIMARY KEY);
+          ALTER TABLE public.business_calendar_booking_holds ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.business_vapi_phone_numbers (id uuid PRIMARY KEY);
+          ALTER TABLE public.business_vapi_phone_numbers ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.vapi_call_reservations (id uuid PRIMARY KEY);
+          ALTER TABLE public.vapi_call_reservations ENABLE ROW LEVEL SECURITY;
+
+          INSERT INTO public.businesses (id, owner_id)
+          VALUES (
+            '20000000-0000-4000-8000-000000000002',
+            '10000000-0000-4000-8000-000000000001'
+          );
+
+          INSERT INTO public.subscriptions (
+            user_id,
+            business_id,
+            paddle_customer_id,
+            paddle_transaction_id,
+            paddle_subscription_id,
+            status,
+            price_id,
+            current_period_end,
+            paddle_subscription_event_occurred_at
+          )
+          VALUES (
+            '10000000-0000-4000-8000-000000000001',
+            '20000000-0000-4000-8000-000000000002',
+            'ctm_fably_ci_fixture',
+            'txn_fably_ci_fixture',
+            'sub_fably_ci_fixture',
+            'active',
+            'pri_fably_ci_fixture',
+            now() + interval '25 days',
+            now() - interval '1 hour'
+          );
+          SQL
+
+      - name: Apply the Production-specific candidate migration
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000100_production_paddle_billing_period_compatibility.sql
+
+      - name: Apply Production Vapi usage migration without estimated period backfill
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000200_production_vapi_call_usage_no_estimated_backfill.sql
+
+      - name: Test that unknown historical billing periods remain unknown
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000200_production_vapi_usage_migration_test.sql
+
+      - name: Apply Production Paddle transaction ordering migration
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000300_production_paddle_transaction_event_ordering.sql
+
+      - name: Apply service-role-only dashboard Vapi call-history RPC
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261219000400_vapi_dashboard_recent_call_history.sql
+
+      - name: Test owner-scoped dashboard call history without direct table privileges
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000400_vapi_dashboard_recent_call_history_test.sql
+
+      - name: Test preservation of existing Paddle transaction references
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000300_production_paddle_transaction_event_ordering_test.sql
+
+      - name: Test fail-closed legacy and atomic Paddle RPC behavior
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261213000200_paddle_billing_period_atomicity_test.sql
+
+      - name: Apply server-side legal policy acceptance ledger
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261222000100_legal_policy_acceptances.sql
+
+      - name: Verify policy acceptance ledger access controls
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261222000100_legal_policy_acceptances_test.sql
+
+      - name: Prove ACL preflight rejects permissive owner-read policies
+        run: |
+          set -euo pipefail
+          migration="supabase/migrations/20261223000100_production_server_role_table_acl.sql"
+          log_file="$(mktemp)"
+          trap 'rm -f "$log_file"' EXIT
+
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Owners can view businesses" ON public.businesses USING (true)'
+          if psql --set ON_ERROR_STOP=1 --file "$migration" >"$log_file" 2>&1; then
+            cat "$log_file"
+            echo "ACL migration unexpectedly accepted a permissive businesses policy" >&2
+            exit 1
+          fi
+          grep -Fq "Businesses must have one owner-scoped authenticated SELECT policy only" "$log_file" || {
+            cat "$log_file"
+            echo "ACL migration failed for an unexpected reason" >&2
+            exit 1
+          }
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Owners can view businesses" ON public.businesses USING (owner_id = (SELECT auth.uid() AS uid))'
+
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Users can view their own subscriptions" ON public.subscriptions USING (true)'
+          if psql --set ON_ERROR_STOP=1 --file "$migration" >"$log_file" 2>&1; then
+            cat "$log_file"
+            echo "ACL migration unexpectedly accepted a permissive subscriptions policy" >&2
+            exit 1
+          fi
+          grep -Fq "Subscriptions must have one owner-scoped authenticated SELECT policy only" "$log_file" || {
+            cat "$log_file"
+            echo "ACL migration failed for an unexpected reason" >&2
+            exit 1
+          }
+          psql --set ON_ERROR_STOP=1 --command \
+            'ALTER POLICY "Users can view their own subscriptions" ON public.subscriptions USING (user_id = (SELECT auth.uid() AS uid))'
+
+      - name: Reconcile exact Production server-role ACLs
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261223000100_production_server_role_table_acl.sql
+
+      - name: Pin legacy SECURITY DEFINER RPC search paths
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/migrations/20261223000200_security_definer_search_path.sql
+
+      - name: Verify hardened legacy SECURITY DEFINER RPC search paths
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000200_security_definer_search_path_test.sql
+
+      - name: Verify least-privilege server-role ACLs
+        run: |
+          psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000100_production_server_role_table_acl_test.sql
+
+      - name: Rehearse complete 23-migration release sequence on a fresh PostgreSQL baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          # Use a separate, empty database in this same disposable PostgreSQL
+          # service. The targeted compatibility fixture above remains isolated.
+          createdb --maintenance-db=febily_test febily_full_sequence
+
+          psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE SCHEMA auth;
+          CREATE TABLE auth.users (id uuid PRIMARY KEY);
+          CREATE FUNCTION auth.uid() RETURNS uuid
+            LANGUAGE sql STABLE AS $auth_uid$
+              SELECT COALESCE(
+                NULLIF(current_setting('request.jwt.claim.sub', true), ''),
+                NULLIF(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub'
+              )::uuid;
+            $auth_uid$;
+          GRANT USAGE ON SCHEMA auth TO anon, authenticated, service_role;
+          GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
+
+          -- Existing Production Paddle claim RPC is a baseline dependency,
+          -- not created by the 23 application migrations in this rehearsal.
+          CREATE FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            RETURNS text LANGUAGE sql SECURITY DEFINER
+            SET search_path = public, pg_temp
+            AS 'SELECT NULL::text';
+          REVOKE ALL ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            FROM PUBLIC, anon, authenticated;
+          GRANT EXECUTE ON FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
+            TO service_role;
+
+          -- Mirror the Production postgres-owned public defaults observed by
+          -- the read-only baseline audit. The final ACL migration must clean them.
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role;
+          ALTER DEFAULT PRIVILEGES IN SCHEMA public
+            GRANT EXECUTE ON FUNCTIONS TO PUBLIC, anon, authenticated, service_role;
+
+          CREATE TABLE public.businesses (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            owner_id uuid NOT NULL REFERENCES auth.users(id) ON DELETE CASCADE,
+            business_name text NOT NULL,
+            business_type text NOT NULL DEFAULT 'salon',
+            phone text,
+            email text,
+            address text,
+            timezone text NOT NULL DEFAULT 'UTC',
+            opening_hours jsonb NOT NULL DEFAULT '{}'::jsonb,
+            services jsonb NOT NULL DEFAULT '[]'::jsonb,
+            staff jsonb NOT NULL DEFAULT '[]'::jsonb,
+            faqs jsonb NOT NULL DEFAULT '[]'::jsonb,
+            receptionist_instructions text,
+            google_calendar_id text,
+            created_at timestamptz NOT NULL DEFAULT now(),
+            updated_at timestamptz NOT NULL DEFAULT now()
+          );
+          ALTER TABLE public.businesses ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "Owners can view businesses"
+            ON public.businesses FOR SELECT TO authenticated
+            USING (owner_id = (SELECT auth.uid() AS uid));
+          CREATE POLICY "Owners can create businesses"
+            ON public.businesses FOR INSERT TO authenticated
+            WITH CHECK (owner_id = (SELECT auth.uid() AS uid));
+          CREATE POLICY "Owners can update businesses"
+            ON public.businesses FOR UPDATE TO authenticated
+            USING (owner_id = (SELECT auth.uid() AS uid))
+            WITH CHECK (owner_id = (SELECT auth.uid() AS uid));
+          GRANT INSERT, SELECT, UPDATE, REFERENCES, TRIGGER, TRUNCATE
+            ON TABLE public.businesses TO authenticated;
+          GRANT REFERENCES, TRIGGER, TRUNCATE
+            ON TABLE public.businesses TO anon, service_role;
+
+          CREATE TABLE public.subscriptions (
+            id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+            user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE,
+            paddle_customer_id text,
+            paddle_subscription_id text,
+            paddle_transaction_id text,
+            status text NOT NULL DEFAULT 'inactive',
+            price_id text,
+            current_period_end timestamptz,
+            created_at timestamptz DEFAULT now(),
+            updated_at timestamptz DEFAULT now(),
+            business_id uuid REFERENCES public.businesses(id) ON DELETE SET NULL,
+            paddle_subscription_event_occurred_at timestamptz,
+            CONSTRAINT subscriptions_paddle_subscription_id_key UNIQUE (paddle_subscription_id),
+            CONSTRAINT subscriptions_paddle_transaction_id_key UNIQUE (paddle_transaction_id)
+          );
+          ALTER TABLE public.subscriptions ENABLE ROW LEVEL SECURITY;
+          CREATE POLICY "Users can view their own subscriptions"
+            ON public.subscriptions FOR SELECT TO authenticated
+            USING (user_id = (SELECT auth.uid() AS uid));
+          GRANT SELECT ON TABLE public.subscriptions TO authenticated;
+          GRANT SELECT, INSERT, UPDATE, TRUNCATE
+            ON TABLE public.subscriptions TO service_role;
+
+          CREATE TABLE public.paddle_webhook_events (
+            event_id text PRIMARY KEY,
+            event_type text NOT NULL,
+            occurred_at timestamptz NOT NULL,
+            received_at timestamptz NOT NULL DEFAULT now(),
+            processing_status text NOT NULL DEFAULT 'processing'
+              CHECK (processing_status IN ('processing', 'processed', 'failed')),
+            processed_at timestamptz,
+            last_error text
+          );
+          CREATE INDEX paddle_webhook_events_status_received_idx
+            ON public.paddle_webhook_events (processing_status, received_at);
+          ALTER TABLE public.paddle_webhook_events ENABLE ROW LEVEL SECURITY;
+          GRANT ALL ON TABLE public.paddle_webhook_events TO anon, authenticated, service_role;
+          GRANT ALL ON TABLE public.paddle_webhook_events TO PUBLIC;
+
+          INSERT INTO auth.users (id)
+          VALUES ('10000000-0000-4000-8000-000000000001');
+          INSERT INTO public.businesses (
+            id, owner_id, business_name, business_type, timezone
+          )
+          VALUES (
+            '20000000-0000-4000-8000-000000000002',
+            '10000000-0000-4000-8000-000000000001',
+            'Full sequence CI fixture',
+            'salon',
+            'America/Los_Angeles'
+          );
+          INSERT INTO public.subscriptions (
+            user_id, business_id, paddle_customer_id, paddle_subscription_id,
+            paddle_transaction_id, status, price_id, current_period_end,
+            paddle_subscription_event_occurred_at
+          )
+          VALUES (
+            '10000000-0000-4000-8000-000000000001',
+            '20000000-0000-4000-8000-000000000002',
+            'ctm_fably_full_sequence',
+            'sub_fably_full_sequence',
+            'txn_fably_full_sequence',
+            'active',
+            'pri_fably_ci_fixture',
+            now() + interval '25 days',
+            now() - interval '1 hour'
+          );
+          SQL
+
+          migration_list="$RUNNER_TEMP/febily-migrations.txt"
+          test_list="$RUNNER_TEMP/febily-sql-tests.txt"
+          sed -n '/^migrations=(/,/^)/p' scripts/local/rehearse-production-baseline.sh |
+            grep -oE '"[^"]+\.sql"' | tr -d '"' > "$migration_list"
+          grep -oE '^[[:space:]]*run_test "[^"]+\.sql"' scripts/local/rehearse-production-baseline.sh |
+            sed -E 's/^[[:space:]]*run_test "([^"]+)"$/\1/' > "$test_list"
+
+          [[ "$(wc -l < "$migration_list")" -eq 23 ]] || {
+            echo "Expected 23 migrations in the guarded helper" >&2
+            exit 1
+          }
+          [[ "$(wc -l < "$test_list")" -eq 8 ]] || {
+            echo "Expected 8 rollback-only tests in the guarded helper" >&2
+            exit 1
+          }
+
+          while IFS= read -r migration; do
+            echo "Applying full-sequence migration: $migration"
+            psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 --single-transaction \
+              --file "supabase/migrations/$migration"
+            # This test asserts the intermediate service_role INSERT grant from
+            # the Paddle compatibility migration. The later final ACL migration
+            # intentionally removes direct INSERT and keeps writes inside its claim RPC.
+            if [[ "$migration" == "20261219000100_production_paddle_billing_period_compatibility.sql" ]]; then
+              echo "Running intermediate Paddle compatibility regression before final ACL hardening"
+              psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 \
+                --file supabase/tests/20261219000100_production_paddle_billing_period_compatibility_test.sql
+            fi
+          done < "$migration_list"
+
+          while IFS= read -r sql_test; do
+            # Already executed immediately after its defining migration above.
+            if [[ "$sql_test" == "20261219000100_production_paddle_billing_period_compatibility_test.sql" ]]; then
+              continue
+            fi
+            echo "Running full-sequence rollback-only test: $sql_test"
+            psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 \
+              --file "supabase/tests/$sql_test"
+          done < "$test_list"
+
+          psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 --command "
+            DO \$verify\$
+            BEGIN
+              IF (SELECT count(*) FROM public.businesses) <> 1
+                OR (SELECT count(*) FROM public.subscriptions) <> 1
+                OR (SELECT count(*) FROM public.paddle_webhook_events) <> 0
+                OR (SELECT count(*) FROM public.vapi_call_usage) <> 0
+                OR (SELECT count(*) FROM public.vapi_call_reservations) <> 0
+                OR (SELECT count(*) FROM public.legal_policy_acceptances) <> 0
+              THEN
+                RAISE EXCEPTION 'Full-sequence rollback tests changed fixture data unexpectedly';
+              END IF;
+            END
+            \$verify\$;
+          "
+
+          echo "SUCCESS: full 23-migration order and all eight rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "This is not a native Supabase restore or a Production compatibility approval."

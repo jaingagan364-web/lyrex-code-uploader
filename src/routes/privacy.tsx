@@ -5,7 +5,7 @@ export const Route = createFileRoute("/privacy")({
   head: () => ({
     meta: [
       { title: "Privacy Policy — Febily" },
-      { name: "description", content: "How Febily collects, uses, and protects your information." },
+      { name: "description", content: "How Febily collects, uses, shares, and protects information." },
     ],
   }),
   component: PrivacyPage,
@@ -13,73 +13,220 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="January 1, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 23, 2026">
       <p>
-        Febily ("Febily," "we," "us," or "our") provides AI receptionist services for salons and
-        barber shops. This Privacy Policy explains how we collect, use, share, and protect
-        information when you visit our website, request a demo, or subscribe to our services.
+        Febily ("Febily," "we," "us," or "our") is the brand name under which an AI receptionist
+        service is offered to salons and barber shops. Use of the Febily name identifies the
+        service; it does not represent that Febily is a separately incorporated company. This
+        Policy explains how information is handled when you visit our website, contact us,
+        subscribe to the Service, connect a calendar, or call a business using Febily.
       </p>
 
       <h2>1. Information We Collect</h2>
       <ul>
-        <li><strong>Account & contact information:</strong> name, business name, email, phone number, and billing details you submit through our forms or checkout.</li>
-        <li><strong>Call data:</strong> audio recordings, transcripts, caller phone numbers, appointment details, and metadata generated when our AI receptionist handles calls on your behalf.</li>
-        <li><strong>Usage data:</strong> device, browser, IP address, pages viewed, and interactions with our website, collected via cookies and similar technologies.</li>
-        <li><strong>Integration data:</strong> calendar availability and appointment details from services you connect (e.g., Google Calendar).</li>
+        <li><strong>Website enquiry information:</strong> when you use our Contact Sales form, we collect the name, business name, email address, and phone number you submit. Formspree processes the form submission for us.</li>
+        <li><strong>Account and business profile information:</strong> account email and contact details, the versions of the Terms of Service and Privacy Policy accepted in the server-side account record, together with the acceptance time recorded by our server, plus business information entered during setup, such as business name and type, business address, phone number, email address, timezone, opening hours, services, staff information, FAQs, and receptionist instructions.</li>
+        <li><strong>Call and appointment information:</strong> caller phone numbers, requested services, appointment dates and times, customer names, and call-related metadata. Call audio and speech are transmitted to and processed in real time by Vapi and the telephony, speech-to-text, voice, and AI providers configured for the receptionist. When a caller books, the booking flow separately asks whether the caller's name and callback number may be saved for appointment-related contact. If the caller agrees, those details are saved in Febily's booking record and the salon's selected Google Calendar event.</li>
+        <li><strong>Google Calendar connection information:</strong> the verified connected Google account email, calendar-list metadata (calendar IDs, names, time zones and access roles), selected calendar identifier, granted OAuth permissions, and an encrypted refresh token. For availability checks, the integration reads event IDs, start and end times, status/transparency, and Febily's private booking marker from the selected calendar. It does not request event titles, descriptions, attendee details, or locations for those checks. The integration does not access Gmail or Google Drive content.</li>
+        <li><strong>Subscription, billing, and usage information:</strong> plan and subscription identifiers, subscription status, billing-period dates, Paddle customer and transaction references, Vapi call identifiers, call type, call start and end times, duration, and provider cost used for subscription metering and billing reconciliation.</li>
+        <li><strong>Technical and security data:</strong> IP address, browser/device information, request timestamps, and error or diagnostic data processed by website hosting and infrastructure to provide, secure, and troubleshoot the Service. Provider-side request, deployment, and security logs may have separate retention controls.</li>
       </ul>
 
       <h2>2. How We Use Information</h2>
       <ul>
-        <li>To provide, operate, and improve the Febily service.</li>
-        <li>To answer calls, book appointments, and sync with your calendar.</li>
-        <li>To communicate with you about your account, billing, support, and product updates.</li>
-        <li>To train and improve our AI models using de-identified or aggregated data.</li>
-        <li>To comply with legal obligations and enforce our terms.</li>
+        <li>To provide and operate the AI receptionist, appointment booking, and calendar integration features.</li>
+        <li>To create and administer accounts, subscriptions, usage metering, billing records, and customer support.</li>
+        <li>To protect the Service, prevent misuse, investigate errors, maintain security, and troubleshoot service problems.</li>
+        <li>To respond to enquiries, privacy requests, disputes, and legal obligations.</li>
+        <li>To communicate important account, billing, security, and service notices.</li>
       </ul>
+      <p>
+        Febily does not sell caller or appointment information. We do not use Google Calendar
+        data for advertising, retargeting, creditworthiness or lending decisions, or to develop
+        or train generalized, non-personalized AI or machine-learning models.
+      </p>
 
       <h2>3. How We Share Information</h2>
       <p>
-        We do not sell your personal information. We share limited information with trusted
-        service providers who help us operate the platform (hosting, telephony, AI infrastructure,
-        payment processing, analytics, and customer support), and when required by law.
+        We share information only with providers involved in delivering the relevant feature or
+        operating the Service. These currently include Supabase for account authentication and
+        database services; Vercel for website hosting and infrastructure; Vapi and the speech,
+        voice, AI-model, and telephony providers configured for calls; Google for Calendar
+        integration and support email; Paddle as Merchant of Record for checkout, payment
+        processing, subscriptions, and buyer order support; and Formspree for website enquiry
+        form processing. The exact AI, speech, voice, and telephony providers can vary with the
+        configured Vapi assistant. We do not claim that every provider receives every category
+        of information. Providers may also process information for security, fraud prevention,
+        legal compliance, or support under their applicable terms.
+      </p>
+      <p>
+        Vapi's published Terms of Service state that Vapi uses content handled through its
+        platform to improve service performance and call-improvement features, including speech
+        recognition accuracy, end-of-turn detection, interruption detection, and latency
+        reduction. Vapi states that this processing is conducted in a manner that does not
+        identify the business or caller or disclose the business's proprietary information, and
+        that it does not share such content with third-party services for their independent
+        model-training purposes. The configured model, speech-to-text, voice, and telephony
+        providers can vary and may have their own terms and data practices. See Vapi's{" "}
+        <a href="https://vapi.ai/terms-of-service" target="_blank" rel="noreferrer">published Terms of Service</a>.
+      </p>
+      <p>
+        For Contact Sales enquiries, Formspree receives the name, business name, email address,
+        and phone number entered in the form. Formspree's public information describes processing
+        in the United States and other countries where it operates. Its own privacy and security
+        practices are described in its{" "}
+        <a href="https://formspree.io/legal/privacy-policy/" target="_blank" rel="noreferrer">Privacy Policy</a>{" "}
+        and <a href="https://formspree.io/security/" target="_blank" rel="noreferrer">Security information</a>.
+        Febily does not make a fixed deletion-time promise for Formspree submissions in this Policy.
+      </p>
+      <p>
+        Depending on the location of a provider and your location, information may be processed
+        or stored in a country different from the country where it was collected. Where applicable
+        law requires safeguards for an international transfer, the relevant transfer mechanism
+        must be in place before the transfer occurs. Contact us for questions about the providers
+        used for the Service.
+      </p>
+      <p>
+        When a salon uses Febily to answer its business phone calls, the salon generally decides
+        which services it offers and how it uses appointment information about its customers.
+        Febily processes caller and booking information to provide the receptionist and booking
+        features to that salon. Febily separately uses account, subscription, billing, security,
+        and service-operation information to run and protect its own Service. The legal roles of
+        the salon and Febily depend on the actual processing and applicable law; this description
+        does not remove obligations that either party has under law.
+      </p>
+
+      <h3>Google Calendar data and Limited Use</h3>
+      <p>
+        When a business owner connects Google Calendar, Febily uses the connected account's
+        verified email and calendar-list metadata to display calendar choices. Google's current
+        <code>calendar.events</code> permission allows an app to view and edit events on all
+        calendars the connected Google account can access. Febily's current workflow reads event
+        data and creates bookings only in the one calendar selected for that business; metadata
+        from other calendars is used only to display choices. The permission is broader than the
+        event data this workflow currently uses. For availability, Febily reads only event fields
+        needed to identify conflicts and avoid duplicate Febily bookings: event ID, start and end,
+        status/transparency, and Febily's private booking marker. Febily does not request event
+        titles, descriptions, attendees, or locations for availability checks. After a caller
+        confirms an appointment and separately agrees to save the callback number, Febily creates
+        an event on the selected calendar with the confirmed appointment details, customer name,
+        and callback number.
+      </p>
+      <p>
+        During a receptionist call, the Calendar tool sends the requested service and date and
+        the resulting availability or available-time-slot information to Vapi and the voice
+        providers configured for that service so the receptionist can answer the caller. The
+        Calendar lookup does not send the Google OAuth token or full calendar event details to
+        Vapi. Febily stores the connected Google email and selected calendar identifier and stores
+        the refresh token encrypted on its server. You can change the selected calendar or
+        disconnect the connection in Setup. Disconnecting stops Febily from using that business
+        connection and attempts to revoke the Google authorization; it does not delete events
+        already created in your calendar. If revocation cannot be confirmed, Setup offers a retry.
+      </p>
+      <p>
+        The use of information received from Google Workspace scopes will adhere to the{" "}
+        <a href="https://developers.google.com/workspace/workspace-api-user-data-developer-policy" target="_blank" rel="noreferrer">Google User Data Policy</a>,
+        including the Limited Use requirements. Google user data is used only to provide the
+        requested calendar and booking features. It is not sold, used for advertising,
+        retargeting, creditworthiness or lending decisions, or used by Febily to develop, train,
+        or improve generalized, non-personalized AI or machine-learning models. Human access to
+        Google user data is limited to providing or maintaining the requested user-facing feature,
+        a specific support action for which you have given explicit, documented agreement,
+        security purposes, or compliance with law. Aggregated and anonymised information may be
+        used for internal operations. Service-provider access is limited to what is necessary to
+        deliver the requested feature, maintain security, or comply with law, and must comply
+        with Google's Limited Use requirements.
       </p>
 
       <h2>4. Data Retention</h2>
       <p>
-        We retain personal information for as long as your account is active and as needed to
-        provide the service, resolve disputes, and comply with our legal obligations. Call
-        recordings may be retained on a rolling basis according to your plan.
+        Febily keeps information for the period reasonably needed for the purpose for which it
+        was collected, including providing the Service, maintaining accounts and appointments,
+        metering subscriptions, handling support and disputes, protecting security, and meeting
+        legal or accounting obligations. Different categories can have different retention
+        periods. Account and business-profile data is generally kept while the account is active
+        and for a reasonable period afterwards for support, security, dispute, and legal purposes.
+        Booking and callback details are kept while needed to provide the appointment and related
+        business record; the salon's Google Calendar event is stored in the connected Google
+        account and is not deleted by disconnecting Febily.
+      </p>
+      <p>
+        The standard Febily assistant configuration disables persistent call recordings,
+        generated transcript artifacts, detailed pipeline logs, full message-history artifacts,
+        SIP packet captures, and video recordings. These settings do not disable real-time
+        audio/speech processing and do not prevent all provider call records, delivery logs, or
+        API/webhook logs. In the Vapi Usage Only configuration last confirmed for Febily, call
+        and chat/session history is available in Vapi for a 14-day history window. Vapi creates
+        webhook and API request logs independently of the assistant's artifact settings; under
+        its current documentation, those logs follow the longer of the call and chat history
+        windows. A history-availability window is not a promise that every related provider
+        record is deleted when the window ends. Febily does not have Vapi Zero Data Retention
+        enabled in that configuration.
+      </p>
+      <p>
+        Febily stores limited call-metering records, including call identifiers, call type,
+        start and end times, duration, and provider cost, to calculate subscription usage and
+        reconcile billing. The calendar-booking endpoint receives a live Vapi conversation
+        artifact to verify the booking read-back and the caller's separate permission to save a
+        callback number; the reviewed application flow does not write that audio or transcript
+        artifact to Febily's booking or usage records. Contact{" "}
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a> to ask about
+        information held by Febily or to submit a request. Some information may need to be
+        retained for security, billing, disputes, or legal obligations, and deletion from
+        third-party systems or backups may not be immediate.
       </p>
 
       <h2>5. Security</h2>
       <p>
-        We use industry-standard technical and organizational safeguards to protect your data,
-        including encryption in transit and at rest, restricted access controls, and monitoring.
-        No system can be guaranteed 100% secure.
+        We use technical and organisational safeguards intended to protect information,
+        including encrypted connections, access restrictions, and provider security controls.
+        Google Calendar refresh tokens are encrypted by Febily before storage using
+        AES-256-GCM. Our infrastructure providers describe additional controls for their own
+        services; those controls are subject to their terms and configurations. No system can be
+        guaranteed 100% secure. If a security incident affects information, we will investigate
+        and provide notices to affected people or authorities when required by applicable law.
       </p>
 
       <h2>6. Your Rights</h2>
       <p>
-        Depending on your location, you may have rights to access, correct, delete, or export
-        your personal information, and to opt out of certain processing. To exercise these
-        rights, email us at <a href="mailto:support@febily.com">support@febily.com</a>.
+        Depending on your location and the role Febily plays in the relevant processing, you may
+        have rights to access, correct, delete, or export personal information, or to object to
+        or opt out of certain processing. To make a request about your Febily account or
+        information processed by Febily, email{" "}
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a> with enough
+        information for us to understand the request. We may ask for reasonable information to
+        verify your identity and protect the account. If your request relates to appointment
+        information controlled by a salon, we may refer you to that salon or coordinate with it
+        where appropriate and legally permitted. We will handle requests within the time and
+        manner required by applicable law.
       </p>
 
       <h2>7. Children's Privacy</h2>
       <p>
-        Febily is intended for business use and is not directed to children under 13. We do not
-        knowingly collect personal information from children.
+        Febily accounts are intended for adults acting on behalf of salons and barber shops; they
+        are not intended for children to create their own accounts. A caller may request an
+        appointment for a minor, and a booking record may therefore contain limited information
+        about a child. The current booking flow does not provide a separate parent/guardian
+        identity-verification or consent workflow. The salon using Febily must determine whether
+        a parent or legal guardian must make or approve the booking and must obtain any permission
+        required by the law that applies to the salon and caller. Only information needed to
+        arrange the appointment should be collected. Febily should not be used to collect
+        unnecessary sensitive information about a child.
       </p>
 
       <h2>8. Changes to This Policy</h2>
       <p>
-        We may update this Privacy Policy from time to time. Material changes will be notified
-        via email or on our website.
+        We may update this Policy as the Service or applicable requirements change. We will
+        update the date shown above and provide notice of material changes through the website
+        or account email where appropriate. Where a change requires fresh consent or another
+        notice by law, we will obtain or provide it before applying the change.
       </p>
 
       <h2>9. Contact Us</h2>
       <p>
-        Questions? Email <a href="mailto:support@febily.com">support@febily.com</a>.
+        For privacy questions and requests, contact the Febily Privacy Contact at{" "}
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>. This inbox must
+        be monitored for privacy, security, account, and support requests.
       </p>
     </LegalLayout>
   );
