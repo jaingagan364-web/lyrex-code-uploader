@@ -11,6 +11,7 @@
 do $preflight$
 declare
   v_missing text[];
+  v_owner_mismatch text[];
   v_rls_missing text[];
 begin
   if current_user <> 'postgres' then
@@ -35,6 +36,28 @@ begin
 
   if cardinality(v_missing) > 0 then
     raise exception 'Required application tables are missing before ACL reconciliation: %', array_to_string(v_missing, ', ');
+  end if;
+
+  select array_agg(required.table_name order by required.table_name)
+    into v_owner_mismatch
+  from (values
+    ('businesses'),
+    ('subscriptions'),
+    ('paddle_webhook_events'),
+    ('business_calendar_connections'),
+    ('business_calendar_oauth_states'),
+    ('business_calendar_booking_holds'),
+    ('business_vapi_phone_numbers'),
+    ('vapi_call_usage'),
+    ('vapi_call_reservations'),
+    ('legal_policy_acceptances')
+  ) as required(table_name)
+  join pg_class c
+    on c.oid = to_regclass(format('public.%I', required.table_name))
+  where c.relowner <> 'postgres'::regrole;
+
+  if cardinality(v_owner_mismatch) > 0 then
+    raise exception 'Application tables must be postgres-owned before ACL reconciliation: %', array_to_string(v_owner_mismatch, ', ');
   end if;
 
   select array_agg(required.table_name order by required.table_name)
