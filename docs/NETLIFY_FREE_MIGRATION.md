@@ -230,8 +230,8 @@ controlled inbound Vapi call verification against the newly synced Staging callb
 The forward-port described above records the successful **initial** trial integration at `9b0b118`; it does not mean the private trial branch has every later release-candidate change. A fresh GitHub comparison confirms:
 
 - `deploy/netlify-free-migration` remains at `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`.
-- `fix/secure-paddle-subscription-linking` (PR #1) is now 93 commits ahead across 41 changed files. The delta includes subsequent backend work, password recovery/confirmation, owner navigation, Setup unsaved-change protection, Dashboard readiness and Receptionist stop recovery.
-- No later forward-port or Netlify build has been triggered for this 93-commit delta. The branch remains a private hosting baseline, not the latest visual/interactive Preview of the application.
+- `fix/secure-paddle-subscription-linking` (PR #1) is now over 90 commits ahead across 41 changed files. The delta includes subsequent backend work, password recovery/confirmation, owner navigation, Setup unsaved-change protection, Dashboard readiness and Receptionist stop recovery.
+- No later forward-port or Netlify build has been triggered for this over-90-commit delta. The branch remains a private hosting baseline, not the latest visual/interactive Preview of the application.
 - Do not push the delta while application code is still changing. After a code freeze, the release owner should approve one deliberate forward-port/build, confirm Netlify branch deploy/publish semantics and Free-credit impact, then perform the owner-only visual and interactive Preview review. Keep the site private; external callbacks, Google Calendar, Vapi phone/launch and Netlify scheduled reconciliation remain disabled as documented above.
 - This is not permission to enable Production features, move DNS, make the site public, or merge PR #1. The lower-cost Netlify choice is retained; no hosting upgrade or paid add-on is required for this comparison.
 
