@@ -50,6 +50,62 @@ begin
 end;
 $search_path_test$;
 
+-- Some Supabase projects include this platform-owned event-trigger helper.
+-- It is intentionally excluded from application RPC paths, but its unnecessary
+-- default PUBLIC execution grant should not expose it to browser/server API roles.
+-- Verify its event trigger still runs as postgres after narrowing its ACL.
+do $rls_helper_test$
+declare
+  v_helper oid := to_regprocedure('public.rls_auto_enable()');
+begin
+  if v_helper is null then
+    return; -- The focused Production fixture does not include this platform helper.
+  end if;
+
+  if not (select p.prosecdef
+      and p.proconfig @> ARRAY['search_path=pg_catalog']
+      and p.proowner = (select oid from pg_roles where rolname = current_user)
+    from pg_proc p where p.oid = v_helper) then
+    raise exception 'Supabase RLS event helper must retain its SECURITY DEFINER owner and pg_catalog-only path';
+  end if;
+
+  if has_function_privilege('anon', v_helper, 'EXECUTE')
+    or has_function_privilege('authenticated', v_helper, 'EXECUTE')
+    or has_function_privilege('service_role', v_helper, 'EXECUTE')
+    or not has_function_privilege(current_user, v_helper, 'EXECUTE') then
+    raise exception 'RLS event helper execution ACL is not restricted to its postgres owner';
+  end if;
+
+  if not exists (
+    select 1 from pg_event_trigger e
+    where e.evtname = 'ensure_rls'
+      and e.evtevent = 'ddl_command_end'
+      and e.evtfoid = v_helper
+      and e.evtowner = (select oid from pg_roles where rolname = current_user)
+      and e.evtenabled = 'O'
+  ) then
+    raise exception 'Expected postgres-owned ensure_rls event trigger is missing or disabled';
+  end if;
+
+  if to_regclass('public.__febily_rls_auto_enable_acl_test') is not null then
+    raise exception 'Temporary RLS event-trigger test table already exists';
+  end if;
+
+  execute 'create table public.__febily_rls_auto_enable_acl_test (id integer)';
+
+  if not exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname = 'public'
+      and c.relname = '__febily_rls_auto_enable_acl_test'
+      and c.relrowsecurity
+  ) then
+    raise exception 'The ensure_rls event trigger stopped enabling RLS after helper execution ACL was narrowed';
+  end if;
+end;
+$rls_helper_test$;
+
 select
   p.proname,
   pg_get_function_identity_arguments(p.oid) AS arguments,
