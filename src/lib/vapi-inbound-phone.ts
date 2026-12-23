@@ -80,7 +80,7 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
   // requires an additional explicit opt-in after PSTN proof and go-live approval.
   if (
     !isVapiPhoneLaunchEnabled(
-      getDeploymentEnvironment(env["VERCEL_ENV"], env["APP_DEPLOYMENT_ENV"]),
+      getDeploymentEnvironment(env["VERCEL_ENV"], env["APP_DEPLOYMENT_ENV"], Boolean(env["SITE_ID"]?.trim())),
       env["VAPI_PHONE_LAUNCH_ENABLED"],
       env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
     )
