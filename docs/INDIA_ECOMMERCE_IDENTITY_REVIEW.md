@@ -1,7 +1,7 @@
 # Public operator identity and India e-commerce disclosure review
 
 **Status:** Internal research note only. Not legal advice, a final classification, or approval to publish.  
-**Checked:** December 22, 2026.  
+**Checked:** December 23, 2026.  
 **Purpose:** Protect the owner's preference not to publish personal/family names or a home location, while avoiding an unsupported promise that brand-only public terms satisfy every applicable law.
 
 ## 1. Owner's stated public-privacy preference
@@ -21,6 +21,18 @@ Paddle's current public Master Services Agreement was last updated December 3, 2
 
 Therefore Paddle's Merchant-of-Record status is relevant and may make Paddle the legal seller to the end buyer, but it does **not** by itself establish that Febily's Supplier URL is outside all local website-disclosure rules. The exact Paddle agreement accepted by the vendor account and any order form must be checked privately; a public MSA version is not proof of the account's accepted agreement.
 
+The December 23, 2026 review of the current public MSA also confirmed two separate supplier-side provisions: clause 9.1 permits Paddle to request information about the Supplier and its business, including ownership/ultimate-beneficial-owner, tax and registration information; clause 11.1(ii) requires the Supplier to be the Product owner or legally authorised to act for the owner. These are private supplier-account accuracy/authority obligations, distinct from what Febily displays publicly. Clause 9.2 continues to require the Supplier URL to reflect Paddle's reseller role and comply with applicable law in jurisdictions where the Product is sold.
+
+### Paddle buyer-visible identity fields — verified December 23, 2026
+
+Paddle's current public account documentation distinguishes three fields:
+
+- **Legal Name:** Paddle says this is shown on checkout. Its Help Center also says the Legal Name is included in checkout and customer purchase emails.
+- **Company Display Name:** Paddle says this can replace the Legal Name in customer emails; its API documentation describes the display name as appearing on invoices, receipts and the customer portal. It does **not** say this field replaces the Legal Name on checkout.
+- **Contact Name:** Paddle describes this as the account owner's name used when Paddle staff contact the Supplier, not as a customer-email field.
+
+Accordingly, setting a Company Display Name to “Febily” is **not** a verified way to hide the vendor Legal Name on checkout. Do not promise the owner that customers see only the Febily brand in Paddle checkout. Ask Paddle Seller Support to confirm the actual Sandbox and Live account's checkout, receipt, invoice and portal fields and the available lawful seller-name options in writing. Do not alter KYC/vendor identity fields to an invented name or an inaccurate entity. This buyer-facing Paddle disclosure is separate from any Rule 4 disclosure that may apply to Febily's own Supplier URL.
+
 ## 3. Indian Consumer Protection (E-Commerce) Rules — verified text and dates
 
 ### Scope and definitions
@@ -31,7 +43,9 @@ Rule 2(1) says the Rules apply to all goods and services bought or sold over a d
 
 ### B2B customers and the statutory meaning of "consumer"
 
-The 2019 Act's consumer definition excludes services availed for a commercial purpose, but preserves an exception where a natural person uses goods/services exclusively to earn their livelihood through self-employment. This means it is unsafe to assume either that every salon business buyer is a consumer or that every sole-proprietor salon buyer is outside consumer law.
+Section 2(7) of the Consumer Protection Act, 2019 defines a consumer to exclude a person who avails a service for a commercial purpose, while preserving an exception where a natural person uses the service exclusively to earn their livelihood by means of self-employment. This is a separate question from whether the Supplier's website is an e-commerce entity within Rule 3 and whether Rule 2(1)'s broad coverage of goods/services sold over digital networks applies. Do not assume that a B2B buyer's non-consumer status, on its own, resolves every entity-level Rule 4 duty.
+
+This means it is unsafe to assume either that every salon business buyer is a consumer or that every sole-proprietor salon buyer is outside consumer law.
 
 A directly relevant Supreme Court decision is *M/s Poly Medicure Ltd. v. M/s Brillio Technologies Pvt. Ltd.*, 2025 INSC 1314, Civil Appeal 6349 of 2024, decided November 13, 2025. The Court held that the dominant purpose and direct nexus to profit-generating activity matter. It treated a company's purchase of software to automate its existing import/export business as commercial, while explaining that a self-employed individual using a service for livelihood may fall within the exception. The judgment interpreted the corresponding definition in the 1986 Act; counsel should confirm its application to the 2019 Act's definition and the E-Commerce Rules.
 
@@ -43,7 +57,7 @@ The original 2020 wording stated that an e-commerce entity shall be a company/fo
 
 ### 2026 amendment effective January 1, 2027
 
-The Consumer Protection (E-Commerce) (Amendment) Rules, 2026 (G.S.R. 789(E), dated September 9, 2026) take effect on **January 1, 2027**. They replace Rule 4(2) with a requirement that every e-commerce entity provide the following information clearly and accessibly on its platform, prominently at an appropriate place:
+The Consumer Protection (E-Commerce) (Amendment) Rules, 2026 (G.S.R. 789(E), dated September 9, 2026) take effect on **January 1, 2027**. Important nuance: the original 2020 Rule 4(2) already required a covered entity to display its legal name, principal geographic addresses, website details and customer-care/grievance contact details. The 2026 amendment rewrites the content and presentation requirements; it is not the first appearance of legal-name/address disclosure. The amended text specifically lists the legal name, principal geographic address of headquarters and all branches, website name/details, and customer-care and grievance-officer contact details including email, landline and mobile. It also expressly retains a separate Rule 4(4) obligation to display the grievance officer's name, contact details and designation. They replace Rule 4(2) with a requirement that every e-commerce entity provide the following information clearly and accessibly on its platform, prominently at an appropriate place:
 - the legal name of the e-commerce entity;
 - the principal geographic address of its headquarters and all branches;
 - the website name and details; and
@@ -118,3 +132,5 @@ The Gazette also changes the marketplace seller-data duties in Rule 5(3)(a) and 
 - [Paddle Master Services Agreement](https://www.paddle.com/legal/terms): current public MSA (last updated December 3, 2026); see clauses 2.1–2.2, 9.2–9.3, and 10.1.
 - [Paddle: The legal relationship between Paddle and you](https://www.paddle.com/help/start/intro-to-paddle/the-legal-relationship-between-paddle-and-you): authorised reseller description.
 - [Paddle: Changing your vendor account name](https://www.paddle.com/help/start/intro-to-paddle/how-do-i-change-my-vendor-account-name): the Legal Name appears on checkout and customer emails; Company Display Name replaces it only in customer emails; Contact Name is described as the owner-of-account name used when Paddle staff contact the vendor.
+- [Paddle Developer — Account API](https://developer.paddle.com/api-reference/account/): says the account legal name is shown at checkout and the display name is shown on invoices, receipts and the customer portal; only Paddle can change the legal name, display name and website.
+- [Consumer Protection Act, 2019 — official India Code PDF](https://www.indiacode.nic.in/bitstream/123456789/16939/1/a2019-35.pdf): section 1(4) states the Act applies to all goods and services, and section 2(7) defines “consumer” with a commercial-purpose exclusion and a livelihood-by-self-employment exception for a natural person.
