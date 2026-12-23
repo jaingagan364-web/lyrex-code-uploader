@@ -53,6 +53,8 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.match(provisioningRoute, /assistantName: typeof savedAssistant\.name === "string"/);
   assert.match(provisioningRoute, /calendarToolSetMatches\(savedModelTools, expectedModelTools\)/);
   assert.match(provisioningRoute, /savedServer\["url"\] !== expectedUsageServer\.url/);
+  assert.match(provisioningRoute, /!savedServerMessages\.includes\("tool-calls"\)/);
+  assert.match(provisioningRoute, /!savedClientMessages\.includes\("tool-calls"\)/);
   assert.match(provisioningRoute, /savedMetadata\?\.\["febilyBusinessId"\] !== business\.id/);
   assert.match(provisioningRoute, /savedModelMessages\.length === 1/);
   assert.match(provisioningRoute, /model\["tools"\] = calendarTools\?\.length \? calendarTools : \[\]/);
