@@ -4,15 +4,6 @@ on:
   pull_request:
     branches:
       - main
-    paths:
-      - ".github/workflows/netlify-release-candidate.yml"
-      - "netlify.toml"
-      - "netlify/**"
-      - "package.json"
-      - "package-lock.json"
-      - "vite.config.ts"
-      - "src/**"
-      - "tests/**"
   workflow_dispatch:
 
 permissions:
