@@ -3,6 +3,8 @@ import { userHasCurrentLegalAcceptance } from "./legal-acceptance-server.ts";
 import { resolveVapiPhoneIdentity } from "./vapi-inbound-phone-identity.ts";
 import { isVapiPhoneLaunchEnabled } from "./vapi-phone-launch.ts";
 import { getDeploymentEnvironment } from "./deployment-environment.ts";
+import { fetchVapiAssistant } from "./vapi-calendar-tools.ts";
+import { hasFebilyRuntimeAssistantConfig } from "./vapi-assistant-prompt.ts";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -44,6 +46,10 @@ type InboundAssistantRequestDependencies = {
   createSupabase?: () => unknown;
   hasLegalAcceptance?: (identity: { phoneNumberId: string; phoneNumber: string }) => Promise<boolean>;
   env?: Record<string, string | undefined>;
+  fetchAssistant?: (assistantId: string, timeoutMs?: number) => Promise<{
+    assistant: unknown;
+    businessId: string;
+  }>;
 };
 
 /**
@@ -189,6 +195,7 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
 
     const result = isRecord(reservation) ? reservation : null;
     const assistantId = safeString(result?.["assistant_id"], 200);
+    const businessId = safeString(result?.["business_id"], 80);
     const reservationId = safeString(result?.["reservation_id"], 80);
     const state = result?.["state"];
     const maxDurationSeconds = Number(result?.["max_duration_seconds"]);
@@ -197,6 +204,7 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
       !result ||
       (state !== "reserved" && state !== "active") ||
       !assistantId ||
+      !businessId ||
       !reservationId ||
       !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(reservationId) ||
       !Number.isInteger(maxDurationSeconds) ||
@@ -231,11 +239,45 @@ export async function handleVapiAssistantRequest(request: Request, dependencies:
       return spokenError(errorMessage);
     }
 
+    // A Vapi dashboard edit can bypass Febily's provisioning and profile-sync
+    // checks. Re-read the authoritative business and assistant before allowing
+    // Vapi to select it. Any failure falls through the catch block, which
+    // releases only the still-reserved row for this exact call ID.
+    const serviceSupabase = supabase as unknown as ServerSupabase;
+    const { data: business, error: businessLookupError } = await serviceSupabase
+      .from("businesses")
+      .select("id,business_name,vapi_assistant_id,vapi_provisioning_status")
+      .eq("id", businessId)
+      .eq("vapi_assistant_id", assistantId)
+      .eq("vapi_provisioning_status", "provisioned")
+      .maybeSingle();
+    if (
+      businessLookupError ||
+      !business ||
+      typeof business.business_name !== "string" ||
+      !business.business_name.trim()
+    ) {
+      throw new Error("The inbound assistant business mapping could not be verified.");
+    }
+
+    const fetchAssistant = dependencies.fetchAssistant ?? fetchVapiAssistant;
+    const liveAssistant = await fetchAssistant(assistantId, 4_500);
+    if (
+      liveAssistant.businessId !== businessId ||
+      !hasFebilyRuntimeAssistantConfig(liveAssistant.assistant, {
+        assistantId,
+        orgId: expectedOrgId,
+        businessId,
+        businessName: business.business_name,
+      })
+    ) {
+      throw new Error("The inbound assistant runtime configuration does not match Febily's required settings.");
+    }
+
     // Every Febily business assistant is provisioned and profile-synced
     // with a saved maxDurationSeconds of exactly 600, and the inbound SQL RPC
     // reserves exactly 600 seconds. Do not send maxDurationSeconds in
     // assistantOverrides: it is not a documented per-call override field.
-    // The phone-number connection flow and profile sync verify the saved cap.
     const response = json({ assistantId });
     // Keep the reservation once a valid assistant response is ready for Vapi.
     // The authenticated assistant.started and end-of-call-report messages then
