@@ -47,13 +47,13 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
 
 test("Google Calendar OAuth has an in-context disclosure and affirmative consent gate", () => {
   assert.ok(setupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
-  assert.ok(setupRoute.includes("Before you connect Google Calendar"));
-  assert.ok(setupRoute.includes("<code>calendar.events</code> permission allows Febily to view"));
-  assert.ok(setupRoute.includes("all calendars your connected Google account can access"));
-  assert.ok(setupRoute.includes("single calendar you select for this business"));
-  assert.ok(setupRoute.includes("event start and end times"));
-  assert.ok(setupRoute.includes("resulting availability or available time slots"));
-  assert.ok(setupRoute.includes("I understand and authorize Febily"));
+  assert.ok(setupRoute.includes("How Febily uses your Google Calendar"));
+  assert.ok(setupRoute.includes("<code>calendar.events</code> permission can view and edit events across calendars"));
+  assert.ok(setupRoute.includes("your account can access"));
+  assert.ok(setupRoute.includes("calendar selected for this business"));
+  assert.ok(setupRoute.includes("event start/end times and status"));
+  assert.ok(setupRoute.includes("resulting availability or time slots"));
+  assert.ok(setupRoute.includes("I authorize Febily to use my Google Calendar data"));
   assert.ok(setupRoute.includes("if (!calendarConsentAcknowledged)"));
   assert.ok(setupRoute.includes(
     'disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}',
