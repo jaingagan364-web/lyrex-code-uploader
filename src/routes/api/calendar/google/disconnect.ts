@@ -52,8 +52,9 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
             return json({ success: true, disconnected: true });
           }
           const connection = {
-            refresh_token_encrypted: result.refresh_token_encrypted,
-            connection_status: result.connection_status,
+            refresh_token_encrypted: typeof result.refresh_token_encrypted === "string"
+              ? result.refresh_token_encrypted
+              : "",
             account_email: result.account_email,
           };
 
