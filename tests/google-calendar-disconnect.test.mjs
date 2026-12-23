@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  escapeGoogleAccountEmailLikePattern,
   isGoogleTokenAlreadyRevoked,
   revokeGoogleRefreshToken,
   shouldRevokeGoogleGrant,
@@ -13,6 +14,17 @@ test("does not revoke a Google grant while another active Febily business uses i
 
 test("revokes a Google grant when no other active Febily business uses it", () => {
   assert.equal(shouldRevokeGoogleGrant(false), true);
+});
+
+test("escapes LIKE wildcards in Google account emails while preserving case-insensitive matching", () => {
+  assert.equal(
+    escapeGoogleAccountEmailLikePattern("first_last%tag@example.com"),
+    "first\\_last\\%tag@example.com",
+  );
+  assert.equal(
+    escapeGoogleAccountEmailLikePattern("plain@example.com"),
+    "plain@example.com",
+  );
 });
 
 test("treats only Google's explicit invalid_token response as already revoked", () => {
