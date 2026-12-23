@@ -2,8 +2,6 @@ import { timingSafeEqual } from "node:crypto";
 import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import { fetchVapiAssistant } from "./vapi-assistant-runtime.ts";
 export { fetchVapiAssistant };
-import { fetchVapiAssistant } from "./vapi-inbound-phone.ts";
-export { fetchVapiAssistant };
 import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
