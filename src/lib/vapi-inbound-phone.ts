@@ -3,7 +3,6 @@ import { userHasCurrentLegalAcceptance } from "./legal-acceptance-server.ts";
 import { resolveVapiPhoneIdentity } from "./vapi-inbound-phone-identity.ts";
 import { isVapiPhoneLaunchEnabled } from "./vapi-phone-launch.ts";
 import { getDeploymentEnvironment } from "./deployment-environment.ts";
-import { fetchVapiAssistant } from "./vapi-calendar-tools.ts";
 import { hasFebilyRuntimeAssistantConfig } from "./vapi-assistant-prompt.ts";
 
 type JsonRecord = Record<string, unknown>;
@@ -16,6 +15,35 @@ function safeString(value: unknown, maxLength = 200): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length > 0 && trimmed.length <= maxLength ? trimmed : null;
+}
+
+
+/**
+ * Fetch the authoritative assistant using the server key. Kept in this module
+ * so the inbound dispatcher and direct Node regression tests do not need to
+ * load the browser/calendar-tools module or its Vite aliases.
+ */
+export async function fetchVapiAssistant(assistantId: string, timeoutMs = 8_000) {
+  const privateKey = process.env["VAPI_PRIVATE_KEY"];
+  const orgId = process.env["VAPI_ORG_ID"];
+  if (!privateKey || !orgId) throw new Error("Vapi server configuration is incomplete.");
+
+  const response = await fetch(
+    "https://api.vapi.ai/assistant/" + encodeURIComponent(assistantId),
+    {
+      headers: { authorization: "Bearer " + privateKey },
+      signal: AbortSignal.timeout(Math.max(1_000, Math.min(timeoutMs, 8_000))),
+    },
+  );
+  if (!response.ok) throw new Error("Could not verify the Vapi assistant.");
+  const assistantValue = await response.json() as unknown;
+  if (!isRecord(assistantValue) || assistantValue.id !== assistantId || assistantValue.orgId !== orgId) {
+    throw new Error("The Vapi assistant organization check failed.");
+  }
+  const metadata = isRecord(assistantValue.metadata) ? assistantValue.metadata : {};
+  const businessId = safeString(metadata["febilyBusinessId"], 80);
+  if (!businessId) throw new Error("The Vapi assistant is not linked to a Febily business.");
+  return { assistant: assistantValue, businessId };
 }
 
 function json(body: JsonRecord, status = 200) {
