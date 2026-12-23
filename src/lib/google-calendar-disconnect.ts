@@ -34,6 +34,20 @@ export function requiresGoogleAccountDisconnectBeforeSwitch(
   return !existing || !next || existing !== next;
 }
 
+
+/**
+ * Reuse an existing refresh token only while the saved connection is still
+ * active. A revoked or reconnect-required row may contain an old credential
+ * that Google has already invalidated; reconnect must obtain a fresh token.
+ */
+export function canReuseStoredGoogleRefreshToken(
+  connectionStatus: string | null | undefined,
+  sameGoogleAccount: boolean,
+  hasStoredRefreshToken: boolean,
+): boolean {
+  return connectionStatus === "connected" && sameGoogleAccount && hasStoredRefreshToken;
+}
+
 /**
  * Google reports an already-revoked/expired token as HTTP 400 invalid_token.
  * Treat only that explicit response as an idempotent successful revocation.
