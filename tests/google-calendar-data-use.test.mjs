@@ -46,8 +46,8 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
 });
 
 test("Google Calendar OAuth has an in-context disclosure and affirmative consent gate", () => {
+  const normalizedSetupRoute = setupRoute.replace(/\s+/g, " ");
   assert.ok(normalizedSetupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
-  const normalizedSetupRoute = setupRoute.replace(/\\s+/g, " ");
   assert.ok(normalizedSetupRoute.includes("Google Calendar access"));
   assert.ok(normalizedSetupRoute.includes("account email and calendar list"));
   assert.ok(normalizedSetupRoute.includes("event start/end times and status"));
@@ -62,9 +62,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("I authorize Febily to use this Google Calendar data"));
   assert.ok(normalizedSetupRoute.includes("checked={calendarConsentAcknowledged}"));
   assert.ok(normalizedSetupRoute.includes("if (!calendarConsentAcknowledged)"));
-  assert.ok(normalizedSetupRoute.includes(
-    'disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}',
-  ));
+  assert.ok(normalizedSetupRoute.includes('disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty}'));
   assert.ok(normalizedSetupRoute.includes('href="/privacy"'));
 });
 
