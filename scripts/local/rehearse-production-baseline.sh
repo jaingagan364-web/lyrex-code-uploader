@@ -172,9 +172,10 @@ migrations=(
   "20261219000400_vapi_dashboard_recent_call_history.sql"
   "20261222000100_legal_policy_acceptances.sql"
   "20261223000100_production_server_role_table_acl.sql"
+  "20261223000200_security_definer_search_path.sql"
 )
 
-printf '\nApplying the 22 ordered Production release application migrations...\n'
+printf '\nApplying the 23 ordered Production release application migrations...\n'
 total="${#migrations[@]}"
 index=0
 for migration in "${migrations[@]}"; do
@@ -199,6 +200,7 @@ run_test "20261213000200_paddle_billing_period_atomicity_test.sql"
 run_test "20261219000400_vapi_dashboard_recent_call_history_test.sql"
 run_test "20261222000100_legal_policy_acceptances_test.sql"
 run_test "20261223000100_production_server_role_table_acl_test.sql"
+run_test "20261223000200_security_definer_search_path_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
 psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
@@ -209,5 +211,5 @@ psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
   select 'paddle_webhook_events', count(*) from public.paddle_webhook_events;
 "
 
-printf '\nSUCCESS: all 22 ordered Production release migrations and seven rollback-only regression tests passed on the LOCAL baseline database.\n'
+printf '\nSUCCESS: all 23 ordered Production release migrations and eight rollback-only regression tests passed on the LOCAL baseline database.\n'
 printf 'The local baseline now contains the rehearsed target schema. Supabase Production was not contacted by this script.\n'
