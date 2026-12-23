@@ -11,6 +11,12 @@ declare
   v_save oid := to_regprocedure('public.save_business_google_calendar_connection(uuid,uuid,bigint,text,text,text,text[])');
   v_definition text;
   v_generation_attnum smallint;
+  v_business_id uuid;
+  v_owner_id uuid;
+  v_generation bigint;
+  v_before_generation bigint;
+  v_result jsonb;
+  v_stored_token text;
 begin
   if v_table is null or v_states is null then
     raise exception 'Google Calendar generation or OAuth state table is missing';
@@ -111,6 +117,125 @@ begin
       and roles = array['service_role']::name[]
   ) then
     raise exception 'Service-role RLS policies for generation fencing are incomplete';
+  end if;
+
+  -- Exercise the RPC state transitions on the disposable baseline's first
+  -- owned business. This is rollback-only: no existing provider credential is
+  -- present in the synthetic fixture, and the whole test ends with ROLLBACK.
+  select b.id, b.owner_id
+    into v_business_id, v_owner_id
+  from public.businesses b
+  where b.owner_id is not null
+  order by b.id
+  limit 1;
+  if not found then
+    raise exception 'A disposable owned business fixture is required for the generation-fencing behavior test';
+  end if;
+
+  select g.generation
+    into v_before_generation
+  from public.business_calendar_connection_generations g
+  where g.business_id = v_business_id;
+  if not found then
+    raise exception 'The fixture business is missing its generation row';
+  end if;
+
+  -- Disconnect must advance the generation even when no connection row
+  -- exists, so an OAuth callback started earlier cannot recreate a grant.
+  v_result := public.begin_business_google_calendar_disconnect(v_business_id, v_owner_id);
+  if v_result ->> 'result' <> 'disconnected'
+    or v_result ->> 'connection_status' is not null
+    or (v_result ->> 'generation')::bigint <> v_before_generation + 1 then
+    raise exception 'Disconnect without a saved connection did not advance the generation';
+  end if;
+
+  v_result := public.save_business_google_calendar_connection(
+    v_business_id, v_owner_id, v_before_generation, 'primary',
+    'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-1',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' <> 'google_connection_attempt_superseded'
+    or exists (
+      select 1 from public.business_calendar_connections
+      where business_id = v_business_id
+    ) then
+    raise exception 'A pre-disconnect OAuth callback recreated a missing connection';
+  end if;
+
+  select g.generation into v_generation
+  from public.business_calendar_connection_generations g
+  where g.business_id = v_business_id;
+
+  -- The current generation may create a fresh connection after disconnect
+  -- completed and there is no revoked row left to clean up.
+  v_result := public.save_business_google_calendar_connection(
+    v_business_id, v_owner_id, v_generation, 'primary',
+    'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-1',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' <> 'saved' then
+    raise exception 'A current OAuth generation could not save a fresh connection';
+  end if;
+
+  -- A different account cannot overwrite a still-connected account grant.
+  v_result := public.save_business_google_calendar_connection(
+    v_business_id, v_owner_id, v_generation, 'primary',
+    'different-google-account@example.invalid', 'synthetic-encrypted-refresh-token-2',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' <> 'existing_google_account_must_be_disconnected' then
+    raise exception 'A different Google account overwrote an active stored grant';
+  end if;
+  select c.refresh_token_encrypted into v_stored_token
+  from public.business_calendar_connections c
+  where c.business_id = v_business_id;
+  if v_stored_token <> 'synthetic-encrypted-refresh-token-1' then
+    raise exception 'Rejected account switching changed the stored refresh token';
+  end if;
+
+  -- Disconnecting an existing grant advances the generation and atomically
+  -- marks the row revoked before provider revocation occurs outside SQL.
+  v_before_generation := v_generation;
+  v_result := public.begin_business_google_calendar_disconnect(v_business_id, v_owner_id);
+  if v_result ->> 'result' <> 'disconnected'
+    or v_result ->> 'connection_status' <> 'revoked'
+    or v_result ->> 'refresh_token_encrypted' <> 'synthetic-encrypted-refresh-token-1'
+    or (v_result ->> 'generation')::bigint <> v_before_generation + 1 then
+    raise exception 'Disconnect did not atomically fence and return the disabled grant';
+  end if;
+
+  v_result := public.save_business_google_calendar_connection(
+    v_business_id, v_owner_id, v_before_generation, 'primary',
+    'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-3',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' <> 'google_connection_attempt_superseded' then
+    raise exception 'An in-flight OAuth callback was not rejected after disconnect';
+  end if;
+
+  select g.generation into v_generation
+  from public.business_calendar_connection_generations g
+  where g.business_id = v_business_id;
+  v_result := public.save_business_google_calendar_connection(
+    v_business_id, v_owner_id, v_generation, 'primary',
+    'febily-fence-test@example.invalid', 'synthetic-encrypted-refresh-token-3',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' <> 'google_disconnect_cleanup_pending' then
+    raise exception 'OAuth save did not remain blocked while the revoked connection awaits cleanup';
+  end if;
+
+  -- Model successful external revocation and local cleanup, then ensure the
+  -- current generation can reconnect with a new account/grant.
+  delete from public.business_calendar_connections
+  where business_id = v_business_id;
+  v_result := public.save_business_google_calendar_connection(
+    v_business_id, v_owner_id, v_generation, 'primary',
+    'new-google-account@example.invalid', 'synthetic-encrypted-refresh-token-4',
+    ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
+  );
+  if v_result ->> 'result' <> 'saved' then
+    raise exception 'A new Google account could not connect after cleanup completed';
   end if;
 end;
 $fencing_test$;
