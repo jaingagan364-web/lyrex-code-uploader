@@ -51,3 +51,16 @@ begin
   end loop;
 end;
 $harden$;
+
+-- Supabase's optional ensure_rls event-trigger helper is intentionally not
+-- treated as an application RPC above. It is owned by postgres and returns
+-- event_trigger; browser/service roles do not need direct EXECUTE privileges.
+-- The event trigger continues to run as its owner after these grants are
+-- removed. Production may not have this helper, so this step is conditional.
+do $revoke_platform_helper$
+begin
+  if to_regprocedure('public.rls_auto_enable()') is not null then
+    execute 'revoke all privileges on function public.rls_auto_enable() from public, anon, authenticated, service_role';
+  end if;
+end;
+$revoke_platform_helper$;
