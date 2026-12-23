@@ -100,7 +100,10 @@ begin
   if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='businesses'
-      and policyname='Owners can view businesses' and cmd='SELECT'
+      and policyname='Owners can view businesses'
+      and cmd='SELECT'
+      and 'authenticated' = any(roles)
+      and regexp_replace(lower(qual), '\\s+', '', 'g') = '(owner_id=(selectauth.uid()asuid))'
   ) or exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='businesses'
@@ -112,9 +115,12 @@ begin
   if not exists (
     select 1 from pg_policies
     where schemaname='public' and tablename='subscriptions'
-      and policyname='Users can view their own subscriptions' and cmd='SELECT'
+      and policyname='Users can view their own subscriptions'
+      and cmd='SELECT'
+      and 'authenticated' = any(roles)
+      and regexp_replace(lower(qual), '\\s+', '', 'g') = '(user_id=(selectauth.uid()asuid))'
   ) then
-    raise exception 'Subscriptions owner SELECT policy is missing';
+    raise exception 'Subscriptions SELECT policy is not owner-scoped to auth.uid()';
   end if;
 
   -- New postgres-owned public tables must not inherit unsafe/non-DML ACLs.
