@@ -478,8 +478,10 @@ export const Route = createFileRoute("/api/vapi/provision")({
               savedServer["credentialId"] !== expectedUsageServer.credentialId ||
               savedServer["timeoutSeconds"] !== expectedUsageServer.timeoutSeconds ||
               !backoffPlanMatches ||
+              !savedServerMessages.includes("tool-calls") ||
               !savedServerMessages.includes("assistant.started") ||
               !savedServerMessages.includes("end-of-call-report") ||
+              !savedClientMessages.includes("tool-calls") ||
               !savedClientMessages.includes("transcript") ||
               !hasFebilyPrivacyArtifactPlan(savedAssistant["artifactPlan"]) ||
               savedAssistant.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE ||
