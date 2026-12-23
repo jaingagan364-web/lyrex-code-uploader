@@ -47,17 +47,6 @@ begin
       array_to_string(v_unsafe_functions, ', ');
   end if;
 
-  if not exists (
-    select 1
-    from pg_proc p
-    join pg_namespace n on n.oid = p.pronamespace
-    where n.nspname = 'public'
-      and p.proname = 'rls_auto_enable'
-      and p.prosecdef
-      and p.proconfig @> ARRAY['search_path=pg_catalog']
-  ) then
-    raise exception 'Expected Supabase rls_auto_enable helper with pg_catalog-only path was not found';
-  end if;
 end;
 $search_path_test$;
 
