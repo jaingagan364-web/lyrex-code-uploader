@@ -16,12 +16,13 @@ export function getVapiCalendarToolConfiguration(env: CalendarToolEnvironment) {
   const token = safeString(env["VAPI_CALENDAR_TOOL_TOKEN"], 500);
   if (!credentialId || !token) return null;
 
+  const isNetlifyRuntime = Boolean(env["SITE_ID"]?.trim());
   const deploymentEnvironment = getDeploymentEnvironment(
     env["VERCEL_ENV"],
     env["APP_DEPLOYMENT_ENV"],
-    Boolean(env["SITE_ID"]?.trim()),
+    isNetlifyRuntime,
   );
-  const isVercelPreview = env["VERCEL_ENV"] === "preview";
+  const isVercelPreview = !isNetlifyRuntime && env["VERCEL_ENV"] === "preview";
   const callbackOnlyHost = safeString(env["CALLBACK_ONLY_HOST"], 253);
   const appBaseUrl = safeString(env["APP_BASE_URL"], 500);
 
