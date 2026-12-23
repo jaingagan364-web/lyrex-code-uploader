@@ -179,3 +179,13 @@ test("fences an in-flight OAuth callback against disconnect, including when no c
   assert.ok(callbackSource.includes('"google_account_grant_revocation_pending"'));
   assert.ok(callbackSource.includes('"google_account_grant_attempt_superseded"'));
 });
+
+test("fails closed when the Google grant revocation decision is missing or malformed", () => {
+  const requiredDecisionCheck = 'typeof result.google_grant_revocation_required !== "boolean"';
+  const explicitNoRevocationCheck = "result.google_grant_revocation_required === false";
+
+  assert.ok(disconnectSource.includes(requiredDecisionCheck));
+  assert.ok(disconnectSource.includes(explicitNoRevocationCheck));
+  assert.ok(disconnectSource.indexOf(requiredDecisionCheck) < disconnectSource.indexOf(explicitNoRevocationCheck));
+  assert.ok(disconnectSource.includes("Google account revocation could not be safely determined"));
+});
