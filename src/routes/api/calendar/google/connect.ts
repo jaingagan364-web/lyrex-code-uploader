@@ -71,6 +71,22 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
             }, 409);
           }
 
+          const { error: generationEnsureError } = await supabase
+            .from("business_calendar_connection_generations")
+            .upsert({ business_id: business.id, generation: 0 }, {
+              onConflict: "business_id", ignoreDuplicates: true,
+            });
+          if (generationEnsureError) throw generationEnsureError;
+
+          const { data: generationRecord, error: generationReadError } = await supabase
+            .from("business_calendar_connection_generations")
+            .select("generation")
+            .eq("business_id", business.id)
+            .maybeSingle();
+          if (generationReadError || !generationRecord) {
+            throw generationReadError ?? new Error("Google Calendar connection generation is missing.");
+          }
+
           const config = googleOAuthConfig();
           const state = randomBytes(32).toString("base64url");
           const expiresAt = new Date(Date.now() + 10 * 60 * 1000).toISOString();
@@ -81,6 +97,7 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
               state_hash: sha256(state),
               business_id: business.id,
               owner_id: user.id,
+              connection_generation: generationRecord.generation,
               expires_at: expiresAt,
             });
           if (stateError) throw stateError;

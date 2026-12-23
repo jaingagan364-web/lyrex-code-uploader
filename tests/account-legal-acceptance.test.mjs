@@ -163,8 +163,8 @@ test("Google OAuth callback rechecks the server-side policy acceptance before sa
   assert.ok(googleCallbackApi.includes('"legal_acceptance_required"'));
   const acceptanceIndex = googleCallbackApi.indexOf("userHasCurrentLegalAcceptance(supabase, stateRecord.owner_id)");
   const exchangeIndex = googleCallbackApi.indexOf('fetch("https://oauth2.googleapis.com/token"');
-  const saveIndex = googleCallbackApi.indexOf('.upsert({');
-  assert.ok(acceptanceIndex >= 0 && exchangeIndex > acceptanceIndex && saveIndex > acceptanceIndex);
+  const saveIndex = googleCallbackApi.indexOf('rpc(\n            "save_business_google_calendar_connection"', exchangeIndex);
+  assert.ok(acceptanceIndex >= 0 && exchangeIndex > acceptanceIndex && saveIndex > exchangeIndex);
 });
 
 test("billing cancellation, Google disconnect and phone disconnect paths remain available", () => {

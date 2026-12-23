@@ -4,6 +4,8 @@ import test from "node:test";
 
 const callbackSource = readFileSync(new URL("../src/routes/api/calendar/google/callback.ts", import.meta.url), "utf8");
 const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url), "utf8");
+const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
+const generationMigration = readFileSync(new URL("../supabase/migrations/20261224000100_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
 
 import {
   canReuseStoredGoogleRefreshToken,
@@ -152,4 +154,19 @@ test("does not treat other Google errors or network failures as successful revoc
     },
   );
   assert.deepEqual(networkFailure, { ok: false, status: 0, error: "network_error" });
+});
+
+
+test("fences an in-flight OAuth callback against disconnect, including when no connection row exists", () => {
+  assert.ok(connectSource.includes('from("business_calendar_connection_generations")'));
+  assert.ok(connectSource.includes("connection_generation: generationRecord.generation"));
+  assert.ok(callbackSource.includes('.select("business_id,owner_id,connection_generation")'));
+  assert.ok(callbackSource.includes('rpc(\n            "save_business_google_calendar_connection"'));
+  assert.ok(callbackSource.includes("p_expected_generation: stateRecord.connection_generation"));
+  assert.ok(!callbackSource.includes('.from("business_calendar_connections")\n            .upsert({'));
+  assert.ok(disconnectSource.includes('rpc(\n            "begin_business_google_calendar_disconnect"'));
+  assert.ok(generationMigration.includes("generation_row.generation + 1"));
+  assert.ok(generationMigration.includes("for update"));
+  assert.ok(generationMigration.includes("connection_status = 'revoked'"));
+  assert.ok(generationMigration.includes("google_connection_attempt_superseded"));
 });

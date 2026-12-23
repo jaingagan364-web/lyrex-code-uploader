@@ -75,6 +75,7 @@ BASELINE_READY="$(psql -X -v ON_ERROR_STOP=1 -Atq "$BASELINE_URL" -c "
     and to_regclass('public.vapi_call_usage') is null
     and to_regclass('public.business_calendar_connections') is null
     and to_regclass('public.legal_policy_acceptances') is null
+    and to_regclass('public.business_calendar_connection_generations') is null
     and to_regprocedure('public.get_vapi_recent_call_history(uuid,uuid,integer)') is null
     and (select count(*) from public.businesses) = 0
     and (select count(*) from public.subscriptions) = 0
@@ -173,6 +174,7 @@ migrations=(
   "20261222000100_legal_policy_acceptances.sql"
   "20261223000100_production_server_role_table_acl.sql"
   "20261223000200_security_definer_search_path.sql"
+  "20261224000100_google_calendar_connection_generation_fencing.sql"
 )
 
 run_test() {
@@ -184,7 +186,7 @@ run_test() {
     fail "Regression test failed: $test_file"
 }
 
-printf '\nApplying the 23 ordered Production release application migrations...\n'
+printf '\nApplying the 24 ordered Production release application migrations...\n'
 total="${#migrations[@]}"
 index=0
 for migration in "${migrations[@]}"; do
@@ -203,6 +205,7 @@ run_test "20261219000400_vapi_dashboard_recent_call_history_test.sql"
 run_test "20261222000100_legal_policy_acceptances_test.sql"
 run_test "20261223000100_production_server_role_table_acl_test.sql"
 run_test "20261223000200_security_definer_search_path_test.sql"
+run_test "20261224000100_google_calendar_connection_generation_fencing_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
 psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
@@ -213,5 +216,5 @@ psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
   select 'paddle_webhook_events', count(*) from public.paddle_webhook_events;
 "
 
-printf '\nSUCCESS: all 23 ordered Production release migrations and eight rollback-only regression tests passed on the LOCAL baseline database.\n'
+printf '\nSUCCESS: all 24 ordered Production release migrations and nine rollback-only regression tests passed on the LOCAL baseline database.\n'
 printf 'The local baseline now contains the rehearsed target schema. Supabase Production was not contacted by this script.\n'

@@ -17,7 +17,7 @@ test("Google account switching cannot overwrite an undisconnected stored refresh
   assert.ok(helper.includes("export function requiresGoogleAccountDisconnectBeforeSwitch("));
   assert.ok(googleCalendarCallback.includes("requiresGoogleAccountDisconnectBeforeSwitch("));
   const guardIndex = googleCalendarCallback.indexOf("requiresGoogleAccountDisconnectBeforeSwitch(");
-  const saveIndex = googleCalendarCallback.indexOf('.upsert({', guardIndex);
+  const saveIndex = googleCalendarCallback.indexOf('rpc(\n            "save_business_google_calendar_connection"', guardIndex);
   assert.ok(guardIndex >= 0 && saveIndex > guardIndex);
   assert.ok(googleCalendarCallback.includes('"existing_google_account_must_be_disconnected"'));
   assert.ok(setupRoute.includes("A different Google account is already connected. Disconnect the existing Google Calendar connection first"));

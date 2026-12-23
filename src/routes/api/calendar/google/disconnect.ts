@@ -31,29 +31,31 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           const { business } = await getSingleOwnedBusiness(supabase, user.id);
           if (!business) return json({ error: "A single business profile is required." }, 409);
 
-          const { data: connection, error: connectionError } = await supabase
-            .from("business_calendar_connections")
-            .select("refresh_token_encrypted,connection_status,account_email")
-            .eq("business_id", business.id)
-            .maybeSingle();
-
-          if (connectionError) throw connectionError;
-          if (!connection) return json({ success: true, disconnected: true });
-
-          // Fail closed before calling Google so a transient revocation outage
-          // cannot leave Febily continuing to use the stored authorization.
-          const { data: markedRevoked, error: markError } = await supabase
-            .from("business_calendar_connections")
-            .update({
-              connection_status: "revoked",
-              updated_at: new Date().toISOString(),
-            })
-            .eq("business_id", business.id)
-            .select("business_id")
-            .maybeSingle();
-
-          if (markError) throw markError;
-          if (!markedRevoked) return json({ success: true, disconnected: true });
+          // Advance the generation even when no connection row exists. The
+          // RPC lock serializes disconnect with an in-flight callback save.
+          const { data: disconnectResult, error: disconnectError } = await supabase.rpc(
+            "begin_business_google_calendar_disconnect",
+            { p_business_id: business.id, p_owner_id: user.id },
+          );
+          if (disconnectError) throw disconnectError;
+          if (!disconnectResult || typeof disconnectResult !== "object" || Array.isArray(disconnectResult)) {
+            throw new Error("Google disconnect fencing returned an invalid result.");
+          }
+          const result = disconnectResult as Record<string, unknown>;
+          if (result.result === "business_ownership_check_failed") {
+            return json({ error: "The business ownership changed. Refresh Setup and try again." }, 409);
+          }
+          if (result.result !== "disconnected") {
+            throw new Error("Google disconnect fencing could not disable the connection.");
+          }
+          if (result.connection_status === null) {
+            return json({ success: true, disconnected: true });
+          }
+          const connection = {
+            refresh_token_encrypted: result.refresh_token_encrypted,
+            connection_status: result.connection_status,
+            account_email: result.account_email,
+          };
 
           // Google token revocation can remove the OAuth grant for this Google
           // account and Febily OAuth client, not just one business record. Do

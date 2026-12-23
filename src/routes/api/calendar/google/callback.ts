@@ -41,6 +41,7 @@ type CalendarErrorReason =
   | "connection_record_lookup_failed"
   | "existing_google_account_must_be_disconnected"
   | "google_disconnect_cleanup_pending"
+  | "google_connection_attempt_superseded"
   | "refresh_token_decryption_failed"
   | "token_encryption_failed"
   | "connection_save_failed"
@@ -92,7 +93,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             .eq("state_hash", sha256(state))
             .is("consumed_at", null)
             .gt("expires_at", now)
-            .select("business_id,owner_id")
+            .select("business_id,owner_id,connection_generation")
             .maybeSingle();
 
           if (stateError) {
@@ -245,31 +246,45 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             return appRedirect("error", "token_encryption_failed");
           }
 
-          const { error: saveError } = await supabase
-            .from("business_calendar_connections")
-            .upsert({
-              business_id: stateRecord.business_id,
-              provider: "google",
-              calendar_id: selectedCalendarId,
-              account_email: identity.email,
-              refresh_token_encrypted: encryptedRefreshToken,
-              granted_scopes: grantedScopes,
-              connection_status: "connected",
-              connected_at: new Date().toISOString(),
-              last_verified_at: new Date().toISOString(),
-              last_error_code: null,
-              updated_at: new Date().toISOString(),
-            }, { onConflict: "business_id" });
+          const { data: saveResult, error: saveError } = await supabase.rpc(
+            "save_business_google_calendar_connection",
+            {
+              p_business_id: stateRecord.business_id,
+              p_owner_id: stateRecord.owner_id,
+              p_expected_generation: stateRecord.connection_generation,
+              p_calendar_id: selectedCalendarId,
+              p_account_email: identity.email,
+              p_refresh_token_encrypted: encryptedRefreshToken,
+              p_granted_scopes: grantedScopes,
+            },
+          );
 
           if (saveError) {
-            if (saveError.code === "23505") {
-              console.error("[google-calendar-callback] This Google Calendar is already assigned to another Febily business");
-              return appRedirect("error", "calendar_already_assigned");
-            }
-            console.error("[google-calendar-callback] Encrypted calendar connection could not be saved", saveError.code ?? "unknown");
+            console.error("[google-calendar-callback] Atomic calendar connection save failed", saveError.code ?? "unknown");
             return appRedirect("error", "connection_save_failed");
           }
-          return appRedirect("connected");
+          const saveStatus = saveResult && typeof saveResult === "object" && !Array.isArray(saveResult)
+            ? (saveResult as Record<string, unknown>).result
+            : null;
+          if (saveStatus === "saved") return appRedirect("connected");
+          if (saveStatus === "calendar_already_assigned") {
+            console.error("[google-calendar-callback] This Google Calendar is already assigned to another Febily business");
+            return appRedirect("error", "calendar_already_assigned");
+          }
+          if (saveStatus === "google_disconnect_cleanup_pending") {
+            console.error("[google-calendar-callback] Google disconnect cleanup is still pending; refusing to save the new credential");
+            return appRedirect("error", "google_disconnect_cleanup_pending");
+          }
+          if (saveStatus === "google_connection_attempt_superseded") {
+            console.error("[google-calendar-callback] Disconnect superseded this in-flight Google OAuth attempt");
+            return appRedirect("error", "google_connection_attempt_superseded");
+          }
+          if (saveStatus === "existing_google_account_must_be_disconnected") {
+            console.error("[google-calendar-callback] A different Google account is already connected; it must be disconnected first");
+            return appRedirect("error", "existing_google_account_must_be_disconnected");
+          }
+          console.error("[google-calendar-callback] Atomic calendar save rejected the request", saveStatus ?? "unknown");
+          return appRedirect("error", "connection_save_failed");
         } catch (error) {
           console.error("[google-calendar-callback] Unexpected callback failure", error instanceof Error ? error.message : "unknown");
           return appRedirect("error", "unexpected_callback_error");
