@@ -367,7 +367,7 @@ jobs:
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000100_production_server_role_table_acl_test.sql
 
-      - name: Rehearse complete 27-migration release sequence on a fresh PostgreSQL baseline
+      - name: Rehearse complete 28-migration release sequence on a fresh PostgreSQL baseline
         shell: bash
         run: |
           set -euo pipefail
