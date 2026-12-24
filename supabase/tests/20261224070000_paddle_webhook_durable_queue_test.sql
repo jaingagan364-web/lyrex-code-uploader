@@ -9,6 +9,7 @@ create temporary table febily_paddle_queue_test_results (
   duplicate_suppressed boolean,
   subscription_created boolean,
   initial_transaction_attached boolean,
+  pre_creation_transaction_retried_and_applied boolean,
   newer_transaction_applied boolean,
   stale_transaction_rejected boolean,
   transient_failure_retried boolean,
@@ -28,7 +29,13 @@ declare
   v_worker_result jsonb;
   v_subscription_id text := 'sub_febily_queue_' || gen_random_uuid()::text;
   v_created_transaction_id text := 'txn_febily_created_' || gen_random_uuid()::text;
-  v_new_transaction_id text := 'txn_febily_newer_' || gen_random_uuid()::text;
+  v_pre_creation_subscription_id text := 'sub_febily_precreation_' || gen_random_uuid()::text;
+  v_pre_creation_transaction_id text := 'txn_febily_precreation_newer_' || gen_random_uuid()::text;
+  v_pre_creation_created_transaction_id text := 'txn_febily_precreation_initial_' || gen_random_uuid()::text;
+  v_pre_creation_event_id text;
+  v_pre_creation_created_event_id text;
+  v_pre_creation_transaction_retried_and_applied boolean;
+  v_new_transaction_id text := 'txn_febily_queue_newer_' || gen_random_uuid()::text;
   v_stale_transaction_id text := 'txn_febily_stale_' || gen_random_uuid()::text;
   v_duplicate_suppressed boolean;
   v_subscription_created boolean;
@@ -111,6 +118,78 @@ begin
     raise exception 'Initial queue processing/duplicate test failed: %, %, %, worker=%',
       v_duplicate_suppressed, v_subscription_created, v_initial_transaction_attached, v_worker_result;
   end if;
+
+  -- Force the transaction.completed delivery to precede subscription.created.
+  -- The worker must retry it, then apply it after the subscription exists.
+  v_pre_creation_event_id := 'evt_febily_precreation_transaction_' || gen_random_uuid()::text;
+  v_result := public.enqueue_paddle_webhook_event(
+    v_pre_creation_event_id,
+    'transaction.completed',
+    now() - interval '40 seconds',
+    jsonb_build_object(
+      'version', 1,
+      'data', jsonb_build_object(
+        'id', v_pre_creation_transaction_id,
+        'subscription_id', v_pre_creation_subscription_id,
+        'customer_id', 'ctm_febily_precreation_test',
+        'verified_user_id', v_owner_id
+      )
+    )
+  );
+  perform public.process_paddle_webhook_events();
+
+  select processing_status = 'queued' and attempt_count = 1
+    into v_pre_creation_transaction_retried_and_applied
+    from public.paddle_webhook_events
+    where event_id = v_pre_creation_event_id;
+
+  if not coalesce(v_pre_creation_transaction_retried_and_applied, false) then
+    raise exception 'Transaction event received before subscription.created was not kept queued for retry';
+  end if;
+
+  v_pre_creation_created_event_id := 'evt_febily_precreation_subscription_' || gen_random_uuid()::text;
+  v_result := public.enqueue_paddle_webhook_event(
+    v_pre_creation_created_event_id,
+    'subscription.created',
+    now() - interval '50 seconds',
+    jsonb_build_object(
+      'version', 1,
+      'data', jsonb_build_object(
+        'id', v_pre_creation_subscription_id,
+        'customer_id', 'ctm_febily_precreation_test',
+        'transaction_id', v_pre_creation_created_transaction_id,
+        'status', 'active',
+        'verified_user_id', v_owner_id,
+        'price_id', 'pri_febily_queue_test',
+        'current_period_start', v_period_start,
+        'current_period_end', v_period_end
+      )
+    )
+  );
+
+  if v_result <> 'queued' then
+    raise exception 'Expected delayed subscription.created event to queue, received %', v_result;
+  end if;
+
+  update public.paddle_webhook_events
+    set available_at = now()
+    where event_id = v_pre_creation_event_id
+      and processing_status = 'queued';
+  perform public.process_paddle_webhook_events();
+
+  select exists (
+    select 1
+    from public.paddle_webhook_events transaction_event
+    join public.paddle_webhook_events creation_event
+      on creation_event.event_id = v_pre_creation_created_event_id
+    join public.subscriptions subscription
+      on subscription.paddle_subscription_id = v_pre_creation_subscription_id
+    where transaction_event.event_id = v_pre_creation_event_id
+      and transaction_event.processing_status = 'processed'
+      and transaction_event.attempt_count = 2
+      and creation_event.processing_status = 'processed'
+      and subscription.paddle_transaction_id = v_pre_creation_transaction_id
+  ) into v_pre_creation_transaction_retried_and_applied;
 
   v_result := public.enqueue_paddle_webhook_event(
     'evt_febily_queue_newer_' || gen_random_uuid()::text,
@@ -244,7 +323,8 @@ begin
     and not has_function_privilege('service_role',
       'public.process_paddle_webhook_events()', 'EXECUTE');
 
-  if not v_newer_transaction_applied
+  if not v_pre_creation_transaction_retried_and_applied
+    or not v_newer_transaction_applied
     or not v_stale_transaction_rejected
     or not v_transient_failure_retried
     or not v_retry_limit_quarantined
@@ -254,7 +334,8 @@ begin
     or not v_browser_roles_denied
     or not v_internal_worker_acl
   then
-    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, processor cron %, cron owner access %, cron cleanup %, browser ACL %, internal worker ACL %',
+    raise exception 'Paddle queue regression failed: pre-creation retry %, newer %, stale %, retry %, quarantine %, processor cron %, cron owner access %, cron cleanup %, browser ACL %, internal worker ACL %',
+      v_pre_creation_transaction_retried_and_applied,
       v_newer_transaction_applied,
       v_stale_transaction_rejected,
       v_transient_failure_retried,
@@ -270,6 +351,7 @@ begin
     v_duplicate_suppressed,
     v_subscription_created,
     v_initial_transaction_attached,
+    v_pre_creation_transaction_retried_and_applied,
     v_newer_transaction_applied,
     v_stale_transaction_rejected,
     v_transient_failure_retried,
