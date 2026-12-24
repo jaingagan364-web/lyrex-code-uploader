@@ -1,4 +1,5 @@
 -- Rollback-only tests for the durable Paddle webhook outbox and worker.
+-- The scheduler cleanup must retain unrelated Supabase jobs' run history.
 -- Uses synthetic Paddle identifiers and the existing CI business-owner fixture.
 -- No Paddle API calls or hosted provider changes occur.
 
