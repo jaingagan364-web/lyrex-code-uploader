@@ -80,14 +80,13 @@ test("Terms cancellation instructions use the verified Paddle buyer channels", (
 });
 
 test("Refund Policy follows Paddle's supplier-first path for persistent product defects", () => {
-  const normalizedRefund = refund.replace(/\\s+/g, " ");
+  const normalizedRefund = refund.replace(/\s+/g, " ");
   assert.match(normalizedRefund, /Paddle reviews and handles refund requests/i);
   assert.match(normalizedRefund, /Paddle's published Buyer Refund Policy asks you to contact Febily first/);
   assert.match(normalizedRefund, /if unresolved, contact Paddle/);
   assert.match(normalizedRefund, /does not limit non-waivable rights/);
-  assert.match(normalizedRefund, /paddle\\.net/);
-});;
-
+  assert.match(normalizedRefund, /paddle\.net/);
+});
 
 test("Privacy Policy explains the scope and limits of the signed-in account export", () => {
   const normalizedPrivacy = privacy.replace(/\s+/g, " ");
