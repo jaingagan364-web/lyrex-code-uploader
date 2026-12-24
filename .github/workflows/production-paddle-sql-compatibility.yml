@@ -483,6 +483,34 @@ jobs:
           GRANT ALL ON TABLE public.paddle_webhook_events TO anon, authenticated, service_role;
           GRANT ALL ON TABLE public.paddle_webhook_events TO PUBLIC;
 
+          -- The durable Paddle queue migration installs pg_cron on Supabase.
+          -- Provide a small API-compatible scheduler stub in this vanilla
+          -- PostgreSQL CI database so the migration and rollback-only test can
+          -- verify job registration without requiring the hosted extension.
+          CREATE SCHEMA cron;
+          CREATE TABLE cron.job (
+            jobid bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+            jobname text NOT NULL UNIQUE,
+            schedule text NOT NULL,
+            command text NOT NULL
+          );
+          CREATE FUNCTION cron.schedule(job_name text, schedule text, command text)
+          RETURNS bigint
+          LANGUAGE plpgsql
+          AS $cron_stub$
+          DECLARE
+            v_jobid bigint;
+          BEGIN
+            INSERT INTO cron.job (jobname, schedule, command)
+            VALUES (job_name, schedule, command)
+            ON CONFLICT (jobname) DO UPDATE
+              SET schedule = EXCLUDED.schedule,
+                  command = EXCLUDED.command
+            RETURNING jobid INTO v_jobid;
+            RETURN v_jobid;
+          END
+          $cron_stub$;
+
           INSERT INTO auth.users (id)
           VALUES ('10000000-0000-4000-8000-000000000001');
           INSERT INTO public.businesses (
@@ -520,12 +548,12 @@ jobs:
           grep -oE '^[[:space:]]*run_test "[^"]+\.sql"' scripts/local/rehearse-production-baseline.sh |
             sed -E 's/^[[:space:]]*run_test "([^"]+)"$/\1/' > "$test_list"
 
-          [[ "$(wc -l < "$migration_list")" -eq 24 ]] || {
-            echo "Expected 24 migrations in the guarded helper" >&2
+          [[ "$(wc -l < "$migration_list")" -eq 25 ]] || {
+            echo "Expected 25 migrations in the guarded helper" >&2
             exit 1
           }
-          [[ "$(wc -l < "$test_list")" -eq 9 ]] || {
-            echo "Expected 9 rollback-only tests in the guarded helper" >&2
+          [[ "$(wc -l < "$test_list")" -eq 10 ]] || {
+            echo "Expected 10 rollback-only tests in the guarded helper" >&2
             exit 1
           }
 
@@ -569,5 +597,5 @@ jobs:
             \$verify\$;
           "
 
-          echo "SUCCESS: full 24-migration order and all nine rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "SUCCESS: full 25-migration order and all ten rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
           echo "This is not a native Supabase restore or a Production compatibility approval."
