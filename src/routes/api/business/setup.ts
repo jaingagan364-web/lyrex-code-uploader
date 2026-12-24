@@ -276,7 +276,10 @@ export const Route = createFileRoute("/api/business/setup")({
           const errorCode = isRecord(error) && typeof error["code"] === "string"
             ? error["code"]
             : null;
-          if (errorCode === "23505") {
+          const errorMessage = isRecord(error) && typeof error["message"] === "string"
+            ? error["message"]
+            : "";
+          if (errorCode === "23505" && errorMessage.includes("businesses_owner_id_unique")) {
             console.warn("[business-setup] A concurrent setup request hit the owner uniqueness guard");
             return json({
               error: "A business profile was created at the same time. Refresh the page and continue.",

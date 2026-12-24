@@ -100,7 +100,7 @@ test("business setup handles concurrent first-owner creation without exposing da
   );
 
   assert.ok(setupRoute.includes("class SetupValidationError extends Error"));
-  assert.ok(setupRoute.includes('if (errorCode === "23505")'));
+  assert.ok(setupRoute.includes('if (errorCode === "23505" && errorMessage.includes("businesses_owner_id_unique"))'));
   assert.ok(setupRoute.includes("Refresh the page and continue."));
   assert.ok(setupRoute.includes("Business setup could not be saved. Please try again."));
   assert.ok(!setupRoute.includes("return json({ error: message }, 400)"));
