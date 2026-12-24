@@ -28,6 +28,7 @@ declare
   v_generation_attnum smallint;
   v_business_id uuid;
   v_owner_id uuid;
+  v_shared_owner_id uuid := gen_random_uuid();
   v_generation bigint;
   v_before_generation bigint;
   v_result jsonb;
@@ -351,15 +352,17 @@ begin
     raise exception 'A fresh OAuth flow could not reconnect after account-wide grant revocation completed';
   end if;
 
-  -- A second business owned by the same fixture owner uses the same verified
-  -- Google account. Disconnecting the first business must not revoke that
-  -- shared account grant or mark the second business disconnected.
+  -- A separate business owner uses the same verified Google account. This
+  -- proves that grant coordination is account-wide across different Febily
+  -- owners without relying on duplicate business rows for one owner.
+  insert into auth.users (id) values (v_shared_owner_id);
+
   insert into public.businesses (
     id, owner_id, business_name, business_type, timezone
   )
   values (
     gen_random_uuid(),
-    v_owner_id,
+    v_shared_owner_id,
     'Febily shared Google grant fixture ' || gen_random_uuid()::text,
     'salon',
     'UTC'
@@ -371,7 +374,7 @@ begin
 
   v_oauth_started_at := clock_timestamp() + interval '1 second';
   v_result := public.save_business_google_calendar_connection(
-    v_shared_business_id, v_owner_id, 0, v_oauth_started_at,
+    v_shared_business_id, v_shared_owner_id, 0, v_oauth_started_at,
     'secondary-calendar-fixture-id', 'FEBILY-FENCE-TEST@example.invalid', 'synthetic-shared-refresh-token',
     ARRAY['https://www.googleapis.com/auth/calendar.events']::text[]
   );
@@ -402,7 +405,7 @@ begin
   delete from public.business_calendar_connections
   where business_id = v_business_id;
 
-  v_result := public.begin_business_google_calendar_disconnect(v_shared_business_id, v_owner_id);
+  v_result := public.begin_business_google_calendar_disconnect(v_shared_business_id, v_shared_owner_id);
   if v_result ->> 'result' IS DISTINCT FROM 'disconnected'
     or v_result ->> 'connection_status' IS DISTINCT FROM 'revoked'
     or (v_result ->> 'google_grant_revocation_required')::boolean IS DISTINCT FROM true
@@ -419,7 +422,7 @@ begin
     and revocation_status = 'pending'
     and revocation_generation = v_grant_generation;
 
-  v_result := public.begin_business_google_calendar_disconnect(v_shared_business_id, v_owner_id);
+  v_result := public.begin_business_google_calendar_disconnect(v_shared_business_id, v_shared_owner_id);
   if v_result ->> 'result' IS DISTINCT FROM 'disconnected'
     or (v_result ->> 'google_grant_revocation_required')::boolean IS DISTINCT FROM true
     or (v_result ->> 'google_grant_revocation_pending')::boolean IS DISTINCT FROM false

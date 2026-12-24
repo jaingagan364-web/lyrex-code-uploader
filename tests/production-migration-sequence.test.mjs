@@ -130,6 +130,9 @@ test("Google Calendar generation regression refuses populated connection tables 
   assert.ok(fixtureSelection > guard, "guard must run before a business fixture is selected");
   assert.ok(firstRpcMutation > guard, "guard must run before any fencing RPC is called");
   assert.ok(googleGenerationTest.includes("synthetic Google grant fixtures already exist"));
+  assert.ok(googleGenerationTest.includes("v_shared_owner_id uuid := gen_random_uuid()"));
+  assert.ok(googleGenerationTest.includes("insert into auth.users (id) values (v_shared_owner_id)"));
+  assert.ok(googleGenerationTest.includes("v_shared_business_id, v_shared_owner_id, 0, v_oauth_started_at"));
 });
 
 test("Google Calendar generation regression is restricted to named disposable PostgreSQL databases", () => {
