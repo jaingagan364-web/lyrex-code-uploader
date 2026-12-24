@@ -443,3 +443,6 @@ The durable Paddle queue migration now follows Supabase's documented pg_cron ins
 ## December 24, 2026 — Cron job ownership and run-history retention
 
 The Paddle queue migration now registers two PostgreSQL-owned jobs, both created by `postgres`: the webhook processor every 30 seconds, and a daily 03:00 UTC cleanup of `cron.job_run_details` older than 14 days. Supabase documents that Cron run records are not cleaned automatically; this bounds scheduler metadata without deleting webhook ledger rows, event IDs, or queue payloads. The SQL regression test and vanilla-PostgreSQL Cron stub now assert that both jobs are owned by `postgres`, the 14-day cleanup command exists, and only the database owner can invoke the worker.
+
+
+The Cron history cleanup was narrowed further to the two explicitly named Febily job IDs. It no longer deletes old `cron.job_run_details` for unrelated Supabase jobs or other applications in the same database. The rollback-only test asserts that the cleanup command includes both Febily job names and the 14-day cutoff.
