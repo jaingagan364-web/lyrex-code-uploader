@@ -3,13 +3,28 @@
 **Audit date:** December 24, 2026  
 **Project:** `Febily-Staging` (`qrffqubafezdiabydaep`)  
 **Database:** PostgreSQL 17.11  
-**Method:** read-only catalog inspection plus rollback-only transactional rehearsals. No Staging migration, ledger repair, ACL update, function change, or persistent data change was performed.
+**Method:** read-only catalog inspection, rollback-only transactional rehearsals, and two separately approved Staging schema migrations. No migration-history repair, unrelated ACL update, unrelated function change, or business-data modification was performed.
 
 ## Executive result
 
-The repository currently contains **30 SQL migration files**. Staging's `supabase_migrations.schema_migrations` ledger now records `20261222000100` and `20261224063143`; therefore 28 files have no Staging ledger record. The latter was applied using the reviewed SQL originally named `20261224000100_google_calendar_connection_generation_fencing`; Supabase assigned its ledger version from the application timestamp. The repository filename now uses the actual ledger version to keep future CLI migration detection aligned. This does **not** mean the other 28 files should be applied or blindly marked applied: the repository includes Production-specific compatibility variants, and many corresponding schema effects already exist in Staging from earlier Staging/Preview migrations or manual setup.
+The repository currently contains **31 SQL migration files**. Staging's `supabase_migrations.schema_migrations` ledger records `20261222000100`, `20261224063143`, and `20261224092151`; therefore 28 files have no Staging ledger record. The Google Calendar migration was applied using the reviewed SQL originally named `20261224000100_google_calendar_connection_generation_fencing`; Supabase assigned `20261224063143`. The Paddle queue migration was separately approved and applied as `20261224070000_paddle_webhook_durable_queue.sql`; Supabase recorded `20261224092151`. The repository uses the actual recorded Google Calendar version, and the Paddle migration filename is unchanged. This does **not** mean the other 28 files should be applied or blindly marked applied: the repository includes Production-specific compatibility variants, and many corresponding schema effects already exist in Staging from earlier Staging/Preview migrations or manual setup.
 
 All 10 expected application tables exist and have RLS enabled. The inspected primary/unique/partial indexes, booking overlap exclusion constraint, Google Calendar resource-ownership uniqueness, Vapi phone mapping uniqueness, reservation and usage-ledger constraints are present and validated. A narrower source comparison found one non-blocking historical definition difference: the booking exclusion constraint lacks the partial predicate in the source migration, but the table's validated CHECK currently restricts rows to the same two statuses. Record this as migration-history drift; do not rebuild the live constraint solely to make its printed definition identical. The current schema is substantially ahead of its migration ledger.
+
+## December 24 follow-up — Paddle durable queue migration applied
+
+After explicit owner approval, `20261224070000_paddle_webhook_durable_queue.sql` was applied to Febily-Staging. Supabase recorded it as migration version `20261224092151` with name `paddle_webhook_durable_queue`. This is the server-assigned migration-ledger timestamp; the SQL file/version in GitHub remains `20261224070000`.
+
+Read-only post-apply verification confirmed:
+
+- PostgreSQL 17.11; `pg_cron` 1.6.4 is installed in `pg_catalog`.
+- `paddle_webhook_events` now has nullable `payload`, non-null `attempt_count` (default 0), and non-null `available_at` (default now), plus the queued-state constraint and partial ready-queue index.
+- The enqueue RPC is executable by `service_role` only. The processor and transaction-reference helper are executable by `postgres` only; `anon`, `authenticated`, and `service_role` cannot execute the worker/helper.
+- Both Cron jobs are active and owned by `postgres`: `febily-paddle-webhook-processor` every 30 seconds, and `febily-paddle-cron-history-cleanup` daily at 03:00 UTC. The cleanup targets only run-history records for those two named Febily jobs older than 14 days.
+
+At the time of verification, neither job had a run-history record yet and there were no queued events. The existing event ledger remained at 127 rows: 120 `processed` and seven `failed`. No existing event was modified or replayed. Therefore the migration, schedules, and ACLs are installed, but hosted job execution and end-to-end webhook processing remain unproven until a real eligible queue event is received and a Cron run is recorded.
+
+No Production extension, migration, schedule, function, or setting was changed.
 
 ### Exact index and generated-column comparison
 
