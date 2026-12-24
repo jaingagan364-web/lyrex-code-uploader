@@ -82,3 +82,13 @@ test("Refund Policy keeps buyer disputes independent of contacting Febily", () =
   assert.match(refund, /doing so is optional and does not limit any right/i);
   assert.match(refund, /paddle\.net/);
 });
+
+
+test("Privacy Policy explains the scope and limits of the signed-in account export", () => {
+  const normalizedPrivacy = privacy.replace(/\s+/g, " ");
+  assert.match(normalizedPrivacy, /A signed-in account owner can download a JSON copy of selected account and business records/);
+  assert.match(normalizedPrivacy, /does not retrieve Google Calendar event content, Paddle invoices or payment methods, Vapi-held call\/chat history or recordings/);
+  assert.match(normalizedPrivacy, /Downloading an export does not delete your account or erase provider-held records/);
+  assert.match(normalizedPrivacy, /A request does not itself confirm that deletion from Febily or a third-party provider has been completed/);
+  assert.doesNotMatch(normalizedPrivacy, /This inbox must be monitored/);
+});

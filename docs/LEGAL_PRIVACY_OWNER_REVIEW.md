@@ -9,7 +9,7 @@
 - Terms of Service: `src/routes/terms.tsx`
 - Refund Policy: `src/routes/refund.tsx`
 
-The current `main` branch still contains the older Privacy Policy. These release-branch drafts are not live merely because they exist in GitHub.
+The current `main` branch still contains the older Privacy Policy. These release-branch drafts are not live merely because they exist in GitHub. The December 24 draft adds the Dashboard application-data export explanation; it remains subject to factual/legal review.
 
 ## Owner decisions and factual checks
 
@@ -91,9 +91,12 @@ The reviewed Vapi Usage-only account showed a 14-day call/chat history window. T
 
 ### 4. Access, deletion, and customer requests
 
-- Identify which Febily systems contain account, appointment, calendar, billing, and operational data.
-- Confirm who can receive and action a request sent to `febilysupport@gmail.com`.
-- Document how access, correction, export, and deletion requests are verified, routed to providers, completed, and recorded.
+**Owner application-data export — implemented and Preview-tested December 24, 2026:** the signed-in Dashboard provides **Your data → Download my data** through owner-authenticated `GET /api/account/data-export`. The owner completed the Preview download successfully (`febily-account-data.json`, 32.3 KB). The export is restricted to allowlisted Febily application-database records: account contact fields, owned business profile/receptionist settings, subscription references, booking/contact data, Calendar connection metadata, receptionist phone/usage/reservation records, and Terms/Privacy acceptance records. Authentication secrets and encrypted Google refresh tokens are excluded; each category is capped at 1,000 rows with an explicit error above the cap. This is not a cross-provider export: it omits Google Calendar event content, Paddle invoices/payment methods, Vapi call/chat history and recordings, Formspree submissions, Gmail/Groups messages, provider backups, and infrastructure logs. Do not ask customers to email or upload the export because it contains caller and business data.
+
+**Deletion request path — not automated:** the Dashboard link currently opens a `mailto:` message to `febilysupport@gmail.com`. It creates no in-app request, ticket, acknowledgement, or deletion job. Basic inbox send/receive tests do not prove continuous monitoring, response ownership, or backup coverage. A verified provider-by-provider review and closure-evidence process remains outstanding.
+
+- Confirm who can receive and action a request sent to `febilysupport@gmail.com` and assign backup coverage.
+- Document how correction, provider-only export, and deletion requests are verified, routed to providers, completed, and recorded.
 - Confirm what must be retained for billing, fraud prevention, security, disputes, and legal obligations.
 - Do not promise immediate or complete deletion unless the actual process covers the relevant Febily systems, provider records, logs, and backups.
 

@@ -13,7 +13,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="December 23, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 24, 2026">
       <p>
         Febily ("Febily," "we," "us," or "our") is the brand name under which an AI receptionist
         service is offered to salons and barber shops. Use of the Febily name identifies the
@@ -191,14 +191,34 @@ function PrivacyPage() {
       <p>
         Depending on your location and the role Febily plays in the relevant processing, you may
         have rights to access, correct, delete, or export personal information, or to object to
-        or opt out of certain processing. To make a request about your Febily account or
-        information processed by Febily, email{" "}
+        or opt out of certain processing. A signed-in account owner can download a JSON copy of
+        selected account and business records held in Febily's application database from the
+        Dashboard's Your data section. This export can include account contact fields, business
+        profile and receptionist settings, subscription references stored by Febily, appointment
+        and caller contact details stored in Febily's booking records, Google Calendar connection
+        metadata, receptionist phone mappings, call usage/reservation metadata, and Terms/Privacy
+        acceptance records. The export excludes authentication secrets and encrypted Google
+        refresh tokens.
+      </p>
+      <p>
+        This Dashboard export is not a complete export from every provider. It does not retrieve
+        Google Calendar event content, Paddle invoices or payment methods, Vapi-held call/chat
+        history or recordings, Formspree submissions, Gmail or Google Groups messages, provider
+        backups, or infrastructure logs. You may need to make a separate request to the salon or
+        relevant provider for information they hold. Downloading an export does not delete your
+        account or erase provider-held records.
+      </p>
+      <p>
+        To request correction, deletion, or other action about your Febily account or information
+        processed by Febily, email{" "}
         <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a> with enough
         information for us to understand the request. We may ask for reasonable information to
         verify your identity and protect the account. If your request relates to appointment
         information controlled by a salon, we may refer you to that salon or coordinate with it
-        where appropriate and legally permitted. We will handle requests within the time and
-        manner required by applicable law.
+        where appropriate and legally permitted. Some information may need to be retained for
+        billing, security, disputes, or legal obligations. We will handle requests within the time
+        and manner required by applicable law. A request does not itself confirm that deletion
+        from Febily or a third-party provider has been completed.
       </p>
 
       <h2>7. Children's Privacy</h2>
@@ -225,8 +245,9 @@ function PrivacyPage() {
       <h2>9. Contact Us</h2>
       <p>
         For privacy questions and requests, contact the Febily Privacy Contact at{" "}
-        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>. This inbox must
-        be monitored for privacy, security, account, and support requests.
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>. Please do not
+        email passwords, one-time codes, payment-card details, API credentials, or downloaded
+        account-export files.
       </p>
     </LegalLayout>
   );
