@@ -563,8 +563,8 @@ jobs:
             echo "Expected 26 migrations in the guarded helper" >&2
             exit 1
           }
-          [[ "$(wc -l < "$test_list")" -eq 11 ]] || {
-            echo "Expected 11 rollback-only tests in the guarded helper" >&2
+          [[ "$(wc -l < "$test_list")" -eq 12 ]] || {
+            echo "Expected 12 rollback-only tests in the guarded helper" >&2
             exit 1
           }
 
@@ -608,5 +608,5 @@ jobs:
             \$verify\$;
           "
 
-          echo "SUCCESS: full 26-migration order and all eleven rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "SUCCESS: full 26-migration order and all twelve rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
           echo "This is not a native Supabase restore or a Production compatibility approval."

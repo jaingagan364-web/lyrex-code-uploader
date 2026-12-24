@@ -46,11 +46,11 @@ test("guarded local rehearsal applies the complete 26-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all eleven documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all twelve documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 11);
+  assert.equal(scriptTests.length, 12);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -75,6 +75,7 @@ test("guarded local rehearsal runs all eleven documented rollback-only SQL regre
   assert.ok(scriptTests.includes("20261224063143_google_calendar_connection_generation_fencing_test.sql"));
   assert.ok(scriptTests.includes("20261224070000_paddle_webhook_durable_queue_test.sql"));
   assert.ok(scriptTests.includes("20261224110000_unique_business_owner_test.sql"));
+  assert.ok(scriptTests.includes("20261224120000_vapi_active_reservation_retention_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
