@@ -23,13 +23,22 @@ test("Google account switching cannot overwrite an undisconnected stored refresh
   assert.ok(setupRoute.includes("A different Google account is already connected. Disconnect the existing Google Calendar connection first"));
 });
 
-test("Google Calendar event requests return only the fields needed for availability and idempotency", () => {
+test("Google Calendar availability omits private metadata; exact booking reconciliation retrieves only Febily markers", () => {
+  assert.ok(googleCalendarServer.includes(
+    '  "items(id,start,end,status,transparency),nextPageToken";',
+  ));
   assert.ok(googleCalendarServer.includes(
     '  "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";',
   ));
-  assert.ok(calendarTools.includes("fields: GOOGLE_CALENDAR_EVENTS_FIELDS"));
+  assert.ok(calendarTools.includes("fields: extraParams.privateExtendedProperty"));
+  assert.ok(calendarTools.includes("GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS"));
+  assert.ok(calendarTools.includes("GOOGLE_CALENDAR_EVENTS_FIELDS"));
   assert.ok(calendarTools.includes('maxResults: "250"'));
-  assert.ok(!calendarTools.includes('fields: "items(id,summary'));
+  const reconciliationLookup = calendarTools.indexOf('privateExtendedProperty: "febilyBookingKey=" + idempotencyKey');
+  assert.ok(reconciliationLookup >= 0);
+  assert.ok(calendarTools.includes('privateProperties?.["febilyBusinessId"] !== business.id'));
+  assert.ok(calendarTools.includes('privateProperties?.["customerName"] !== customerName'));
+  assert.ok(!calendarTools.includes("existingEvent.summary"));
 });
 
 test("Google Calendar list requests are limited to metadata used by setup", () => {
@@ -64,6 +73,8 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("account email and calendar list"));
   assert.ok(normalizedSetupRoute.includes("event start/end times and status"));
   assert.ok(normalizedSetupRoute.includes("status—not titles, descriptions, attendees or locations"));
+  assert.ok(normalizedSetupRoute.includes("Only when reconciling a possible retry of a Febily-created booking"));
+  assert.ok(normalizedSetupRoute.includes("look up the exact Febily private booking key and read Febily's private markers for that matching event"));
   assert.ok(normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
   assert.ok(normalizedSetupRoute.includes("all calendars your account can access"));
   assert.ok(normalizedSetupRoute.includes("bookings only in the calendar selected for this business"));
@@ -83,7 +94,10 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("<code>calendar.events</code>"));
   assert.ok(privacyPolicy.includes("allows an app to view and edit events on all"));
   assert.ok(privacyPolicy.includes("calendars the connected Google account can access"));
-  assert.match(privacyPolicy, /event\s+titles, descriptions, attendees, or locations/);
+  assert.match(privacyPolicy, /event\s+titles, descriptions, attendee details, or locations/);
+  assert.ok(privacyPolicy.includes("lookup filtered by that exact Febily booking key"));
+  assert.ok(privacyPolicy.includes("retrieves only Febily's private booking markers for the matching event"));
+  assert.ok(privacyPolicy.includes("does not request the event title, description, attendees, or location"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
   assert.ok(privacyPolicy.includes("Disconnecting stops Febily from using that"));
