@@ -4,9 +4,15 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export type ServerSupabase = SupabaseClient;
 
-// Limit Google Calendar API responses to the fields Febily needs. The event
-// lookup deliberately excludes titles, descriptions, attendees and locations.
+// Availability checks request only the event fields needed to detect time
+// conflicts. They do not retrieve event titles or private metadata.
 export const GOOGLE_CALENDAR_EVENTS_FIELDS =
+  "items(id,start,end,status,transparency),nextPageToken";
+
+// A separate, exact Febily booking-key lookup may retrieve the title and
+// Febily-owned private markers for the matching event so ambiguous/retried
+// booking writes can be reconciled without creating a duplicate.
+export const GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS =
   "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";
 export const GOOGLE_CALENDAR_LIST_FIELDS =
   "items(id,summary,primary,timeZone,accessRole),nextPageToken";
