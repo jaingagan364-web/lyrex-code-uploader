@@ -23,13 +23,20 @@ test("Google account switching cannot overwrite an undisconnected stored refresh
   assert.ok(setupRoute.includes("A different Google account is already connected. Disconnect the existing Google Calendar connection first"));
 });
 
-test("Google Calendar event requests return only the fields needed for availability and idempotency", () => {
+test("Google Calendar availability requests omit titles/private metadata; exact booking reconciliation retrieves them", () => {
   assert.ok(googleCalendarServer.includes(
-    '  "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";',
+    '  "items(id,start,end,status,transparency),nextPageToken";',
   ));
-  assert.ok(calendarTools.includes("fields: GOOGLE_CALENDAR_EVENTS_FIELDS"));
+  assert.ok(googleCalendarServer.includes(
+    '  "items(id,summary,start,end,status,transparency,extendedProperties(private)),nextPageToken";',
+  ));
+  assert.ok(calendarTools.includes("fields: extraParams.privateExtendedProperty"));
+  assert.ok(calendarTools.includes("GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS"));
+  assert.ok(calendarTools.includes("GOOGLE_CALENDAR_EVENTS_FIELDS"));
   assert.ok(calendarTools.includes('maxResults: "250"'));
-  assert.ok(!calendarTools.includes('fields: "items(id,summary'));
+  const reconciliationLookup = calendarTools.indexOf('privateExtendedProperty: "febilyBookingKey=" + idempotencyKey');
+  assert.ok(reconciliationLookup >= 0);
+  assert.ok(calendarTools.includes('existingEvent.summary !== service.name + " appointment — " + customerName'));
 });
 
 test("Google Calendar list requests are limited to metadata used by setup", () => {
