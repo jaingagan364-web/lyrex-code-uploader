@@ -1,4 +1,5 @@
 import { timingSafeEqual } from "node:crypto";
+import { getDeploymentEnvironment } from "./deployment-environment.ts";
 
 /**
  * Accept the standard Vercel Cron Bearer token and a dedicated header for
@@ -47,17 +48,19 @@ export function shouldSkipAutomaticVercelSchedule(
 }
 
 /**
- * Identify the production host without allowing a stale variable from one
- * hosting provider to override another provider's environment.
- *
- * Vercel always supplies VERCEL_ENV in deployed functions, so it is
- * authoritative there. Netlify Functions use APP_DEPLOYMENT_ENV instead.
+ * Identify Production using the actual hosting runtime's environment.
+ * Vercel's VERCEL_ENV is authoritative on Vercel; Netlify Functions are
+ * identified by SITE_ID and use APP_DEPLOYMENT_ENV, even if a stale Vercel
+ * value is present in their environment.
  */
 export function isProductionCleanupRuntime(
   vercelEnv: string | undefined,
   appDeploymentEnv: string | undefined,
+  isNetlifyRuntime = false,
 ): boolean {
-  const vercel = vercelEnv?.trim().toLowerCase();
-  if (vercel) return vercel === "production";
-  return appDeploymentEnv?.trim().toLowerCase() === "production";
+  return getDeploymentEnvironment(
+    vercelEnv,
+    appDeploymentEnv,
+    isNetlifyRuntime,
+  ) === "production";
 }

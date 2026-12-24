@@ -246,6 +246,7 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           const isProductionRuntime = isProductionCleanupRuntime(
             process.env["VERCEL_ENV"],
             process.env["APP_DEPLOYMENT_ENV"],
+            Boolean(process.env["SITE_ID"]?.trim()),
           );
           if (!dryRun && isProductionRuntime) {
             try {

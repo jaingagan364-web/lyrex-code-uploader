@@ -99,7 +99,18 @@ test("uses Vercel's deployment environment as authoritative for cleanup", () => 
 });
 
 test("uses APP_DEPLOYMENT_ENV for Netlify when Vercel is not present", () => {
-  assert.equal(isProductionCleanupRuntime(undefined, "production"), true);
-  assert.equal(isProductionCleanupRuntime(undefined, " deploy-preview "), false);
-  assert.equal(isProductionCleanupRuntime(undefined, undefined), false);
+  assert.equal(isProductionCleanupRuntime(undefined, "production", true), true);
+  assert.equal(isProductionCleanupRuntime(undefined, " deploy-preview ", true), false);
+  assert.equal(isProductionCleanupRuntime(undefined, undefined, true), false);
+});
+
+test("Netlify cleanup ignores stale Vercel environment values", () => {
+  assert.equal(isProductionCleanupRuntime("preview", "production", true), true);
+  assert.equal(isProductionCleanupRuntime("production", "preview", true), false);
+  assert.equal(isProductionCleanupRuntime("production", undefined, true), false);
+});
+
+test("Vercel cleanup remains authoritative over the app fallback", () => {
+  assert.equal(isProductionCleanupRuntime("production", "preview"), true);
+  assert.equal(isProductionCleanupRuntime("preview", "production"), false);
 });
