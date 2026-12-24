@@ -71,7 +71,7 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
 
           const { data: hold, error: holdError } = await supabase
             .from("business_calendar_booking_holds")
-            .select("id,idempotency_key,starts_at,ends_at,status,customer_name,customer_phone_e164")
+            .select("id,idempotency_key,starts_at,ends_at,status,updated_at,customer_name,customer_phone_e164")
             .eq("id", bookingId)
             .eq("business_id", business.id)
             .eq("status", "uncertain")
@@ -138,6 +138,22 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
               return json({
                 error: "Google Calendar could not verify the exact event. The booking time remains protected; try again later.",
               }, 503);
+            }
+
+            // The original Calendar create request has a 15-second client
+            // timeout. Keep a further two-minute settling window after an
+            // uncertain transition before treating an exact event 404 as safe
+            // evidence to release the overlap lock.
+            const uncertainSince = Date.parse(hold.updated_at);
+            if (!Number.isFinite(uncertainSince)) {
+              return json({
+                error: "Febily could not verify when this booking became uncertain. Its time remains protected; contact support.",
+              }, 503);
+            }
+            if (Date.now() < uncertainSince + 120_000) {
+              return json({
+                error: "Google Calendar does not show the event yet. For safety, wait two minutes after the booking became uncertain, then check again. Its time remains protected.",
+              }, 409);
             }
 
             const { data: released, error: releaseError } = await supabase.rpc(

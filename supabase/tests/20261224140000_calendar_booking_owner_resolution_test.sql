@@ -22,6 +22,8 @@ declare
   v_booking_key text := repeat('a', 64);
   v_wrong_owner_result boolean;
   v_wrong_key_result boolean;
+  v_too_early_result boolean;
+  v_fresh_expired_release boolean;
   v_list_count integer;
   v_wrong_owner_list_count integer;
   v_expired_status text;
@@ -120,6 +122,23 @@ begin
       v_list_count, v_wrong_owner_list_count, v_expired_status, v_expired_lease;
   end if;
 
+  -- Fresh uncertain state must not be releasable immediately even if an
+  -- owner just observed a Google event 404. The database independently
+  -- enforces the provider settling window.
+  v_too_early_result := public.release_business_calendar_booking_uncertain(
+    v_business_id,
+    v_owner_id,
+    v_booking_id,
+    v_booking_key
+  );
+  if v_too_early_result is not false then
+    raise exception 'Fresh uncertain hold was released before the settling window elapsed';
+  end if;
+
+  update public.business_calendar_booking_holds
+    set updated_at = now() - interval '3 minutes'
+    where id = v_booking_id;
+
   v_wrong_owner_result := public.release_business_calendar_booking_uncertain(
     v_business_id,
     gen_random_uuid(),
@@ -137,7 +156,8 @@ begin
     from public.business_calendar_booking_holds
     where id = v_booking_id;
 
-  if v_wrong_owner_result is not false
+  if v_too_early_result is not false
+    or v_wrong_owner_result is not false
     or v_wrong_key_result is not false
     or v_remaining <> 1 then
     raise exception 'Wrong owner or wrong booking key released an uncertain hold: owner %, key %, remaining %',
@@ -161,6 +181,13 @@ begin
     from public.business_calendar_booking_holds
     where id = v_booking_id;
 
+  v_fresh_expired_release := public.release_business_calendar_booking_uncertain(
+    v_business_id,
+    v_owner_id,
+    v_expired_booking_id,
+    v_expired_booking_key
+  );
+
   if v_released is not true
     or v_repeated_release is not false
     or v_remaining <> 0 then
@@ -168,13 +195,14 @@ begin
       v_released, v_repeated_release, v_remaining;
   end if;
 
-  if not exists (
+  if v_fresh_expired_release is not false or not exists (
     select 1 from public.business_calendar_booking_holds
     where id = v_expired_booking_id
       and status = 'uncertain'
       and lease_expires_at is null
+      and updated_at > now() - interval '2 minutes'
   ) then
-    raise exception 'Unobserved expired booking lease was not retained for owner reconciliation';
+    raise exception 'Recently promoted expired booking lease was not retained during the settling window';
   end if;
 end;
 $owner_resolution_test$;

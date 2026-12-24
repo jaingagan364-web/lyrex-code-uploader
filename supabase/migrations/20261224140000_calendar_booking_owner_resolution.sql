@@ -85,6 +85,7 @@ begin
     and h.business_id = p_business_id
     and h.idempotency_key = p_idempotency_key
     and h.status = 'uncertain'
+    and h.updated_at <= now() - interval '2 minutes'
     and b.id = p_business_id
     and b.owner_id = p_owner_id;
 
@@ -99,4 +100,4 @@ grant execute on function public.release_business_calendar_booking_uncertain(uui
   to service_role;
 
 comment on function public.release_business_calendar_booking_uncertain(uuid, uuid, uuid, text) is
-  'Deletes only the named uncertain booking hold for its authenticated business owner, and only when the server supplies the exact 64-character deterministic booking key after verifying the selected Google Calendar is writable and the exact event ID is absent. Service-role only.';
+  'Deletes only the named uncertain booking hold for its authenticated business owner, and only when the server supplies the exact 64-character deterministic booking key after verifying the selected Google Calendar is writable, the exact event ID is absent, and the uncertainty timestamp is at least two minutes old. Service-role only.';
