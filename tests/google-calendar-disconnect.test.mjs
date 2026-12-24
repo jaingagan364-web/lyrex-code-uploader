@@ -5,6 +5,7 @@ import test from "node:test";
 const callbackSource = readFileSync(new URL("../src/routes/api/calendar/google/callback.ts", import.meta.url), "utf8");
 const googleCalendarServerSource = readFileSync(new URL("../src/lib/google-calendar-server.ts", import.meta.url), "utf8");
 const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url), "utf8");
+const setupSource = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
 const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
 const generationMigration = readFileSync(new URL("../supabase/migrations/20261224063143_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
 const cronSource = readFileSync(new URL("../src/routes/api/cron/reconcile-vapi-reservations.ts", import.meta.url), "utf8");
@@ -214,4 +215,26 @@ test("late Calendar refresh failure cannot overwrite a disconnect's revoked stat
     updateBlock.includes('.eq("connection_status", "connected")'),
     "only a still-connected row may be changed to reconnect_required",
   );
+});
+
+test("keeps Google disconnect retry available while provider cleanup is pending", () => {
+  const loadStart = setupSource.indexOf("async function loadCalendarConnection()");
+  const disconnectStart = setupSource.indexOf("async function disconnectGoogleCalendar()");
+  const disconnectEnd = setupSource.indexOf("async function disconnectVapiPhoneNumber()", disconnectStart);
+  const loadBlock = setupSource.slice(loadStart, disconnectStart);
+  const disconnectBlock = setupSource.slice(disconnectStart, disconnectEnd);
+  const retrySurfaceStart = setupSource.indexOf("{(calendarEmail || calendarDisconnectPending) && (");
+  const retrySurfaceEnd = setupSource.indexOf("{profileDirty && (", retrySurfaceStart);
+  const retrySurface = setupSource.slice(retrySurfaceStart, retrySurfaceEnd);
+  const connectButtonStart = retrySurface.indexOf("onClick={connectGoogleCalendar}");
+  const disconnectButtonStart = retrySurface.indexOf("onClick={() => void disconnectGoogleCalendar()}");
+  const connectButton = retrySurface.slice(connectButtonStart, disconnectButtonStart);
+  const disconnectButton = retrySurface.slice(disconnectButtonStart);
+
+  assert.ok(loadBlock.includes('setCalendarDisconnectPending(status.connectionStatus === "revoked")'));
+  assert.ok(disconnectBlock.includes("await loadCalendarConnection()"), "failed disconnect must refresh authoritative cleanup status");
+  assert.ok(connectButton.includes("calendarDisconnectPending"), "reconnect stays disabled while cleanup is pending");
+  assert.ok(disconnectButton.includes("disabled={calendarBusy}"), "retry is disabled only during an active request");
+  assert.ok(disconnectButton.includes('calendarDisconnectPending && !calendarEmail ? "Retry Google disconnect"'));
+  assert.ok(retrySurface.includes("Retry Google disconnect before reconnecting."));
 });
