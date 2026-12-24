@@ -13,7 +13,7 @@ export const GOOGLE_CALENDAR_EVENTS_FIELDS =
 // Febily-owned private markers for the matching event so ambiguous/retried
 // booking writes can be reconciled without creating a duplicate.
 export const GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS =
-  "items(id,summary,start,end,status,transparency,extendedProperties(private)),nextPageToken";
+  "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";
 export const GOOGLE_CALENDAR_LIST_FIELDS =
   "items(id,summary,primary,timeZone,accessRole),nextPageToken";
 export const GOOGLE_CALENDAR_SELECT_FIELDS =
