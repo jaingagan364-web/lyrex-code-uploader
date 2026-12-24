@@ -174,7 +174,7 @@ migrations=(
   "20261222000100_legal_policy_acceptances.sql"
   "20261223000100_production_server_role_table_acl.sql"
   "20261223000200_security_definer_search_path.sql"
-  "20261224000100_google_calendar_connection_generation_fencing.sql"
+  "20261224063143_google_calendar_connection_generation_fencing.sql"
 )
 
 run_test() {
@@ -205,7 +205,7 @@ run_test "20261219000400_vapi_dashboard_recent_call_history_test.sql"
 run_test "20261222000100_legal_policy_acceptances_test.sql"
 run_test "20261223000100_production_server_role_table_acl_test.sql"
 run_test "20261223000200_security_definer_search_path_test.sql"
-run_test "20261224000100_google_calendar_connection_generation_fencing_test.sql"
+run_test "20261224063143_google_calendar_connection_generation_fencing_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
 psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
