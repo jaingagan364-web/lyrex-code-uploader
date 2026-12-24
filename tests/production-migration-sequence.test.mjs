@@ -38,7 +38,7 @@ test("guarded local rehearsal applies the complete 28-migration runbook sequence
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
   assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
-  assert.ok(scriptMigrations.includes("20261224140000_calendar_booking_owner_resolution.sql"));
+  assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -79,7 +79,7 @@ test("guarded local rehearsal runs all fourteen documented rollback-only SQL reg
   assert.ok(scriptTests.includes("20261224110000_unique_business_owner_test.sql"));
   assert.ok(scriptTests.includes("20261224120000_vapi_active_reservation_retention_test.sql"));
   assert.ok(scriptTests.includes("20261224130000_calendar_booking_uncertain_holds_test.sql"));
-  assert.ok(scriptTests.includes("20261224140000_calendar_booking_owner_resolution_test.sql"));
+  assert.ok(scriptTests.includes("20261224172604_calendar_booking_owner_resolution_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -208,11 +208,11 @@ test("owner booking reconciliation checks the selected writable Calendar before 
     "utf8",
   );
   const migration = readFileSync(
-    join(root, "supabase/migrations/20261224140000_calendar_booking_owner_resolution.sql"),
+    join(root, "supabase/migrations/20261224172604_calendar_booking_owner_resolution.sql"),
     "utf8",
   );
   const regression = readFileSync(
-    join(root, "supabase/tests/20261224140000_calendar_booking_owner_resolution_test.sql"),
+    join(root, "supabase/tests/20261224172604_calendar_booking_owner_resolution_test.sql"),
     "utf8",
   );
 
