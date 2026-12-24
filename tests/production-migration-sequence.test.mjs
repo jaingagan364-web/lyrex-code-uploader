@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 24-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 25-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,7 +33,7 @@ test("guarded local rehearsal applies the complete 24-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 24);
+  assert.equal(scriptMigrations.length, 25);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
 
@@ -45,11 +45,11 @@ test("guarded local rehearsal applies the complete 24-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all nine documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all ten documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 9);
+  assert.equal(scriptTests.length, 10);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -72,6 +72,7 @@ test("guarded local rehearsal runs all nine documented rollback-only SQL regress
   assert.ok(scriptTests.includes("20261223000100_production_server_role_table_acl_test.sql"));
   assert.ok(scriptTests.includes("20261223000200_security_definer_search_path_test.sql"));
   assert.ok(scriptTests.includes("20261224063143_google_calendar_connection_generation_fencing_test.sql"));
+  assert.ok(scriptTests.includes("20261224070000_paddle_webhook_durable_queue_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
