@@ -13,7 +13,7 @@ export const Route = createFileRoute("/refund")({
 
 function RefundPage() {
   return (
-    <LegalLayout title="Refund Policy" updated="December 22, 2026">
+    <LegalLayout title="Refund Policy" updated="December 24, 2026">
       <p>
         Paddle.com is the Merchant of Record for Febily orders and handles buyer order support
         and returns. This Policy explains how monthly subscription cancellations and refund

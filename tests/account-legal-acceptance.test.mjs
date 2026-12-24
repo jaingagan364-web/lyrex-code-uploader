@@ -47,10 +47,10 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(!accountRoute.includes("user_metadata"));
   assert.ok(accountRoute.includes("function getAccountConfirmationUrl()"));
   assert.ok(accountRoute.includes("emailRedirectTo: getAccountConfirmationUrl()"));
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-24-v4");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-24-v3");
   assert.ok(privacyPolicy.includes('updated="December 24, 2026"'));
-  assert.ok(termsPage.includes('updated="December 22, 2026"'));
+  assert.ok(termsPage.includes('updated="December 24, 2026"'));
   assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
 });
 
@@ -71,13 +71,19 @@ test("existing accounts missing the current policy versions must accept before c
 
 
 test("server acceptance records validate both policy versions and a database timestamp", () => {
-  assert.equal(CURRENT_TERMS_VERSION, "2026-12-22-v3");
+  assert.equal(CURRENT_TERMS_VERSION, "2026-12-24-v4");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-24-v3");
   assert.equal(hasCurrentLegalAcceptance({
-    terms_version: "2026-12-22-v3",
+    terms_version: "2026-12-24-v4",
     privacy_version: "2026-12-24-v3",
     accepted_at: "2026-12-23T00:00:00.000Z",
   }), true);
+  // Terms v3 is superseded by the December 24 support-routing clarification.
+  assert.equal(hasCurrentLegalAcceptance({
+    terms_version: "2026-12-22-v3",
+    privacy_version: "2026-12-24-v3",
+    accepted_at: "2026-12-24T06:09:23.000Z",
+  }), false);
 });
 
 test("legal acceptance validation fails closed for missing, stale, malformed, or client-metadata fields", () => {
@@ -94,7 +100,7 @@ test("legal acceptance validation fails closed for missing, stale, malformed, or
     privacy_version: "2026-12-22-v2",
   }), false);
   // The earlier same-day Terms versions were superseded by the updated
-  // Paddle cancellation instructions; they must not count as v3 acceptance.
+  // Paddle cancellation instructions; they must not count as v4 acceptance.
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22",
     privacy_version: "2026-12-22-v2",
@@ -111,18 +117,18 @@ test("legal acceptance validation fails closed for missing, stale, malformed, or
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
-    terms_version: "2026-12-22-v3",
+    terms_version: "2026-12-24-v4",
     privacy_version: "2026-12-22-v2",
     accepted_at: "not-a-date",
   }), false);
   assert.equal(hasCurrentLegalAcceptance({
-    terms_version: "2026-12-22-v3",
+    terms_version: "2026-12-24-v4",
     privacy_version: "2026-12-22",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
   // The previous Privacy v2 must not satisfy the current v3 requirement.
   assert.equal(hasCurrentLegalAcceptance({
-    terms_version: "2026-12-22-v3",
+    terms_version: "2026-12-24-v4",
     privacy_version: "2026-12-23-v2",
     accepted_at: "2026-12-23T00:00:00.000Z",
   }), false);

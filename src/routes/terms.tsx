@@ -13,7 +13,7 @@ export const Route = createFileRoute("/terms")({
 
 function TermsPage() {
   return (
-    <LegalLayout title="Terms of Service" updated="December 22, 2026">
+    <LegalLayout title="Terms of Service" updated="December 24, 2026">
       <p>
         These Terms of Service ("Terms") govern your access to and use of Febily's website and
         AI receptionist services (collectively, the "Service"). Febily is the brand name under
