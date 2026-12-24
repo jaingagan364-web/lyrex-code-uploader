@@ -1,11 +1,11 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { isValidPaddleEventId } from "@/lib/paddle-event-id";
-import { resolvePaddlePlanPrice } from "@/lib/paddle-plan-price";
-import { PADDLE_SUBSCRIPTION_EVENTS } from "@/lib/paddle-webhook-events";
-import { buildPaddleWebhookQueuePayload } from "@/lib/paddle-webhook-payload";
-import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
-import { verifyPaddleSignature } from "@/lib/paddle-webhook-signature";
+import { isValidPaddleEventId } from "./paddle-event-id.ts";
+import { resolvePaddlePlanPrice } from "./paddle-plan-price.ts";
+import { PADDLE_SUBSCRIPTION_EVENTS } from "./paddle-webhook-events.ts";
+import { buildPaddleWebhookQueuePayload } from "./paddle-webhook-payload.ts";
+import { readRequestTextLimited, RequestBodyTooLargeError } from "./request-body.ts";
+import { isNetlifyExternalCallbackAllowed } from "./deployment-environment.ts";
+import { verifyPaddleSignature } from "./paddle-webhook-signature.ts";
 
 type PaddleData = {
   id?: string;
