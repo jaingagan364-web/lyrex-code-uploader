@@ -14,6 +14,7 @@ create temporary table febily_paddle_queue_test_results (
   retry_limit_quarantined boolean,
   cron_schedule_present boolean,
   cron_owner_access boolean,
+  cron_history_cleanup_present boolean,
   browser_roles_denied boolean,
   internal_worker_acl boolean
 );
@@ -37,6 +38,7 @@ declare
   v_retry_limit_quarantined boolean;
   v_cron_schedule_present boolean;
   v_cron_owner_access boolean;
+  v_cron_history_cleanup_present boolean;
   v_browser_roles_denied boolean;
   v_internal_worker_acl boolean;
   v_attempt integer;
@@ -188,9 +190,20 @@ begin
     where event_id = v_event_id;
 
   select exists (
-    select 1 from cron.job where jobname = 'febily-paddle-webhook-processor'
+    select 1 from cron.job
+    where jobname = 'febily-paddle-webhook-processor'
       and schedule = '30 seconds'
+      and username = 'postgres'
   ) into v_cron_schedule_present;
+
+  select exists (
+    select 1 from cron.job
+    where jobname = 'febily-paddle-cron-history-cleanup'
+      and schedule = '0 3 * * *'
+      and username = 'postgres'
+      and command like '%delete from cron.job_run_details%'
+      and command like '%14 days%'
+  ) into v_cron_history_cleanup_present;
 
   v_cron_owner_access :=
     has_schema_privilege('postgres', 'cron', 'USAGE')
@@ -233,16 +246,18 @@ begin
     or not v_retry_limit_quarantined
     or not v_cron_schedule_present
     or not v_cron_owner_access
+    or not v_cron_history_cleanup_present
     or not v_browser_roles_denied
     or not v_internal_worker_acl
   then
-    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, cron %, cron owner access %, browser ACL %, internal worker ACL %',
+    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, processor cron %, cron owner access %, cron cleanup %, browser ACL %, internal worker ACL %',
       v_newer_transaction_applied,
       v_stale_transaction_rejected,
       v_transient_failure_retried,
       v_retry_limit_quarantined,
       v_cron_schedule_present,
       v_cron_owner_access,
+      v_cron_history_cleanup_present,
       v_browser_roles_denied,
       v_internal_worker_acl;
   end if;
@@ -257,6 +272,7 @@ begin
     v_retry_limit_quarantined,
     v_cron_schedule_present,
     v_cron_owner_access,
+    v_cron_history_cleanup_present,
     v_browser_roles_denied,
     v_internal_worker_acl
   );
