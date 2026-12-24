@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 27-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 28-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,11 +33,12 @@ test("guarded local rehearsal applies the complete 27-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 27);
+  assert.equal(scriptMigrations.length, 28);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
   assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
+  assert.ok(scriptMigrations.includes("20261224140000_calendar_booking_owner_resolution.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -47,11 +48,11 @@ test("guarded local rehearsal applies the complete 27-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all thirteen documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all fourteen documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 13);
+  assert.equal(scriptTests.length, 14);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -78,6 +79,7 @@ test("guarded local rehearsal runs all thirteen documented rollback-only SQL reg
   assert.ok(scriptTests.includes("20261224110000_unique_business_owner_test.sql"));
   assert.ok(scriptTests.includes("20261224120000_vapi_active_reservation_retention_test.sql"));
   assert.ok(scriptTests.includes("20261224130000_calendar_booking_uncertain_holds_test.sql"));
+  assert.ok(scriptTests.includes("20261224140000_calendar_booking_owner_resolution_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -181,4 +183,46 @@ test("uncertain Google Calendar create outcomes remain durable booking overlap l
   assert.ok(!migration.includes("delete from public.business_calendar_booking_holds"));
   assert.ok(regression.includes("v_expired->>'state' is distinct from 'reconciliation_required'"));
   assert.ok(regression.includes("v_second_conflict->>'state' is distinct from 'time_conflict'"));
+});
+
+
+test("owner booking reconciliation checks the selected writable Calendar before releasing uncertain holds", () => {
+  const route = readFileSync(
+    join(root, "src/routes/api/calendar/google/reconcile-booking.ts"),
+    "utf8",
+  );
+  const dashboardRoute = readFileSync(
+    join(root, "src/routes/api/business/dashboard.ts"),
+    "utf8",
+  );
+  const dashboardPage = readFileSync(
+    join(root, "src/routes/dashboard.tsx"),
+    "utf8",
+  );
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261224140000_calendar_booking_owner_resolution.sql"),
+    "utf8",
+  );
+  const regression = readFileSync(
+    join(root, "supabase/tests/20261224140000_calendar_booking_owner_resolution_test.sql"),
+    "utf8",
+  );
+
+  assert.ok(route.includes("getSingleOwnedBusiness(supabase, user.id)"));
+  assert.ok(route.includes("/users/me/calendarList/"));
+  assert.ok(route.includes('["owner", "writer"]'));
+  assert.ok(route.includes("googleStatus(error) !== 404"));
+  assert.ok(route.includes('"release_business_calendar_booking_uncertain"'));
+  assert.ok(route.includes('privateProperties?.["febilyBusinessId"] === business.id'));
+  assert.ok(route.includes('privateProperties?.["febilyBookingId"] === hold.id'));
+  assert.ok(route.includes('privateProperties?.["customerPhoneE164"] === hold.customer_phone_e164'));
+  assert.ok(dashboardRoute.includes('.eq("status", "uncertain")'));
+  assert.ok(dashboardRoute.includes("uncertainAppointments:"));
+  assert.ok(dashboardPage.includes("/api/calendar/google/reconcile-booking"));
+  assert.ok(dashboardPage.includes("Check Google Calendar"));
+  assert.ok(migration.includes("h.status = 'uncertain'"));
+  assert.ok(migration.includes("b.owner_id = p_owner_id"));
+  assert.ok(migration.includes("h.idempotency_key = p_idempotency_key"));
+  assert.ok(regression.includes("v_wrong_owner_result is not false"));
+  assert.ok(regression.includes("v_wrong_key_result is not false"));
 });

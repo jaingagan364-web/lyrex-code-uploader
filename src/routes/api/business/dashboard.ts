@@ -89,6 +89,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
             phoneResult,
             callsResult,
             appointmentsResult,
+            uncertainAppointmentsResult,
             receptionistReadinessResult,
             calendarReadinessResult,
           ] = await Promise.all([
@@ -131,6 +132,13 @@ export const Route = createFileRoute("/api/business/dashboard")({
               .order("starts_at", { ascending: true })
               .limit(8),
             supabase
+              .from("business_calendar_booking_holds")
+              .select("id,customer_name,starts_at,ends_at")
+              .eq("business_id", business.id)
+              .eq("status", "uncertain")
+              .order("starts_at", { ascending: true })
+              .limit(20),
+            supabase
               .from("businesses")
               .select("vapi_assistant_id,vapi_provisioning_status")
               .eq("id", business.id)
@@ -148,6 +156,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
           if (phoneResult.error) throw phoneResult.error;
           if (callsResult.error) throw callsResult.error;
           if (appointmentsResult.error) throw appointmentsResult.error;
+          if (uncertainAppointmentsResult.error) throw uncertainAppointmentsResult.error;
           if (receptionistReadinessResult.error) throw receptionistReadinessResult.error;
           if (calendarReadinessResult.error) throw calendarReadinessResult.error;
 
@@ -237,6 +246,12 @@ export const Route = createFileRoute("/api/business/dashboard")({
               callType: call.call_type,
             })),
             appointments: (appointmentsResult.data ?? []).map((appointment) => ({
+              id: appointment.id,
+              customerName: appointment.customer_name,
+              startsAt: appointment.starts_at,
+              endsAt: appointment.ends_at,
+            })),
+            uncertainAppointments: (uncertainAppointmentsResult.data ?? []).map((appointment) => ({
               id: appointment.id,
               customerName: appointment.customer_name,
               startsAt: appointment.starts_at,

@@ -60,6 +60,12 @@ type DashboardData = {
     startsAt: string;
     endsAt: string;
   }>;
+  uncertainAppointments?: Array<{
+    id: string;
+    customerName: string | null;
+    startsAt: string;
+    endsAt: string;
+  }>;
   error?: string;
 };
 
@@ -118,6 +124,9 @@ function BusinessDashboardPage() {
   const [dataExporting, setDataExporting] = useState(false);
   const [dataExportError, setDataExportError] = useState("");
   const [dataExportMessage, setDataExportMessage] = useState("");
+  const [uncertainBookingActionId, setUncertainBookingActionId] = useState<string | null>(null);
+  const [uncertainBookingError, setUncertainBookingError] = useState("");
+  const [uncertainBookingMessage, setUncertainBookingMessage] = useState("");
 
   const loadDashboard = useCallback(async () => {
     setState("loading");
@@ -165,6 +174,45 @@ function BusinessDashboardPage() {
       setState("error");
     }
   }, []);
+
+  async function reconcileUncertainBooking(bookingId: string) {
+    setUncertainBookingActionId(bookingId);
+    setUncertainBookingError("");
+    setUncertainBookingMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Sign in again to review this booking.");
+      const response = await fetch("/api/calendar/google/reconcile-booking", {
+        method: "POST",
+        headers: {
+          authorization: `Bearer ${accessToken}`,
+          "content-type": "application/json",
+        },
+        body: JSON.stringify({ bookingId }),
+        cache: "no-store",
+      });
+      const result = await response.json().catch(() => ({})) as {
+        error?: string;
+        state?: "confirmed" | "released";
+      };
+      if (!response.ok) throw new Error(result.error || "This booking could not be reconciled safely.");
+      setUncertainBookingMessage(
+        result.state === "confirmed"
+          ? "The matching Google Calendar event was verified and the booking is now confirmed."
+          : "Google Calendar confirmed that this event does not exist. The temporary booking hold was released.",
+      );
+      await loadDashboard();
+    } catch (reconcileError) {
+      setUncertainBookingError(
+        reconcileError instanceof Error
+          ? reconcileError.message
+          : "This booking could not be reconciled safely. Its time remains protected.",
+      );
+    } finally {
+      setUncertainBookingActionId(null);
+    }
+  }
 
   async function downloadAccountData() {
     setDataExporting(true);
@@ -578,6 +626,47 @@ function BusinessDashboardPage() {
                   </div>
                   <a href="/setup" className="text-xs text-white/50 transition hover:text-white">Manage setup</a>
                 </div>
+                {(data.uncertainAppointments ?? []).length > 0 && (
+                  <div className="mb-5 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4">
+                    <div className="flex items-start gap-2">
+                      <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-200" />
+                      <div>
+                        <h3 className="text-sm font-semibold text-amber-100">Bookings needing review</h3>
+                        <p className="mt-1 text-xs leading-5 text-white/55">
+                          A previous Google Calendar request did not return a verifiable result. These times remain protected.
+                          Check the connected calendar to confirm an event or safely release a hold if no event exists.
+                        </p>
+                      </div>
+                    </div>
+                    <ul className="mt-3 divide-y divide-white/[0.07]">
+                      {(data.uncertainAppointments ?? []).map((appointment) => (
+                        <li key={appointment.id} className="flex flex-wrap items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-white/85">
+                              {appointment.customerName || "Customer"}
+                            </p>
+                            <p className="mt-1 text-xs text-white/45">
+                              {dateLabel(appointment.startsAt, data.business?.timezone)}
+                            </p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => void reconcileUncertainBooking(appointment.id)}
+                            disabled={uncertainBookingActionId !== null}
+                            className="inline-flex items-center gap-2 rounded-lg border border-amber-200/20 bg-amber-200/[0.08] px-3 py-2 text-xs font-semibold text-amber-100 transition hover:bg-amber-200/[0.14] disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {uncertainBookingActionId === appointment.id
+                              ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" />
+                              : <RefreshCw className="h-3.5 w-3.5" />}
+                            Check Google Calendar
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                    {uncertainBookingError && <p role="alert" className="mt-3 text-xs text-rose-200">{uncertainBookingError}</p>}
+                    {uncertainBookingMessage && <p role="status" className="mt-3 text-xs text-emerald-200">{uncertainBookingMessage}</p>}
+                  </div>
+                )}
                 {(data.appointments ?? []).length === 0 ? (
                   <p className="mt-7 rounded-xl border border-dashed border-white/10 p-5 text-sm text-white/40">
                     No upcoming confirmed Febily appointments were found.
