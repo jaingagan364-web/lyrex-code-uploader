@@ -6,6 +6,7 @@ import {
   CalendarDays,
   Clock3,
   CreditCard,
+  Download,
   LoaderCircle,
   Phone,
   RefreshCw,
@@ -114,6 +115,9 @@ function BusinessDashboardPage() {
   const [billingAction, setBillingAction] = useState<"manage" | "cancel" | null>(null);
   const [billingError, setBillingError] = useState("");
   const [needsLegalAcceptance, setNeedsLegalAcceptance] = useState(false);
+  const [dataExporting, setDataExporting] = useState(false);
+  const [dataExportError, setDataExportError] = useState("");
+  const [dataExportMessage, setDataExportMessage] = useState("");
 
   const loadDashboard = useCallback(async () => {
     setState("loading");
@@ -161,6 +165,38 @@ function BusinessDashboardPage() {
       setState("error");
     }
   }, []);
+
+  async function downloadAccountData() {
+    setDataExporting(true);
+    setDataExportError("");
+    setDataExportMessage("");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      const accessToken = sessionData.session?.access_token;
+      if (sessionError || !accessToken) throw new Error("Sign in again to download your account data.");
+      const response = await fetch("/api/account/data-export", {
+        method: "GET", headers: { authorization: `Bearer ${accessToken}` }, cache: "no-store",
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({})) as { error?: string };
+        throw new Error(result.error || "Your data export could not be prepared.");
+      }
+      const blob = await response.blob();
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = "febily-account-data.json";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+      setDataExportMessage("Your Febily data export is ready.");
+    } catch (exportError) {
+      setDataExportError(exportError instanceof Error ? exportError.message : "Your data export could not be prepared. Please try again or contact support.");
+    } finally {
+      setDataExporting(false);
+    }
+  }
 
   async function openBillingPortal(action: "manage" | "cancel") {
     setBillingAction(action);
@@ -602,6 +638,35 @@ function BusinessDashboardPage() {
                   </ul>
                 )}
               </div>
+            </section>
+
+            <section aria-labelledby="account-data-heading" className="mt-6 rounded-2xl border border-white/[0.09] bg-white/[0.035] p-5 sm:p-6">
+              <div className="flex flex-wrap items-start justify-between gap-5">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-white/45">Privacy and account</p>
+                  <h2 id="account-data-heading" className="mt-2 text-xl font-semibold">Your data</h2>
+                  <p className="mt-2 text-sm leading-6 text-white/60">
+                    Download the account and business records Febily stores, including appointments, subscription references,
+                    calendar connection details and receptionist usage. Authentication secrets are never included.
+                  </p>
+                  <p className="mt-3 text-xs leading-5 text-white/40">
+                    The export does not retrieve records held only by Google, Paddle, Vapi, Formspree or Gmail.
+                    Account deletion is reviewed through support so active billing, connected services and provider-held
+                    records are not left behind.
+                  </p>
+                  <a href="mailto:febilysupport@gmail.com?subject=Febily%20account%20deletion%20request"
+                    className="mt-3 inline-flex text-sm font-medium text-white/75 underline underline-offset-4 transition hover:text-white">
+                    Request an account-deletion review
+                  </a>
+                </div>
+                <button type="button" onClick={() => void downloadAccountData()} disabled={dataExporting || state !== "ready"}
+                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/[0.06] px-4 py-3 text-sm font-semibold text-white transition hover:bg-white/[0.1] disabled:cursor-not-allowed disabled:opacity-50">
+                  {dataExporting ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                  {dataExporting ? "Preparing export..." : "Download my data"}
+                </button>
+              </div>
+              {dataExportMessage && <p role="status" className="mt-4 text-sm text-emerald-200">{dataExportMessage}</p>}
+              {dataExportError && <p role="alert" className="mt-4 text-sm text-rose-200">{dataExportError}</p>}
             </section>
 
             <footer className="mt-8 flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] pt-5 text-xs text-white/40">
