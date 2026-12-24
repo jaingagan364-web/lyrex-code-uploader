@@ -8,7 +8,13 @@
 
 Staging currently contains three real business Calendar connections and 31 OAuth state records. Do not disconnect, reconnect, replace, or use any of those connections as test fixtures. The destructive SQL behavior test is restricted to the named disposable PostgreSQL databases and is not a Staging test.
 
-Google's OAuth revocation documentation states that revoking a token removes all OAuth scopes previously granted to the Google Cloud project and invalidates issued access and refresh tokens for clients registered under that project. Revocation may take time to become fully effective. See the [official Google OAuth web-server documentation](https://developers.google.com/identity/protocols/oauth2/web-server?hl=en#token-revocation). Therefore:
+Google's OAuth revocation documentation states that revoking a token removes all OAuth scopes previously granted to the Google Cloud project and invalidates issued access and refresh tokens for clients registered under that project. Revocation may take time to become fully effective. See the [official Google OAuth web-server documentation](https://developers.google.com/identity/protocols/oauth2/web-server?hl=en#token-revocation).
+
+**Staging and Production OAuth projects are separate:** read-only Vercel environment inspection found the Preview Google OAuth client ID uses project-number prefix `143071881926`, while the Production client ID uses `220719061400`. The client IDs and project-number prefixes differ; the provider test must use only the Preview/Staging client. No Production OAuth client or environment variable should be changed. This avoids invoking the Production project during the Staging revocation test, but the Staging project must still be checked for unrelated apps/clients before revocation.
+
+The owner has created a fresh Google account specifically for this work. It may be used as the isolated test identity after confirming its Calendar contains no personal, work, or customer data and adding it to the Staging OAuth app's test-user list. No account password or OAuth credential belongs in the test record.
+
+Therefore:
 - Use a newly created, dedicated Google test account with no personal, work, or customer data.
 - Before testing revocation, verify the Google Cloud project used by the Staging OAuth client is dedicated to Febily and is not shared by unrelated applications or clients. If that cannot be verified, do not invoke programmatic revocation.
 - Do not use the owner's everyday Google account or any account whose access to other applications must remain intact.
