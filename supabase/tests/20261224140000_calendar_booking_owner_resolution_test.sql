@@ -139,7 +139,7 @@ begin
 
   if v_wrong_owner_result is not false
     or v_wrong_key_result is not false
-    or v_remaining <> 2 then
+    or v_remaining <> 1 then
     raise exception 'Wrong owner or wrong booking key released an uncertain hold: owner %, key %, remaining %',
       v_wrong_owner_result, v_wrong_key_result, v_remaining;
   end if;
@@ -163,7 +163,7 @@ begin
 
   if v_released is not true
     or v_repeated_release is not false
-    or v_remaining <> 1 then
+    or v_remaining <> 0 then
     raise exception 'Valid owner release failed or was not idempotent: first %, repeated %, remaining %',
       v_released, v_repeated_release, v_remaining;
   end if;
