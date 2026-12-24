@@ -71,6 +71,8 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("account email and calendar list"));
   assert.ok(normalizedSetupRoute.includes("event start/end times and status"));
   assert.ok(normalizedSetupRoute.includes("status—not titles, descriptions, attendees or locations"));
+  assert.ok(normalizedSetupRoute.includes("Only when reconciling a possible retry of a Febily-created booking"));
+  assert.ok(normalizedSetupRoute.includes("that exact matching event's title and Febily private booking markers"));
   assert.ok(normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
   assert.ok(normalizedSetupRoute.includes("all calendars your account can access"));
   assert.ok(normalizedSetupRoute.includes("bookings only in the calendar selected for this business"));
@@ -90,7 +92,9 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("<code>calendar.events</code>"));
   assert.ok(privacyPolicy.includes("allows an app to view and edit events on all"));
   assert.ok(privacyPolicy.includes("calendars the connected Google account can access"));
-  assert.match(privacyPolicy, /event\s+titles, descriptions, attendees, or locations/);
+  assert.match(privacyPolicy, /event\s+titles, descriptions, attendee details, or locations/);
+  assert.ok(privacyPolicy.includes("lookup filtered by that exact Febily booking key"));
+  assert.ok(privacyPolicy.includes("retrieves the title and Febily private booking markers only for the matching event"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
   assert.ok(privacyPolicy.includes("Disconnecting stops Febily from using that"));
