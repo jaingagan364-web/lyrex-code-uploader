@@ -22,7 +22,7 @@ Read-only post-apply verification confirmed:
 - The enqueue RPC is executable by `service_role` only. The processor and transaction-reference helper are executable by `postgres` only; `anon`, `authenticated`, and `service_role` cannot execute the worker/helper.
 - Both Cron jobs are active and owned by `postgres`: `febily-paddle-webhook-processor` every 30 seconds, and `febily-paddle-cron-history-cleanup` daily at 03:00 UTC. The cleanup targets only run-history records for those two named Febily jobs older than 14 days.
 
-At the time of verification, neither job had a run-history record yet and there were no queued events. The existing event ledger remained at 127 rows: 120 `processed` and seven `failed`. No existing event was modified or replayed. Therefore the migration, schedules, and ACLs are installed, but hosted job execution and end-to-end webhook processing remain unproven until a real eligible queue event is received and a Cron run is recorded.
+The 30-second processor's first hosted Staging run succeeded at `2026-12-24 09:24:23 UTC` (`return_message = 1 row`). The daily cleanup job is scheduled for 03:00 UTC and has not reached its first run. No queue events were eligible at the time of this run. The existing event ledger remained at 127 rows: 120 `processed` and seven `failed`. No existing event was modified or replayed. The migration, schedules, ACLs, and first hosted worker invocation are therefore verified; an end-to-end real webhook enqueue and business-event settlement are still unproven.
 
 No Production extension, migration, schedule, function, or setting was changed.
 
