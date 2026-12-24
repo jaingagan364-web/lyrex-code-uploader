@@ -13,7 +13,8 @@ create temporary table febily_paddle_queue_test_results (
   transient_failure_retried boolean,
   retry_limit_quarantined boolean,
   cron_schedule_present boolean,
-  browser_roles_denied boolean
+  browser_roles_denied boolean,
+  internal_worker_acl boolean
 );
 
 do $$
@@ -35,6 +36,7 @@ declare
   v_retry_limit_quarantined boolean;
   v_cron_schedule_present boolean;
   v_browser_roles_denied boolean;
+  v_internal_worker_acl boolean;
   v_attempt integer;
   v_saved_transaction_id text;
   v_period_start timestamptz := now() - interval '1 minute';
@@ -200,20 +202,39 @@ begin
     and not has_function_privilege('service_role',
       'public.process_paddle_webhook_events()', 'EXECUTE');
 
+  -- The database worker and its transaction-reference helper execute as the
+  -- postgres-owned SECURITY DEFINER functions only; the service-role client
+  -- may enqueue events but cannot invoke or bypass the background processor.
+  v_internal_worker_acl :=
+    has_function_privilege('postgres',
+      'public.process_paddle_webhook_events()', 'EXECUTE')
+    and has_function_privilege('postgres',
+      'public.apply_paddle_transaction_reference(text,text,text,uuid,timestamptz,boolean)', 'EXECUTE')
+    and not has_function_privilege('anon',
+      'public.apply_paddle_transaction_reference(text,text,text,uuid,timestamptz,boolean)', 'EXECUTE')
+    and not has_function_privilege('authenticated',
+      'public.apply_paddle_transaction_reference(text,text,text,uuid,timestamptz,boolean)', 'EXECUTE')
+    and not has_function_privilege('service_role',
+      'public.apply_paddle_transaction_reference(text,text,text,uuid,timestamptz,boolean)', 'EXECUTE')
+    and not has_function_privilege('service_role',
+      'public.process_paddle_webhook_events()', 'EXECUTE');
+
   if not v_newer_transaction_applied
     or not v_stale_transaction_rejected
     or not v_transient_failure_retried
     or not v_retry_limit_quarantined
     or not v_cron_schedule_present
     or not v_browser_roles_denied
+    or not v_internal_worker_acl
   then
-    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, cron %, acl %',
+    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, cron %, browser ACL %, internal worker ACL %',
       v_newer_transaction_applied,
       v_stale_transaction_rejected,
       v_transient_failure_retried,
       v_retry_limit_quarantined,
       v_cron_schedule_present,
-      v_browser_roles_denied;
+      v_browser_roles_denied,
+      v_internal_worker_acl;
   end if;
 
   insert into febily_paddle_queue_test_results values (
@@ -225,7 +246,8 @@ begin
     v_transient_failure_retried,
     v_retry_limit_quarantined,
     v_cron_schedule_present,
-    v_browser_roles_denied
+    v_browser_roles_denied,
+    v_internal_worker_acl
   );
 end
 $$;
