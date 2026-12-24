@@ -85,6 +85,14 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
             return json({ error: "The booking key is invalid. Its time remains protected; contact support." }, 409);
           }
 
+          // This also promotes expired creating leases to uncertain, covering
+          // requests whose process stopped before it could mark the hold itself.
+          const { error: promotionError } = await supabase.rpc(
+            "list_business_uncertain_calendar_bookings",
+            { p_business_id: business.id, p_owner_id: user.id },
+          );
+          if (promotionError) throw promotionError;
+
           let calendarAccess: Awaited<ReturnType<typeof getBusinessCalendarAccess>>;
           try {
             calendarAccess = await getBusinessCalendarAccess(supabase, business.id);

@@ -22,15 +22,24 @@ declare
   v_booking_key text := repeat('a', 64);
   v_wrong_owner_result boolean;
   v_wrong_key_result boolean;
+  v_list_count integer;
+  v_wrong_owner_list_count integer;
+  v_expired_status text;
+  v_expired_lease timestamptz;
+  v_expired_booking_id uuid := gen_random_uuid();
+  v_expired_booking_key text := repeat('c', 64);
   v_released boolean;
   v_repeated_release boolean;
   v_remaining integer;
   v_release_fn regprocedure := to_regprocedure(
     'public.release_business_calendar_booking_uncertain(uuid,uuid,uuid,text)'
   );
+  v_list_fn regprocedure := to_regprocedure(
+    'public.list_business_uncertain_calendar_bookings(uuid,uuid)'
+  );
 begin
-  if v_release_fn is null then
-    raise exception 'Owner-resolution RPC is missing';
+  if v_release_fn is null or v_list_fn is null then
+    raise exception 'Owner-resolution or uncertain-booking list RPC is missing';
   end if;
 
   insert into auth.users (id) values (v_owner_id);
@@ -66,8 +75,49 @@ begin
 
   if not has_function_privilege('service_role', v_release_fn, 'EXECUTE')
     or has_function_privilege('authenticated', v_release_fn, 'EXECUTE')
-    or has_function_privilege('anon', v_release_fn, 'EXECUTE') then
-    raise exception 'Owner-resolution RPC must be service-role-only';
+    or has_function_privilege('anon', v_release_fn, 'EXECUTE')
+    or not has_function_privilege('service_role', v_list_fn, 'EXECUTE')
+    or has_function_privilege('authenticated', v_list_fn, 'EXECUTE')
+    or has_function_privilege('anon', v_list_fn, 'EXECUTE') then
+    raise exception 'Owner-resolution and uncertain-booking list RPCs must be service-role-only';
+  end if;
+
+  -- An expired creating lease that never reached the explicit mark RPC must
+  -- still surface in the owner review list and become a durable uncertain hold.
+  insert into public.business_calendar_booking_holds (
+    id,
+    business_id,
+    idempotency_key,
+    starts_at,
+    ends_at,
+    status,
+    lease_expires_at
+  )
+  values (
+    v_expired_booking_id,
+    v_business_id,
+    v_expired_booking_key,
+    now() + interval '11 days',
+    now() + interval '11 days 30 minutes',
+    'creating',
+    now() - interval '5 minutes'
+  );
+
+  select count(*) into v_list_count
+    from public.list_business_uncertain_calendar_bookings(v_business_id, v_owner_id);
+  select count(*) into v_wrong_owner_list_count
+    from public.list_business_uncertain_calendar_bookings(v_business_id, gen_random_uuid());
+  select status, lease_expires_at
+    into v_expired_status, v_expired_lease
+    from public.business_calendar_booking_holds
+    where id = v_expired_booking_id;
+
+  if v_list_count <> 2
+    or v_wrong_owner_list_count <> 0
+    or v_expired_status is distinct from 'uncertain'
+    or v_expired_lease is not null then
+    raise exception 'Expired creating lease was not promoted and returned owner-scoped: list %, wrong owner %, status %, lease %',
+      v_list_count, v_wrong_owner_list_count, v_expired_status, v_expired_lease;
   end if;
 
   v_wrong_owner_result := public.release_business_calendar_booking_uncertain(
@@ -89,7 +139,7 @@ begin
 
   if v_wrong_owner_result is not false
     or v_wrong_key_result is not false
-    or v_remaining <> 1 then
+    or v_remaining <> 2 then
     raise exception 'Wrong owner or wrong booking key released an uncertain hold: owner %, key %, remaining %',
       v_wrong_owner_result, v_wrong_key_result, v_remaining;
   end if;
@@ -113,9 +163,18 @@ begin
 
   if v_released is not true
     or v_repeated_release is not false
-    or v_remaining <> 0 then
+    or v_remaining <> 1 then
     raise exception 'Valid owner release failed or was not idempotent: first %, repeated %, remaining %',
       v_released, v_repeated_release, v_remaining;
+  end if;
+
+  if not exists (
+    select 1 from public.business_calendar_booking_holds
+    where id = v_expired_booking_id
+      and status = 'uncertain'
+      and lease_expires_at is null
+  ) then
+    raise exception 'Unobserved expired booking lease was not retained for owner reconciliation';
   end if;
 end;
 $owner_resolution_test$;

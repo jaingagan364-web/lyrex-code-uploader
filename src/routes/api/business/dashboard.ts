@@ -131,13 +131,10 @@ export const Route = createFileRoute("/api/business/dashboard")({
               .gte("starts_at", nowIso)
               .order("starts_at", { ascending: true })
               .limit(8),
-            supabase
-              .from("business_calendar_booking_holds")
-              .select("id,customer_name,starts_at,ends_at")
-              .eq("business_id", business.id)
-              .eq("status", "uncertain")
-              .order("starts_at", { ascending: true })
-              .limit(20),
+            supabase.rpc("list_business_uncertain_calendar_bookings", {
+              p_business_id: business.id,
+              p_owner_id: user.id,
+            }),
             supabase
               .from("businesses")
               .select("vapi_assistant_id,vapi_provisioning_status")
