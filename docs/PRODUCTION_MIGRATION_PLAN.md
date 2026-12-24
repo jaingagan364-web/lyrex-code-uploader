@@ -2,9 +2,11 @@
 
 **Decision:** NO-GO for Production database changes. This document is a preparation and rehearsal record only. It does not authorize a Production migration, deployment, PR merge, billing action, or phone-number purchase.
 
+> **Historical snapshot — December 22, 2026.** The 23-file migration inventory below reflects the release branch at that date; it is not the current migration inventory or an executable Production sequence. The branch now contains 31 SQL migration files, with differing Preview/Staging/Production scope. Use [`PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md`](./PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md) for the current *candidate* Production sequence and [`RELEASE_READINESS.md`](./RELEASE_READINESS.md) for current release gates. Both remain draft/no-go: neither authorizes SQL execution. Do not apply this 23-file historical list or blindly apply all 31 repository migrations.
+
 **Release branch:** `fix/secure-paddle-subscription-linking`  
-**Current application migration set:** 23 ordered files under `supabase/migrations/` (the local 22-file full-stack rehearsal below is historical evidence from before the legal-acceptance ledger was added)  
-**Latest workflow verification for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6`:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed. Later runbook/documentation-only commits are on the same Draft PR; the prior successful code-bearing Vercel Preview remains the Preview evidence, and no new deployment is claimed for these SQL/docs-only changes. PR #1 remains Draft, open, and unmerged.
+**Historical application migration set as of December 22, 2026:** 23 ordered files under `supabase/migrations/` (the local 22-file full-stack rehearsal below is historical evidence from before the legal-acceptance ledger was added)  
+**Historical workflow verification recorded for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6`:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed. Later runbook/documentation-only commits are on the same Draft PR; the prior successful code-bearing Vercel Preview remains the Preview evidence, and no new deployment is claimed for these SQL/docs-only changes. PR #1 remains Draft, open, and unmerged.
 
 ## 1. What has been rehearsed
 
