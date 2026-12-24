@@ -13,6 +13,7 @@ create temporary table febily_paddle_queue_test_results (
   transient_failure_retried boolean,
   retry_limit_quarantined boolean,
   cron_schedule_present boolean,
+  cron_owner_access boolean,
   browser_roles_denied boolean,
   internal_worker_acl boolean
 );
@@ -35,6 +36,7 @@ declare
   v_transient_failure_retried boolean;
   v_retry_limit_quarantined boolean;
   v_cron_schedule_present boolean;
+  v_cron_owner_access boolean;
   v_browser_roles_denied boolean;
   v_internal_worker_acl boolean;
   v_attempt integer;
@@ -190,6 +192,12 @@ begin
       and schedule = '30 seconds'
   ) into v_cron_schedule_present;
 
+  v_cron_owner_access :=
+    has_schema_privilege('postgres', 'cron', 'USAGE')
+    and has_table_privilege('postgres', 'cron.job', 'SELECT')
+    and has_table_privilege('postgres', 'cron.job', 'INSERT')
+    and has_table_privilege('postgres', 'cron.job', 'UPDATE');
+
   v_browser_roles_denied :=
     not has_function_privilege('anon',
       'public.enqueue_paddle_webhook_event(text,text,timestamptz,jsonb)', 'EXECUTE')
@@ -224,15 +232,17 @@ begin
     or not v_transient_failure_retried
     or not v_retry_limit_quarantined
     or not v_cron_schedule_present
+    or not v_cron_owner_access
     or not v_browser_roles_denied
     or not v_internal_worker_acl
   then
-    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, cron %, browser ACL %, internal worker ACL %',
+    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, cron %, cron owner access %, browser ACL %, internal worker ACL %',
       v_newer_transaction_applied,
       v_stale_transaction_rejected,
       v_transient_failure_retried,
       v_retry_limit_quarantined,
       v_cron_schedule_present,
+      v_cron_owner_access,
       v_browser_roles_denied,
       v_internal_worker_acl;
   end if;
@@ -246,6 +256,7 @@ begin
     v_transient_failure_retried,
     v_retry_limit_quarantined,
     v_cron_schedule_present,
+    v_cron_owner_access,
     v_browser_roles_denied,
     v_internal_worker_acl
   );
