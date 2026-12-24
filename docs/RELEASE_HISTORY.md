@@ -421,3 +421,15 @@ This is a read-only snapshot. It does not approve a rollout.
 - The Netlify reservation-reconciliation Scheduled Function is configured every 30 minutes but is inert unless both `APP_DEPLOYMENT_ENV=production` and `APP_NETLIFY_CRON_ENABLED=true`. Keep the trial on Preview/false while Vercel Production owns the current schedule. At a future approved cutover, disable Vercel's schedule first.
 - Vapi remains on Usage Only with no monthly Success Package fee. Core is not required or approved. No number purchase/import, SIP trunk, Vapi upgrade, add-on or paid call was part of this hosting forward-port.
 - No DNS/Production domain change, Netlify visibility change, Google encryption-key transfer/rotation, Production database migration, Live Paddle action, Production deployment or inbound phone launch was performed.
+
+
+## December 24, 2026 — Paddle webhook durable outbox candidate
+
+The previous Paddle webhook acknowledged after synchronous subscription/transaction writes, which did not guarantee Paddle's five-second response deadline under cold starts or database latency. The PR now contains a candidate transactional outbox on the existing protected `paddle_webhook_events` ledger:
+
+- The ingress verifies Paddle's raw-body signature and Febily checkout-identity HMAC, normalizes the event to an explicit small allowlist, and calls one atomic service-role-only enqueue RPC before returning HTTP 200.
+- Raw webhook bodies, buyer email/address, unrelated Paddle fields, and checkout HMAC signatures are not persisted in the queue payload.
+- A PostgreSQL-owned `pg_cron` job is proposed to process ordered batches every 30 seconds inside the database. It retains event idempotency, subscription owner checks, transaction occurrence-time ordering, bounded retry/backoff, and failed-event quarantine.
+- The design deliberately avoids PGMQ Public Alpha, a public Edge Function worker endpoint, extra worker secrets, and paid queue services. Supabase `pg_cron` is Beta and is available but not installed in either inspected Postgres 17 project.
+- Candidate files: `20261224070000_paddle_webhook_durable_queue.sql`, `20261224070000_paddle_webhook_durable_queue_test.sql`, `src/lib/paddle-webhook-payload.ts`, and the revised Paddle webhook route. The guarded runbook/CI sequence now lists 25 migrations and ten rollback-only tests. Exact-head CI is pending; the new migration has not been applied to Staging or Production.
+- PR #1 remains Draft and unmerged; `main`, Production and live Netlify configuration remain untouched. The candidate branch is not a release or deployment approval.
