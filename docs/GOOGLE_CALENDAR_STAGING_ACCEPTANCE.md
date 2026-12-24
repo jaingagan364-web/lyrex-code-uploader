@@ -1,6 +1,6 @@
 # Google Calendar Staging provider acceptance
 
-**Status:** schema installed in Staging; provider-level connect/disconnect/revocation not yet tested.  
+**Status:** **completed in Staging on December 24, 2026** — fresh OAuth connect, Google grant revocation on disconnect, Google account Linked apps absence, and fresh OAuth reconnect all passed for the dedicated test identity. The separate Production OAuth app was not used.
 **Staging migration:** 20261224063143_google_calendar_connection_generation_fencing.sql (the SQL originally requested as 20261224000100).  
 **Current PR:** [#1 — Secure Paddle subscription ownership and receptionist access](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/1).
 
@@ -12,7 +12,7 @@ Google's OAuth revocation documentation states that revoking a token removes all
 
 **Staging and Production OAuth projects are separate:** read-only Vercel environment inspection found the Preview Google OAuth client ID uses project-number prefix `143071881926`, while the Production client ID uses `220719061400`. The client IDs and project-number prefixes differ; the provider test must use only the Preview/Staging client. No Production OAuth client or environment variable should be changed. This avoids invoking the Production project during the Staging revocation test, but the Staging project must still be checked for unrelated apps/clients before revocation.
 
-The owner created `jaxrale@gmail.com` as the dedicated Google test account, and the December 24 screenshot confirms it appears in the Staging Google Auth Platform Test users list. The same email is now the confirmed Febily Staging login account. Use this Google identity for the Calendar test; its Calendar must contain no personal, work, or customer data. The Paddle checkout's billing/receipt email was `zenitofficial04@gmail.com`, which is separate and does not change the Febily login or Google OAuth identity. No account password or OAuth credential belongs in the test record.
+The owner created `jaxrale@gmail.com` as the dedicated Google test account and added it to the Staging OAuth Test users list. It is also the confirmed Febily Staging login identity. The Paddle checkout's billing/receipt email was `zenitofficial04@gmail.com`; this separate receipt address does not affect the Febily login, subscription ownership, or Google OAuth identity. No account password or OAuth credential belongs in the test record.
 
 Therefore:
 - Use a newly created, dedicated Google test account with no personal, work, or customer data.
@@ -26,8 +26,8 @@ Therefore:
 
 **Paddle Sandbox is configured and checkout verified:** Vercel Preview uses `VITE_PADDLE_ENVIRONMENT=sandbox`, a Sandbox `test_` client token, and distinct configured recurring price identifiers for all three plans. The owner confirmed the Paddle checkout visibly displayed **Test Mode**, and the Starter Sandbox transaction and subscription events were processed successfully. The subscription is active and linked to the synthetic business; no Production payment or Production environment change occurred.
 
-**Callback routing fixed — December 24, 2026:** the owner reassigned `calendar-staging.febily.com` in Vercel to Preview branch `fix/secure-paddle-subscription-linking`. A read-only Vercel check confirms the alias now resolves to READY deployment `dpl_2ANyWjqdkrkGes2mWkqbUKqa1eHD`, built from commit `8144df6f4605ceabdd070e8da12c17593461ef1e`. That deployment contains the current callback, including the business-generation checks and `save_business_google_calendar_connection` RPC. It is application-code-equivalent to validated implementation/test head `bf91c434ceb10f979f5d8362f4aaa518fdf1aaf3`; the commit difference is documentation-only. The Vercel Preview environment is Staging-only: `SUPABASE_URL` and `VITE_SUPABASE_URL` point to project `qrffqubafezdiabydaep`, `VITE_PADDLE_ENVIRONMENT=sandbox`, `APP_BASE_URL=https://calendar-staging.febily.com`, and `GOOGLE_OAUTH_REDIRECT_URI=https://calendar-staging.febily.com/api/calendar/google/callback`. The domain returns HTTP 200. The old branch-assignment blocker is resolved. No Google OAuth connection, refresh-token issuance, disconnect, or provider revocation has been performed.
-**Google Calendar disconnect and Google grant revocation succeeded — December 24, 2026:** the owner clicked Disconnect once and confirmed the prompt. Febily displayed “Google Calendar disconnected. Existing Google Calendar events were not deleted.” A read-only Staging database query then confirmed: zero connection rows for the test business; zero connection rows anywhere for `jaxrale@gmail.com`; account grant state `revocation_status=ready`; `revocation_generation=1`; `last_revocation_completed_at=2026-12-24 10:56:05.232456 UTC`; and no pending revocation lease. This proves the application received Google's successful revocation response and finalized its local lease. The owner should still verify in Google's account connections page that Febily is no longer listed before reconnecting. No other business connection, Google account, or Production project was touched.
+**Callback routing fixed — December 24, 2026:** the owner reassigned `calendar-staging.febily.com` in Vercel to Preview branch `fix/secure-paddle-subscription-linking`. A read-only Vercel check confirms the alias now resolves to READY deployment `dpl_2ANyWjqdkrkGes2mWkqbUKqa1eHD`, built from commit `8144df6f4605ceabdd070e8da12c17593461ef1e`. That deployment contains the current callback, including the business-generation checks and `save_business_google_calendar_connection` RPC. It is application-code-equivalent to validated implementation/test head `bf91c434ceb10f979f5d8362f4aaa518fdf1aaf3`; the commit difference is documentation-only. The Vercel Preview environment is Staging-only: `SUPABASE_URL` and `VITE_SUPABASE_URL` point to project `qrffqubafezdiabydaep`, `VITE_PADDLE_ENVIRONMENT=sandbox`, `APP_BASE_URL=https://calendar-staging.febily.com`, and `GOOGLE_OAUTH_REDIRECT_URI=https://calendar-staging.febily.com/api/calendar/google/callback`. The domain returns HTTP 200. The old branch-assignment blocker is resolved. The complete Staging connect → disconnect/revocation → fresh reconnect sequence has now passed.
+**Google Calendar disconnect and Google grant revocation succeeded — December 24, 2026:** the owner clicked Disconnect once and confirmed the prompt. Febily displayed “Google Calendar disconnected. Existing Google Calendar events were not deleted.” A read-only Staging database query then confirmed: zero connection rows for the test business; zero connection rows anywhere for `jaxrale@gmail.com`; account grant state `revocation_status=ready`; `revocation_generation=1`; `last_revocation_completed_at=2026-12-24 10:56:05.232456 UTC`; and no pending revocation lease. This proves the application received Google's successful revocation response and finalized its local lease. The owner then checked Google's Linked apps page; only OpenAI was listed and Febily was absent. No other business connection, Google account, or Production project was touched.
 The owner then opened Google's Linked apps page while signed in as `jaxrale@gmail.com`; the December 24 screenshot shows only **OpenAI** listed and no **Febily** entry. This independently confirms that Febily is no longer listed among the account's linked apps after the successful revocation.
 
 
@@ -42,28 +42,23 @@ The owner then opened Google's Linked apps page while signed in as `jaxrale@gmai
 
 ## Test sequence
 
-### A. Connect
+### A. Connect — passed
 
-1. Sign into the Ready Preview as the separate Staging test owner.
-2. Open Setup and read the in-context Google Calendar disclosure. Confirm its affirmative consent checkbox before continuing.
-3. Start the Google connection and sign into the dedicated Google test account.
-4. Grant the requested OpenID/email and Calendar scopes. Confirm Febily returns to Setup with a successful connection status and the test Google email.
-5. Load the calendar list and select the dedicated test calendar. Use no customer event data.
-6. Confirm the Staging connection row is connected, the OAuth state was consumed, and the business generation remains at its expected initial value. Do not query or print encrypted refresh-token values.
+- The owner signed into the Ready Preview as the dedicated Staging test owner, reviewed the in-context disclosure and consent checkbox, and completed Google OAuth with `jaxrale@gmail.com`.
+- Staging showed the Google Calendar connected message. Read-only Staging verification showed exactly one row for the test business and Google email, selected calendar `primary`, four granted scopes, a populated `last_verified_at`, and no error code.
 
-### B. Disconnect and verify revocation
+### B. Disconnect and verify revocation — passed
 
-1. From the same test business, choose **Disconnect Google Calendar** once.
-2. Confirm Febily reports a successful disconnect. The server must first advance the per-business generation and mark the local connection revoked, then complete the account-wide revocation lease, and only then delete the local connection row.
-3. Use read-only SQL to verify the test business's Calendar connection row is absent, its generation incremented once, and the account grant-state row is ready with a completion timestamp. Confirm no other business has a connected row for the test Google email.
-4. Check the dedicated Google test account's third-party access page for Febily. Allow for Google's documented revocation propagation delay; do not retry revocation by repeatedly connecting/disconnecting.
-5. Confirm Febily no longer lists a connected Calendar for the test business.
+- The owner clicked **Disconnect Google Calendar** once and confirmed the prompt. Febily displayed its successful disconnect message; existing Google Calendar events were not deleted.
+- Read-only Staging verification showed zero remaining connection rows for the test business and zero rows for `jaxrale@gmail.com`. The account grant state was `ready`, revocation generation `1`, completion timestamp `2026-12-24 10:56:05.232456 UTC`, and no pending lease.
+- The owner checked Google's Linked apps page as `jaxrale@gmail.com`; only OpenAI appeared and Febily was absent.
+- No other Staging business, Google account, or Production OAuth project was touched.
 
-### C. Reconnect with a fresh grant
+### C. Reconnect with a fresh grant — passed
 
-1. Start a new OAuth flow for the same disposable test account after the previous disconnect completed.
-2. Complete consent and confirm a fresh connection succeeds with the incremented business generation.
-3. Confirm the test connection is connected and the old consumed OAuth state cannot be reused. Do not run the destructive SQL rollback-only fixture against Staging.
+- After successful revocation and the Google Linked apps check, the owner completed a new OAuth flow with `jaxrale@gmail.com`.
+- Staging now shows exactly one connected row for the test business, selected calendar `primary`, no error code, and a new connection/verification timestamp after the revocation completion.
+- The account-wide grant state remains `ready` at generation `1`; one fresh connection row exists for this identity. No Production OAuth or billing settings changed.
 
 ## Failure handling
 
@@ -74,7 +69,7 @@ The owner then opened Google's Linked apps page while signed in as `jaxrale@gmai
 
 ## Cleanup
 
-After the connect/disconnect/reconnect acceptance is complete, confirm there is no connected or revoked Calendar row and no pending grant-revocation lease for the test account before removing the test business/user. Use an approved Staging-only cleanup method; do not issue a broad delete or cascade from the production database. Keep the test evidence to timestamps, status codes, generation numbers, and booleans only.
+The connect/disconnect/reconnect acceptance is complete. Keep the final Staging test connection in place for now; do not delete the Staging test user/business or the active Sandbox subscription while the broader release review is in progress. Any later test cleanup must use an approved Staging-only method and must not issue a broad delete or cascade from Production. Keep the test evidence to timestamps, status codes, generation numbers, and booleans only.
 
 ## Current automated evidence
 
