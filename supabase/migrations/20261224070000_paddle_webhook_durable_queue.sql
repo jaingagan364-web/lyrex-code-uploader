@@ -525,7 +525,15 @@ begin
       '0 3 * * *',
       $cron_cleanup$
         delete from cron.job_run_details
-        where end_time < now() - interval '14 days';
+        where jobid in (
+          select jobid
+          from cron.job
+          where jobname in (
+            'febily-paddle-webhook-processor',
+            'febily-paddle-cron-history-cleanup'
+          )
+        )
+          and end_time < now() - interval '14 days';
       $cron_cleanup$
     );
   end if;
