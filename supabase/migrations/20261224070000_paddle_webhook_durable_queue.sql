@@ -15,7 +15,7 @@ begin
   -- Test harnesses can provide a cron.schedule stub. Hosted Supabase installs
   -- the real extension here when it is not already enabled.
   if to_regprocedure('cron.schedule(text,text,text)') is null then
-    execute 'create extension if not exists pg_cron';
+    execute 'create extension if not exists pg_cron with schema pg_catalog';
   end if;
 
   if to_regprocedure('cron.schedule(text,text,text)') is null then
@@ -23,6 +23,13 @@ begin
   end if;
 end
 $cron_extension$;
+
+-- Supabase's supported pg_cron installation places the extension functions in
+-- pg_catalog while the scheduler's job tables live in the cron schema. Grant
+-- the migration/job owner the schema and job-table access needed to register
+-- and inspect this PostgreSQL-owned schedule.
+grant usage on schema cron to postgres;
+grant all privileges on all tables in schema cron to postgres;
 
 alter table public.paddle_webhook_events
   add column if not exists payload jsonb,
