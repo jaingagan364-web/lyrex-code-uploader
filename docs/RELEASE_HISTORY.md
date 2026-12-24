@@ -446,3 +446,12 @@ The Paddle queue migration now registers two PostgreSQL-owned jobs, both created
 
 
 The Cron history cleanup was narrowed further to the two explicitly named Febily job IDs. It no longer deletes old `cron.job_run_details` for unrelated Supabase jobs or other applications in the same database. The rollback-only test asserts that the cleanup command includes both Febily job names and the 14-day cutoff.
+
+
+## December 24, 2026 — Paddle webhook ingress unit coverage and exact-head release validation
+
+The webhook handler is now isolated in `src/lib/paddle-webhook-handler.ts`; the TanStack route only supplies the server-side Supabase enqueue adapter. The independently tested handler covers valid signature/identity verification, strict event-envelope validation, payload minimization, duplicate/already-processed acknowledgements, malformed JSON/data, invalid owner HMACs, oversized requests, private Netlify callback opt-in, missing secrets, and enqueue failures. Invalid checkout identity never becomes a trusted owner UUID, and an unavailable durable enqueue returns 503 rather than a false 200.
+
+The Cron migration includes the 30-second Paddle processor and a daily 03:00 UTC job that retains 14 days of run history for the two named Febily jobs only. It does not delete other Supabase jobs' execution history, nor any Paddle event ledger rows.
+
+Exact implementation/test head `2453470dff831f874b83bba2d19fd513cfd647ef` passed all six PR workflows plus the push workflow on December 24, 2026: Quality #51546876639, Release Chain PR #51546876560, Release Chain push #51546866061, Production Paddle SQL compatibility #51546876558, Netlify candidate build #51546876518, and Mobile #51546876526. Netlify passed 380 application tests with zero failures and zero production dependency vulnerabilities; disposable PostgreSQL applied all 25 migrations and passed all ten rollback-only SQL tests. Vercel Preview remains blocked by the free daily deployment quota; no paid upgrade or settings change was made. PR #1 remains Draft/unmerged; `main`, hosted Staging/Production, and the live Netlify site remain unchanged.
