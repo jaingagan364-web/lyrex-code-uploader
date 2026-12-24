@@ -8,6 +8,7 @@ const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/co
 const setupSource = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
 const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
 const generationMigration = readFileSync(new URL("../supabase/migrations/20261224063143_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
+const ownerResolutionMigration = readFileSync(new URL("../supabase/migrations/20261224140000_calendar_booking_owner_resolution.sql", import.meta.url), "utf8");
 const cronSource = readFileSync(new URL("../src/routes/api/cron/reconcile-vapi-reservations.ts", import.meta.url), "utf8");
 
 import {
@@ -205,16 +206,32 @@ test("prunes stale Google grant coordination only from Production cron", () => {
   assert.ok(generationMigration.includes("not exists"));
 });
 
-test("late Calendar refresh failure cannot overwrite a disconnect's revoked status", () => {
-  const updateStart = googleCalendarServerSource.indexOf(
-    '.update({ connection_status: "reconnect_required"',
+test("late Calendar refresh failure cannot overwrite a disconnect or reauthorized connection", () => {
+  const rpcStart = googleCalendarServerSource.indexOf('"record_business_google_calendar_refresh_result"');
+  assert.ok(rpcStart >= 0, "refresh outcomes must use the generation-checked RPC");
+  const refreshFailureBlock = googleCalendarServerSource.slice(rpcStart, rpcStart + 900);
+  assert.ok(refreshFailureBlock.includes("p_expected_generation: connectionGeneration"));
+  assert.ok(refreshFailureBlock.includes("p_reconnect_required: false"));
+
+  const refreshFailureStart = googleCalendarServerSource.indexOf(
+    '"record_business_google_calendar_refresh_result"',
+    rpcStart + 1,
   );
-  assert.ok(updateStart >= 0, "refresh failure must report reconnect_required");
-  const updateBlock = googleCalendarServerSource.slice(updateStart, updateStart + 350);
-  assert.ok(
-    updateBlock.includes('.eq("connection_status", "connected")'),
-    "only a still-connected row may be changed to reconnect_required",
+  assert.ok(refreshFailureStart > rpcStart, "both successful and failed refreshes must use the guarded RPC");
+  const failedRefreshBlock = googleCalendarServerSource.slice(refreshFailureStart, refreshFailureStart + 900);
+  assert.ok(failedRefreshBlock.includes("p_expected_generation: connectionGeneration"));
+  assert.ok(failedRefreshBlock.includes("p_reconnect_required: true"));
+  assert.ok(failedRefreshBlock.includes("connection_attempt_superseded"));
+
+  const functionStart = ownerResolutionMigration.indexOf(
+    "create or replace function public.record_business_google_calendar_refresh_result",
   );
+  const functionEnd = ownerResolutionMigration.indexOf("$record_calendar_refresh_result$;", functionStart);
+  assert.ok(functionStart >= 0 && functionEnd > functionStart);
+  const guardedFunction = ownerResolutionMigration.slice(functionStart, functionEnd);
+  assert.ok(guardedFunction.includes("for share;"), "refresh result must lock the current generation");
+  assert.ok(guardedFunction.includes("v_generation is distinct from p_expected_generation"));
+  assert.ok(guardedFunction.includes("and c.connection_status = 'connected'"));
 });
 
 test("keeps Google disconnect retry available while provider cleanup is pending", () => {
