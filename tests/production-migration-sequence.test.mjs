@@ -102,3 +102,22 @@ test("Google Calendar generation regression refuses populated connection tables 
   assert.ok(firstRpcMutation > guard, "guard must run before any fencing RPC is called");
   assert.ok(googleGenerationTest.includes("synthetic Google grant fixtures already exist"));
 });
+
+test("Google Calendar generation regression is restricted to named disposable PostgreSQL databases", () => {
+  const databaseGuard = googleGenerationTest.indexOf(
+    "Disposable-only test refused: expected postgres on febily_full_sequence or febily_production_baseline",
+  );
+  const populatedConnectionGuard = googleGenerationTest.indexOf(
+    "Disposable-only test refused: business_calendar_connections contains existing rows",
+  );
+  const fixtureSelection = googleGenerationTest.indexOf("select b.id, b.owner_id");
+  const firstRpcMutation = googleGenerationTest.indexOf(
+    "v_result := public.begin_business_google_calendar_disconnect",
+  );
+  assert.ok(databaseGuard >= 0, "exact disposable database guard must exist");
+  assert.ok(populatedConnectionGuard > databaseGuard, "database guard must run before fixture checks");
+  assert.ok(fixtureSelection > populatedConnectionGuard, "database and data guards must run before fixture selection");
+  assert.ok(firstRpcMutation > fixtureSelection, "all test guards must run before fencing RPC calls");
+  assert.ok(googleGenerationTest.includes("current_database() not in ('febily_full_sequence', 'febily_production_baseline')"));
+  assert.ok(googleGenerationTest.includes("current_user <> 'postgres'"));
+});

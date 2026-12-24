@@ -3,6 +3,18 @@
 
 begin;
 
+-- Only execute the behavioral fixture in the two named local/CI disposable
+-- databases. This prevents an empty hosted Staging/Production project from
+-- becoming a test target merely because it has no Calendar connection rows.
+do $disposable_database_guard$
+begin
+  if current_database() not in ('febily_full_sequence', 'febily_production_baseline')
+    or current_user <> 'postgres' then
+    raise exception 'Disposable-only test refused: expected postgres on febily_full_sequence or febily_production_baseline';
+  end if;
+end;
+$disposable_database_guard$;
+
 do $fencing_test$
 declare
   v_generation_table regclass := to_regclass('public.business_calendar_connection_generations');
