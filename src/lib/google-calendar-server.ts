@@ -292,10 +292,21 @@ export async function getBusinessCalendarAccess(
   const refreshToken = decryptRefreshToken(connection.refresh_token_encrypted);
   try {
     const accessToken = await refreshGoogleAccessToken(refreshToken);
-    await supabase
-      .from("business_calendar_connections")
-      .update({ last_verified_at: new Date().toISOString(), last_error_code: null })
-      .eq("business_id", businessId);
+    const { data: refreshResultRecorded, error: refreshResultError } = await supabase.rpc(
+      "record_business_google_calendar_refresh_result",
+      {
+        p_business_id: businessId,
+        p_expected_generation: connectionGeneration,
+        p_reconnect_required: false,
+      },
+    );
+    if (refreshResultError) throw refreshResultError;
+    if (refreshResultRecorded !== true) {
+      throw Object.assign(
+        new Error("The Google Calendar connection changed while access was being refreshed."),
+        { code: "connection_attempt_superseded" },
+      );
+    }
     return {
       accessToken,
       calendarId: connection.calendar_id,
@@ -305,11 +316,21 @@ export async function getBusinessCalendarAccess(
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String(error.code) : "token_refresh_failed";
     if (code === "reconnect_required") {
-      await supabase
-        .from("business_calendar_connections")
-        .update({ connection_status: "reconnect_required", last_error_code: code, updated_at: new Date().toISOString() })
-        .eq("business_id", businessId)
-        .eq("connection_status", "connected");
+      const { data: refreshFailureRecorded, error: refreshFailureError } = await supabase.rpc(
+        "record_business_google_calendar_refresh_result",
+        {
+          p_business_id: businessId,
+          p_expected_generation: connectionGeneration,
+          p_reconnect_required: true,
+        },
+      );
+      if (refreshFailureError) throw refreshFailureError;
+      if (refreshFailureRecorded !== true) {
+        throw Object.assign(
+          new Error("The Google Calendar connection changed while access was being refreshed."),
+          { code: "connection_attempt_superseded" },
+        );
+      }
     }
     throw error;
   }

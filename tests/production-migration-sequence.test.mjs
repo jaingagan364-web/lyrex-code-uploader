@@ -228,6 +228,8 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   const connectionRead = calendarServer.indexOf('.from("business_calendar_connections")', generationRead);
   assert.ok(generationRead >= 0 && connectionRead > generationRead);
   assert.ok(calendarServer.includes("connectionGeneration"));
+  assert.ok(calendarServer.includes('"record_business_google_calendar_refresh_result"'));
+  assert.ok(calendarServer.includes("p_expected_generation: connectionGeneration"));
   assert.ok(selectRoute.includes('"select_business_google_calendar_calendar"'));
   assert.ok(selectRoute.includes("p_expected_generation: calendarAccess.connectionGeneration"));
   assert.ok(route.includes('"list_business_uncertain_calendar_bookings"'));
@@ -248,6 +250,10 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   assert.ok(migration.includes("p_expected_connection_generation bigint"));
   assert.ok(migration.includes("g.generation = p_expected_connection_generation"));
   assert.ok(migration.includes("select_business_google_calendar_calendar"));
+  assert.ok(migration.includes("create or replace function public.save_business_google_calendar_connection"));
+  assert.ok(migration.includes("set generation = g.generation + 1"));
+  assert.ok(migration.includes("return jsonb_build_object('result', 'saved', 'generation', v_generation)"));
+  assert.ok(migration.includes("create or replace function public.record_business_google_calendar_refresh_result"));
   assert.ok(migration.includes("for update;"));
   assert.ok(migration.includes("b.owner_id = p_owner_id"));
   assert.ok(migration.includes("h.lease_expires_at <= now()"));
@@ -256,6 +262,8 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   assert.ok(regression.includes("v_wrong_calendar_result is not false"));
   assert.ok(regression.includes("v_stale_generation_result is not false"));
   assert.ok(regression.includes("v_reconnect_stale_result is not false"));
+  assert.ok(regression.includes("v_reauthorization_stale_result is not false"));
+  assert.ok(regression.includes("v_stale_refresh_result is not false"));
   assert.ok(regression.includes("v_too_early_result is not false"));
   assert.ok(regression.includes("v_fresh_expired_release is not false"));
   assert.ok(regression.includes("v_wrong_owner_result is not false"));

@@ -25,11 +25,16 @@ declare
   v_wrong_calendar_result boolean;
   v_stale_generation_result boolean;
   v_reconnect_stale_result boolean;
+  v_reauthorization_stale_result boolean;
+  v_stale_refresh_result boolean;
   v_too_early_result boolean;
   v_select_result jsonb;
   v_disconnect_result jsonb;
+  v_save_result jsonb;
   v_expected_generation bigint := 0;
   v_before_disconnect_generation bigint;
+  v_reauthorization_status text;
+  v_reauthorization_generation bigint;
   v_current_generation bigint;
   v_fresh_expired_release boolean;
   v_list_count integer;
@@ -50,9 +55,16 @@ declare
   v_select_fn regprocedure := to_regprocedure(
     'public.select_business_google_calendar_calendar(uuid,uuid,bigint,text)'
   );
+  v_save_fn regprocedure := to_regprocedure(
+    'public.save_business_google_calendar_connection(uuid,uuid,bigint,timestamptz,text,text,text,text[])'
+  );
+  v_refresh_result_fn regprocedure := to_regprocedure(
+    'public.record_business_google_calendar_refresh_result(uuid,bigint,boolean)'
+  );
 begin
-  if v_release_fn is null or v_list_fn is null or v_select_fn is null then
-    raise exception 'Owner-resolution, Calendar selection, or uncertain-booking list RPC is missing';
+  if v_release_fn is null or v_list_fn is null or v_select_fn is null
+    or v_save_fn is null or v_refresh_result_fn is null then
+    raise exception 'Owner-resolution, Calendar selection, OAuth save, refresh-result, or uncertain-booking list RPC is missing';
   end if;
 
   insert into auth.users (id) values (v_owner_id);
@@ -76,6 +88,12 @@ begin
     v_business_id, 'owner-resolution-calendar', 'owner-resolution@example.test',
     'synthetic-encrypted-refresh-token', 'connected'
   );
+
+  if public.record_business_google_calendar_refresh_result(
+    v_business_id, v_expected_generation, false
+  ) is not true then
+    raise exception 'The current connection generation could not record a successful token refresh';
+  end if;
 
   insert into public.business_calendar_booking_holds (
     id,
@@ -108,8 +126,14 @@ begin
     or has_function_privilege('anon', v_list_fn, 'EXECUTE')
     or not has_function_privilege('service_role', v_select_fn, 'EXECUTE')
     or has_function_privilege('authenticated', v_select_fn, 'EXECUTE')
-    or has_function_privilege('anon', v_select_fn, 'EXECUTE') then
-    raise exception 'Owner-resolution, Calendar selection, and uncertain-booking list RPCs must be service-role-only';
+    or has_function_privilege('anon', v_select_fn, 'EXECUTE')
+    or not has_function_privilege('service_role', v_save_fn, 'EXECUTE')
+    or has_function_privilege('authenticated', v_save_fn, 'EXECUTE')
+    or has_function_privilege('anon', v_save_fn, 'EXECUTE')
+    or not has_function_privilege('service_role', v_refresh_result_fn, 'EXECUTE')
+    or has_function_privilege('authenticated', v_refresh_result_fn, 'EXECUTE')
+    or has_function_privilege('anon', v_refresh_result_fn, 'EXECUTE') then
+    raise exception 'Owner-resolution, Calendar selection, OAuth save, and refresh-result RPCs must be service-role-only';
   end if;
 
   -- An expired creating lease that never reached the explicit mark RPC must
@@ -203,8 +227,51 @@ begin
     v_business_id, v_owner_id, v_booking_id, v_booking_key, v_expected_generation
   );
 
+  -- Re-authorizing the same Google account replaces the saved credential row.
+  -- That successful save must advance the generation even without disconnect.
+  v_save_result := public.save_business_google_calendar_connection(
+    v_business_id,
+    v_owner_id,
+    v_before_disconnect_generation,
+    clock_timestamp(),
+    'owner-resolution-calendar',
+    'owner-resolution@example.test',
+    'synthetic-reauthorized-refresh-token',
+    ARRAY[
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+    ]::text[]
+  );
+  if v_save_result->>'result' is distinct from 'saved' then
+    raise exception 'Same-account Google OAuth reauthorization failed: %', v_save_result;
+  end if;
+  select generation into v_reauthorization_generation
+    from public.business_calendar_connection_generations
+    where business_id = v_business_id;
+  v_reauthorization_stale_result := public.release_business_calendar_booking_uncertain(
+    v_business_id, v_owner_id, v_booking_id, v_booking_key, v_before_disconnect_generation
+  );
+  v_stale_refresh_result := public.record_business_google_calendar_refresh_result(
+    v_business_id, v_before_disconnect_generation, true
+  );
+  select connection_status into v_reauthorization_status
+    from public.business_calendar_connections
+    where business_id = v_business_id;
+  if v_reauthorization_generation <> v_before_disconnect_generation + 1
+    or v_reauthorization_stale_result is not false
+    or v_stale_refresh_result is not false
+    or v_reauthorization_status is distinct from 'connected' then
+    raise exception 'Same-account OAuth reauthorization failed to fence an old release/refresh: before %, after %, stale release %, stale refresh %, status %',
+      v_before_disconnect_generation, v_reauthorization_generation,
+      v_reauthorization_stale_result, v_stale_refresh_result, v_reauthorization_status;
+  end if;
+  v_before_disconnect_generation := v_reauthorization_generation;
+
   -- Simulate a complete disconnect/reconnect to the exact same Google account
-  -- and calendar. The persistent business generation must survive row deletion.
+  -- and calendar through the atomic OAuth save RPC. The persistent generation
+  -- must survive connection-row deletion and advance again after fresh save.
   v_disconnect_result := public.begin_business_google_calendar_disconnect(
     v_business_id, v_owner_id
   );
@@ -219,12 +286,27 @@ begin
     where account_email_normalized = 'owner-resolution@example.test';
   delete from public.business_calendar_connections
     where business_id = v_business_id;
-  insert into public.business_calendar_connections (
-    business_id, calendar_id, account_email, refresh_token_encrypted, connection_status
-  ) values (
-    v_business_id, 'owner-resolution-calendar', 'owner-resolution@example.test',
-    'synthetic-reconnected-refresh-token', 'connected'
+  select generation into v_current_generation
+    from public.business_calendar_connection_generations
+    where business_id = v_business_id;
+  v_save_result := public.save_business_google_calendar_connection(
+    v_business_id,
+    v_owner_id,
+    v_current_generation,
+    clock_timestamp() + interval '1 second',
+    'owner-resolution-calendar',
+    'owner-resolution@example.test',
+    'synthetic-reconnected-refresh-token',
+    ARRAY[
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+    ]::text[]
   );
+  if v_save_result->>'result' is distinct from 'saved' then
+    raise exception 'Fresh same-account OAuth reconnect failed: %', v_save_result;
+  end if;
   select generation into v_current_generation
     from public.business_calendar_connection_generations
     where business_id = v_business_id;
@@ -254,13 +336,16 @@ begin
   if v_too_early_result is not false
     or v_wrong_calendar_result is not false
     or v_stale_generation_result is not false
+    or v_reauthorization_stale_result is not false
+    or v_stale_refresh_result is not false
     or v_reconnect_stale_result is not false
     or v_wrong_owner_result is not false
     or v_wrong_key_result is not false
     or v_remaining <> 1 then
-    raise exception 'Stale generation, changed calendar, wrong owner, or wrong key released an uncertain hold: calendar %, stale generation %, reconnect %, owner %, key %, remaining %',
-      v_wrong_calendar_result, v_stale_generation_result, v_reconnect_stale_result,
-      v_wrong_owner_result, v_wrong_key_result, v_remaining;
+    raise exception 'Stale generation, OAuth reauthorization/reconnect, changed calendar, wrong owner, or wrong key released an uncertain hold: calendar %, stale generation %, reauthorization %, refresh %, reconnect %, owner %, key %, remaining %',
+      v_wrong_calendar_result, v_stale_generation_result, v_reauthorization_stale_result,
+      v_stale_refresh_result, v_reconnect_stale_result, v_wrong_owner_result,
+      v_wrong_key_result, v_remaining;
   end if;
 
   v_released := public.release_business_calendar_booking_uncertain(

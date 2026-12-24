@@ -273,6 +273,9 @@ begin
   if v_result ->> 'result' IS DISTINCT FROM 'saved' then
     raise exception 'A current OAuth generation could not save a fresh connection';
   end if;
+  select g.generation into v_generation
+  from public.business_calendar_connection_generations g
+  where g.business_id = v_business_id;
 
   v_result := public.save_business_google_calendar_connection(
     v_business_id, v_owner_id, v_generation, v_oauth_started_at + interval '1 second',
@@ -351,6 +354,9 @@ begin
   if v_result ->> 'result' IS DISTINCT FROM 'saved' then
     raise exception 'A fresh OAuth flow could not reconnect after account-wide grant revocation completed';
   end if;
+  select g.generation into v_generation
+  from public.business_calendar_connection_generations g
+  where g.business_id = v_business_id;
 
   -- A separate business owner uses the same verified Google account. This
   -- proves that grant coordination is account-wide across different Febily
