@@ -238,3 +238,15 @@ test("keeps Google disconnect retry available while provider cleanup is pending"
   assert.ok(disconnectButton.includes('calendarDisconnectPending && !calendarEmail ? "Retry Google disconnect"'));
   assert.ok(retrySurface.includes("Retry Google disconnect before reconnecting."));
 });
+
+test("Google Calendar status reports revocation state without selecting stored credentials", () => {
+  const statusRoute = readFileSync(
+    new URL("../src/routes/api/calendar/google/status.ts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(statusRoute.includes('connectionStatus: data?.connection_status ?? "not_connected"'));
+  assert.ok(statusRoute.includes('connected: Boolean(data && data.connection_status === "connected")'));
+  assert.ok(statusRoute.includes('select("account_email,calendar_id,connection_status,connected_at,last_verified_at,last_error_code")'));
+  assert.ok(!statusRoute.includes("refresh_token_encrypted"));
+  assert.ok(setupSource.includes('setCalendarDisconnectPending(status.connectionStatus === "revoked")'));
+});
