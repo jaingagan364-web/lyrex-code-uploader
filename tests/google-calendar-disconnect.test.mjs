@@ -8,7 +8,7 @@ const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/co
 const setupSource = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
 const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
 const generationMigration = readFileSync(new URL("../supabase/migrations/20261224063143_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
-const ownerResolutionMigration = readFileSync(new URL("../supabase/migrations/20261224140000_calendar_booking_owner_resolution.sql", import.meta.url), "utf8");
+const ownerResolutionMigration = readFileSync(new URL("../supabase/migrations/20261224172604_calendar_booking_owner_resolution.sql", import.meta.url), "utf8");
 const cronSource = readFileSync(new URL("../src/routes/api/cron/reconcile-vapi-reservations.ts", import.meta.url), "utf8");
 
 import {
