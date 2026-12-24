@@ -202,6 +202,9 @@ begin
       and schedule = '0 3 * * *'
       and username = 'postgres'
       and command like '%delete from cron.job_run_details%'
+      and command like '%where jobid in%'
+      and command like '%febily-paddle-webhook-processor%'
+      and command like '%febily-paddle-cron-history-cleanup%'
       and command like '%14 days%'
   ) into v_cron_history_cleanup_present;
 
