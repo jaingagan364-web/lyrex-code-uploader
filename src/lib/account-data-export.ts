@@ -1,4 +1,36 @@
 type JsonRecord = Record<string, unknown>;
+
+export const ACCOUNT_EXPORT_MAX_ROWS_PER_CATEGORY = 1000;
+
+export class AccountExportLimitError extends Error {
+  constructor() {
+    super("This account has more than 1,000 records in at least one export category.");
+    this.name = "AccountExportLimitError";
+  }
+}
+
+export type AccountExportQueryResult = {
+  data: unknown[] | null;
+  error: { message: string } | null;
+  count?: number | null;
+};
+
+export function validateAccountExportQueryResult(
+  result: AccountExportQueryResult,
+): JsonRecord[] {
+  if (result.error) throw result.error;
+  if (typeof result.count !== "number" || !Number.isSafeInteger(result.count) || result.count < 0) {
+    throw new Error("The account export could not verify the complete record count.");
+  }
+  if (result.count > ACCOUNT_EXPORT_MAX_ROWS_PER_CATEGORY) {
+    throw new AccountExportLimitError();
+  }
+  const rows = (result.data ?? []) as JsonRecord[];
+  if (rows.length !== result.count) {
+    throw new Error("The account export query did not return every matching record.");
+  }
+  return rows;
+}
 export type AccountExportUser = {
   id: string; email?: string | null; phone?: string | null;
   created_at?: string | null; updated_at?: string | null;
