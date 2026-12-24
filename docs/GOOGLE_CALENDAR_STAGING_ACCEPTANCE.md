@@ -62,6 +62,17 @@ The owner then opened Google's Linked apps page while signed in as `jaxrale@gmai
 - Staging now shows exactly one connected row for the test business, selected calendar `primary`, no error code, and a new connection/verification timestamp after the revocation completion.
 - The account-wide grant state remains `ready` at generation `1`; one fresh connection row exists for this identity. No Production OAuth or billing settings changed.
 
+
+### D. Same-account reauthorization with owner-resolution generation fencing — passed December 24
+
+- As a supplemental, non-destructive Staging check after migration `20261224172604`, the owner opened Setup for the existing **Apex Style Studio** Staging business and used **Reconnect Google Calendar** with the same already-connected Google identity, `skynetvog@gmail.com`.
+- The browser returned to `/setup?calendar=connected`. The page showed Google Calendar **Connected**, the same Google identity, and the selected business calendar **Apex Style Studio — America/Los_Angeles**.
+- A read-only Febily-Staging query confirmed the corresponding connection row remained `connected`, with business ID `b8ffd6d4-0f48-4c64-ba66-b7152c96b09a`, the same Google identity, the saved calendar ID, and `updated_at=2026-12-24 17:43:20.282388 UTC` (23:13:20 IST). The business connection generation advanced to `1`.
+- The two other Staging connection rows using the same Google identity remained `connected` and at generation `0`; their connection timestamps were unchanged. The reauthorization advanced only the target business generation and did not disconnect or revoke the shared Google grant.
+- No calendar switch, booking, voice/PSTN call, Production OAuth action, or Production database change was performed. No Vapi credits were spent.
+- This supplements—but does not replace—the isolated dedicated-account lifecycle in sections A–C. Appointment-booking behavior remains a separate acceptance item. Do not repeat this OAuth reauthorization absent a regression.
+
+
 ## Failure handling
 
 - If disconnect returns a retry/cleanup-pending message, stop. Do not reconnect, delete the database row manually, or revoke tokens from the Google Account UI while the Febily grant-state record is pending. Preserve the pending state for the supported retry path.
