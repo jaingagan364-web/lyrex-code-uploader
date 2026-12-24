@@ -1,7 +1,9 @@
 -- Rollback-only assertions for every application SECURITY DEFINER RPC
 -- present in the selected migration fixture.
--- The focused Production fixture contains the three legacy RPCs; the full
--- release rehearsal contains the broader application RPC set.
+-- The focused Production fixture contains the legacy RPCs; the full release
+-- rehearsal contains the broader application RPC set. The Paddle queue
+-- processor and transaction-reference helper are intentionally postgres-only
+-- internal functions, not service_role RPCs.
 
 begin;
 
@@ -39,7 +41,14 @@ begin
       not (coalesce(p.proconfig, array[]::text[]) @> ARRAY['search_path=pg_catalog, public, pg_temp'])
       or has_function_privilege('anon', p.oid, 'EXECUTE')
       or has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      or not has_function_privilege('service_role', p.oid, 'EXECUTE')
+      or (
+        p.proname in ('process_paddle_webhook_events', 'apply_paddle_transaction_reference')
+        and has_function_privilege('service_role', p.oid, 'EXECUTE')
+      )
+      or (
+        p.proname not in ('process_paddle_webhook_events', 'apply_paddle_transaction_reference')
+        and not has_function_privilege('service_role', p.oid, 'EXECUTE')
+      )
     );
 
   if cardinality(v_unsafe_functions) > 0 then
