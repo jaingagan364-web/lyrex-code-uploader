@@ -212,8 +212,7 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
 
   const stickyHeader = document.querySelector("header");
   const headerOffset = stickyHeader instanceof HTMLElement ? stickyHeader.offsetHeight : 0;
-  const isPricingHeading = id === "pricing-heading";
-  const targetOffset = isPricingHeading ? 20 : headerOffset + 16;
+  const targetOffset = headerOffset + 16;
   const targetPosition = Math.max(
     0,
     element.getBoundingClientRect().top + window.scrollY - targetOffset,
