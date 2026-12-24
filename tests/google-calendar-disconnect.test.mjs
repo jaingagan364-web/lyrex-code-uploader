@@ -226,9 +226,9 @@ test("keeps Google disconnect retry available while provider cleanup is pending"
   const retrySurfaceStart = setupSource.indexOf("{(calendarEmail || calendarDisconnectPending) && (");
   const retrySurfaceEnd = setupSource.indexOf("{calendarDisconnectPending && (", retrySurfaceStart);
   const retrySurface = setupSource.slice(retrySurfaceStart, retrySurfaceEnd);
-  const connectButtonStart = retrySurface.indexOf("onClick={connectGoogleCalendar}");
+  const connectButtonStart = setupSource.indexOf("onClick={connectGoogleCalendar}");
+  const connectButton = setupSource.slice(connectButtonStart, retrySurfaceStart);
   const disconnectButtonStart = retrySurface.indexOf("onClick={() => void disconnectGoogleCalendar()}");
-  const connectButton = retrySurface.slice(connectButtonStart, disconnectButtonStart);
   const disconnectButton = retrySurface.slice(disconnectButtonStart);
 
   assert.ok(loadBlock.includes('setCalendarDisconnectPending(status.connectionStatus === "revoked")'));
