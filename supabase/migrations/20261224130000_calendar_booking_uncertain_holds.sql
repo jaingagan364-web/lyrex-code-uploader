@@ -28,7 +28,7 @@ create or replace function public.mark_business_calendar_booking_uncertain(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_updated integer;
@@ -68,7 +68,7 @@ create or replace function public.reserve_business_calendar_booking(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_subscription_count integer;
@@ -183,7 +183,7 @@ create or replace function public.complete_business_calendar_booking(
 returns boolean
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_updated integer;
