@@ -262,6 +262,23 @@ export async function getBusinessCalendarAccess(
   supabase: ServerSupabase,
   businessId: string,
 ) {
+  // Read the persistent fence first. If disconnect/reconnect happens after
+  // this read, the later release RPC rejects this stale generation even when
+  // Google returns the same account and calendar IDs.
+  const { data: generationRecord, error: generationError } = await supabase
+    .from("business_calendar_connection_generations")
+    .select("generation")
+    .eq("business_id", businessId)
+    .maybeSingle();
+  if (generationError) throw generationError;
+  const connectionGeneration = Number(generationRecord?.generation);
+  if (!Number.isSafeInteger(connectionGeneration) || connectionGeneration < 0) {
+    throw Object.assign(
+      new Error("The Google Calendar connection generation could not be verified."),
+      { code: "connection_generation_unavailable" },
+    );
+  }
+
   const { data: connection, error } = await supabase
     .from("business_calendar_connections")
     .select("refresh_token_encrypted,calendar_id,connection_status,account_email")
@@ -279,7 +296,12 @@ export async function getBusinessCalendarAccess(
       .from("business_calendar_connections")
       .update({ last_verified_at: new Date().toISOString(), last_error_code: null })
       .eq("business_id", businessId);
-    return { accessToken, calendarId: connection.calendar_id, accountEmail: connection.account_email };
+    return {
+      accessToken,
+      calendarId: connection.calendar_id,
+      accountEmail: connection.account_email,
+      connectionGeneration,
+    };
   } catch (error) {
     const code = error instanceof Error && "code" in error ? String(error.code) : "token_refresh_failed";
     if (code === "reconnect_required") {

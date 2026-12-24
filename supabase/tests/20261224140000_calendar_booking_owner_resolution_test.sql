@@ -23,7 +23,14 @@ declare
   v_wrong_owner_result boolean;
   v_wrong_key_result boolean;
   v_wrong_calendar_result boolean;
+  v_stale_generation_result boolean;
+  v_reconnect_stale_result boolean;
   v_too_early_result boolean;
+  v_select_result jsonb;
+  v_disconnect_result jsonb;
+  v_expected_generation bigint := 0;
+  v_before_disconnect_generation bigint;
+  v_current_generation bigint;
   v_fresh_expired_release boolean;
   v_list_count integer;
   v_wrong_owner_list_count integer;
@@ -35,14 +42,17 @@ declare
   v_repeated_release boolean;
   v_remaining integer;
   v_release_fn regprocedure := to_regprocedure(
-    'public.release_business_calendar_booking_uncertain(uuid,uuid,uuid,text)'
+    'public.release_business_calendar_booking_uncertain(uuid,uuid,uuid,text,bigint)'
   );
   v_list_fn regprocedure := to_regprocedure(
     'public.list_business_uncertain_calendar_bookings(uuid,uuid)'
   );
+  v_select_fn regprocedure := to_regprocedure(
+    'public.select_business_google_calendar_calendar(uuid,uuid,bigint,text)'
+  );
 begin
-  if v_release_fn is null or v_list_fn is null then
-    raise exception 'Owner-resolution or uncertain-booking list RPC is missing';
+  if v_release_fn is null or v_list_fn is null or v_select_fn is null then
+    raise exception 'Owner-resolution, Calendar selection, or uncertain-booking list RPC is missing';
   end if;
 
   insert into auth.users (id) values (v_owner_id);
@@ -56,6 +66,9 @@ begin
     'salon',
     'UTC'
   );
+
+  insert into public.business_calendar_connection_generations (business_id, generation)
+  values (v_business_id, 0);
 
   insert into public.business_calendar_connections (
     business_id, calendar_id, account_email, refresh_token_encrypted, connection_status
@@ -92,8 +105,11 @@ begin
     or has_function_privilege('anon', v_release_fn, 'EXECUTE')
     or not has_function_privilege('service_role', v_list_fn, 'EXECUTE')
     or has_function_privilege('authenticated', v_list_fn, 'EXECUTE')
-    or has_function_privilege('anon', v_list_fn, 'EXECUTE') then
-    raise exception 'Owner-resolution and uncertain-booking list RPCs must be service-role-only';
+    or has_function_privilege('anon', v_list_fn, 'EXECUTE')
+    or not has_function_privilege('service_role', v_select_fn, 'EXECUTE')
+    or has_function_privilege('authenticated', v_select_fn, 'EXECUTE')
+    or has_function_privilege('anon', v_select_fn, 'EXECUTE') then
+    raise exception 'Owner-resolution, Calendar selection, and uncertain-booking list RPCs must be service-role-only';
   end if;
 
   -- An expired creating lease that never reached the explicit mark RPC must
@@ -145,7 +161,8 @@ begin
     v_business_id,
     v_owner_id,
     v_booking_id,
-    v_booking_key
+    v_booking_key,
+    v_expected_generation
   );
   if v_too_early_result is not false then
     raise exception 'Fresh uncertain hold was released before the settling window elapsed';
@@ -155,29 +172,79 @@ begin
     set updated_at = now() - interval '3 minutes'
     where id = v_booking_id;
 
-  update public.business_calendar_connections
-    set calendar_id = 'switched-calendar'
+  -- Switching away from the booking calendar advances the persistent
+  -- connection generation; the old request cannot release even if its 404
+  -- arrives after the selected calendar has changed.
+  v_select_result := public.select_business_google_calendar_calendar(
+    v_business_id, v_owner_id, v_expected_generation, 'switched-calendar'
+  );
+  if v_select_result->>'result' is distinct from 'selected' then
+    raise exception 'Calendar switch failed in the generation-fencing fixture: %', v_select_result;
+  end if;
+  select generation into v_current_generation
+    from public.business_calendar_connection_generations
     where business_id = v_business_id;
-
   v_wrong_calendar_result := public.release_business_calendar_booking_uncertain(
-    v_business_id, v_owner_id, v_booking_id, v_booking_key
+    v_business_id, v_owner_id, v_booking_id, v_booking_key, v_current_generation
   );
 
-  update public.business_calendar_connections
-    set calendar_id = 'owner-resolution-calendar'
+  -- Switching back to the original account/calendar must not revive an old
+  -- in-flight request. The generation remains monotonic across both changes.
+  v_select_result := public.select_business_google_calendar_calendar(
+    v_business_id, v_owner_id, v_current_generation, 'owner-resolution-calendar'
+  );
+  if v_select_result->>'result' is distinct from 'selected' then
+    raise exception 'Calendar restore failed in the generation-fencing fixture: %', v_select_result;
+  end if;
+  select generation into v_before_disconnect_generation
+    from public.business_calendar_connection_generations
     where business_id = v_business_id;
+  v_stale_generation_result := public.release_business_calendar_booking_uncertain(
+    v_business_id, v_owner_id, v_booking_id, v_booking_key, v_expected_generation
+  );
+
+  -- Simulate a complete disconnect/reconnect to the exact same Google account
+  -- and calendar. The persistent business generation must survive row deletion.
+  v_disconnect_result := public.begin_business_google_calendar_disconnect(
+    v_business_id, v_owner_id
+  );
+  if v_disconnect_result->>'result' is distinct from 'disconnected' then
+    raise exception 'Synthetic Google Calendar disconnect failed: %', v_disconnect_result;
+  end if;
+  update public.google_calendar_account_grant_states
+    set revocation_status = 'ready',
+        revocation_started_at = null,
+        last_revocation_completed_at = clock_timestamp(),
+        updated_at = clock_timestamp()
+    where account_email_normalized = 'owner-resolution@example.test';
+  delete from public.business_calendar_connections
+    where business_id = v_business_id;
+  insert into public.business_calendar_connections (
+    business_id, calendar_id, account_email, refresh_token_encrypted, connection_status
+  ) values (
+    v_business_id, 'owner-resolution-calendar', 'owner-resolution@example.test',
+    'synthetic-reconnected-refresh-token', 'connected'
+  );
+  select generation into v_current_generation
+    from public.business_calendar_connection_generations
+    where business_id = v_business_id;
+  v_reconnect_stale_result := public.release_business_calendar_booking_uncertain(
+    v_business_id, v_owner_id, v_booking_id, v_booking_key, v_before_disconnect_generation
+  );
 
   v_wrong_owner_result := public.release_business_calendar_booking_uncertain(
     v_business_id,
     gen_random_uuid(),
     v_booking_id,
-    v_booking_key
+    v_booking_key,
+    v_current_generation
   );
   v_wrong_key_result := public.release_business_calendar_booking_uncertain(
     v_business_id,
     v_owner_id,
     v_booking_id,
-    repeat('b', 64)
+    repeat('b', 64),
+    v_current_generation
   );
 
   select count(*) into v_remaining
@@ -186,24 +253,29 @@ begin
 
   if v_too_early_result is not false
     or v_wrong_calendar_result is not false
+    or v_stale_generation_result is not false
+    or v_reconnect_stale_result is not false
     or v_wrong_owner_result is not false
     or v_wrong_key_result is not false
     or v_remaining <> 1 then
-    raise exception 'Wrong calendar, owner, or wrong booking key released an uncertain hold: calendar %, owner %, key %, remaining %',
-      v_wrong_calendar_result, v_wrong_owner_result, v_wrong_key_result, v_remaining;
+    raise exception 'Stale generation, changed calendar, wrong owner, or wrong key released an uncertain hold: calendar %, stale generation %, reconnect %, owner %, key %, remaining %',
+      v_wrong_calendar_result, v_stale_generation_result, v_reconnect_stale_result,
+      v_wrong_owner_result, v_wrong_key_result, v_remaining;
   end if;
 
   v_released := public.release_business_calendar_booking_uncertain(
     v_business_id,
     v_owner_id,
     v_booking_id,
-    v_booking_key
+    v_booking_key,
+    v_current_generation
   );
   v_repeated_release := public.release_business_calendar_booking_uncertain(
     v_business_id,
     v_owner_id,
     v_booking_id,
-    v_booking_key
+    v_booking_key,
+    v_current_generation
   );
 
   select count(*) into v_remaining
@@ -214,7 +286,8 @@ begin
     v_business_id,
     v_owner_id,
     v_expired_booking_id,
-    v_expired_booking_key
+    v_expired_booking_key,
+    v_current_generation
   );
 
   if v_released is not true

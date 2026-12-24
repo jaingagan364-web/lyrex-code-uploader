@@ -56,7 +56,8 @@ export const Route = createFileRoute("/api/calendar/google/select")({
             return json({ error: "An active subscription linked to this business is required." }, 403);
           }
 
-          const { accessToken } = await getBusinessCalendarAccess(supabase, business.id);
+          const calendarAccess = await getBusinessCalendarAccess(supabase, business.id);
+          const { accessToken } = calendarAccess;
           const calendarItems = await listGoogleCalendarItems<{
             id: string;
             accessRole?: string;
@@ -68,11 +69,35 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           );
           if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
 
-          const { error } = await supabase
-            .from("business_calendar_connections")
-            .update({ calendar_id: chosen.id, updated_at: new Date().toISOString() })
-            .eq("business_id", business.id);
-          if (error) throw error;
+          const { data: selectionResult, error: selectionError } = await supabase.rpc(
+            "select_business_google_calendar_calendar",
+            {
+              p_business_id: business.id,
+              p_owner_id: user.id,
+              p_expected_generation: calendarAccess.connectionGeneration,
+              p_calendar_id: chosen.id,
+            },
+          );
+          if (selectionError) throw selectionError;
+          const selectionState = selectionResult && typeof selectionResult === "object"
+            ? (selectionResult as Record<string, unknown>).result
+            : null;
+          if (selectionState === "calendar_already_assigned") {
+            return json({
+              error: "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business.",
+            }, 409);
+          }
+          if (selectionState === "connection_attempt_superseded") {
+            return json({
+              error: "The Google Calendar connection changed while you were selecting a calendar. Refresh and try again.",
+            }, 409);
+          }
+          if (selectionState === "not_connected") {
+            return json({ error: "Reconnect Google Calendar to continue.", reconnectRequired: true }, 409);
+          }
+          if (selectionState !== "selected") {
+            return json({ error: "The selected Google Calendar could not be saved safely. Refresh and try again." }, 409);
+          }
           return json({ success: true, calendarId: chosen.id });
         } catch (error) {
           const code = error instanceof Error && "code" in error ? String(error.code) : "calendar_select_failed";
