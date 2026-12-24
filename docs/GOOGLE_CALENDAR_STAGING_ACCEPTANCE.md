@@ -12,7 +12,7 @@ Google's OAuth revocation documentation states that revoking a token removes all
 
 **Staging and Production OAuth projects are separate:** read-only Vercel environment inspection found the Preview Google OAuth client ID uses project-number prefix `143071881926`, while the Production client ID uses `220719061400`. The client IDs and project-number prefixes differ; the provider test must use only the Preview/Staging client. No Production OAuth client or environment variable should be changed. This avoids invoking the Production project during the Staging revocation test, but the Staging project must still be checked for unrelated apps/clients before revocation.
 
-The owner has created a fresh Google account specifically for this work. It may be used as the isolated test identity after confirming its Calendar contains no personal, work, or customer data and adding it to the Staging OAuth app's test-user list. No account password or OAuth credential belongs in the test record.
+The owner has created a fresh Google account specifically for this work, and the December 24 screenshot confirms it appears in the Staging Google Auth Platform Test users list. A read-only Febily-Staging auth.users lookup found no Febily account registration for that email yet. Before using it for OAuth, confirm that its Calendar contains no personal, work, or customer data. No account password or OAuth credential belongs in the test record.
 
 Therefore:
 - Use a newly created, dedicated Google test account with no personal, work, or customer data.
