@@ -160,7 +160,7 @@ export function parseHoursRange(value: unknown): { open: number; close: number }
   if (typeof value !== "string") return null;
   if (/^\s*(closed|off|none)\s*$/i.test(value)) return null;
   const match = value.match(
-    /(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*(?:-|to|until)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i,
+    /(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)\s*(?:[-‐‑‒–—―−]|to|until)\s*(\d{1,2}(?::\d{2})?\s*(?:am|pm)?)/i,
   );
   if (!match) return null;
   const open = parseClock(match[1]);
@@ -178,9 +178,38 @@ export function openingHoursForDate(openingHours: unknown, date: string) {
     timeZone: "UTC",
     weekday: "long",
   }).format(parsedDate);
-  const key = Object.keys(openingHours).find(
-    (item) => item.toLowerCase() === dayName.toLowerCase(),
-  );
+  const weekdayNames = [
+    "sunday",
+    "monday",
+    "tuesday",
+    "wednesday",
+    "thursday",
+    "friday",
+    "saturday",
+  ];
+  const currentDay = weekdayNames.indexOf(dayName.toLowerCase());
+  const weekdayIndex = (value: string) => {
+    const normalized = value.toLowerCase();
+    const fullName = weekdayNames.indexOf(normalized);
+    if (fullName >= 0) return fullName;
+    return weekdayNames.findIndex((name) => name.slice(0, 3) === normalized);
+  };
+
+  // Prefer an explicit per-day entry. If the saved setup form uses a common
+  // weekday range such as "Monday–Friday", resolve that range inclusively.
+  const keys = Object.keys(openingHours);
+  const key = keys.find((item) => item.trim().toLowerCase() === dayName.toLowerCase())
+    ?? keys.find((item) => {
+      const match = item.trim().toLowerCase().replace(/\s+/g, "")
+        .match(/^([a-z]+)[-‐‑‒–—―−]([a-z]+)$/);
+      if (!match || currentDay < 0) return false;
+      const startDay = weekdayIndex(match[1]);
+      const endDay = weekdayIndex(match[2]);
+      if (startDay < 0 || endDay < 0) return false;
+      return startDay <= endDay
+        ? currentDay >= startDay && currentDay <= endDay
+        : currentDay >= startDay || currentDay <= endDay;
+    });
   if (!key) return null;
   return parseHoursRange(openingHours[key]);
 }
