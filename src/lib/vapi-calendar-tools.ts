@@ -626,6 +626,13 @@ export async function dispatchCalendarTool(
   );
   if (!consentEvidence.ok) return jsonError(consentEvidence.message);
 
+  const calendarAccountEmail = typeof calendarAccess.accountEmail === "string"
+    ? calendarAccess.accountEmail.trim().toLowerCase()
+    : "";
+  if (!calendarAccess.calendarId || !calendarAccountEmail) {
+    return jsonError("The connected Google Calendar identity could not be verified. No appointment was created.");
+  }
+
   const idempotencyKey = vapiToolCallIdempotency(callId, callToolId);
   if (!idempotencyKey) {
     return jsonError("This booking request is missing a stable tool-call identity. No appointment was created.");
@@ -670,7 +677,7 @@ export async function dispatchCalendarTool(
       // confirmed. Never turn an unverified calendar event into a success.
       const { data: existingHold, error: existingHoldError } = await supabase
         .from("business_calendar_booking_holds")
-        .select("id,status,google_event_id")
+        .select("id,status,google_event_id,google_calendar_id,google_calendar_account_email")
         .eq("id", existingBookingId)
         .eq("business_id", business.id)
         .maybeSingle();
@@ -678,6 +685,15 @@ export async function dispatchCalendarTool(
       if (existingHoldError || !existingHold) {
         return jsonError(
           "The calendar event exists, but its Febily booking record could not be found. Do not create another appointment; ask the business owner to reconcile the booking.",
+        );
+      }
+
+      if (
+        existingHold.google_calendar_id !== calendarAccess.calendarId ||
+        existingHold.google_calendar_account_email !== calendarAccountEmail
+      ) {
+        return jsonError(
+          "This earlier booking belongs to a different Google Calendar connection. Do not create another appointment; ask the business owner to review the original calendar.",
         );
       }
 
@@ -750,6 +766,8 @@ export async function dispatchCalendarTool(
       p_idempotency_key: idempotencyKey,
       p_starts_at: start.toISOString(),
       p_ends_at: end.toISOString(),
+      p_google_calendar_id: calendarAccess.calendarId,
+      p_google_calendar_account_email: calendarAccountEmail,
       p_lease_seconds: 180,
     },
   );
@@ -777,6 +795,16 @@ export async function dispatchCalendarTool(
   if (reservationState === "reconciliation_required") {
     return jsonError(
       "A previous attempt to book this exact appointment has an uncertain Google Calendar outcome. The time remains reserved. Do not create another appointment; ask the business owner to verify the calendar event before retrying.",
+    );
+  }
+  if (reservationState === "calendar_connection_changed") {
+    return jsonError(
+      "The Google Calendar connection changed while this appointment was being prepared. No appointment was created; ask the owner to check the connection before retrying.",
+    );
+  }
+  if (reservationState === "calendar_identity_changed") {
+    return jsonError(
+      "This exact booking request belongs to a different or older Google Calendar connection. Do not create another appointment; ask the owner to review the original calendar.",
     );
   }
   if (reservationState === "idempotency_conflict") {

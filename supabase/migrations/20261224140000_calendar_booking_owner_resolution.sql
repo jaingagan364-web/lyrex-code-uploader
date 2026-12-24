@@ -80,14 +80,20 @@ begin
   end if;
 
   delete from public.business_calendar_booking_holds h
-  using public.businesses b
+  using public.businesses b, public.business_calendar_connections c
   where h.id = p_booking_id
     and h.business_id = p_business_id
     and h.idempotency_key = p_idempotency_key
     and h.status = 'uncertain'
     and h.updated_at <= now() - interval '2 minutes'
+    and h.google_calendar_id is not null
+    and h.google_calendar_account_email is not null
     and b.id = p_business_id
-    and b.owner_id = p_owner_id;
+    and b.owner_id = p_owner_id
+    and c.business_id = b.id
+    and c.connection_status = 'connected'
+    and c.calendar_id = h.google_calendar_id
+    and lower(btrim(coalesce(c.account_email, ''))) = h.google_calendar_account_email;
 
   get diagnostics v_deleted = row_count;
   return v_deleted = 1;
@@ -100,4 +106,4 @@ grant execute on function public.release_business_calendar_booking_uncertain(uui
   to service_role;
 
 comment on function public.release_business_calendar_booking_uncertain(uuid, uuid, uuid, text) is
-  'Deletes only the named uncertain booking hold for its authenticated business owner, and only when the server supplies the exact 64-character deterministic booking key after verifying the selected Google Calendar is writable, the exact event ID is absent, and the uncertainty timestamp is at least two minutes old. Service-role only.';
+  'Deletes only the named uncertain booking hold for its authenticated business owner when its exact 64-character key matches, the uncertainty timestamp is at least two minutes old, and the currently connected Google account/calendar exactly matches the identity recorded when the hold was created. The application must also verify that calendar is writable and the exact event ID is absent. Service-role only.';

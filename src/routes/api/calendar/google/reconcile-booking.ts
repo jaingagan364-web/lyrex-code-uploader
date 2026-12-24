@@ -71,7 +71,7 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
 
           const { data: hold, error: holdError } = await supabase
             .from("business_calendar_booking_holds")
-            .select("id,idempotency_key,starts_at,ends_at,status,updated_at,customer_name,customer_phone_e164")
+            .select("id,idempotency_key,starts_at,ends_at,status,updated_at,customer_name,customer_phone_e164,google_calendar_id,google_calendar_account_email")
             .eq("id", bookingId)
             .eq("business_id", business.id)
             .eq("status", "uncertain")
@@ -102,12 +102,27 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
             }, 409);
           }
 
-          // A 404 for the event is meaningful only after Google confirms that
-          // this exact selected calendar still exists and is writable.
+          const activeCalendarEmail = typeof calendarAccess.accountEmail === "string"
+            ? calendarAccess.accountEmail.trim().toLowerCase()
+            : "";
+          if (
+            typeof hold.google_calendar_id !== "string" ||
+            typeof hold.google_calendar_account_email !== "string" ||
+            !activeCalendarEmail ||
+            hold.google_calendar_id !== calendarAccess.calendarId ||
+            hold.google_calendar_account_email !== activeCalendarEmail
+          ) {
+            return json({
+              error: "This booking belongs to a different or older Google Calendar connection. Its time remains protected; reconnect the original account/calendar or contact support.",
+            }, 409);
+          }
+
+          // A 404 is meaningful only for the same account/calendar identity
+          // captured atomically when this booking hold was created.
           let selectedCalendar: { id?: string; accessRole?: string };
           try {
             selectedCalendar = await googleCalendarRequest(
-              `/users/me/calendarList/${encodeURIComponent(calendarAccess.calendarId)}?fields=id,accessRole`,
+              `/users/me/calendarList/${encodeURIComponent(hold.google_calendar_id)}?fields=id,accessRole`,
               calendarAccess.accessToken,
             );
           } catch {
@@ -130,7 +145,7 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
           let event: CalendarEvent;
           try {
             event = await googleCalendarRequest<CalendarEvent>(
-              `/calendars/${encodeURIComponent(calendarAccess.calendarId)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`,
+              `/calendars/${encodeURIComponent(hold.google_calendar_id)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`,
               calendarAccess.accessToken,
             );
           } catch (error) {

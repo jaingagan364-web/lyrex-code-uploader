@@ -29,6 +29,7 @@ declare
   v_expired jsonb;
   v_conflict jsonb;
   v_second_conflict jsonb;
+  v_stale_calendar jsonb;
   v_booking_id uuid;
   v_expired_booking_id uuid;
   v_marked boolean;
@@ -44,7 +45,7 @@ declare
     'public.mark_business_calendar_booking_uncertain(uuid,uuid)'
   );
   v_reserve_fn regprocedure := to_regprocedure(
-    'public.reserve_business_calendar_booking(uuid,uuid,text,timestamptz,timestamptz,integer)'
+    'public.reserve_business_calendar_booking(uuid,uuid,text,timestamptz,timestamptz,text,text,integer)'
   );
   v_complete_fn regprocedure := to_regprocedure(
     'public.complete_business_calendar_booking(uuid,uuid,uuid,text)'
@@ -72,6 +73,13 @@ begin
     'Febily uncertain booking fixture',
     'salon',
     'UTC'
+  );
+
+  insert into public.business_calendar_connections (
+    business_id, calendar_id, account_email, refresh_token_encrypted, connection_status
+  ) values (
+    v_business_id, 'calendar-uncertain-test', 'owner-uncertain@example.test',
+    'synthetic-encrypted-refresh-token', 'connected'
   );
 
   insert into public.subscriptions (
@@ -105,11 +113,17 @@ begin
     raise exception 'Uncertain booking RPC must be service-role-only';
   end if;
 
-  v_first := public.reserve_business_calendar_booking(
-    v_business_id, v_owner_id, v_key, v_start, v_end, 180
+  v_stale_calendar := public.reserve_business_calendar_booking(
+    v_business_id, v_owner_id, v_key, v_start, v_end,
+    'different-calendar', 'owner-uncertain@example.test', 180
   );
-  if v_first->>'state' <> 'claimed' then
-    raise exception 'Could not create initial booking hold: %', v_first;
+  v_first := public.reserve_business_calendar_booking(
+    v_business_id, v_owner_id, v_key, v_start, v_end,
+    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
+  );
+  if v_stale_calendar->>'state' is distinct from 'calendar_connection_changed'
+    or v_first->>'state' <> 'claimed' then
+    raise exception 'Stale calendar identity was not rejected or initial booking hold failed: stale %, first %', v_stale_calendar, v_first;
   end if;
   v_booking_id := (v_first->>'bookingId')::uuid;
 
@@ -122,7 +136,8 @@ begin
     where id = v_booking_id and business_id = v_business_id;
 
   v_conflict := public.reserve_business_calendar_booking(
-    v_business_id, v_owner_id, v_conflicting_key, v_start, v_end, 180
+    v_business_id, v_owner_id, v_conflicting_key, v_start, v_end,
+    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
   );
 
   if v_marked is not true
@@ -150,12 +165,9 @@ begin
 
   -- An expired creating lease is promoted automatically, never deleted.
   v_expired := public.reserve_business_calendar_booking(
-    v_business_id,
-    v_owner_id,
-    v_expired_key,
-    v_start + interval '2 hours',
-    v_end + interval '2 hours',
-    180
+    v_business_id, v_owner_id, v_expired_key,
+    v_start + interval '2 hours', v_end + interval '2 hours',
+    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
   );
   if v_expired->>'state' <> 'claimed' then
     raise exception 'Could not create expiring booking hold: %', v_expired;
@@ -167,12 +179,9 @@ begin
     where id = v_expired_booking_id;
 
   v_expired := public.reserve_business_calendar_booking(
-    v_business_id,
-    v_owner_id,
-    v_expired_key,
-    v_start + interval '2 hours',
-    v_end + interval '2 hours',
-    180
+    v_business_id, v_owner_id, v_expired_key,
+    v_start + interval '2 hours', v_end + interval '2 hours',
+    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
   );
 
   select status, lease_expires_at
@@ -181,12 +190,9 @@ begin
     where id = v_expired_booking_id;
 
   v_second_conflict := public.reserve_business_calendar_booking(
-    v_business_id,
-    v_owner_id,
-    v_second_conflict_key,
-    v_start + interval '2 hours',
-    v_end + interval '2 hours',
-    180
+    v_business_id, v_owner_id, v_second_conflict_key,
+    v_start + interval '2 hours', v_end + interval '2 hours',
+    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
   );
 
   if v_expired->>'state' is distinct from 'reconciliation_required'

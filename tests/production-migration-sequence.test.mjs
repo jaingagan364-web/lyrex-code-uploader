@@ -213,6 +213,8 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   assert.ok(route.includes('["owner", "writer"]'));
   assert.ok(route.includes("googleStatus(error) !== 404"));
   assert.ok(route.includes("uncertainSince + 120_000"));
+  assert.ok(route.includes("hold.google_calendar_id !== calendarAccess.calendarId"));
+  assert.ok(route.includes("hold.google_calendar_account_email !== activeCalendarEmail"));
   assert.ok(route.includes('"list_business_uncertain_calendar_bookings"'));
   assert.ok(route.includes('"release_business_calendar_booking_uncertain"'));
   assert.ok(route.includes('privateProperties?.["febilyBusinessId"] === business.id'));
@@ -224,10 +226,13 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   assert.ok(dashboardPage.includes("Check Google Calendar"));
   assert.ok(migration.includes("h.status = 'uncertain'"));
   assert.ok(migration.includes("h.updated_at <= now() - interval '2 minutes'"));
+  assert.ok(migration.includes("c.calendar_id = h.google_calendar_id"));
+  assert.ok(migration.includes("h.google_calendar_account_email"));
   assert.ok(migration.includes("b.owner_id = p_owner_id"));
   assert.ok(migration.includes("h.lease_expires_at <= now()"));
   assert.ok(migration.includes("status = 'creating'"));
   assert.ok(migration.includes("h.idempotency_key = p_idempotency_key"));
+  assert.ok(regression.includes("v_wrong_calendar_result is not false"));
   assert.ok(regression.includes("v_too_early_result is not false"));
   assert.ok(regression.includes("v_fresh_expired_release is not false"));
   assert.ok(regression.includes("v_wrong_owner_result is not false"));

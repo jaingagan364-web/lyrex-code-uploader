@@ -22,6 +22,7 @@ declare
   v_booking_key text := repeat('a', 64);
   v_wrong_owner_result boolean;
   v_wrong_key_result boolean;
+  v_wrong_calendar_result boolean;
   v_too_early_result boolean;
   v_fresh_expired_release boolean;
   v_list_count integer;
@@ -56,6 +57,13 @@ begin
     'UTC'
   );
 
+  insert into public.business_calendar_connections (
+    business_id, calendar_id, account_email, refresh_token_encrypted, connection_status
+  ) values (
+    v_business_id, 'owner-resolution-calendar', 'owner-resolution@example.test',
+    'synthetic-encrypted-refresh-token', 'connected'
+  );
+
   insert into public.business_calendar_booking_holds (
     id,
     business_id,
@@ -63,7 +71,9 @@ begin
     starts_at,
     ends_at,
     status,
-    lease_expires_at
+    lease_expires_at,
+    google_calendar_id,
+    google_calendar_account_email
   )
   values (
     v_booking_id,
@@ -72,7 +82,9 @@ begin
     now() + interval '10 days',
     now() + interval '10 days 30 minutes',
     'uncertain',
-    null
+    null,
+    'owner-resolution-calendar',
+    'owner-resolution@example.test'
   );
 
   if not has_function_privilege('service_role', v_release_fn, 'EXECUTE')
@@ -93,7 +105,9 @@ begin
     starts_at,
     ends_at,
     status,
-    lease_expires_at
+    lease_expires_at,
+    google_calendar_id,
+    google_calendar_account_email
   )
   values (
     v_expired_booking_id,
@@ -102,7 +116,9 @@ begin
     now() + interval '11 days',
     now() + interval '11 days 30 minutes',
     'creating',
-    now() - interval '5 minutes'
+    now() - interval '5 minutes',
+    'owner-resolution-calendar',
+    'owner-resolution@example.test'
   );
 
   select count(*) into v_list_count
@@ -139,6 +155,18 @@ begin
     set updated_at = now() - interval '3 minutes'
     where id = v_booking_id;
 
+  update public.business_calendar_connections
+    set calendar_id = 'switched-calendar'
+    where business_id = v_business_id;
+
+  v_wrong_calendar_result := public.release_business_calendar_booking_uncertain(
+    v_business_id, v_owner_id, v_booking_id, v_booking_key
+  );
+
+  update public.business_calendar_connections
+    set calendar_id = 'owner-resolution-calendar'
+    where business_id = v_business_id;
+
   v_wrong_owner_result := public.release_business_calendar_booking_uncertain(
     v_business_id,
     gen_random_uuid(),
@@ -157,11 +185,12 @@ begin
     where id = v_booking_id;
 
   if v_too_early_result is not false
+    or v_wrong_calendar_result is not false
     or v_wrong_owner_result is not false
     or v_wrong_key_result is not false
     or v_remaining <> 1 then
-    raise exception 'Wrong owner or wrong booking key released an uncertain hold: owner %, key %, remaining %',
-      v_wrong_owner_result, v_wrong_key_result, v_remaining;
+    raise exception 'Wrong calendar, owner, or wrong booking key released an uncertain hold: calendar %, owner %, key %, remaining %',
+      v_wrong_calendar_result, v_wrong_owner_result, v_wrong_key_result, v_remaining;
   end if;
 
   v_released := public.release_business_calendar_booking_uncertain(
