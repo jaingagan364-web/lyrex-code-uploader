@@ -18,6 +18,7 @@ do $uncertain_booking_hold_test$
 declare
   v_business_id uuid;
   v_owner_id uuid;
+  v_subscription_id uuid;
   v_start timestamptz := date_trunc('minute', now() + interval '10 days') + interval '1 hour';
   v_end timestamptz;
   v_key text := 'febily-uncertain-booking-' || gen_random_uuid()::text;
@@ -53,25 +54,48 @@ begin
     raise exception 'Uncertain booking RPCs are missing';
   end if;
 
-  select b.id, b.owner_id
-    into v_business_id, v_owner_id
-    from public.businesses b
-    where b.owner_id is not null
-      and (
-        select count(*)
-        from public.subscriptions s
-        where s.user_id = b.owner_id
-          and s.business_id = b.id
-          and s.status = 'active'
-          and s.paddle_subscription_id is not null
-          and s.current_period_start <= now()
-          and s.current_period_end > now()
-      ) = 1
-    limit 1;
+  -- The synthetic full-sequence baseline is intentionally empty. Seed the
+  -- minimum owner/business/subscription rows needed for the booking RPC, then
+  -- roll everything back with this test transaction.
+  v_owner_id := gen_random_uuid();
+  v_business_id := gen_random_uuid();
+  v_subscription_id := gen_random_uuid();
 
-  if v_business_id is null or v_owner_id is null then
-    raise exception 'No disposable baseline business with one current active subscription was found';
-  end if;
+  insert into auth.users (id) values (v_owner_id);
+
+  insert into public.businesses (
+    id, owner_id, business_name, business_type, timezone
+  )
+  values (
+    v_business_id,
+    v_owner_id,
+    'Febily uncertain booking fixture',
+    'salon',
+    'UTC'
+  );
+
+  insert into public.subscriptions (
+    id,
+    user_id,
+    business_id,
+    paddle_customer_id,
+    paddle_subscription_id,
+    status,
+    price_id,
+    current_period_start,
+    current_period_end
+  )
+  values (
+    v_subscription_id,
+    v_owner_id,
+    v_business_id,
+    'cus_uncertain_booking_' || gen_random_uuid()::text,
+    'sub_uncertain_booking_' || gen_random_uuid()::text,
+    'active',
+    'pri_growth_test',
+    now() - interval '1 day',
+    now() + interval '30 days'
+  );
 
   v_end := v_start + interval '30 minutes';
 
