@@ -438,6 +438,14 @@ begin
           false
         );
 
+        -- Paddle may deliver a transaction event before subscription.created.
+        -- Keep it durable and retry after the subscription row is available;
+        -- acknowledging it as processed here would permanently lose a renewal
+        -- transaction reference when delivery order differs.
+        if v_result->>'skipped' = 'subscription_not_created' then
+          raise exception 'subscription_not_created_for_transaction_event';
+        end if;
+
         if coalesce((v_result->>'accepted')::boolean, false) is not true then
           v_reason := coalesce(v_result->>'reason', 'transaction_reference_rejected');
           update public.paddle_webhook_events
