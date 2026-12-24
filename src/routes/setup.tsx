@@ -869,7 +869,9 @@ faqs: parseFaqsField(faqs),
                     <strong className="text-white/85">Data accessed:</strong> your Google account
                     email and calendar list. In the calendar you select, Febily reads event start/end
                     times and status—not titles, descriptions, attendees or locations—to check
-                    availability.
+                    availability. Only when reconciling a possible retry of a Febily-created booking
+                    does it look up the exact Febily private booking key and read Febily's private
+                    markers for that matching event; it does not retrieve event titles or descriptions.
                   </li>
                   <li>
                     <strong className="text-white/85">Permission scope:</strong> Google's{" "}
