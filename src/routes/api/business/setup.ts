@@ -24,30 +24,37 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+class SetupValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "SetupValidationError";
+  }
+}
+
 function optionalText(value: unknown, field: string, maxLength: number): string | null {
   if (value == null || value === "") return null;
   if (typeof value !== "string" || value.length > maxLength) {
-    throw new Error(`${field} is invalid or too long.`);
+    throw new SetupValidationError(`${field} is invalid or too long.`);
   }
   return value.trim() || null;
 }
 
 function validateJsonValue(value: unknown, field: string): unknown {
   if (value == null) return field === "opening_hours" ? {} : [];
-  if (typeof value !== "object") throw new Error(`${field} must be structured JSON data.`);
-  if (JSON.stringify(value).length > 20000) throw new Error(`${field} is too large.`);
+  if (typeof value !== "object") throw new SetupValidationError(`${field} must be structured JSON data.`);
+  if (JSON.stringify(value).length > 20000) throw new SetupValidationError(`${field} is too large.`);
   return value;
 }
 
 function validateTimezone(value: unknown): string {
   if (typeof value !== "string" || value.trim().length > 100) {
-    throw new Error("Enter a valid IANA time zone, such as America/New_York.");
+    throw new SetupValidationError("Enter a valid IANA time zone, such as America/New_York.");
   }
   const timezone = value.trim();
   try {
     new Intl.DateTimeFormat("en-US", { timeZone: timezone });
   } catch {
-    throw new Error("Enter a valid IANA time zone, such as America/New_York.");
+    throw new SetupValidationError("Enter a valid IANA time zone, such as America/New_York.");
   }
   return timezone;
 }
@@ -262,9 +269,22 @@ export const Route = createFileRoute("/api/business/setup")({
             message: "Business details saved and linked to your verified active subscription. Receptionist provisioning is the next step.",
           });
         } catch (error) {
-          const message = error instanceof Error ? error.message : "Could not save business details.";
-          console.error("[business-setup] Request failed", message);
-          return json({ error: message }, 400);
+          if (error instanceof SetupValidationError) {
+            return json({ error: error.message }, 400);
+          }
+
+          const errorCode = isRecord(error) && typeof error["code"] === "string"
+            ? error["code"]
+            : null;
+          if (errorCode === "23505") {
+            console.warn("[business-setup] A concurrent setup request hit the owner uniqueness guard");
+            return json({
+              error: "A business profile was created at the same time. Refresh the page and continue.",
+            }, 409);
+          }
+
+          console.error("[business-setup] Request failed", errorCode ?? "unexpected_error");
+          return json({ error: "Business setup could not be saved. Please try again." }, 500);
         }
       },
     },

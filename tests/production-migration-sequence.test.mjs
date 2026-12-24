@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 25-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 26-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,9 +33,10 @@ test("guarded local rehearsal applies the complete 25-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 25);
+  assert.equal(scriptMigrations.length, 26);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
+  assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -45,11 +46,11 @@ test("guarded local rehearsal applies the complete 25-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all ten documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all eleven documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 10);
+  assert.equal(scriptTests.length, 11);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -73,6 +74,7 @@ test("guarded local rehearsal runs all ten documented rollback-only SQL regressi
   assert.ok(scriptTests.includes("20261223000200_security_definer_search_path_test.sql"));
   assert.ok(scriptTests.includes("20261224063143_google_calendar_connection_generation_fencing_test.sql"));
   assert.ok(scriptTests.includes("20261224070000_paddle_webhook_durable_queue_test.sql"));
+  assert.ok(scriptTests.includes("20261224110000_unique_business_owner_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -80,6 +82,32 @@ test("guarded local rehearsal runs all ten documented rollback-only SQL regressi
       "missing rollback-only test file: " + testFile,
     );
   }
+});
+
+
+test("business setup handles concurrent first-owner creation without exposing database errors", () => {
+  const setupRoute = readFileSync(
+    join(root, "src/routes/api/business/setup.ts"),
+    "utf8",
+  );
+  const ownerMigration = readFileSync(
+    join(root, "supabase/migrations/20261224110000_unique_business_owner.sql"),
+    "utf8",
+  );
+  const ownerSqlTest = readFileSync(
+    join(root, "supabase/tests/20261224110000_unique_business_owner_test.sql"),
+    "utf8",
+  );
+
+  assert.ok(setupRoute.includes("class SetupValidationError extends Error"));
+  assert.ok(setupRoute.includes('if (errorCode === "23505")'));
+  assert.ok(setupRoute.includes("Refresh the page and continue."));
+  assert.ok(setupRoute.includes("Business setup could not be saved. Please try again."));
+  assert.ok(!setupRoute.includes("return json({ error: message }, 400)"));
+  assert.ok(ownerMigration.includes("create unique index if not exists businesses_owner_id_unique"));
+  assert.ok(ownerMigration.includes("having count(*) > 1"));
+  assert.ok(ownerSqlTest.includes("current_database() not in ('febily_full_sequence', 'febily_production_baseline')"));
+  assert.ok(ownerSqlTest.includes("when unique_violation then"));
 });
 
 test("local baseline guard rejects a partially applied dashboard history migration", () => {
