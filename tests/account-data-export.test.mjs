@@ -1,12 +1,35 @@
 import assert from "node:assert/strict";
 import testCase from "node:test";
 import { readFileSync } from "node:fs";
-import { buildAccountDataExport } from "../src/lib/account-data-export.ts";
+import { AccountExportLimitError, buildAccountDataExport, validateAccountExportQueryResult } from "../src/lib/account-data-export.ts";
 
 const emptyRecords = {
   businesses: [], subscriptions: [], bookingHolds: [], calendarConnections: [],
   phoneNumbers: [], callUsage: [], callReservations: [], legalPolicyAcceptances: [],
 };
+
+testCase("rejects categories above the supported export limit using the exact filtered count", () => {
+  assert.throws(
+    () => validateAccountExportQueryResult({ data: [], error: null, count: 1001 }),
+    AccountExportLimitError,
+  );
+});
+
+testCase("fails closed when an export query returns fewer rows than its exact count", () => {
+  assert.throws(
+    () => validateAccountExportQueryResult({ data: [{ id: "row-1" }], error: null, count: 2 }),
+    /did not return every matching record/i,
+  );
+  assert.throws(
+    () => validateAccountExportQueryResult({ data: [], error: null, count: null }),
+    /could not verify the complete record count/i,
+  );
+});
+
+testCase("accepts a complete category at the exact export limit", () => {
+  const rows = Array.from({ length: 1000 }, (_, index) => ({ id: String(index) }));
+  assert.equal(validateAccountExportQueryResult({ data: rows, error: null, count: 1000 }).length, 1000);
+});
 
 testCase("builds a versioned export with account fields and record counts", () => {
   const exported = buildAccountDataExport(
@@ -65,4 +88,6 @@ testCase("account export route authenticates and scopes account/business queries
   assert.match(route, /refresh_token_encrypted/);
   assert.match(route, /Never select refresh_token_encrypted/);
   assert.match(route, /content-disposition/);
+  assert.equal([...route.matchAll(/\.select\("[^"]+", \{ count: "exact" \}\)/g)].length, 8);
+  assert.match(route, /ACCOUNT_EXPORT_MAX_ROWS_PER_CATEGORY \+ 1/);
 });
