@@ -367,7 +367,7 @@ jobs:
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000100_production_server_role_table_acl_test.sql
 
-      - name: Rehearse complete 25-migration release sequence on a fresh PostgreSQL baseline
+      - name: Rehearse complete 26-migration release sequence on a fresh PostgreSQL baseline
         shell: bash
         run: |
           set -euo pipefail
@@ -390,7 +390,7 @@ jobs:
           GRANT EXECUTE ON FUNCTION auth.uid() TO anon, authenticated, service_role;
 
           -- Existing Production Paddle claim RPC is a baseline dependency,
-          -- not created by the 24 application migrations in this rehearsal.
+          -- not created by the 26 application migrations in this rehearsal.
           CREATE FUNCTION public.claim_paddle_webhook_event(text, text, timestamptz)
             RETURNS text LANGUAGE sql SECURITY DEFINER
             SET search_path = public, pg_temp
@@ -559,12 +559,12 @@ jobs:
           grep -oE '^[[:space:]]*run_test "[^"]+\.sql"' scripts/local/rehearse-production-baseline.sh |
             sed -E 's/^[[:space:]]*run_test "([^"]+)"$/\1/' > "$test_list"
 
-          [[ "$(wc -l < "$migration_list")" -eq 25 ]] || {
-            echo "Expected 25 migrations in the guarded helper" >&2
+          [[ "$(wc -l < "$migration_list")" -eq 26 ]] || {
+            echo "Expected 26 migrations in the guarded helper" >&2
             exit 1
           }
-          [[ "$(wc -l < "$test_list")" -eq 10 ]] || {
-            echo "Expected 10 rollback-only tests in the guarded helper" >&2
+          [[ "$(wc -l < "$test_list")" -eq 11 ]] || {
+            echo "Expected 11 rollback-only tests in the guarded helper" >&2
             exit 1
           }
 
@@ -608,5 +608,5 @@ jobs:
             \$verify\$;
           "
 
-          echo "SUCCESS: full 25-migration order and all ten rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "SUCCESS: full 26-migration order and all eleven rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
           echo "This is not a native Supabase restore or a Production compatibility approval."
