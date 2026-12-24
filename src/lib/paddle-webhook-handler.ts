@@ -108,10 +108,27 @@ export function createPaddleWebhookHandler(dependencies: PaddleWebhookHandlerDep
       return json({ error: "Invalid signature" }, 401);
     }
 
-    let event: PaddleEvent;
+    let parsedEvent: unknown;
     try {
-      event = JSON.parse(rawBody) as PaddleEvent;
+      parsedEvent = JSON.parse(rawBody);
     } catch {
+      return json({ error: "Invalid payload" }, 400);
+    }
+
+    if (
+      typeof parsedEvent !== "object" ||
+      parsedEvent === null ||
+      Array.isArray(parsedEvent)
+    ) {
+      return json({ error: "Invalid payload" }, 400);
+    }
+
+    const event = parsedEvent as PaddleEvent;
+    if (
+      typeof event.data !== "object" ||
+      event.data === null ||
+      Array.isArray(event.data)
+    ) {
       return json({ error: "Invalid payload" }, 400);
     }
 

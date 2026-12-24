@@ -115,6 +115,35 @@ test("acknowledges duplicate and already-processed events without creating anoth
   }
 });
 
+test("does not trust a UUID-shaped checkout owner with an invalid identity HMAC", async () => {
+  const event = makeEvent();
+  event.data.custom_data.user_id_signature = "f".repeat(64);
+  let queuedPayload;
+
+  const handler = createPaddleWebhookHandler(createDependencies(async (args) => {
+    queuedPayload = args.p_payload;
+    return { data: "queued", error: null };
+  }));
+
+  const response = await handler(makeRequest(event));
+  assert.equal(response.status, 200);
+  assert.equal(queuedPayload.data.verified_user_id, null);
+});
+
+test("rejects oversized request bodies before invoking the durable enqueue operation", async () => {
+  let calls = 0;
+  const event = makeEvent();
+  event.data.customer = { email: "buyer@example.com", description: "x".repeat(1024 * 1024) };
+  const handler = createPaddleWebhookHandler(createDependencies(async () => {
+    calls += 1;
+    return { data: "queued", error: null };
+  }));
+
+  const response = await handler(makeRequest(event));
+  assert.equal(response.status, 413);
+  assert.equal(calls, 0);
+});
+
 test("rejects an invalid signature before invoking the durable enqueue operation", async () => {
   let calls = 0;
   const handler = createPaddleWebhookHandler(createDependencies(async () => {
@@ -139,7 +168,26 @@ test("returns 503 when the durable enqueue RPC fails or throws", async () => {
   }
 });
 
-test("rejects malformed events without attempting to enqueue them", async () => {
+test("rejects malformed JSON and non-object Paddle event/data payloads", async () => {
+  for (const event of [
+    "not-json",
+    "null",
+    "[]",
+    { ...makeEvent(), data: null },
+    { ...makeEvent(), data: [] },
+  ]) {
+    let calls = 0;
+    const handler = createPaddleWebhookHandler(createDependencies(async () => {
+      calls += 1;
+      return { data: "queued", error: null };
+    }));
+    const response = await handler(makeRequest(event));
+    assert.equal(response.status, 400);
+    assert.equal(calls, 0);
+  }
+});
+
+test("rejects malformed event identifiers, types, and occurrence timestamps before enqueue", async () => {
   for (const event of [
     { ...makeEvent(), event_id: "evt_invalid" },
     { ...makeEvent(), event_type: 42 },
