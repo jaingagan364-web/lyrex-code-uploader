@@ -61,9 +61,11 @@ begin
   join public.subscriptions s on s.business_id = b.id
   where s.status = 'active'
     and s.paddle_subscription_id is not null
-    and s.current_period_start <= now()
     and s.current_period_end > now()
-    and s.current_period_end > s.current_period_start + interval '3 hours 30 seconds'
+    and (
+      s.current_period_start is null
+      or s.current_period_start <= now() - interval '3 hours'
+    )
   order by s.id
   limit 1;
 
@@ -71,7 +73,25 @@ begin
     raise exception 'A current active subscription with a recognized price ID is required';
   end if;
 
-  v_started_at := v_period_start + interval '3 hours';
+  -- The synthetic release baseline deliberately preserves null legacy period
+  -- starts. Give this rollback-only fixture a known historical start so both
+  -- reservation RPCs can exercise their ordinary current-period preconditions.
+  update public.subscriptions
+    set current_period_start = coalesce(current_period_start, now() - interval '4 hours')
+    where id = v_subscription_id;
+
+  select current_period_start, current_period_end, price_id
+    into v_period_start, v_period_end, v_price_id
+    from public.subscriptions
+    where id = v_subscription_id;
+
+  if v_period_start is null
+    or v_period_start > now() - interval '3 hours'
+    or v_period_end <= now() then
+    raise exception 'Synthetic subscription billing period could not be normalized for the rollback-only test';
+  end if;
+
+  v_started_at := now() - interval '2 minutes';
   v_ended_at := v_started_at + interval '30 seconds';
 
   -- Synthetic prior usage leaves exactly 600 seconds before accounting for
@@ -87,8 +107,8 @@ begin
     v_subscription_id,
     v_period_start,
     v_period_end,
-    v_period_start,
-    v_period_start + interval '2 hours 20 minutes',
+    greatest(v_period_start, now() - interval '3 hours'),
+    greatest(v_period_start, now() - interval '3 hours') + interval '2 hours 20 minutes',
     8400,
     0,
     'rollback-active-reservation-retention-fixture'
