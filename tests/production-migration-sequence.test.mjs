@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 26-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 27-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,10 +33,11 @@ test("guarded local rehearsal applies the complete 26-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 26);
+  assert.equal(scriptMigrations.length, 27);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
+  assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -46,11 +47,11 @@ test("guarded local rehearsal applies the complete 26-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all twelve documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all thirteen documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 12);
+  assert.equal(scriptTests.length, 13);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -76,6 +77,7 @@ test("guarded local rehearsal runs all twelve documented rollback-only SQL regre
   assert.ok(scriptTests.includes("20261224070000_paddle_webhook_durable_queue_test.sql"));
   assert.ok(scriptTests.includes("20261224110000_unique_business_owner_test.sql"));
   assert.ok(scriptTests.includes("20261224120000_vapi_active_reservation_retention_test.sql"));
+  assert.ok(scriptTests.includes("20261224130000_calendar_booking_uncertain_holds_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -153,4 +155,30 @@ test("Google Calendar generation regression is restricted to named disposable Po
   assert.ok(firstRpcMutation > fixtureSelection, "all test guards must run before fencing RPC calls");
   assert.ok(googleGenerationTest.includes("current_database() not in ('febily_full_sequence', 'febily_production_baseline')"));
   assert.ok(googleGenerationTest.includes("current_user <> 'postgres'"));
+});
+
+
+test("uncertain Google Calendar create outcomes remain durable booking overlap locks", () => {
+  const bookingTools = readFileSync(
+    join(root, "src/lib/vapi-calendar-tools.ts"),
+    "utf8",
+  );
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261224130000_calendar_booking_uncertain_holds.sql"),
+    "utf8",
+  );
+  const regression = readFileSync(
+    join(root, "supabase/tests/20261224130000_calendar_booking_uncertain_holds_test.sql"),
+    "utf8",
+  );
+
+  assert.ok(bookingTools.includes('"mark_business_calendar_booking_uncertain"'));
+  assert.ok(bookingTools.includes('reservationState === "reconciliation_required"'));
+  assert.ok(bookingTools.includes('existingHold.status !== "uncertain"'));
+  assert.ok(migration.includes("set status = 'uncertain'"));
+  assert.ok(migration.includes("where (status in ('creating', 'uncertain', 'confirmed'))"));
+  assert.ok(migration.includes("'state', 'reconciliation_required'"));
+  assert.ok(!migration.includes("delete from public.business_calendar_booking_holds"));
+  assert.ok(regression.includes("v_expired->>'state' is distinct from 'reconciliation_required'"));
+  assert.ok(regression.includes("v_second_conflict->>'state' is distinct from 'time_conflict'"));
 });

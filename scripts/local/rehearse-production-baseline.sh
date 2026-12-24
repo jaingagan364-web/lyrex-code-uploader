@@ -177,6 +177,7 @@ migrations=(
   "20261224063143_google_calendar_connection_generation_fencing.sql"
   "20261224070000_paddle_webhook_durable_queue.sql"
   "20261224110000_unique_business_owner.sql"
+  "20261224130000_calendar_booking_uncertain_holds.sql"
 )
 
 run_test() {
@@ -188,7 +189,7 @@ run_test() {
     fail "Regression test failed: $test_file"
 }
 
-printf '\nApplying the 26 ordered Production release application migrations...\n'
+printf '\nApplying the 27 ordered Production release application migrations...\n'
 total="${#migrations[@]}"
 index=0
 for migration in "${migrations[@]}"; do
@@ -211,6 +212,7 @@ run_test "20261224063143_google_calendar_connection_generation_fencing_test.sql"
 run_test "20261224070000_paddle_webhook_durable_queue_test.sql"
 run_test "20261224110000_unique_business_owner_test.sql"
 run_test "20261224120000_vapi_active_reservation_retention_test.sql"
+run_test "20261224130000_calendar_booking_uncertain_holds_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
 psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
@@ -221,5 +223,5 @@ psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
   select 'paddle_webhook_events', count(*) from public.paddle_webhook_events;
 "
 
-printf '\nSUCCESS: all 26 ordered Production release migrations and twelve rollback-only regression tests passed on the LOCAL baseline database.\n'
+printf '\nSUCCESS: all 27 ordered Production release migrations and thirteen rollback-only regression tests passed on the LOCAL baseline database.\n'
 printf 'The local baseline now contains the rehearsed target schema. Supabase Production was not contacted by this script.\n'

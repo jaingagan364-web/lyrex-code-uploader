@@ -74,6 +74,29 @@ function jsonError(message: string) {
   return { ok: false as const, message };
 }
 
+async function markBookingUncertain(
+  supabase: ServerSupabase,
+  businessId: string,
+  bookingId: string,
+  reason: string,
+) {
+  const { data, error } = await supabase.rpc(
+    "mark_business_calendar_booking_uncertain",
+    {
+      p_business_id: businessId,
+      p_booking_id: bookingId,
+    },
+  );
+  if (error || data !== true) {
+    console.error("[vapi-calendar-tools] Could not mark an ambiguous booking for reconciliation", {
+      businessId,
+      bookingId,
+      reason,
+      error: error?.message ?? null,
+    });
+  }
+}
+
 /**
  * Validate a caller-confirmed US/NANP callback number and normalize it to E.164.
  * Numeric JSON values are accepted defensively, although the Vapi schema is string.
@@ -675,7 +698,7 @@ export async function dispatchCalendarTool(
         };
       }
 
-      if (existingHold.status !== "creating") {
+      if (existingHold.status !== "creating" && existingHold.status !== "uncertain") {
         return jsonError(
           "The calendar event exists, but its Febily booking record is in an unexpected state. Do not create another appointment; ask the business owner to review it.",
         );
@@ -750,6 +773,16 @@ export async function dispatchCalendarTool(
       ok: true as const,
       message: "This appointment request is already being processed. Do not submit it again; check the result before speaking to the caller.",
     };
+  }
+  if (reservationState === "reconciliation_required") {
+    return jsonError(
+      "A previous attempt to book this exact appointment has an uncertain Google Calendar outcome. The time remains reserved. Do not create another appointment; ask the business owner to verify the calendar event before retrying.",
+    );
+  }
+  if (reservationState === "idempotency_conflict") {
+    return jsonError(
+      "This booking request reused an earlier request identifier with different appointment details. No new appointment was created; ask the business owner to review the existing booking.",
+    );
   }
   if (reservationState === "time_conflict") {
     return jsonError("That time conflicts with another Febily booking. Please offer another time.");
@@ -852,6 +885,12 @@ export async function dispatchCalendarTool(
         return jsonError("Google Calendar rejected the appointment request. No confirmation was issued.");
       }
 
+      await markBookingUncertain(
+        supabase,
+        business.id,
+        bookingId,
+        "calendar_create_outcome_ambiguous",
+      );
       console.error("[vapi-calendar-tools] Calendar create outcome is ambiguous; keeping booking hold", {
         businessId: business.id,
         bookingId,
@@ -892,14 +931,26 @@ export async function dispatchCalendarTool(
         privateProperties?.["customerName"] !== customerName ||
         privateProperties?.["customerPhoneE164"] !== customerPhone
       ) {
+        await markBookingUncertain(
+          supabase,
+          business.id,
+          bookingId,
+          "calendar_event_id_conflict_unverified",
+        );
         return jsonError(
           "Google Calendar already has this event ID, but Febily could not verify that it belongs to this booking. Keep the slot reserved and ask the owner to review the calendar.",
         );
       }
       createdEvent = existingEvent;
     } catch {
-      // Keep the creating hold until its lease expires. Releasing it here could
-      // allow another booking while the first event's state remains uncertain.
+      // A deterministic event ID conflict may mean an earlier POST committed
+      // before its response was lost. Preserve the overlap lock beyond the lease.
+      await markBookingUncertain(
+        supabase,
+        business.id,
+        bookingId,
+        "calendar_event_conflict_lookup_failed",
+      );
       return jsonError(
         "Google Calendar may already have accepted this appointment. Febily could not verify it yet; do not create another booking until the owner checks the calendar.",
       );
@@ -928,6 +979,12 @@ export async function dispatchCalendarTool(
     // Keep the overlap hold if Google may have created the event but returned
     // an incomplete or inconsistent response. A retry can reconcile the
     // deterministic event ID; do not confirm an unverified external event.
+    await markBookingUncertain(
+      supabase,
+      business.id,
+      bookingId,
+      "calendar_create_response_failed_verification",
+    );
     console.error("[vapi-calendar-tools] Calendar create response failed event verification", {
       businessId: business.id,
       bookingId,
@@ -950,8 +1007,14 @@ export async function dispatchCalendarTool(
   );
 
   if (completionError || completed !== true) {
-    // Do not release the hold: the event may already exist. A retry with the
-    // same toolCallId will discover the private extended property above.
+    // Do not release the hold: the event may already exist. Preserve it beyond
+    // the short lease so another request cannot race delayed reconciliation.
+    await markBookingUncertain(
+      supabase,
+      business.id,
+      bookingId,
+      "calendar_booking_confirmation_failed",
+    );
     return jsonError("The calendar event may have been created but Febily could not finish its confirmation record. Do not promise a confirmed booking; the owner must verify the calendar.");
   }
 
