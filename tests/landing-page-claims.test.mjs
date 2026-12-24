@@ -131,8 +131,8 @@ test("SEO descriptions do not promise plan-based business-hours or 24/7 coverage
 
 
 test("pricing links keep the heading visible below the sticky header", () => {
-  assert.match(landingPage, /const stickyHeader = document\\.querySelector\\("header"\\)/);
-  assert.match(landingPage, /const targetOffset = headerOffset \\+ 16;/);
-  assert.match(landingPage, /const scrollToPricing = scrollTo\\("pricing-heading"\\)/);
-  assert.doesNotMatch(landingPage, /isPricingHeading/);
+  assert.ok(landingPage.includes('const stickyHeader = document.querySelector("header")'));
+  assert.ok(landingPage.includes("const targetOffset = headerOffset + 16;"));
+  assert.ok(landingPage.includes('const scrollToPricing = scrollTo("pricing-heading")'));
+  assert.ok(!landingPage.includes("isPricingHeading"));
 });
