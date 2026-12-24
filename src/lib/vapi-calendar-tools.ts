@@ -5,6 +5,7 @@ export { fetchVapiAssistant };
 import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
+  GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS,
   GOOGLE_CALENDAR_EVENTS_FIELDS,
   getBusinessCalendarAccess,
   googleCalendarRequest,
@@ -155,7 +156,11 @@ async function listEvents(
       orderBy: "startTime",
       maxResults: "250",
       ...extraParams,
-      fields: GOOGLE_CALENDAR_EVENTS_FIELDS,
+      // Availability checks never request event titles/private metadata. Only
+      // the exact Febily booking-key reconciliation lookup needs those fields.
+      fields: extraParams.privateExtendedProperty
+        ? GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS
+        : GOOGLE_CALENDAR_EVENTS_FIELDS,
     });
     if (pageToken) params.set("pageToken", pageToken);
 
