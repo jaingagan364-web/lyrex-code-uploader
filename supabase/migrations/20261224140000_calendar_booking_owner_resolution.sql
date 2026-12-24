@@ -182,6 +182,7 @@ begin
     return false;
   end if;
 
+  -- Serialize with disconnect/reconnect using the persistent connection generation.
   -- Keep the same lock order as OAuth disconnect and calendar selection.
   -- The generation lock prevents a disconnect/reconnect or calendar switch
   -- from crossing the provider lookup and this release decision.
