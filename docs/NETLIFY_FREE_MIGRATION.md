@@ -2,6 +2,8 @@
 
 **Status:** controlled Netlify trial site created and deployed privately. The trial is at `https://lyrex-code-uploader.netlify.app` and is connected to `deploy/netlify-free-migration`. No Febily primary/production domain has been moved, and no Vercel Production setting has been changed.
 
+**Current PR Preview — December 24, 2026:** the validated application/test head `38caabb363ba9468472ee0609be5d2aeb380c471` has a separate READY Vercel Preview (`dpl_29UxiY62Wmep5DUtqJvgrLXD6Zp1`) with alias `calendar-staging.febily.com`. This is not a Netlify deployment and does not replace or publish the private Netlify trial. See [`RELEASE_READINESS.md`](./RELEASE_READINESS.md) for the current release snapshot; older Preview IDs and branch snapshots below are historical.
+
 ## What this branch changes
 
 - Uses Netlify's official `@netlify/vite-plugin-tanstack-start` adapter only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
@@ -16,17 +18,19 @@
 
 The Febily Vercel team is on the **Hobby** plan. On December 21, older migration/release Preview commits hit the `upgradeToPro=build-rate-limit` response. This is historical evidence, not the current state of the latest release candidate.
 
-Do not purchase an upgrade or repeatedly trigger duplicate deployments to work around an old rate-limit response. The current exact-head Preview status is recorded below.
+Do not purchase an upgrade or repeatedly trigger duplicate deployments to work around an old rate-limit response. The current exact-head Preview status is recorded in `RELEASE_READINESS.md`; the December 23 entry below is historical.
 
-## Current PR Preview availability — December 23, 2026
+## Historical PR Preview availability — December 23, 2026
 
-The current Draft release head `581127e9c49ec6f71c6eb262dc41e7acf92bbbd8` has a Vercel Preview deployment in **READY** state: `dpl_8JxTQ9Y9uthdToeD7xe57WKyK81k` at `https://febily-code-uploader-8pjwfd5mr-febily.vercel.app`. It was built from the exact current branch head. The latest commit changes release documentation only; application runtime code is unchanged from the December 23 owner smoke review. Do not treat this as Production or a Netlify deployment. No plan upgrade was purchased.
+The December 23 Draft release head `581127e9c49ec6f71c6eb262dc41e7acf92bbbd8` had a Vercel Preview deployment in **READY** state: `dpl_8JxTQ9Y9uthdToeD7xe57WKyK81k` at `https://febily-code-uploader-8pjwfd5mr-febily.vercel.app`. It was built from the exact current branch head. The latest commit changes release documentation only; application runtime code is unchanged from the December 23 owner smoke review. Do not treat this as Production or a Netlify deployment. No plan upgrade was purchased.
 
 
 
-## Netlify trial branch reconciliation — December 23, 2026
+## Netlify trial branch reconciliation — December 23, 2026 (historical snapshot)
 
 The private site remains connected to `deploy/netlify-free-migration` at `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`. This is not the current release candidate. The release branch already contains the Netlify Vite adapter, `netlify.toml`, scheduled-function implementation, Netlify callback safety gates, and Netlify migration workflow, but a recursive Git tree comparison shows **61 differing paths** between the private trial branch and the current release branch. The release-only side includes the newer server-role table ACL migration and rollback-only test, SECURITY DEFINER search-path migration and test, Twilio-import flow, checkout guard, and additional account/security tests. The raw Git compare reports 1,315 commits ahead and one behind because this trial retained the pre-compaction history; do not use that commit count as a rebase/merge plan. **Do not merge or force-push these two histories.**
+
+**December 24 comparison update:** the seven changed parser/Calendar source and test files on `deploy/netlify-release-candidate` were fetched and compared with validated code head `38caabb363ba9468472ee0609be5d2aeb380c471`; all seven file contents are byte-for-byte identical. This does not make the entire branch an exact mirror: the branch histories remain divergent (seven commits ahead and 62 behind in the recorded comparison). The private Netlify trial remains on `deploy/netlify-free-migration`; no site branch setting, visibility, DNS, callback, schedule, or deployment was changed. Do not merge or force-push the divergent histories.
 
 The read-only GitHub Actions workflow `.github/workflows/netlify-release-candidate.yml` was added to the release PR. Run `51368787538` passed on December 23, 2026 against the release candidate: locked dependency install, Netlify scheduled-function syntax/safety checks, full application regression suite, official Netlify adapter build with `dist/client`, and production dependency audit. It performs no deployment and uses no provider or Netlify-account secrets. It intentionally runs on every pull request targeting `main`, including documentation-only PRs, so the required status is never skipped by a path filter. Future `main` protection should require its successful job check, `Verify Netlify release candidate build`.
 
