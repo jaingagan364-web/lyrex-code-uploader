@@ -68,7 +68,7 @@ returns jsonb
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $select_calendar$
 declare
   v_generation bigint;
   v_current_calendar_id text;
@@ -142,7 +142,7 @@ begin
 
   return jsonb_build_object('result', 'selected', 'generation', v_generation);
 end;
-$;
+$select_calendar$;
 
 revoke all on function public.select_business_google_calendar_calendar(uuid, uuid, bigint, text)
   from public, anon, authenticated;
