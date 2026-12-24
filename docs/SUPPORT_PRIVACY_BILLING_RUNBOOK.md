@@ -105,6 +105,16 @@ For every privacy request, record the date received, requester identity/authorit
 6. Use only approved owner-authenticated controls and provider processes. Never run ad-hoc SQL deletion from an email request.
 7. Record what was completed, what was retained and why, any provider request/reference, and any limitation communicated to the requester.
 
+### Febily owner application-data export
+
+- The signed-in owner can use Dashboard → **Your data → Download my data**. The owner-authenticated `GET /api/account/data-export` route produces a JSON file of allowlisted Febily-held account and business records.
+- The export includes the account's contact fields, owner-scoped business profile/receptionist settings, subscription references, stored appointments and caller contact fields, Calendar connection metadata (not OAuth credentials or Google event content), receptionist phone mappings, Vapi usage/reservation metadata, and Terms/Privacy acceptance records.
+- Each category is capped at 1,000 rows. If a category exceeds the cap, the endpoint returns an explicit error; it does not silently truncate the export.
+- The file does not include Paddle invoices/payment methods, Vapi call/chat history or recordings, Formspree submissions, Gmail/Google Groups messages, Google Calendar event content, provider backups, or infrastructure logs. Those require a provider-specific inventory and process.
+- Preview verification completed December 24, 2026: the signed-in owner downloaded `febily-account-data.json` (32.3 KB). This is Preview evidence, not proof that the code is deployed to Production.
+- The download contains business and caller contact data. Do not ask customers to send the file by email or upload it into support tickets.
+- The Dashboard's **Request an account-deletion review** link opens an email to `febilysupport@gmail.com`; it is not an in-app request form, ticket queue, acknowledgement, or deletion job. Basic inbox send/receive testing does not prove ongoing monitoring or backup coverage. Do not promise deletion until the requester is verified, a provider-by-provider plan is approved, retention exceptions are resolved, and completion evidence is recorded.
+
 ### Google Calendar disconnection
 
 - Use the owner-authenticated Febily setup control only after the requester is verified and the correct business is selected.
@@ -155,7 +165,7 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 - [ ] A protected request log and access controls are in place.
 - [ ] Account identity-verification procedure is approved.
 - [ ] Refund decision-maker and Paddle handling process are assigned.
-- [ ] Privacy-request handler, system inventory, provider escalation process, and deletion/retention rules are approved.
+- [x] Owner-scoped application-database export is implemented and the signed-in Preview download was verified December 24, 2026. [ ] Provider-only export, request tracking/monitoring, cross-provider deletion steps, retention exceptions, and closure evidence are still outstanding.
 - [x] Primary incident owner role assigned to the Febily service operator. [ ] Assign backup incident coverage.
 - [ ] Customer-facing response times are only published after staffing and operating coverage are proven.
 - [ ] Qualified legal/privacy review has approved the actual customer-facing policies and the applicable India/US requirements.
