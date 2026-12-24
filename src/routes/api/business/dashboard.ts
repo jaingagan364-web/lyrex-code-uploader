@@ -248,7 +248,12 @@ export const Route = createFileRoute("/api/business/dashboard")({
               startsAt: appointment.starts_at,
               endsAt: appointment.ends_at,
             })),
-            uncertainAppointments: (uncertainAppointmentsResult.data ?? []).map((appointment) => ({
+            uncertainAppointments: (uncertainAppointmentsResult.data ?? []).map((appointment: {
+              id: string;
+              customer_name: string | null;
+              starts_at: string;
+              ends_at: string;
+            }) => ({
               id: appointment.id,
               customerName: appointment.customer_name,
               startsAt: appointment.starts_at,
