@@ -14,7 +14,7 @@ const runbook = readFileSync(
   "utf8",
 );
 const googleGenerationTest = readFileSync(
-  join(root, "supabase/tests/20261224000100_google_calendar_connection_generation_fencing_test.sql"),
+  join(root, "supabase/tests/20261224063143_google_calendar_connection_generation_fencing_test.sql"),
   "utf8",
 );
 
@@ -71,7 +71,7 @@ test("guarded local rehearsal runs all nine documented rollback-only SQL regress
   assert.ok(scriptTests.includes("20261222000100_legal_policy_acceptances_test.sql"));
   assert.ok(scriptTests.includes("20261223000100_production_server_role_table_acl_test.sql"));
   assert.ok(scriptTests.includes("20261223000200_security_definer_search_path_test.sql"));
-  assert.ok(scriptTests.includes("20261224000100_google_calendar_connection_generation_fencing_test.sql"));
+  assert.ok(scriptTests.includes("20261224063143_google_calendar_connection_generation_fencing_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(

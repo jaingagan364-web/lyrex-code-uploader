@@ -6,7 +6,7 @@ const callbackSource = readFileSync(new URL("../src/routes/api/calendar/google/c
 const googleCalendarServerSource = readFileSync(new URL("../src/lib/google-calendar-server.ts", import.meta.url), "utf8");
 const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url), "utf8");
 const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
-const generationMigration = readFileSync(new URL("../supabase/migrations/20261224000100_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
+const generationMigration = readFileSync(new URL("../supabase/migrations/20261224063143_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
 const cronSource = readFileSync(new URL("../src/routes/api/cron/reconcile-vapi-reservations.ts", import.meta.url), "utf8");
 
 import {
