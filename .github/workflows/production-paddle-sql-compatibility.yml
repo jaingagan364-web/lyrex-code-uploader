@@ -492,7 +492,16 @@ jobs:
             jobid bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
             jobname text NOT NULL UNIQUE,
             schedule text NOT NULL,
-            command text NOT NULL
+            command text NOT NULL,
+            username text NOT NULL DEFAULT current_user,
+            active boolean NOT NULL DEFAULT true
+          );
+          CREATE TABLE cron.job_run_details (
+            jobid bigint,
+            status text,
+            start_time timestamptz,
+            end_time timestamptz,
+            return_message text
           );
           CREATE FUNCTION cron.schedule(job_name text, schedule text, command text)
           RETURNS bigint
@@ -501,11 +510,13 @@ jobs:
           DECLARE
             v_jobid bigint;
           BEGIN
-            INSERT INTO cron.job (jobname, schedule, command)
-            VALUES (job_name, schedule, command)
+            INSERT INTO cron.job (jobname, schedule, command, username, active)
+            VALUES (job_name, schedule, command, current_user, true)
             ON CONFLICT (jobname) DO UPDATE
               SET schedule = EXCLUDED.schedule,
-                  command = EXCLUDED.command
+                  command = EXCLUDED.command,
+                  username = EXCLUDED.username,
+                  active = EXCLUDED.active
             RETURNING jobid INTO v_jobid;
             RETURN v_jobid;
           END
