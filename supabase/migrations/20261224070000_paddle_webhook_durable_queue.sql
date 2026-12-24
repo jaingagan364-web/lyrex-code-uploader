@@ -496,6 +496,10 @@ grant execute on function public.process_paddle_webhook_events() to postgres;
 -- creates them (postgres under the migration/owner context).
 do $schedule$
 begin
+  if current_user <> 'postgres' then
+    raise exception 'Schedule the Paddle webhook worker as postgres so its database execution role is explicit';
+  end if;
+
   if not exists (
     select 1
       from cron.job
@@ -505,6 +509,24 @@ begin
       'febily-paddle-webhook-processor',
       '30 seconds',
       'select public.process_paddle_webhook_events();'
+    );
+  end if;
+
+  -- Supabase does not automatically prune cron.job_run_details. A daily
+  -- 14-day retention job keeps scheduler metadata bounded without touching
+  -- the Paddle webhook ledger or its event-idempotency history.
+  if not exists (
+    select 1
+      from cron.job
+      where jobname = 'febily-paddle-cron-history-cleanup'
+  ) then
+    perform cron.schedule(
+      'febily-paddle-cron-history-cleanup',
+      '0 3 * * *',
+      $cron_cleanup$
+        delete from cron.job_run_details
+        where end_time < now() - interval '14 days';
+      $cron_cleanup$
     );
   end if;
 end
