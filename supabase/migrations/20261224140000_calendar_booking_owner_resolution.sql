@@ -79,6 +79,41 @@ begin
     return false;
   end if;
 
+  -- Serialize with disconnect/reconnect: the disconnect RPC locks the
+  -- business before the connection row. Keep those same locks until the hold
+  -- deletion commits, so an old 404 cannot race a new calendar selection.
+  perform 1
+    from public.businesses b
+    where b.id = p_business_id
+      and b.owner_id = p_owner_id
+    for share;
+  if not found then
+    return false;
+  end if;
+
+  perform 1
+    from public.business_calendar_connections c
+    where c.business_id = p_business_id
+      and c.connection_status = 'connected'
+      and c.calendar_id = (
+        select h.google_calendar_id
+        from public.business_calendar_booking_holds h
+        where h.id = p_booking_id
+          and h.business_id = p_business_id
+          and h.idempotency_key = p_idempotency_key
+      )
+      and lower(btrim(coalesce(c.account_email, ''))) = (
+        select h.google_calendar_account_email
+        from public.business_calendar_booking_holds h
+        where h.id = p_booking_id
+          and h.business_id = p_business_id
+          and h.idempotency_key = p_idempotency_key
+      )
+    for share;
+  if not found then
+    return false;
+  end if;
+
   delete from public.business_calendar_booking_holds h
   using public.businesses b, public.business_calendar_connections c
   where h.id = p_booking_id

@@ -227,6 +227,8 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   assert.ok(migration.includes("h.status = 'uncertain'"));
   assert.ok(migration.includes("h.updated_at <= now() - interval '2 minutes'"));
   assert.ok(migration.includes("c.calendar_id = h.google_calendar_id"));
+  assert.ok(migration.includes("for share;"));
+  assert.ok(migration.includes("Serialize with disconnect/reconnect"));
   assert.ok(migration.includes("h.google_calendar_account_email"));
   assert.ok(migration.includes("b.owner_id = p_owner_id"));
   assert.ok(migration.includes("h.lease_expires_at <= now()"));
