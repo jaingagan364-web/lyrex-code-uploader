@@ -629,7 +629,6 @@ export async function dispatchCalendarTool(
         existingEvent.status !== "confirmed" ||
         existingStart !== start.getTime() ||
         existingEnd !== end.getTime() ||
-        existingEvent.summary !== service.name + " appointment — " + customerName ||
         privateProperties?.["febilyBookingKey"] !== idempotencyKey ||
         privateProperties?.["febilyBusinessId"] !== business.id ||
         privateProperties?.["customerName"] !== customerName ||
