@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const callbackSource = readFileSync(new URL("../src/routes/api/calendar/google/callback.ts", import.meta.url), "utf8");
+const googleCalendarServerSource = readFileSync(new URL("../src/lib/google-calendar-server.ts", import.meta.url), "utf8");
 const connectSource = readFileSync(new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url), "utf8");
 const disconnectSource = readFileSync(new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url), "utf8");
 const generationMigration = readFileSync(new URL("../supabase/migrations/20261224000100_google_calendar_connection_generation_fencing.sql", import.meta.url), "utf8");
@@ -201,4 +202,16 @@ test("prunes stale Google grant coordination only from Production cron", () => {
   assert.ok(cronSource.includes("googleGrantCleanupFailed"));
   assert.ok(generationMigration.includes("interval '15 minutes'"));
   assert.ok(generationMigration.includes("not exists"));
+});
+
+test("late Calendar refresh failure cannot overwrite a disconnect's revoked status", () => {
+  const updateStart = googleCalendarServerSource.indexOf(
+    '.update({ connection_status: "reconnect_required"',
+  );
+  assert.ok(updateStart >= 0, "refresh failure must report reconnect_required");
+  const updateBlock = googleCalendarServerSource.slice(updateStart, updateStart + 350);
+  assert.ok(
+    updateBlock.includes('.eq("connection_status", "connected")'),
+    "only a still-connected row may be changed to reconnect_required",
+  );
 });

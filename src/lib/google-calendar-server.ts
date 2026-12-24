@@ -280,7 +280,8 @@ export async function getBusinessCalendarAccess(
       await supabase
         .from("business_calendar_connections")
         .update({ connection_status: "reconnect_required", last_error_code: code, updated_at: new Date().toISOString() })
-        .eq("business_id", businessId);
+        .eq("business_id", businessId)
+        .eq("connection_status", "connected");
     }
     throw error;
   }
