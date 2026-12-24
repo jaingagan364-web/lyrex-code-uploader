@@ -16,7 +16,7 @@ returns table (
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
-as $
+as $$
 begin
   if p_business_id is null or p_owner_id is null
     or not exists (
@@ -45,7 +45,7 @@ begin
     order by h.starts_at asc
     limit 20;
 end;
-$;
+$$;
 
 revoke all on function public.list_business_uncertain_calendar_bookings(uuid, uuid)
   from public, anon, authenticated;
