@@ -39,7 +39,7 @@ type EnqueuePaddleWebhookEventResult = {
 
 export type PaddleWebhookHandlerDependencies = {
   env: Record<string, string | undefined>;
-  enqueueEvent: (args: EnqueuePaddleWebhookEventArgs) => Promise<EnqueuePaddleWebhookEventResult>;
+  enqueueEvent: (args: EnqueuePaddleWebhookEventArgs) => PromiseLike<EnqueuePaddleWebhookEventResult>;
   nowMilliseconds?: () => number;
 };
 
