@@ -468,3 +468,12 @@ The rollback-only SQL regression now forces this precise order: enqueue/process 
 Implementation/test head `bf91c434ceb10f979f5d8362f4aaa518fdf1aaf3` passed all six GitHub Actions workflows on December 24, 2026: Quality #51548580840, Release Chain PR #51548580965, Release Chain push #51548573605, Production Paddle SQL compatibility #51548580859, Netlify release candidate build #51548580956, and Mobile landing page quality #51548580932. Netlify passed 380/380 application tests with zero production dependency vulnerabilities; disposable PostgreSQL passed all 25 migrations and ten rollback-only tests, including the new early-transaction retry assertion.
 
 The separate `deploy/netlify-release-candidate` branch was fast-forwarded to the same implementation/test head (`ahead_by=0`, `behind_by=0`). This did not change the private live Netlify branch, `main`, hosted Staging/Production, or provider settings. Vercel Preview remains blocked by the account's free daily deployment API limit. PR #1 remains Draft and unmerged.
+
+
+## December 24, 2026 — approved Staging application of Paddle durable queue
+
+The owner explicitly approved applying `20261224070000_paddle_webhook_durable_queue.sql` to Febily-Staging only. Supabase recorded the migration as `20261224092151` (`paddle_webhook_durable_queue`); the GitHub migration file keeps its reviewed filename and SQL version.
+
+Read-only post-apply verification confirmed `pg_cron` 1.6.4 in `pg_catalog`, both expected queue columns/constraints, and the intended function ACL split: `enqueue_paddle_webhook_event` is callable by `service_role` only, while `process_paddle_webhook_events` and `apply_paddle_transaction_reference` are callable by `postgres` only. Both scheduled jobs are active and owned by `postgres`: the Paddle processor every 30 seconds and a daily 03:00 UTC cleanup scoped to the two Febily job IDs and 14-day Cron-history retention.
+
+The existing Staging Paddle event ledger remained unchanged at 127 rows (120 processed, seven failed). None of the failed rows was replayed; there were no queued events at verification time. Neither Cron job had a run-history record yet, so installation and schedule registration are proven, but actual hosted job execution and end-to-end webhook processing remain pending. Production, `main`, Live Paddle settings and the private live Netlify branch were not changed. PR #1 remains Draft and unmerged.
