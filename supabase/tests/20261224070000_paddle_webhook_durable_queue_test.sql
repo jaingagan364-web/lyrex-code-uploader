@@ -1,0 +1,235 @@
+-- Rollback-only tests for the durable Paddle webhook outbox and worker.
+-- Uses synthetic Paddle identifiers and the existing CI business-owner fixture.
+-- No Paddle API calls or hosted provider changes occur.
+
+begin;
+
+create temporary table febily_paddle_queue_test_results (
+  duplicate_suppressed boolean,
+  subscription_created boolean,
+  initial_transaction_attached boolean,
+  newer_transaction_applied boolean,
+  stale_transaction_rejected boolean,
+  transient_failure_retried boolean,
+  retry_limit_quarantined boolean,
+  cron_schedule_present boolean,
+  browser_roles_denied boolean
+);
+
+do $$
+declare
+  v_owner_id uuid;
+  v_event_id text;
+  v_result text;
+  v_worker_result jsonb;
+  v_subscription_id text := 'sub_febily_queue_' || gen_random_uuid()::text;
+  v_created_transaction_id text := 'txn_febily_created_' || gen_random_uuid()::text;
+  v_new_transaction_id text := 'txn_febily_newer_' || gen_random_uuid()::text;
+  v_stale_transaction_id text := 'txn_febily_stale_' || gen_random_uuid()::text;
+  v_duplicate_suppressed boolean;
+  v_subscription_created boolean;
+  v_initial_transaction_attached boolean;
+  v_newer_transaction_applied boolean;
+  v_stale_transaction_rejected boolean;
+  v_transient_failure_retried boolean;
+  v_retry_limit_quarantined boolean;
+  v_cron_schedule_present boolean;
+  v_browser_roles_denied boolean;
+  v_attempt integer;
+  v_saved_transaction_id text;
+  v_period_start timestamptz := now() - interval '1 minute';
+  v_period_end timestamptz := now() + interval '29 days';
+begin
+  select owner_id into v_owner_id
+    from public.businesses
+    where owner_id is not null
+    order by id
+    limit 1;
+
+  if v_owner_id is null then
+    raise exception 'A business owner fixture is required for Paddle queue tests';
+  end if;
+
+  v_event_id := 'evt_febily_queue_created_' || gen_random_uuid()::text;
+
+  v_result := public.enqueue_paddle_webhook_event(
+    v_event_id,
+    'subscription.created',
+    now() - interval '2 minutes',
+    jsonb_build_object(
+      'version', 1,
+      'data', jsonb_build_object(
+        'id', v_subscription_id,
+        'customer_id', 'ctm_febily_queue_test',
+        'transaction_id', v_created_transaction_id,
+        'status', 'active',
+        'verified_user_id', v_owner_id,
+        'price_id', 'pri_febily_queue_test',
+        'current_period_start', v_period_start,
+        'current_period_end', v_period_end
+      )
+    )
+  );
+
+  if v_result <> 'queued' then
+    raise exception 'Expected first event to queue, received %', v_result;
+  end if;
+
+  v_result := public.enqueue_paddle_webhook_event(
+    v_event_id,
+    'subscription.created',
+    now() - interval '2 minutes',
+    jsonb_build_object('version', 1, 'data', jsonb_build_object('id', 'ignored_duplicate'))
+  );
+  v_duplicate_suppressed := v_result = 'duplicate';
+
+  v_worker_result := public.process_paddle_webhook_events();
+
+  select exists (
+    select 1 from public.subscriptions
+    where paddle_subscription_id = v_subscription_id
+      and user_id = v_owner_id
+      and business_id is not null
+      and current_period_start = v_period_start
+      and current_period_end = v_period_end
+  ) into v_subscription_created;
+
+  select exists (
+    select 1 from public.subscriptions
+    where paddle_subscription_id = v_subscription_id
+      and paddle_transaction_id = v_created_transaction_id
+  ) into v_initial_transaction_attached;
+
+  if not v_duplicate_suppressed or not v_subscription_created or not v_initial_transaction_attached then
+    raise exception 'Initial queue processing/duplicate test failed: %, %, %, worker=%',
+      v_duplicate_suppressed, v_subscription_created, v_initial_transaction_attached, v_worker_result;
+  end if;
+
+  v_result := public.enqueue_paddle_webhook_event(
+    'evt_febily_queue_newer_' || gen_random_uuid()::text,
+    'transaction.completed',
+    now() - interval '30 seconds',
+    jsonb_build_object(
+      'version', 1,
+      'data', jsonb_build_object(
+        'id', v_new_transaction_id,
+        'subscription_id', v_subscription_id,
+        'customer_id', 'ctm_febily_queue_test',
+        'verified_user_id', v_owner_id
+      )
+    )
+  );
+  perform public.process_paddle_webhook_events();
+
+  select paddle_transaction_id into v_saved_transaction_id
+    from public.subscriptions
+    where paddle_subscription_id = v_subscription_id;
+  v_newer_transaction_applied := v_saved_transaction_id = v_new_transaction_id;
+
+  v_result := public.enqueue_paddle_webhook_event(
+    'evt_febily_queue_stale_' || gen_random_uuid()::text,
+    'transaction.completed',
+    now() - interval '3 minutes',
+    jsonb_build_object(
+      'version', 1,
+      'data', jsonb_build_object(
+        'id', v_stale_transaction_id,
+        'subscription_id', v_subscription_id,
+        'customer_id', 'ctm_febily_queue_test',
+        'verified_user_id', v_owner_id
+      )
+    )
+  );
+  perform public.process_paddle_webhook_events();
+
+  select paddle_transaction_id into v_saved_transaction_id
+    from public.subscriptions
+    where paddle_subscription_id = v_subscription_id;
+  v_stale_transaction_rejected := v_saved_transaction_id = v_new_transaction_id;
+
+  v_event_id := 'evt_febily_queue_retry_' || gen_random_uuid()::text;
+  v_result := public.enqueue_paddle_webhook_event(
+    v_event_id,
+    'subscription.updated',
+    now(),
+    jsonb_build_object(
+      'version', 1,
+      'data', jsonb_build_object(
+        'id', v_subscription_id,
+        'status', 'active',
+        'verified_user_id', v_owner_id,
+        'price_id', 'pri_febily_queue_test',
+        'current_period_start', 'not-a-timestamp',
+        'current_period_end', v_period_end
+      )
+    )
+  );
+  perform public.process_paddle_webhook_events();
+
+  select processing_status = 'queued' and attempt_count = 1
+    into v_transient_failure_retried
+    from public.paddle_webhook_events
+    where event_id = v_event_id;
+
+  for v_attempt in 2..10 loop
+    update public.paddle_webhook_events
+      set available_at = now()
+      where event_id = v_event_id;
+    perform public.process_paddle_webhook_events();
+  end loop;
+
+  select processing_status = 'failed' and attempt_count = 10
+    into v_retry_limit_quarantined
+    from public.paddle_webhook_events
+    where event_id = v_event_id;
+
+  select exists (
+    select 1 from cron.job where jobname = 'febily-paddle-webhook-processor'
+      and schedule = '30 seconds'
+  ) into v_cron_schedule_present;
+
+  v_browser_roles_denied :=
+    not has_function_privilege('anon',
+      'public.enqueue_paddle_webhook_event(text,text,timestamptz,jsonb)', 'EXECUTE')
+    and not has_function_privilege('authenticated',
+      'public.enqueue_paddle_webhook_event(text,text,timestamptz,jsonb)', 'EXECUTE')
+    and not has_function_privilege('anon',
+      'public.process_paddle_webhook_events()', 'EXECUTE')
+    and not has_function_privilege('authenticated',
+      'public.process_paddle_webhook_events()', 'EXECUTE')
+    and not has_function_privilege('service_role',
+      'public.process_paddle_webhook_events()', 'EXECUTE');
+
+  if not v_newer_transaction_applied
+    or not v_stale_transaction_rejected
+    or not v_transient_failure_retried
+    or not v_retry_limit_quarantined
+    or not v_cron_schedule_present
+    or not v_browser_roles_denied
+  then
+    raise exception 'Paddle queue regression failed: newer %, stale %, retry %, quarantine %, cron %, acl %',
+      v_newer_transaction_applied,
+      v_stale_transaction_rejected,
+      v_transient_failure_retried,
+      v_retry_limit_quarantined,
+      v_cron_schedule_present,
+      v_browser_roles_denied;
+  end if;
+
+  insert into febily_paddle_queue_test_results values (
+    v_duplicate_suppressed,
+    v_subscription_created,
+    v_initial_transaction_attached,
+    v_newer_transaction_applied,
+    v_stale_transaction_rejected,
+    v_transient_failure_retried,
+    v_retry_limit_quarantined,
+    v_cron_schedule_present,
+    v_browser_roles_denied
+  );
+end
+$$;
+
+select * from febily_paddle_queue_test_results;
+
+rollback;
