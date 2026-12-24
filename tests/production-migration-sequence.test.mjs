@@ -13,6 +13,10 @@ const runbook = readFileSync(
   join(root, "docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md"),
   "utf8",
 );
+const googleGenerationTest = readFileSync(
+  join(root, "supabase/tests/20261224000100_google_calendar_connection_generation_fencing_test.sql"),
+  "utf8",
+);
 
 test("guarded local rehearsal applies the complete 24-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
@@ -83,4 +87,18 @@ test("local baseline guard rejects a partially applied dashboard history migrati
   );
   assert.ok(script.includes("to_regclass('public.legal_policy_acceptances') is null"));
   assert.ok(script.includes("Do not rerun this script automatically."));
+});
+
+test("Google Calendar generation regression refuses populated connection tables before touching business fixtures", () => {
+  const guard = googleGenerationTest.indexOf(
+    "Disposable-only test refused: business_calendar_connections contains existing rows",
+  );
+  const fixtureSelection = googleGenerationTest.indexOf("select b.id, b.owner_id");
+  const firstRpcMutation = googleGenerationTest.indexOf(
+    "v_result := public.begin_business_google_calendar_disconnect",
+  );
+  assert.ok(guard >= 0, "disposable-only populated-connection guard must exist");
+  assert.ok(fixtureSelection > guard, "guard must run before a business fixture is selected");
+  assert.ok(firstRpcMutation > guard, "guard must run before any fencing RPC is called");
+  assert.ok(googleGenerationTest.includes("synthetic Google grant fixtures already exist"));
 });

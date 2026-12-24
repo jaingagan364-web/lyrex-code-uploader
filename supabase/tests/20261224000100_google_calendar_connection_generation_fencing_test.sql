@@ -31,6 +31,25 @@ begin
     raise exception 'Google Calendar generation, grant-state, or OAuth state table is missing';
   end if;
 
+  -- This behavioral test deletes/replaces connection rows for its selected
+  -- business inside the rollback-only transaction. Never run it against a
+  -- populated Staging/Production database, even though the final statement is
+  -- ROLLBACK: refuse before selecting a business or invoking any RPC.
+  if exists (select 1 from public.business_calendar_connections) then
+    raise exception 'Disposable-only test refused: business_calendar_connections contains existing rows';
+  end if;
+
+  if exists (
+    select 1
+    from public.google_calendar_account_grant_states
+    where account_email_normalized in (
+      'febily-fence-test@example.invalid',
+      'febily-orphan-grant-test@example.invalid'
+    )
+  ) then
+    raise exception 'Disposable-only test refused: synthetic Google grant fixtures already exist';
+  end if;
+
   if not (select relrowsecurity from pg_class where oid = v_generation_table)
     or not (select relrowsecurity from pg_class where oid = v_grant_table) then
     raise exception 'Google Calendar generation and grant-state tables must have RLS enabled';
