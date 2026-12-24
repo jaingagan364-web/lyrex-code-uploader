@@ -1,13 +1,13 @@
 # Febily Staging migration reconciliation
 
-**Audit date:** December 23, 2026  
+**Audit date:** December 24, 2026  
 **Project:** `Febily-Staging` (`qrffqubafezdiabydaep`)  
 **Database:** PostgreSQL 17.11  
 **Method:** read-only catalog inspection plus rollback-only transactional rehearsals. No Staging migration, ledger repair, ACL update, function change, or persistent data change was performed.
 
 ## Executive result
 
-The repository currently contains **29 SQL migration files**. Staging's `supabase_migrations.schema_migrations` ledger records only `20261222000100_legal_policy_acceptances`. Therefore 28 files have no ledger record in Staging. This does **not** mean all 28 should be applied or blindly marked applied: the repository includes Production-specific compatibility variants, and many corresponding schema effects already exist in Staging from earlier Staging/Preview migrations or manual setup.
+The repository currently contains **30 SQL migration files**. Staging's `supabase_migrations.schema_migrations` ledger records only `20261222000100_legal_policy_acceptances`. Therefore 29 files have no ledger record in Staging. This does **not** mean all 29 should be applied or blindly marked applied: the repository includes Production-specific compatibility variants, and many corresponding schema effects already exist in Staging from earlier Staging/Preview migrations or manual setup.
 
 All 10 expected application tables exist and have RLS enabled. The inspected primary/unique/partial indexes, booking overlap exclusion constraint, Google Calendar resource-ownership uniqueness, Vapi phone mapping uniqueness, reservation and usage-ledger constraints are present and validated. A narrower source comparison found one non-blocking historical definition difference: the booking exclusion constraint lacks the partial predicate in the source migration, but the table's validated CHECK currently restricts rows to the same two statuses. Record this as migration-history drift; do not rebuild the live constraint solely to make its printed definition identical. The current schema is substantially ahead of its migration ledger.
 
@@ -54,6 +54,7 @@ The safe outcome is not `supabase db push` and not mass insertion into `schema_m
 | `20261222000100_legal_policy_acceptances.sql` | Table, RLS, service-role SELECT/INSERT policies and restricted grants exist; this is the only recorded Staging migration version. | Recorded and footprint present. |
 | `20261223000100_production_server_role_table_acl.sql` | Live ACLs still include broad service-role access to backend tables, direct browser writes on businesses, and excess non-DML grants. | Production-specific candidate not applied to Staging; least-privilege ACL drift confirmed. |
 | `20261223000200_security_definer_search_path.sql` | All 19 Febily application SECURITY DEFINER RPCs are rehearsed with `search_path=pg_catalog, public, pg_temp`; the Supabase `rls_auto_enable()` event helper keeps its `pg_catalog`-only path but loses unnecessary `PUBLIC`, `anon`, `authenticated`, and `service_role` EXECUTE grants. | Expanded forward-only migration and event-trigger regression test passed in actual Staging inside a rollback-only transaction; no persistent application. |
+| `20261224000100_google_calendar_connection_generation_fencing.sql` | The per-business generation table, account-wide Google grant-state table, `business_calendar_oauth_states.connection_generation` column, and four new disconnect/save/revocation/cleanup RPCs are absent in the December 24 live Staging catalog. | Release migration is present but not applied to Staging; the new Preview connect/disconnect/revocation path must not be treated as Staging-verified until a separately approved forward migration is applied. |
 
 ## Confirmed live drift
 
@@ -150,12 +151,29 @@ All completed successfully. The expanded search-path migration and test were the
 
 This proves the candidates and tests execute against the current Staging schema. It does not prove the unrecorded historical migrations ran in a particular order.
 
+## December 24, 2026 read-only follow-up
+
+The ledger and schema were rechecked after the owner accepted the current Privacy Policy version. The Staging ledger still contains only `20261222000100`; the repository contains 30 SQL migration files, 29 without Staging ledger records. The current application schema still has the ten tables described above.
+
+The new Google Calendar fencing migration `20261224000100` has **not** been applied to Staging. Read-only catalog checks found all of the following absent: `business_calendar_connection_generations`, `google_calendar_account_grant_states`, `business_calendar_oauth_states.connection_generation`, `begin_business_google_calendar_disconnect(uuid,uuid)`, `save_business_google_calendar_connection(...)`, `complete_business_google_calendar_grant_revocation(text,bigint)`, and `cleanup_stale_google_calendar_account_grant_states()`. The migration and its rollback-only behavior test passed on disposable PostgreSQL in CI, but these objects are not present in the hosted Staging database. Do not claim the newer OAuth fencing/disconnect flow has passed against hosted Staging, and do not test that flow until the migration is separately approved and applied.
+
+A separate function ACL/path snapshot found **19 application SECURITY DEFINER functions** in Staging. All 19 deny EXECUTE to `anon` and `authenticated` and allow EXECUTE to `service_role`. None currently has the exact release target path `pg_catalog, public, pg_temp`; the candidate `20261223000200` migration would normalize all 19 while preserving their function bodies and service-role-only access. The platform-owned `public.rls_auto_enable()` helper remains on `search_path=pg_catalog`, but its default ACL still lets `anon` and `authenticated` EXECUTE; its return type is `event_trigger` and the existing `ensure_rls` trigger is the intended invocation. Browser roles have no CREATE privilege on `public`. This is an unnecessary grant flagged by Supabase's linter, not evidence that browser users can create tables. The rollback-only candidate test proved the trigger still enables RLS after the helper's direct EXECUTE grants are revoked; the rollback means the warning remains live until an approved migration persists the change.
+
+The December 24 Supabase Advisor snapshot also reports the following:
+- Staging and Production both have leaked-password protection disabled. The Supabase organization is on the Free plan, and current Supabase documentation says leaked-password protection is available on Pro and above. Do not attempt to enable it by plan workaround or upgrade automatically; record it as a Free-plan residual risk until the owner separately approves a budget/plan change. Reference: https://supabase.com/docs/guides/auth/password-security
+- Staging reports `btree_gist` installed in `public` and four unindexed foreign keys (two Calendar OAuth-state references, `subscriptions.user_id`, and `vapi_call_reservations.business_id`). No index/extension change was made; assess dependencies and query workload first.
+- Production reports the `paddle_webhook_events` RLS/no-policy informational lint finding, but the read-only ACL check confirms browser roles have no table privileges; it is not an instruction to add browser policies. Production also reports the unindexed `subscriptions.user_id` foreign key and one unused business-owner index. Do not drop indexes from an unused-index warning alone.
+
+The owner completed the Privacy v3 acceptance in the Preview account flow. A read-only Staging query joined the Apex Style Studio owner to `public.legal_policy_acceptances` and found exactly one row for Terms `2026-12-22-v3` and Privacy `2026-12-24-v3`, timestamped `2026-12-24 06:09:23 UTC`. The owner action is recorded; no acceptance row was inserted by the audit.
+
+Production migration history remains empty and its inspected public schema still consists of the three existing application tables; it is not an empty database. Do not infer a valid migration baseline or run `supabase db push`. No Staging or Production migration, grant, function, Auth setting, extension, index, or application-data change was made in this follow-up.
+
 ## Safe next step
 
 1. Preserve a fresh Staging backup and capture a schema-only/catalog snapshot before any repair.
 2. Compare every historical Staging migration body against the current function definitions, constraints, indexes, RLS policies and grants; distinguish Staging migrations from Production-specific variants.
 3. Determine whether the missing ledger rows were never written because SQL was run manually, or whether schema restore/import bypassed the migration tracker.
 4. Prepare an explicit, reviewed ledger-reconciliation/forward-repair proposal with checksums and object-level evidence.
-5. Only after separate owner approval, apply the narrow forward fixes in an approved order. Do not mass-mark 28 versions applied, run `supabase db push`, or replay the full migration directory.
+5. Only after separate owner approval, apply the narrow forward fixes in an approved order. Do not mass-mark 29 versions applied, run `supabase db push`, or replay the full migration directory.
 
 **No Staging or Production database change is authorized or performed by this reconciliation.**
