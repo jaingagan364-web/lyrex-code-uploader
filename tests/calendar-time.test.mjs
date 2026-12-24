@@ -147,6 +147,24 @@ test("opening hours are read using the date's weekday and slots must finish befo
   assert.equal(slotFitsOpeningHours("2026-06-03", "10:00", 30, "America/Los_Angeles", hours), false);
 });
 
+test("supports weekday ranges and Unicode dash separators in saved opening hours", () => {
+  const hours = { "Monday–Friday": "9 AM–5 PM" };
+
+  assert.deepEqual(openingHoursForDate(hours, "2026-12-28"), {
+    open: 9 * 60,
+    close: 17 * 60,
+  });
+  assert.equal(
+    slotFitsOpeningHours("2026-12-28", "10:00", 30, "America/Los_Angeles", hours),
+    true,
+  );
+  assert.equal(
+    slotFitsOpeningHours("2026-12-28", "16:45", 30, "America/Los_Angeles", hours),
+    false,
+  );
+  assert.equal(openingHoursForDate(hours, "2026-12-26"), null);
+});
+
 test("parses the test profile service format with both a price and explicit duration", () => {
   assert.deepEqual(serviceFromText("Test haircut - $1 - 30 minutes"), {
     name: "Test haircut",
