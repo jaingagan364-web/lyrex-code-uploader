@@ -438,3 +438,8 @@ The previous Paddle webhook acknowledged after synchronous subscription/transact
 ## December 24, 2026 — Supabase pg_cron installation and operations hardening
 
 The durable Paddle queue migration now follows Supabase's documented pg_cron installation layout: it creates the extension in `pg_catalog`, grants the `postgres` job owner usage on the generated `cron` schema and access to job tables, and registers the schedule under that owner. The rollback-only SQL test now verifies Cron job-owner access in addition to schedule registration and worker ACLs. The runbook includes read-only job/queue monitoring and a single-event manual replay procedure for quarantined events after root-cause review. It does not expose requeue functionality to application roles. The migration remains PR-only; hosted Staging/Production are unchanged.
+
+
+## December 24, 2026 — Cron job ownership and run-history retention
+
+The Paddle queue migration now registers two PostgreSQL-owned jobs, both created by `postgres`: the webhook processor every 30 seconds, and a daily 03:00 UTC cleanup of `cron.job_run_details` older than 14 days. Supabase documents that Cron run records are not cleaned automatically; this bounds scheduler metadata without deleting webhook ledger rows, event IDs, or queue payloads. The SQL regression test and vanilla-PostgreSQL Cron stub now assert that both jobs are owned by `postgres`, the 14-day cleanup command exists, and only the database owner can invoke the worker.
