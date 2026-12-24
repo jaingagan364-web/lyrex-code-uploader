@@ -45,15 +45,17 @@ function RefundPage() {
 
       <h2>3. How to Request a Refund or Order Support</h2>
       <p>
-        Use the support link in your Paddle receipt or visit{" "}
-        <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>. Include
-        the email address used for the purchase and the relevant order, receipt, or transaction
-        reference. You can also review Paddle's{" "}
+        For order, payment, cancellation, or refund requests, use the support link in your Paddle
+        receipt or visit <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>.
+        Include the email address used for the purchase and the relevant order, receipt, or
+        transaction reference. You can also review Paddle's{" "}
         <a href="https://www.paddle.com/legal/refund-policy" target="_blank" rel="noreferrer">Buyer Refund Policy</a>.
-        Paddle is responsible for buyer order support and handling returns. Febily can help
-        investigate a product or technical issue and provide relevant service information, but
-        a message to Febily is not a condition for contacting Paddle or exercising a right to
-        dispute a transaction.
+        For persistent technical issues or product defects, Paddle's published Buyer Refund Policy
+        asks you to contact Febily first at{" "}
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a> to attempt resolution
+        or request a refund; if unresolved, contact Paddle and provide details of the issue and any
+        response. This routing does not limit non-waivable rights or the right to contact your
+        payment provider or dispute a transaction.
       </p>
 
       <h2>4. Chargebacks and Payment Disputes</h2>

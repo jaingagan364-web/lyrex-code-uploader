@@ -63,11 +63,13 @@ test("Terms accurately describe inbound AI receptionist service and recurring mo
   assert.match(terms, /Premium: \$149 USD\/month/);
 });
 
-test("Terms include Paddle's required Merchant of Record support and returns wording", () => {
-  assert.match(
-    terms,
-    /Our order process\s+is conducted by our online reseller Paddle\.com\.\s+Paddle\.com is the Merchant of Record\s+for all our orders\.\s+Paddle provides all customer service inquiries and handles returns\./,
-  );
+test("Terms distinguish Paddle order support from Febily technical support", () => {
+  const normalizedTerms = terms.replace(/\s+/g, " ");
+  assert.match(normalizedTerms, /Paddle\.com, which is the Merchant of Record and seller to the Buyer for transactions made through Paddle/);
+  assert.match(normalizedTerms, /Paddle handles order and payment support through the support link in your receipt or its buyer portal/);
+  assert.match(normalizedTerms, /Febily provides product, setup, and technical support/);
+  assert.match(normalizedTerms, /Paddle's published Buyer Refund Policy asks you to contact Febily first/);
+  assert.doesNotMatch(normalizedTerms, /Paddle provides all customer service inquiries/);
 });
 
 test("Terms cancellation instructions use the verified Paddle buyer channels", () => {
@@ -77,9 +79,11 @@ test("Terms cancellation instructions use the verified Paddle buyer channels", (
   assert.doesNotMatch(termination, /Billing section/i);
 });
 
-test("Refund Policy keeps buyer disputes independent of contacting Febily", () => {
+test("Refund Policy follows Paddle's supplier-first path for persistent product defects", () => {
   assert.match(refund, /Paddle reviews and handles refund requests/i);
-  assert.match(refund, /doing so is optional and does not limit any right/i);
+  assert.match(refund, /Paddle's published Buyer Refund Policy asks you to contact Febily first/);
+  assert.match(refund, /if unresolved, contact Paddle/);
+  assert.match(refund, /does not limit non-waivable rights/);
   assert.match(refund, /paddle\.net/);
 });
 

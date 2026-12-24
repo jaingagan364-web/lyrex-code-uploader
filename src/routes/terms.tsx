@@ -50,13 +50,16 @@ function TermsPage() {
       </ul>
       <p>
         Checkout, payment processing, subscription administration, and buyer order support are
-        provided by Paddle, which acts as Merchant of Record for transactions. Our order process
-        is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record
-        for all our orders. Paddle provides all customer service inquiries and handles returns.
-        Febily provides product, setup, and technical support at{" "}
-        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>; contact Paddle
-        through your receipt or <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>{" "}
-        for payment, order, refund, or cancellation questions.
+        provided by Paddle.com, which is the Merchant of Record and seller to the Buyer for
+        transactions made through Paddle. Paddle handles order and payment support through the
+        support link in your receipt or its buyer portal at{" "}
+        <a href="https://paddle.net" target="_blank" rel="noreferrer">paddle.net</a>. Febily provides
+        product, setup, and technical support at{" "}
+        <a href="mailto:febilysupport@gmail.com">febilysupport@gmail.com</a>. For persistent
+        technical issues or product defects, Paddle's published Buyer Refund Policy asks you to
+        contact Febily first to attempt resolution or request a refund and, if unresolved, contact
+        Paddle with details of the issue and any response. This does not limit any non-waivable
+        rights or your right to contact your payment provider.
       </p>
 
       <h2>4. Acceptable Use</h2>
