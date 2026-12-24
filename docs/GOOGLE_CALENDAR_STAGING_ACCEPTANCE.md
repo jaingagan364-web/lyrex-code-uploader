@@ -1,0 +1,65 @@
+# Google Calendar Staging provider acceptance
+
+**Status:** schema installed in Staging; provider-level connect/disconnect/revocation not yet tested.  
+**Staging migration:** 20261224063143_google_calendar_connection_generation_fencing.sql (the SQL originally requested as 20261224000100).  
+**Current PR:** [#1 — Secure Paddle subscription ownership and receptionist access](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/1).
+
+## Why this test must be isolated
+
+Staging currently contains three real business Calendar connections and 31 OAuth state records. Do not disconnect, reconnect, replace, or use any of those connections as test fixtures. The destructive SQL behavior test is restricted to the named disposable PostgreSQL databases and is not a Staging test.
+
+Google's OAuth revocation documentation states that revoking a token removes all OAuth scopes previously granted to the Google Cloud project and invalidates issued access and refresh tokens for clients registered under that project. Revocation may take time to become fully effective. See the [official Google OAuth web-server documentation](https://developers.google.com/identity/protocols/oauth2/web-server?hl=en#token-revocation). Therefore:
+- Use a newly created, dedicated Google test account with no personal, work, or customer data.
+- Before testing revocation, verify the Google Cloud project used by the Staging OAuth client is dedicated to Febily and is not shared by unrelated applications or clients. If that cannot be verified, do not invoke programmatic revocation.
+- Do not use the owner's everyday Google account or any account whose access to other applications must remain intact.
+- Never copy refresh tokens, authorization codes, client secrets, or the downloaded account export into chat, GitHub, screenshots, or test reports.
+
+## Preconditions
+
+1. The Ready Vercel Preview must use the Staging Supabase project and have the Staging Google OAuth configuration. Confirm the exact callback URI registered in the Google Cloud Console; do not change Production OAuth settings.
+2. Create a separate Febily Staging test owner with exactly one business. The Google connect route requires one eligible active subscription for that business; use a Paddle Sandbox/test entitlement only. Do not create a Live purchase or use the Apex Style Studio owner, which already has a connected Calendar.
+3. Add the dedicated Google test account to the OAuth consent screen's test-user list if the Staging OAuth app is in Testing.
+4. Confirm the test account is not already present in any business_calendar_connections row and that no other Febily business uses that test Google email.
+5. Record only the synthetic business name and a test-run timestamp. Do not retain provider tokens or personal calendar event details.
+
+## Test sequence
+
+### A. Connect
+
+1. Sign into the Ready Preview as the separate Staging test owner.
+2. Open Setup and read the in-context Google Calendar disclosure. Confirm its affirmative consent checkbox before continuing.
+3. Start the Google connection and sign into the dedicated Google test account.
+4. Grant the requested OpenID/email and Calendar scopes. Confirm Febily returns to Setup with a successful connection status and the test Google email.
+5. Load the calendar list and select the dedicated test calendar. Use no customer event data.
+6. Confirm the Staging connection row is connected, the OAuth state was consumed, and the business generation remains at its expected initial value. Do not query or print encrypted refresh-token values.
+
+### B. Disconnect and verify revocation
+
+1. From the same test business, choose **Disconnect Google Calendar** once.
+2. Confirm Febily reports a successful disconnect. The server must first advance the per-business generation and mark the local connection revoked, then complete the account-wide revocation lease, and only then delete the local connection row.
+3. Use read-only SQL to verify the test business's Calendar connection row is absent, its generation incremented once, and the account grant-state row is ready with a completion timestamp. Confirm no other business has a connected row for the test Google email.
+4. Check the dedicated Google test account's third-party access page for Febily. Allow for Google's documented revocation propagation delay; do not retry revocation by repeatedly connecting/disconnecting.
+5. Confirm Febily no longer lists a connected Calendar for the test business.
+
+### C. Reconnect with a fresh grant
+
+1. Start a new OAuth flow for the same disposable test account after the previous disconnect completed.
+2. Complete consent and confirm a fresh connection succeeds with the incremented business generation.
+3. Confirm the test connection is connected and the old consumed OAuth state cannot be reused. Do not run the destructive SQL rollback-only fixture against Staging.
+
+## Failure handling
+
+- If disconnect returns a retry/cleanup-pending message, stop. Do not reconnect, delete the database row manually, or revoke tokens from the Google Account UI while the Febily grant-state record is pending. Preserve the pending state for the supported retry path.
+- If Google does not confirm revocation, retain the pending lease and report only the HTTP status/error code, never token contents. Do not mark revocation complete manually.
+- If another active Febily business is found using the same Google test account, stop; do not revoke that account-wide grant.
+- Do not simulate network failure or lease expiry against a real account. Those branches are already covered by synthetic unit/SQL tests.
+
+## Cleanup
+
+After the connect/disconnect/reconnect acceptance is complete, confirm there is no connected or revoked Calendar row and no pending grant-revocation lease for the test account before removing the test business/user. Use an approved Staging-only cleanup method; do not issue a broad delete or cascade from the production database. Keep the test evidence to timestamps, status codes, generation numbers, and booleans only.
+
+## Current automated evidence
+
+- Provider revoke helper tests use an injected fetch implementation and synthetic tokens. They cover HTTP success, explicit 400 invalid_token idempotency, other provider errors, network failure, and form-encoded POST body handling without contacting Google.
+- Disposable PostgreSQL tests cover per-business generation fencing, stale callback rejection, shared-grant preservation, pending/completed revocation, expired lease takeover, old lease-owner rejection, and grant-state retention cleanup. The test refuses to run outside febily_full_sequence or febily_production_baseline as postgres, and also refuses populated Calendar connection tables.
+- These tests do not replace the real provider acceptance above.
