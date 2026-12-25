@@ -158,6 +158,7 @@ export async function runBackfill({
   apply = false,
   fetchImpl = fetch,
   nowMilliseconds = Date.now(),
+  nowSeconds = () => Math.floor(Date.now() / 1000),
 }) {
   validateBackfillWindow(from, to, nowMilliseconds);
 
@@ -183,7 +184,7 @@ export async function runBackfill({
 
   for (const event of events) {
     const rawBody = JSON.stringify(event);
-    const timestampSeconds = Math.floor(nowMilliseconds / 1000);
+    const timestampSeconds = nowSeconds();
     const signature = createPaddleSignature(webhookSecret, rawBody, timestampSeconds);
 
     const response = await fetchImpl(PRODUCTION_WEBHOOK_URL, {
