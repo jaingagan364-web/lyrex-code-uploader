@@ -240,29 +240,8 @@ begin
     end loop;
   end loop;
 
-  -- The export endpoint must reach usage rows only through this owner-filtered
-  -- SECURITY DEFINER function; direct service_role SELECT stays revoked.
-  if not exists (
-    select 1
-    from pg_proc p
-    where p.oid = to_regprocedure('public.export_vapi_call_usage_for_owner(uuid)')
-      and p.proowner = 'postgres'::regrole
-      and p.prosecdef
-      and p.proconfig @> array['search_path=pg_catalog, public, pg_temp']::text[]
-      and position('join public.businesses as business' in lower(p.prosrc)) > 0
-      and position('where business.owner_id = p_owner_id' in lower(p.prosrc)) > 0
-      and has_function_privilege('service_role', p.oid, 'EXECUTE')
-      and not has_function_privilege('anon', p.oid, 'EXECUTE')
-      and not has_function_privilege('authenticated', p.oid, 'EXECUTE')
-      and not exists (
-        select 1
-        from aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-        where a.grantee = 0 and a.privilege_type = 'EXECUTE'
-      )
-  ) then
-    raise exception 'Owner-scoped Vapi usage export RPC must be postgres-owned, search-path pinned, owner-filtered, and service_role-only';
-  end if;
-
+  -- The owner-scoped export RPC is created by migration 30 and is
+  -- checked by 20261225000200_account_export_vapi_usage_rpc_test.sql.
   if has_table_privilege('service_role', 'public.vapi_call_usage', 'SELECT') then
     raise exception 'service_role must not receive direct SELECT on the Vapi usage ledger';
   end if;
