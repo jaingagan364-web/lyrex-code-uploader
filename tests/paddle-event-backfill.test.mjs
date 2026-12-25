@@ -97,7 +97,10 @@ test("Paddle event listing paginates, filters to supported event types, deduplic
   assert.equal(firstUrl.searchParams.get("to"), to);
   assert.equal(firstUrl.searchParams.get("per_page"), "200");
   assert.equal(firstUrl.searchParams.get("order_by"), "id[ASC]");
-  assert.equal(firstUrl.searchParams.getAll("event_type").length, BACKFILL_EVENT_TYPES.length);
+  assert.deepEqual(
+    firstUrl.searchParams.get("event_type")?.split(","),
+    BACKFILL_EVENT_TYPES,
+  );
   assert.equal(calls[0].init.headers.authorization, "Bearer " + apiKey);
   assert.deepEqual(events.map((item) => item.event_id), [second.event_id, first.event_id]);
 });
@@ -112,6 +115,35 @@ test("Paddle event pagination refuses a next-page URL outside the Paddle API ori
     }),
     /unsafe pagination URL/,
   );
+});
+
+test("backfill refuses an oversized event window before any Production POST", async () => {
+  const events = Array.from({ length: 501 }, (_, index) => ({
+    event_id: "evt_" + index.toString(36).padStart(26, "0"),
+    event_type: "subscription.created",
+    occurred_at: "2026-12-25T09:20:00Z",
+    data: { id: "sub_febily_test", status: "active" },
+  }));
+
+  const calls = [];
+  await assert.rejects(
+    runBackfill({
+      apiKey,
+      webhookSecret,
+      from,
+      to,
+      apply: true,
+      nowMilliseconds,
+      nowSeconds: () => 1_800_000_000,
+      fetchImpl: async (url, init) => {
+        calls.push({ url: String(url), init });
+        return response(eventPage(events));
+      },
+    }),
+    /more than 500 Febily events/,
+  );
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].init.method, "GET");
 });
 
 test("dry-run reports event counts without POSTing to Production", async () => {
