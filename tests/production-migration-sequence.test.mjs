@@ -120,6 +120,31 @@ test("separate FK index migration covers the four reviewed PostgreSQL 17 advisor
   assert.ok(sqlTest.includes("rollback;"));
 });
 
+test("account export reads Vapi usage through its owner-scoped RPC without broadening ledger ACLs", () => {
+  const aclMigration = readFileSync(
+    join(root, "supabase/migrations/20261223000100_production_server_role_table_acl.sql"),
+    "utf8",
+  );
+  const aclSqlTest = readFileSync(
+    join(root, "supabase/tests/20261223000100_production_server_role_table_acl_test.sql"),
+    "utf8",
+  );
+  const exportRoute = readFileSync(
+    join(root, "src/routes/api/account/data-export.ts"),
+    "utf8",
+  );
+
+  assert.ok(aclMigration.includes("create or replace function public.export_vapi_call_usage_for_owner"));
+  assert.ok(aclMigration.includes("join public.businesses as business"));
+  assert.ok(aclMigration.includes("where business.owner_id = p_owner_id"));
+  assert.ok(aclMigration.includes("grant execute on function public.export_vapi_call_usage_for_owner(uuid)"));
+  assert.ok(!/grant\\s+select[^;]*vapi_call_usage/is.test(aclMigration));
+  assert.ok(aclSqlTest.includes("export_vapi_call_usage_for_owner(uuid)"));
+  assert.ok(aclSqlTest.includes("service_role must not receive direct SELECT on the Vapi usage ledger"));
+  assert.ok(exportRoute.includes('"export_vapi_call_usage_for_owner"'));
+  assert.ok(!exportRoute.includes('.from("vapi_call_usage")'));
+});
+
 test("Setup profile writes use the authenticated server API, not browser table DML", () => {
   const setupPage = readFileSync(join(root, "src/routes/setup.tsx"), "utf8");
   const setupApi = readFileSync(join(root, "src/routes/api/business/setup.ts"), "utf8");
