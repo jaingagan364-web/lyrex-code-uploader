@@ -6,6 +6,7 @@ import { pathToFileURL } from "node:url";
 const PADDLE_API_BASE = "https://api.paddle.com";
 const PRODUCTION_WEBHOOK_URL = "https://www.febily.com/api/paddle/webhook";
 const MAX_EVENT_WINDOW_MS = 90 * 24 * 60 * 60 * 1000;
+const MAX_EVENTS_PER_RUN = 500;
 
 export const BACKFILL_EVENT_TYPES = Object.freeze([
   "subscription.created",
@@ -93,9 +94,7 @@ export async function listPaddleEvents({ apiKey, from, to, fetchImpl = fetch }) 
   firstUrl.searchParams.set("to", to);
   firstUrl.searchParams.set("per_page", "200");
   firstUrl.searchParams.set("order_by", "id[ASC]");
-  for (const eventType of BACKFILL_EVENT_TYPES) {
-    firstUrl.searchParams.append("event_type", eventType);
-  }
+  firstUrl.searchParams.set("event_type", BACKFILL_EVENT_TYPES.join(","));
 
   const visited = new Set();
   const uniqueEvents = new Map();
@@ -122,6 +121,12 @@ export async function listPaddleEvents({ apiKey, from, to, fetchImpl = fetch }) 
     for (const rawEvent of payload.data) {
       const event = validateEvent(rawEvent);
       if (event) uniqueEvents.set(event.event_id, event);
+      if (uniqueEvents.size > MAX_EVENTS_PER_RUN) {
+        throw new Error(
+          "Backfill window contains more than " + MAX_EVENTS_PER_RUN +
+          " Febily events. Narrow --from/--to and run separate reviewed windows.",
+        );
+      }
     }
 
     const pagination = payload.meta.pagination;
