@@ -48,6 +48,18 @@ export function shouldSkipAutomaticVercelSchedule(
 }
 
 /**
+ * Only a Production runtime may mutate reservation/usage state or control a
+ * live Vapi call. Preview and local requests are read-only unless explicitly
+ * marked as dry runs.
+ */
+export function isCronReconciliationModeAllowed(
+  isProductionRuntime: boolean,
+  dryRun: boolean,
+): boolean {
+  return isProductionRuntime || dryRun;
+}
+
+/**
  * Identify Production using the actual hosting runtime's environment.
  * Vercel's VERCEL_ENV is authoritative on Vercel; Netlify Functions are
  * identified by SITE_ID and use APP_DEPLOYMENT_ENV, even if a stale Vercel
