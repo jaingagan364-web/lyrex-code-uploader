@@ -73,6 +73,13 @@ The owner then opened Google's Linked apps page while signed in as `jaxrale@gmai
 - This supplements—but does not replace—the isolated dedicated-account lifecycle in sections A–C. Appointment-booking behavior remains a separate acceptance item. Do not repeat this OAuth reauthorization absent a regression.
 
 
+### E. Calendar uncertain-holds schema prerequisite — applied December 25
+
+- After separate owner approval, `20261224130000_calendar_booking_uncertain_holds.sql` was applied to Febily-Staging only. Supabase recorded server-assigned ledger version `20261225135017`.
+- Read-only verification confirms the Calendar identity columns and validated constraints now exist, the eight-argument reservation RPC is present (old six-argument version absent), and the `mark_business_calendar_booking_uncertain` and `complete_business_calendar_booking` RPCs are installed with service-role-only execution.
+- All 18 existing confirmed booking holds and their Google event IDs were preserved. Their new identity fields remain NULL as legacy data; no Calendar identity was inferred and no booking rows were changed.
+- This closes the missing database prerequisite only. A new real appointment booking and ambiguous/uncertain outcome reconciliation have **not** been performed after this migration. Do not treat Calendar appointment booking as functionally accepted until a controlled Staging booking test is completed. No Google provider write or Production change was made by the migration.
+
 ## Failure handling
 
 - If disconnect returns a retry/cleanup-pending message, stop. Do not reconnect, delete the database row manually, or revoke tokens from the Google Account UI while the Febily grant-state record is pending. Preserve the pending state for the supported retry path.
