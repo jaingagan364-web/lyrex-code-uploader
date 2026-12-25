@@ -128,7 +128,7 @@ test("Calendar reconciliation promotes expired creating holds before looking up 
 
 test("uncertain Calendar release requires an exact 404, settling window, and current connection generation", () => {
   const eventLookup = calendarReconciliationRoute.indexOf(
-    '"/events/" + encodeURIComponent(hold.idempotency_key)',
+    "`/calendars/${encodeURIComponent(hold.google_calendar_id)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`",
   );
   const notFoundOnly = calendarReconciliationRoute.indexOf(
     "googleStatus(error) !== 404",
