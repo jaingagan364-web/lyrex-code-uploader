@@ -138,7 +138,7 @@ test("account export reads Vapi usage through its owner-scoped RPC without broad
   assert.ok(aclMigration.includes("join public.businesses as business"));
   assert.ok(aclMigration.includes("where business.owner_id = p_owner_id"));
   assert.ok(aclMigration.includes("grant execute on function public.export_vapi_call_usage_for_owner(uuid)"));
-  assert.ok(!/grant\\s+select[^;]*vapi_call_usage/is.test(aclMigration));
+  assert.ok(!/grant\s+select[^;]*vapi_call_usage/is.test(aclMigration));
   assert.ok(aclSqlTest.includes("export_vapi_call_usage_for_owner(uuid)"));
   assert.ok(aclSqlTest.includes("service_role must not receive direct SELECT on the Vapi usage ledger"));
   assert.ok(exportRoute.includes('"export_vapi_call_usage_for_owner"'));
