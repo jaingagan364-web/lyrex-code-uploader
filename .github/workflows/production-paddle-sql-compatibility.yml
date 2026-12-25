@@ -157,7 +157,7 @@ jobs:
           -- Mirror Production's postgres-owned public-table defaults: new
           -- application tables otherwise receive no ordinary DML grants.
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
-            GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
+            GRANT MAINTAIN, REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
 
           -- Exercise the migration's sequence/function cleanup defensively.
           -- Production's inspected current defaults are narrower for these types.
@@ -202,9 +202,9 @@ jobs:
             WITH CHECK (owner_id = (SELECT auth.uid() AS uid));
           -- Model the observed Production baseline before the compatibility
           -- migration: owner-scoped authenticated DML plus excess non-DML grants.
-          GRANT INSERT, SELECT, UPDATE, REFERENCES, TRIGGER, TRUNCATE
+          GRANT INSERT, SELECT, UPDATE, MAINTAIN, REFERENCES, TRIGGER, TRUNCATE
             ON TABLE public.businesses TO authenticated;
-          GRANT REFERENCES, TRIGGER, TRUNCATE
+          GRANT MAINTAIN, REFERENCES, TRIGGER, TRUNCATE
             ON TABLE public.businesses TO anon, service_role;
 
           -- Deliberately model the observed Production baseline: current_period_end
@@ -228,7 +228,7 @@ jobs:
             ON public.subscriptions FOR SELECT TO authenticated
             USING (user_id = (SELECT auth.uid() AS uid));
           GRANT SELECT ON TABLE public.subscriptions TO authenticated;
-          GRANT SELECT, INSERT, UPDATE, TRUNCATE ON TABLE public.subscriptions TO service_role;
+          GRANT SELECT, INSERT, UPDATE, MAINTAIN, TRUNCATE ON TABLE public.subscriptions TO service_role;
 
           -- Minimal placeholders for backend tables created in earlier steps
           -- of the full runbook. Their default ACLs intentionally mirror Production.
@@ -403,7 +403,7 @@ jobs:
           -- Mirror the Production postgres-owned public defaults observed by
           -- the read-only baseline audit. The final ACL migration must clean them.
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
-            GRANT REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
+            GRANT MAINTAIN, REFERENCES, TRIGGER, TRUNCATE ON TABLES TO anon, authenticated, service_role;
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
             GRANT USAGE, SELECT, UPDATE ON SEQUENCES TO anon, authenticated, service_role;
           ALTER DEFAULT PRIVILEGES IN SCHEMA public
@@ -438,9 +438,9 @@ jobs:
             ON public.businesses FOR UPDATE TO authenticated
             USING (owner_id = (SELECT auth.uid() AS uid))
             WITH CHECK (owner_id = (SELECT auth.uid() AS uid));
-          GRANT INSERT, SELECT, UPDATE, REFERENCES, TRIGGER, TRUNCATE
+          GRANT INSERT, SELECT, UPDATE, MAINTAIN, REFERENCES, TRIGGER, TRUNCATE
             ON TABLE public.businesses TO authenticated;
-          GRANT REFERENCES, TRIGGER, TRUNCATE
+          GRANT MAINTAIN, REFERENCES, TRIGGER, TRUNCATE
             ON TABLE public.businesses TO anon, service_role;
 
           CREATE TABLE public.subscriptions (
@@ -464,7 +464,7 @@ jobs:
             ON public.subscriptions FOR SELECT TO authenticated
             USING (user_id = (SELECT auth.uid() AS uid));
           GRANT SELECT ON TABLE public.subscriptions TO authenticated;
-          GRANT SELECT, INSERT, UPDATE, TRUNCATE
+          GRANT SELECT, INSERT, UPDATE, MAINTAIN, TRUNCATE
             ON TABLE public.subscriptions TO service_role;
 
           CREATE TABLE public.paddle_webhook_events (
