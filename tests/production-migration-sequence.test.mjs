@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 28-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 29-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,12 +33,13 @@ test("guarded local rehearsal applies the complete 28-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 28);
+  assert.equal(scriptMigrations.length, 29);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
   assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
   assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
+  assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -48,11 +49,11 @@ test("guarded local rehearsal applies the complete 28-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all fourteen documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all fifteen documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 14);
+  assert.equal(scriptTests.length, 15);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -80,6 +81,7 @@ test("guarded local rehearsal runs all fourteen documented rollback-only SQL reg
   assert.ok(scriptTests.includes("20261224120000_vapi_active_reservation_retention_test.sql"));
   assert.ok(scriptTests.includes("20261224130000_calendar_booking_uncertain_holds_test.sql"));
   assert.ok(scriptTests.includes("20261224172604_calendar_booking_owner_resolution_test.sql"));
+  assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -89,6 +91,34 @@ test("guarded local rehearsal runs all fourteen documented rollback-only SQL reg
   }
 });
 
+
+test("separate FK index migration covers the four reviewed PostgreSQL 17 advisor findings", () => {
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261225000100_unindexed_foreign_key_indexes.sql"),
+    "utf8",
+  );
+  const sqlTest = readFileSync(
+    join(root, "supabase/tests/20261225000100_unindexed_foreign_key_indexes_test.sql"),
+    "utf8",
+  );
+
+  for (const indexName of [
+    "subscriptions_user_id_idx",
+    "business_calendar_oauth_states_business_id_idx",
+    "business_calendar_oauth_states_owner_id_idx",
+    "vapi_call_reservations_business_id_idx",
+  ]) {
+    assert.ok(migration.includes("create index if not exists " + indexName));
+    assert.ok(sqlTest.includes("'" + indexName + "'"));
+  }
+
+  assert.ok(!migration.toLowerCase().includes("concurrently"));
+  assert.ok(!migration.toLowerCase().includes("drop index"));
+  assert.ok(sqlTest.includes("i.indisvalid"));
+  assert.ok(sqlTest.includes("i.indisready"));
+  assert.ok(sqlTest.includes("i.indkey[0]"));
+  assert.ok(sqlTest.includes("rollback;"));
+});
 
 test("business setup handles concurrent first-owner creation without exposing database errors", () => {
   const setupRoute = readFileSync(
