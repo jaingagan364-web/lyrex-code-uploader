@@ -237,7 +237,7 @@ Production migration history remains empty and its inspected public schema still
 
 ## Safe next step
 
-Before comparing statuses, keep these three quantities separate: **35 repository migration files**, **five Staging ledger entries**, and the **29-file ordered Production release sequence**. The 30 unrecorded Staging files are not a pending apply-list: the tree includes intentionally superseded, Production-only, rollback-only/test-associated, or already-present-but-unrecorded schema changes. The table above records observed footprints and known approvals; it does not reconstruct a trustworthy execution order for the unrecorded history.
+Before comparing statuses, keep these three quantities separate: **35 repository migration files**, **five Staging ledger entries**, and the **29-file ordered Production release sequence**. The 30 unrecorded Staging files are not a pending apply-list: the tree includes historical Staging/Preview migrations, Production-only compatibility variants, intentionally superseded files, and schema effects that may already exist without matching ledger entries. The table above records observed footprints and known approvals; it does not reconstruct a trustworthy execution order for the unrecorded history.
 
 1. Preserve a fresh Staging backup and capture a schema-only/catalog snapshot before any repair.
 2. Compare every historical Staging migration body against the current function definitions, constraints, indexes, RLS policies and grants; distinguish Staging migrations from Production-specific variants.
