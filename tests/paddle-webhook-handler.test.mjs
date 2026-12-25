@@ -115,6 +115,19 @@ test("acknowledges duplicate and already-processed events without creating anoth
   }
 });
 
+test("acknowledges unsupported Paddle event types without putting them in the billing queue", async () => {
+  let calls = 0;
+  const handler = createPaddleWebhookHandler(createDependencies(async () => {
+    calls += 1;
+    return { data: "queued", error: null };
+  }));
+
+  const response = await handler(makeRequest(makeEvent({ event_type: "customer.created" })));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { received: true, ignored: true });
+  assert.equal(calls, 0);
+});
+
 test("does not trust a UUID-shaped checkout owner with an invalid identity HMAC", async () => {
   const event = makeEvent();
   event.data.custom_data.user_id_signature = "f".repeat(64);
