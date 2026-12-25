@@ -569,6 +569,89 @@ jobs:
           }
 
           while IFS= read -r migration; do
+            # Inject one late failure into the durable-queue migration after its
+            # DDL/functions are created but before scheduling completes. Verify
+            # --single-transaction removes every partial change, then restore the
+            # scheduler stub and retry the same migration successfully.
+            if [[ "$migration" == "20261224070000_paddle_webhook_durable_queue.sql" ]]; then
+              echo "Injecting expected Cron scheduling failure to exercise migration recovery"
+              psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 <<'SQL'
+          CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
+          RETURNS bigint
+          LANGUAGE plpgsql
+          AS $cron_failure$
+          BEGIN
+            RAISE EXCEPTION 'Intentional release-rehearsal Cron failure injection';
+          END
+          $cron_failure$;
+          SQL
+
+              if psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 --single-transaction \
+                --file "supabase/migrations/$migration"; then
+                echo "ERROR: injected scheduler failure did not abort the migration" >&2
+                exit 1
+              else
+                echo "Expected scheduler failure observed; verifying complete transaction rollback"
+              fi
+
+              psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 <<'SQL'
+          DO $atomicity$
+          BEGIN
+            IF EXISTS (
+              SELECT 1
+              FROM information_schema.columns
+              WHERE table_schema = 'public'
+                AND table_name = 'paddle_webhook_events'
+                AND column_name IN ('payload','attempt_count','available_at')
+            ) THEN
+              RAISE EXCEPTION 'Failed queue migration left partial ledger columns';
+            END IF;
+
+            IF to_regprocedure('public.enqueue_paddle_webhook_event(text,text,timestamptz,jsonb)') IS NOT NULL
+              OR to_regprocedure('public.process_paddle_webhook_events()') IS NOT NULL
+              OR to_regclass('public.paddle_webhook_events_queue_ready_idx') IS NOT NULL
+            THEN
+              RAISE EXCEPTION 'Failed queue migration left partial functions or index';
+            END IF;
+
+            IF EXISTS (
+              SELECT 1
+              FROM pg_constraint
+              WHERE conrelid = 'public.paddle_webhook_events'::regclass
+                AND conname = 'paddle_webhook_events_processing_status_check'
+                AND pg_get_constraintdef(oid) ILIKE '%queued%'
+            ) THEN
+              RAISE EXCEPTION 'Failed queue migration left the replacement status constraint';
+            END IF;
+
+            IF (SELECT count(*) FROM cron.job) <> 0 THEN
+              RAISE EXCEPTION 'Failed queue migration left partial Cron schedules';
+            END IF;
+          END
+          $atomicity$;
+
+          CREATE OR REPLACE FUNCTION cron.schedule(job_name text, schedule text, command text)
+          RETURNS bigint
+          LANGUAGE plpgsql
+          AS $cron_stub$
+          DECLARE
+            v_jobid bigint;
+          BEGIN
+            INSERT INTO cron.job (jobname, schedule, command, username, active)
+            VALUES (job_name, schedule, command, current_user, true)
+            ON CONFLICT (jobname) DO UPDATE
+              SET schedule = EXCLUDED.schedule,
+                  command = EXCLUDED.command,
+                  username = EXCLUDED.username,
+                  active = EXCLUDED.active
+            RETURNING jobid INTO v_jobid;
+            RETURN v_jobid;
+          END
+          $cron_stub$;
+          SQL
+              echo "Atomic rollback verified; scheduler stub restored for forward retry"
+            fi
+
             echo "Applying full-sequence migration: $migration"
             psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 --single-transaction \
               --file "supabase/migrations/$migration"
