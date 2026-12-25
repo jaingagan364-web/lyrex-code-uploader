@@ -180,7 +180,7 @@ migrations=(
   "20261224130000_calendar_booking_uncertain_holds.sql"
   "20261224172604_calendar_booking_owner_resolution.sql"
   "20261225000100_unindexed_foreign_key_indexes.sql"
-  "20261225000200_account_export_vapi_usage_rpc.sql"
+  "20261225125758_account_export_vapi_usage_rpc.sql"
 )
 
 run_test() {
@@ -218,7 +218,7 @@ run_test "20261224120000_vapi_active_reservation_retention_test.sql"
 run_test "20261224130000_calendar_booking_uncertain_holds_test.sql"
 run_test "20261224172604_calendar_booking_owner_resolution_test.sql"
 run_test "20261225000100_unindexed_foreign_key_indexes_test.sql"
-run_test "20261225000200_account_export_vapi_usage_rpc_test.sql"
+run_test "20261225125758_account_export_vapi_usage_rpc_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
 psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
