@@ -88,6 +88,10 @@ testCase("account export route authenticates and scopes account/business queries
   assert.match(route, /refresh_token_encrypted/);
   assert.match(route, /Never select refresh_token_encrypted/);
   assert.match(route, /content-disposition/);
-  assert.equal([...route.matchAll(/\.select\("[^"]+", \{ count: "exact" \}\)/g)].length, 8);
+  assert.equal([...route.matchAll(/\.select\("[^"]+", \{ count: "exact" \}\)/g)].length, 7);
+  assert.match(route, /rpc\(\s*"export_vapi_call_usage_for_owner"/);
+  assert.match(route, /p_owner_id:\s*user\.id/);
+  assert.match(route, /\{ count: "exact" \}/);
+  assert.doesNotMatch(route, /\.from\("vapi_call_usage"\)/);
   assert.match(route, /ACCOUNT_EXPORT_MAX_ROWS_PER_CATEGORY \+ 1/);
 });
