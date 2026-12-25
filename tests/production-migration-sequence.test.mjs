@@ -120,6 +120,21 @@ test("separate FK index migration covers the four reviewed PostgreSQL 17 advisor
   assert.ok(sqlTest.includes("rollback;"));
 });
 
+test("Setup profile writes use the authenticated server API, not browser table DML", () => {
+  const setupPage = readFileSync(join(root, "src/routes/setup.tsx"), "utf8");
+  const setupApi = readFileSync(join(root, "src/routes/api/business/setup.ts"), "utf8");
+
+  assert.ok(setupPage.includes('fetch("/api/business/setup"'));
+  assert.doesNotMatch(
+    setupPage,
+    /\\.from\\(["']businesses["']\\)\\s*\\.\\s*(?:insert|update|upsert)\\s*\\(/,
+    "the browser Setup page must not write business rows directly",
+  );
+  assert.ok(setupApi.includes('process.env["SUPABASE_SECRET_KEY"]'));
+  assert.ok(setupApi.includes("supabase.auth.getUser(accessToken)"));
+  assert.ok(setupApi.includes("userHasCurrentLegalAcceptance(supabase, authData.user.id)"));
+});
+
 test("business setup handles concurrent first-owner creation without exposing database errors", () => {
   const setupRoute = readFileSync(
     join(root, "src/routes/api/business/setup.ts"),
