@@ -172,8 +172,8 @@ export async function runBackfill({
         .map((eventType) => [eventType, events.filter((event) => event.event_type === eventType).length])
         .filter(([, count]) => count > 0),
     ),
-    applied: 0,
-    duplicate_or_queued: 0,
+    acknowledged: 0,
+    duplicates: 0,
     dry_run: !apply,
   };
 
@@ -207,8 +207,8 @@ export async function runBackfill({
       throw new Error("Production webhook did not confirm durable enqueue for " + event.event_id + ". Stop and inspect before continuing.");
     }
 
-    summary.applied += 1;
-    if (body.duplicate === true) summary.duplicate_or_queued += 1;
+    summary.acknowledged += 1;
+    if (body.duplicate === true) summary.duplicates += 1;
   }
 
   return summary;
