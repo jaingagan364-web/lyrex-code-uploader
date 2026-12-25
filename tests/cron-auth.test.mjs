@@ -114,3 +114,12 @@ test("Vercel cleanup remains authoritative over the app fallback", () => {
   assert.equal(isProductionCleanupRuntime("production", "preview"), true);
   assert.equal(isProductionCleanupRuntime("preview", "production"), false);
 });
+
+test("allows real reconciliation only in a Production runtime", async () => {
+  const { isCronReconciliationModeAllowed } = await import("../src/lib/cron-auth.ts");
+
+  assert.equal(isCronReconciliationModeAllowed(true, false), true);
+  assert.equal(isCronReconciliationModeAllowed(true, true), true);
+  assert.equal(isCronReconciliationModeAllowed(false, true), true);
+  assert.equal(isCronReconciliationModeAllowed(false, false), false);
+});
