@@ -125,7 +125,8 @@ drop policy if exists "Owners can create businesses" on public.businesses;
 drop policy if exists "Owners can update businesses" on public.businesses;
 
 -- Stop postgres-owned future public objects from inheriting the legacy
--- non-DML grants observed on Production. Every future application table must
+-- non-DML grants observed on Production, including PostgreSQL 17 MAINTAIN.
+-- Every future application table must
 -- receive explicit, reviewed grants in its own migration.
 alter default privileges for role postgres in schema public
   revoke all privileges on tables from public, anon, authenticated, service_role;
