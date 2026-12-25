@@ -73,6 +73,12 @@ The owner then opened Google's Linked apps page while signed in as `jaxrale@gmai
 - This supplements—but does not replace—the isolated dedicated-account lifecycle in sections A–C. Appointment-booking behavior remains a separate acceptance item. Do not repeat this OAuth reauthorization absent a regression.
 
 
+### F. Expired-hold first-request reconciliation ordering — fixed in release branch
+
+- Source review found that the owner reconciliation route queried only `status='uncertain'` rows before calling the RPC that promotes expired `creating` rows. An owner opening an expired hold for the first time could therefore receive a stale 409 response until a second refresh.
+- The route now calls `list_business_uncertain_calendar_bookings` first, then reads the requested uncertain hold. This preserves the same owner-scoped promotion semantics while making the first review request work correctly.
+- A regression guard in `tests/google-calendar-data-use.test.mjs` asserts that the promotion RPC occurs before the uncertain-only lookup. The latest changed-TypeScript, Quality, Netlify and release-chain checks passed for the fix; the remaining SQL/mobile workflow results are tracked separately. This new route ordering is in the release branch; it is not claimed as deployed to the READY Preview until a matching deployment is confirmed.
+
 ### E. Calendar uncertain-holds schema prerequisite — applied December 25
 
 - After separate owner approval, `20261224130000_calendar_booking_uncertain_holds.sql` was applied to Febily-Staging only. Supabase recorded server-assigned ledger version `20261225135017`.
