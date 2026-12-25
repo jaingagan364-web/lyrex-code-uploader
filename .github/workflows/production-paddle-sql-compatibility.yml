@@ -559,12 +559,12 @@ jobs:
           grep -oE '^[[:space:]]*run_test "[^"]+\.sql"' scripts/local/rehearse-production-baseline.sh |
             sed -E 's/^[[:space:]]*run_test "([^"]+)"$/\1/' > "$test_list"
 
-          [[ "$(wc -l < "$migration_list")" -eq 28 ]] || {
-            echo "Expected 28 migrations in the guarded helper" >&2
+          [[ "$(wc -l < "$migration_list")" -eq 29 ]] || {
+            echo "Expected 29 migrations in the guarded helper" >&2
             exit 1
           }
-          [[ "$(wc -l < "$test_list")" -eq 14 ]] || {
-            echo "Expected 14 rollback-only tests in the guarded helper" >&2
+          [[ "$(wc -l < "$test_list")" -eq 15 ]] || {
+            echo "Expected 15 rollback-only tests in the guarded helper" >&2
             exit 1
           }
 
@@ -699,5 +699,5 @@ jobs:
             \$verify\$;
           "
 
-          echo "SUCCESS: full 28-migration order and all fourteen rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "SUCCESS: full 29-migration order and all fifteen rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
           echo "This is not a native Supabase restore or a Production compatibility approval."
