@@ -38,7 +38,7 @@ begin
 
   if v_owner <> 'postgres'::regrole
     or v_security_definer is not true
-    or not (v_settings @> array['search_path=pg_catalog, public, pg_temp']::text[])
+    or coalesce(v_settings @> array['search_path=pg_catalog, public, pg_temp']::text[], false) is not true
     or position('from public.vapi_call_usage as usage' in v_source) = 0
     or position('join public.businesses as business' in v_source) = 0
     or position('where business.owner_id = p_owner_id' in v_source) = 0
