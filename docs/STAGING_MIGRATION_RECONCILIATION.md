@@ -144,6 +144,17 @@ The current Staging Performance Advisor reports four unindexed foreign keys. A r
 
 The row figures above are PostgreSQL catalogue estimates (`pg_class.reltuples`), not exact counts. The exact index definitions, validity, readiness, FK definitions and `pg_size_pretty` values were inspected read-only. The four findings are low-volume informational performance items today, not evidence of an application defect. A future index set could address the four leading FK columns, but it should be a separately reviewed/idempotent migration with explicit Staging/Production rollout treatment; do not silently amend historical applied migrations or claim the current 28-migration rehearsal already includes these indexes. No index was created and no Staging/Production schema was changed.
 
+### Hosted role/default-privilege parity — December 25 (read-only)
+
+Production (PostgreSQL 17.6) and Staging (PostgreSQL 17.11) were compared using identical catalogue queries:
+
+- Both sessions had `session_user = current_user = postgres`; all seven inspected role attributes match exactly. `postgres` has the same `search_path="$user", public, extensions` in both projects. The `anon`, `authenticated`, and `authenticator` timeout/preload settings match, as do the `supabase_auth_admin` settings.
+- The `postgres` default ACL fingerprints match for `public` and `storage` (including the PostgreSQL 17 `MAINTAIN` privilege in the existing defaults). The `supabase_auth_admin` default ACL fingerprint for `auth` also matches.
+- The reserved `supabase_admin` defaults are identical in the shared `extensions`, `graphql`, `graphql_public`, `public`, and `realtime` schemas. Staging alone has 12 additional exploded default-ACL entries for `cron` (tables, sequences and functions), because Staging has `pg_cron 1.6.4` installed in `pg_catalog` and its managed `cron` schema is owned by `supabase_admin`. Production does not yet have the extension/schema; the reviewed Production migration sequence installs it.
+- The only role-setting difference among the seven roles is `supabase_admin.statement_timeout=0` in Production, absent in Staging. This is a reserved platform role and is not the migration execution role. Do not change it, copy it into a local role script, or import the reserved `ALTER ROLE supabase_admin` line from `roles.sql`.
+
+This closes the previously unexplained **hosted Production-vs-Staging role/default-ACL comparison**. It does not make the local native stack an exact managed-service clone: its PostgreSQL/Storage service versions and 46 extra Storage Iceberg table grants remain documented restore/version differences. The application release migrations are required to run as `postgres`; the candidate ACL migration enforces this so application objects use the matching `postgres` defaults, not the reserved `supabase_admin` defaults. No hosted roles, default ACLs, extensions or schemas were changed.
+ 
 ## Staging data integrity snapshot — December 23, 2026
 
 A read-only aggregate check was run after the object/ACL review. It did not select or disclose customer names, emails, phone numbers, provider IDs, call content or raw error text.
