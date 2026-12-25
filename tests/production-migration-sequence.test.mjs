@@ -127,7 +127,7 @@ test("Setup profile writes use the authenticated server API, not browser table D
   assert.ok(setupPage.includes('fetch("/api/business/setup"'));
   assert.doesNotMatch(
     setupPage,
-    /\\.from\\(["']businesses["']\\)\\s*\\.\\s*(?:insert|update|upsert)\\s*\\(/,
+    /\.from\(["']businesses["']\)\s*\.\s*(?:insert|update|upsert)\s*\(/,
     "the browser Setup page must not write business rows directly",
   );
   assert.ok(setupApi.includes('process.env["SUPABASE_SECRET_KEY"]'));
