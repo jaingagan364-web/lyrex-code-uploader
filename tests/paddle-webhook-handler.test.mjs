@@ -204,6 +204,7 @@ test("rejects malformed event identifiers, types, and occurrence timestamps befo
   for (const event of [
     { ...makeEvent(), event_id: "evt_invalid" },
     { ...makeEvent(), event_type: 42 },
+    { ...makeEvent(), event_type: "   " },
     { ...makeEvent(), occurred_at: "not-a-timestamp" },
   ]) {
     let calls = 0;
