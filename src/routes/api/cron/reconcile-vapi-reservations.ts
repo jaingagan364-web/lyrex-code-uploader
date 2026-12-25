@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
-import { isCronRequestAuthorized, isProductionCleanupRuntime, shouldSkipAutomaticVercelSchedule } from "@/lib/cron-auth";
+import { isCronReconciliationModeAllowed, isCronRequestAuthorized, isProductionCleanupRuntime, shouldSkipAutomaticVercelSchedule } from "@/lib/cron-auth";
 import { getReservationReconciliationResponseStatus } from "@/lib/cron-reconciliation-response";
 import { fetchVapiCall } from "@/lib/vapi-calendar-tools";
 import { getTrustedVapiCallControlUrl } from "@/lib/vapi-call-control";
@@ -201,6 +201,19 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           return json({ error: "Unauthorized." }, 401);
         }
 
+        const dryRun = requestUrl.searchParams.get("dryRun") === "true";
+        const isProductionRuntime = isProductionCleanupRuntime(
+          process.env["VERCEL_ENV"],
+          process.env["APP_DEPLOYMENT_ENV"],
+          Boolean(process.env["SITE_ID"]?.trim()),
+        );
+        if (!isCronReconciliationModeAllowed(isProductionRuntime, dryRun)) {
+          return json(
+            { error: "Non-production reservation reconciliation requires dryRun=true." },
+            403,
+          );
+        }
+
         const expectedOrgId = process.env["VAPI_ORG_ID"];
         if (!expectedOrgId || !process.env["VAPI_PRIVATE_KEY"]) {
           console.error("[vapi-reservation-reconcile] Vapi server configuration is missing");
@@ -208,7 +221,6 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
         }
 
         try {
-          const dryRun = requestUrl.searchParams.get("dryRun") === "true";
           const supabase = createServerSupabase();
           const now = new Date();
           const nowIso = now.toISOString();
@@ -244,11 +256,6 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           // Production cron. Preview dry-runs never perform this mutation.
           // The database function retains records through OAuth expiry grace
           // and refuses cleanup while any business connection row exists.
-          const isProductionRuntime = isProductionCleanupRuntime(
-            process.env["VERCEL_ENV"],
-            process.env["APP_DEPLOYMENT_ENV"],
-            Boolean(process.env["SITE_ID"]?.trim()),
-          );
           if (!dryRun && isProductionRuntime) {
             try {
               const { data: cleanedCount, error: cleanupError } = await supabase.rpc(
