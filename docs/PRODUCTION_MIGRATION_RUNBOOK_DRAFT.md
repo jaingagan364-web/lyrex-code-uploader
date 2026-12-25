@@ -236,6 +236,19 @@ where event_id = '<reviewed-event-id>'
   and jsonb_typeof(payload) = 'object'
   and payload->>'version' = '1'
   and jsonb_typeof(payload->'data') = 'object'
+  and event_type in (
+    'subscription.created',
+    'subscription.trialing',
+    'subscription.activated',
+    'subscription.updated',
+    'subscription.past_due',
+    'subscription.paused',
+    'subscription.resumed',
+    'subscription.canceled',
+    'transaction.completed',
+    'transaction.paid',
+    'transaction.payment_failed'
+  )
 returning event_id, event_type, processing_status, attempt_count;
 ```
 
