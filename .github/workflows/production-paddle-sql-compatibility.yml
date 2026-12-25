@@ -81,7 +81,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17 # Match Supabase Production/Staging major version; test PG17 MAINTAIN ACLs
         env:
           POSTGRES_DB: febily_test
           POSTGRES_USER: postgres
