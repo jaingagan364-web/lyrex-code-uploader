@@ -136,7 +136,7 @@ test("dry-run reports event counts without POSTing to Production", async () => {
   assert.equal(calls.length, 1);
   assert.equal(calls[0].init.method, "GET");
   assert.equal(result.fetched, 2);
-  assert.equal(result.applied, 0);
+  assert.equal(result.acknowledged, 0);
   assert.equal(result.dry_run, true);
   assert.equal(result.event_types["subscription.created"], 1);
   assert.equal(result.event_types["transaction.paid"], 1);
@@ -180,8 +180,8 @@ test("apply re-submits events in occurred_at order with a fresh signed timestamp
   assert.ok(posts[0].url.endsWith("/api/paddle/webhook"));
   assert.equal(JSON.parse(posts[0].init.body).event_type, "transaction.paid");
   assert.equal(JSON.parse(posts[1].init.body).event_type, "subscription.created");
-  assert.equal(result.applied, 2);
-  assert.equal(result.duplicate_or_queued, 0);
+  assert.equal(result.acknowledged, 2);
+  assert.equal(result.duplicates, 0);
   assert.equal(result.dry_run, false);
 });
 
