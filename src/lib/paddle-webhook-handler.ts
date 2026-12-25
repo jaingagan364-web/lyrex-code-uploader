@@ -138,6 +138,7 @@ export function createPaddleWebhookHandler(dependencies: PaddleWebhookHandlerDep
     if (
       !isValidPaddleEventId(eventId, env["VERCEL_ENV"] === "preview") ||
       typeof eventType !== "string" ||
+      eventType.trim().length === 0 ||
       !occurredAt ||
       Number.isNaN(occurredAt.getTime())
     ) {
