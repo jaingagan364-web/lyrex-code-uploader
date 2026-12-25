@@ -250,7 +250,7 @@ Google OAuth public verification and Vapi number-capacity confirmation must be c
 
 1. Freeze the release branch and record the exact approved PR head SHA. Confirm a fresh backup and a recovery point before any database mutation.
 2. Coordinate Live Paddle notification delivery. Confirm provider retry/retention behavior and monitoring; only then pause/hold delivery in the agreed maintenance method. Do not assume retries will safely cover an unplanned outage.
-3. Apply only the reviewed 25 Production migrations listed in Section 3, in order. Do not apply the excluded original migrations or rollback-only tests. Capture each result and stop on the first unexpected outcome.
+3. Apply only the reviewed 28 ordered release migrations listed in Section 3, in order, after the current live preflight and separate explicit approval. Do not apply the excluded original migrations or rollback-only tests. Capture each result and stop on the first unexpected outcome.
 4. Perform the read-only post-apply checks in Section 6, including the 8-argument RPC, retained restricted 7-argument RPC, grants/RLS, period columns, usage/reservation objects and constraints.
 5. Merge PR #1 into `main` only after the database checks pass and the operator reconfirms approval. This starts the Vercel Production deployment of the HMAC-verifying Paddle webhook and the other release routes.
 6. Confirm the Production deployment is Ready and the canonical domain serves the expected release. Verify a signed Live Paddle webhook/simulator event is acknowledged and processed by the new ledger path. Restore/confirm the Live Paddle notification destination only after the new handler and secret have been verified.
