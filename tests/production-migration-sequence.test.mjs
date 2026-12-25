@@ -33,13 +33,14 @@ test("guarded local rehearsal applies the complete 29-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 29);
+  assert.equal(scriptMigrations.length, 30);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
   assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
   assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
   assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
+  assert.ok(scriptMigrations.includes("20261225000200_account_export_vapi_usage_rpc.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
