@@ -102,10 +102,12 @@ This RPC is callable only by `service_role`, and the current release webhook cal
 
 The live Staging grants were compared table-by-table. In particular:
 
-- `anon` has TRUNCATE/REFERENCES/TRIGGER on `businesses` and `subscriptions`.
+- `anon` has MAINTAIN/TRUNCATE/REFERENCES/TRIGGER on `businesses` and `subscriptions`.
 - `authenticated` has direct INSERT/UPDATE plus excess non-DML grants on `businesses`; on `subscriptions` it has SELECT plus excess non-DML grants.
 - `service_role` has all table privileges on most backend tables, including the Vapi usage ledger, rather than the narrower route-specific grants in the candidate migration.
-- PostgreSQL's `postgres` default table ACLs also inherit non-DML privileges to `anon`, `authenticated` and `service_role` for future public tables.
+- PostgreSQL 17's `postgres` default table ACLs also inherit `MAINTAIN`, `TRUNCATE`, `REFERENCES`, and `TRIGGER` to `anon`, `authenticated` and `service_role` for future public tables.
+
+**December 25 PostgreSQL 17 MAINTAIN recheck (read-only):** Staging runs PostgreSQL 17.11. `MAINTAIN` is currently effective for `anon` and `authenticated` on `businesses` and `subscriptions`; `service_role` has it on those tables and several older backend tables (`business_calendar_booking_holds`, Calendar connections/OAuth states, Vapi phone mappings/reservations/usage, and the Paddle webhook ledger). The newer Calendar generation/account-grant and legal-acceptance tables do not show `MAINTAIN` for API roles. The postgres-owned public default table ACL also grants `MAINTAIN` to `anon`, `authenticated`, and `service_role`, so newly created public tables can inherit it unless their migration explicitly revokes it. The Production ACL candidate uses `REVOKE ALL PRIVILEGES`, which includes PostgreSQL 17 `MAINTAIN`, on the ten target application tables and future postgres-owned public table defaults. It has not been applied to Staging; no Staging privileges/defaults were changed.
 
 The candidate ACL migration was checked against current route code: business profile changes use the authenticated server endpoint; Google Calendar disconnect requires DELETE on connection rows; OAuth callback consumes state via UPDATE; reservation and usage mutations use SECURITY DEFINER RPCs; and the usage ledger has no required direct route access.
 
