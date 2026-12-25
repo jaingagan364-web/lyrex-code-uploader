@@ -367,7 +367,7 @@ jobs:
         run: |
           psql --set ON_ERROR_STOP=1 --file supabase/tests/20261223000100_production_server_role_table_acl_test.sql
 
-      - name: Rehearse complete 28-migration release sequence on a fresh PostgreSQL baseline
+      - name: Rehearse complete 30-migration release sequence on a fresh PostgreSQL baseline
         shell: bash
         run: |
           set -euo pipefail
@@ -559,12 +559,12 @@ jobs:
           grep -oE '^[[:space:]]*run_test "[^"]+\.sql"' scripts/local/rehearse-production-baseline.sh |
             sed -E 's/^[[:space:]]*run_test "([^"]+)"$/\1/' > "$test_list"
 
-          [[ "$(wc -l < "$migration_list")" -eq 29 ]] || {
-            echo "Expected 29 migrations in the guarded helper" >&2
+          [[ "$(wc -l < "$migration_list")" -eq 30 ]] || {
+            echo "Expected 30 migrations in the guarded helper" >&2
             exit 1
           }
-          [[ "$(wc -l < "$test_list")" -eq 15 ]] || {
-            echo "Expected 15 rollback-only tests in the guarded helper" >&2
+          [[ "$(wc -l < "$test_list")" -eq 16 ]] || {
+            echo "Expected 16 rollback-only tests in the guarded helper" >&2
             exit 1
           }
 
@@ -699,5 +699,5 @@ jobs:
             \$verify\$;
           "
 
-          echo "SUCCESS: full 29-migration order and all fifteen rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "SUCCESS: full 30-migration order and all sixteen rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
           echo "This is not a native Supabase restore or a Production compatibility approval."
