@@ -138,8 +138,10 @@ export async function listPaddleEvents({ apiKey, from, to, fetchImpl = fetch }) 
       if (
         candidate.protocol !== "https:" ||
         candidate.origin !== PADDLE_API_BASE ||
+        candidate.pathname !== "/events" ||
         candidate.username ||
-        candidate.password
+        candidate.password ||
+        candidate.hash
       ) {
         throw new Error("Paddle returned an unsafe pagination URL; refusing to forward the API key.");
       }
