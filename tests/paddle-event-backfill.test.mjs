@@ -117,6 +117,18 @@ test("Paddle event pagination refuses a next-page URL outside the Paddle API ori
   );
 });
 
+test("Paddle event pagination refuses a same-origin URL outside /events", async () => {
+  await assert.rejects(
+    listPaddleEvents({
+      apiKey,
+      from,
+      to,
+      fetchImpl: async () => response(eventPage([], true, "https://api.paddle.com/notification-settings")),
+    }),
+    /unsafe pagination URL/,
+  );
+});
+
 test("backfill refuses an oversized event window before any Production POST", async () => {
   const events = Array.from({ length: 501 }, (_, index) => ({
     event_id: "evt_" + index.toString(36).padStart(26, "0"),
