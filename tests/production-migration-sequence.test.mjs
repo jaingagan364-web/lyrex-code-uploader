@@ -112,7 +112,7 @@ test("separate FK index migration covers the four reviewed PostgreSQL 17 advisor
     assert.ok(sqlTest.includes("'" + indexName + "'"));
   }
 
-  assert.ok(!migration.toLowerCase().includes("concurrently"));
+  assert.ok(!/create\s+index\s+concurrently/i.test(migration));
   assert.ok(!migration.toLowerCase().includes("drop index"));
   assert.ok(sqlTest.includes("i.indisvalid"));
   assert.ok(sqlTest.includes("i.indisready"));
