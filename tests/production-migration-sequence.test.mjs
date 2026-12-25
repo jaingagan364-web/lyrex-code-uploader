@@ -130,16 +130,22 @@ test("account export reads Vapi usage through its owner-scoped RPC without broad
     join(root, "supabase/tests/20261223000100_production_server_role_table_acl_test.sql"),
     "utf8",
   );
+  const usageExportMigration = readFileSync(
+    join(root, "supabase/migrations/20261225000200_account_export_vapi_usage_rpc.sql"),
+    "utf8",
+  );
   const exportRoute = readFileSync(
     join(root, "src/routes/api/account/data-export.ts"),
     "utf8",
   );
 
-  assert.ok(aclMigration.includes("create or replace function public.export_vapi_call_usage_for_owner"));
-  assert.ok(aclMigration.includes("join public.businesses as business"));
-  assert.ok(aclMigration.includes("where business.owner_id = p_owner_id"));
-  assert.ok(aclMigration.includes("grant execute on function public.export_vapi_call_usage_for_owner(uuid)"));
-  assert.ok(!/grant\s+select[^;]*vapi_call_usage/is.test(aclMigration));
+  assert.ok(!aclMigration.includes("export_vapi_call_usage_for_owner"));
+  assert.ok(usageExportMigration.includes("create or replace function public.export_vapi_call_usage_for_owner"));
+  assert.ok(usageExportMigration.includes("join public.businesses as business"));
+  assert.ok(usageExportMigration.includes("where business.owner_id = p_owner_id"));
+  assert.ok(usageExportMigration.includes("revoke all privileges on table public.vapi_call_usage"));
+  assert.ok(usageExportMigration.includes("grant execute on function public.export_vapi_call_usage_for_owner(uuid)"));
+  assert.ok(!/grant\s+select[^;]*vapi_call_usage/is.test(usageExportMigration));
   assert.ok(aclSqlTest.includes("export_vapi_call_usage_for_owner(uuid)"));
   assert.ok(aclSqlTest.includes("service_role must not receive direct SELECT on the Vapi usage ledger"));
   assert.ok(exportRoute.includes('"export_vapi_call_usage_for_owner"'));
