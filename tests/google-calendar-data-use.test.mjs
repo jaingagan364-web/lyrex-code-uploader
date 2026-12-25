@@ -7,6 +7,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const googleCalendarServer = read("../src/lib/google-calendar-server.ts");
 const calendarTools = read("../src/lib/vapi-calendar-tools.ts");
 const calendarListRoute = read("../src/routes/api/calendar/google/calendars.ts");
+const calendarReconciliationRoute = read("../src/routes/api/calendar/google/reconcile-booking.ts");
 const calendarSelectRoute = read("../src/routes/api/calendar/google/select.ts");
 const setupRoute = read("../src/routes/setup.tsx");
 const privacyPolicy = read("../src/routes/privacy.tsx");
@@ -110,4 +111,17 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.match(privacyPolicy, /develop,\s+train,\s+or improve generalized, non-personalized AI/);
   assert.match(privacyPolicy, /specific support action for which you have given explicit, documented agreement/);
   assert.match(privacyPolicy, /Aggregated and anonymised information may be\s+used for internal operations/);
+});
+
+test("Calendar reconciliation promotes expired creating holds before looking up uncertain holds", () => {
+  const promotionIndex = calendarReconciliationRoute.indexOf(
+    '"list_business_uncertain_calendar_bookings"',
+  );
+  const holdLookupIndex = calendarReconciliationRoute.indexOf(
+    '.from("business_calendar_booking_holds")',
+  );
+
+  assert.ok(promotionIndex >= 0, "reconciliation must promote expired creating holds");
+  assert.ok(holdLookupIndex > promotionIndex,
+    "expired creating holds must be promoted before the route filters for uncertain status");
 });
