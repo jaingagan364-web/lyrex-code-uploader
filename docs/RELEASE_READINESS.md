@@ -6,6 +6,8 @@
 
 This is the active release checklist, not a chronological work log. Older dated checkpoints and their original evidence are preserved in [RELEASE_HISTORY.md](./RELEASE_HISTORY.md). Historical entries may show older commit hashes and intermediate statuses; use this file and the live PR for current decisions.
 
+The draft-only [Production recovery and forward-repair plan](./PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md) accompanies the migration runbook. It does not authorize a Production migration, merge, deployment, webhook cutover, or launch.
+
 ## Current snapshot — December 25, 2026
 
 - **Canonical release:** [PR #1](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/1) remains **Open, Draft, and unmerged**, targeting `main`; `main` remains unchanged at `a2b8f74d6db24ee3b87eab390007f4497ba9cf12`. The application-code head remains `e21ce398f113c87ddbd00fd514d7dd05486b0167`; subsequent release-evidence updates are documentation-only. The current owner-verified Staging Preview remains `dpl_5kur7V7YLUFtRWuUYFRAh6ppW1eL`, using Staging Supabase and Paddle Sandbox. No Production deployment, migration, environment change, webhook cutover, or live customer traffic was authorized.
