@@ -587,10 +587,18 @@ jobs:
           SQL
 
               if psql --dbname=febily_full_sequence --set ON_ERROR_STOP=1 --single-transaction \
-                --file "supabase/migrations/$migration"; then
+                --file "supabase/migrations/$migration" \
+                > "$RUNNER_TEMP/febily-cron-failure.log" 2>&1; then
+                cat "$RUNNER_TEMP/febily-cron-failure.log"
                 echo "ERROR: injected scheduler failure did not abort the migration" >&2
                 exit 1
               else
+                cat "$RUNNER_TEMP/febily-cron-failure.log"
+                if ! grep -Fq "Intentional release-rehearsal Cron failure injection" \
+                  "$RUNNER_TEMP/febily-cron-failure.log"; then
+                  echo "ERROR: migration failed for a reason other than the injected scheduler error" >&2
+                  exit 1
+                fi
                 echo "Expected scheduler failure observed; verifying complete transaction rollback"
               fi
 
