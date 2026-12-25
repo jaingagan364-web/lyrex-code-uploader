@@ -197,6 +197,54 @@ grant select, insert, update
 
 -- Vapi usage is accessed only through restricted SECURITY DEFINER RPCs.
 -- No direct service_role table grant is intentionally provided.
+-- Account data export also reads the usage ledger through a narrow,
+-- owner-scoped SECURITY DEFINER function. Do not grant direct table SELECT:
+-- the API passes only the owner ID from its verified Supabase Auth session.
+create or replace function public.export_vapi_call_usage_for_owner(
+  p_owner_id uuid
+)
+returns table (
+  vapi_call_id text,
+  business_id uuid,
+  subscription_id uuid,
+  billing_period_start timestamptz,
+  billing_period_end timestamptz,
+  started_at timestamptz,
+  ended_at timestamptz,
+  duration_seconds integer,
+  provider_cost_usd numeric,
+  call_type text,
+  created_at timestamptz
+)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+  select
+    usage.vapi_call_id,
+    usage.business_id,
+    usage.subscription_id,
+    usage.billing_period_start,
+    usage.billing_period_end,
+    usage.started_at,
+    usage.ended_at,
+    usage.duration_seconds,
+    usage.provider_cost_usd,
+    usage.call_type,
+    usage.created_at
+  from public.vapi_call_usage as usage
+  join public.businesses as business
+    on business.id = usage.business_id
+  where business.owner_id = p_owner_id
+  order by usage.started_at asc;
+$function$;
+
+revoke all privileges on function public.export_vapi_call_usage_for_owner(uuid)
+  from public, anon, authenticated, service_role;
+grant execute on function public.export_vapi_call_usage_for_owner(uuid)
+  to service_role;
+
 
 -- Usage webhooks read reservations; the reconciliation route claims stale rows
 -- with compare-and-set UPDATE. Reservation creation/settlement uses RPCs.
