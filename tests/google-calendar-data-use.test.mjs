@@ -125,3 +125,53 @@ test("Calendar reconciliation promotes expired creating holds before looking up 
   assert.ok(holdLookupIndex > promotionIndex,
     "expired creating holds must be promoted before the route filters for uncertain status");
 });
+
+test("uncertain Calendar release requires an exact 404, settling window, and current connection generation", () => {
+  const eventLookup = calendarReconciliationRoute.indexOf(
+    '"/events/" + encodeURIComponent(hold.idempotency_key)',
+  );
+  const notFoundOnly = calendarReconciliationRoute.indexOf(
+    "googleStatus(error) !== 404",
+    eventLookup,
+  );
+  const settlingWindow = calendarReconciliationRoute.indexOf(
+    "uncertainSince + 120_000",
+    notFoundOnly,
+  );
+  const releaseRpc = calendarReconciliationRoute.indexOf(
+    '"release_business_calendar_booking_uncertain"',
+    settlingWindow,
+  );
+
+  assert.ok(eventLookup >= 0, "reconciliation must fetch the exact deterministic event ID");
+  assert.ok(notFoundOnly > eventLookup, "only a provider 404 may enter the absence path");
+  assert.ok(settlingWindow > notFoundOnly, "an exact 404 must pass the settling window before release");
+  assert.ok(releaseRpc > settlingWindow, "the hold release must happen only after the settling window");
+  assert.ok(calendarReconciliationRoute.includes(
+    "p_expected_connection_generation: calendarAccess.connectionGeneration",
+  ), "release must be fenced by the connection generation captured before the provider lookup");
+
+  for (const marker of [
+    'event.id === hold.idempotency_key',
+    'event.status === "confirmed"',
+    'privateProperties?.["febilyBookingKey"] === hold.idempotency_key',
+    'privateProperties?.["febilyBusinessId"] === business.id',
+    'privateProperties?.["febilyBookingId"] === hold.id',
+    'privateProperties?.["customerName"] === hold.customer_name',
+    'privateProperties?.["customerPhoneE164"] === hold.customer_phone_e164',
+  ]) {
+    assert.ok(calendarReconciliationRoute.includes(marker), `missing exact Calendar event check: ${marker}`);
+  }
+});
+
+test("uncertain Calendar confirmation is attempted only after exact private booking markers match", () => {
+  const exactMatch = calendarReconciliationRoute.indexOf("const exactMatch =");
+  const completionRpc = calendarReconciliationRoute.indexOf(
+    '"complete_business_calendar_booking"',
+  );
+
+  assert.ok(exactMatch >= 0);
+  assert.ok(completionRpc > exactMatch);
+  assert.ok(calendarReconciliationRoute.includes("if (!exactMatch) {"));
+});
+
