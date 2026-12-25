@@ -3,11 +3,12 @@
 -- The inspected Production database has postgres-owned default privileges that
 -- do not give service_role ordinary DML on newly created public tables. Reconcile
 -- the ten legacy/route-table grants after their prerequisite schema migrations
--- have created them (step 22 in the current 28-migration release order). Tables
+-- have created them (step 22 in the current 29-migration release order). Tables
 -- introduced later must define their own explicit grants in their creating migration.
 --
--- This migration changes ACLs and removes direct authenticated business writes;
--- it does not alter application rows, schema, functions, or billing data.
+-- This migration changes ACLs, removes direct authenticated business writes, and
+-- creates one owner-scoped export RPC. It does not alter application rows, billing
+-- data, or the bodies of the existing application functions.
 
 do $preflight$
 declare
