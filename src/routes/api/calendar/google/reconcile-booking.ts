@@ -69,6 +69,14 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
             return json({ error: "A valid booking identifier is required." }, 400);
           }
 
+          // This also promotes expired creating leases to uncertain, covering
+          // requests whose process stopped before it could mark the hold itself.
+          const { error: promotionError } = await supabase.rpc(
+            "list_business_uncertain_calendar_bookings",
+            { p_business_id: business.id, p_owner_id: user.id },
+          );
+          if (promotionError) throw promotionError;
+
           const { data: hold, error: holdError } = await supabase
             .from("business_calendar_booking_holds")
             .select("id,idempotency_key,starts_at,ends_at,status,updated_at,customer_name,customer_phone_e164,google_calendar_id,google_calendar_account_email")
@@ -84,14 +92,6 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
           if (!/^[0-9a-f]{64}$/.test(hold.idempotency_key)) {
             return json({ error: "The booking key is invalid. Its time remains protected; contact support." }, 409);
           }
-
-          // This also promotes expired creating leases to uncertain, covering
-          // requests whose process stopped before it could mark the hold itself.
-          const { error: promotionError } = await supabase.rpc(
-            "list_business_uncertain_calendar_bookings",
-            { p_business_id: business.id, p_owner_id: user.id },
-          );
-          if (promotionError) throw promotionError;
 
           let calendarAccess: Awaited<ReturnType<typeof getBusinessCalendarAccess>>;
           try {
