@@ -40,7 +40,7 @@ test("guarded local rehearsal applies the complete 30-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
   assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
   assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
-  assert.ok(scriptMigrations.includes("20261225000200_account_export_vapi_usage_rpc.sql"));
+  assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -83,7 +83,7 @@ test("guarded local rehearsal runs all sixteen documented rollback-only SQL regr
   assert.ok(scriptTests.includes("20261224130000_calendar_booking_uncertain_holds_test.sql"));
   assert.ok(scriptTests.includes("20261224172604_calendar_booking_owner_resolution_test.sql"));
   assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
-  assert.ok(scriptTests.includes("20261225000200_account_export_vapi_usage_rpc_test.sql"));
+  assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -132,11 +132,11 @@ test("account export reads Vapi usage through its owner-scoped RPC without broad
     "utf8",
   );
   const usageExportSqlTest = readFileSync(
-    join(root, "supabase/tests/20261225000200_account_export_vapi_usage_rpc_test.sql"),
+    join(root, "supabase/tests/20261225125758_account_export_vapi_usage_rpc_test.sql"),
     "utf8",
   );
   const usageExportMigration = readFileSync(
-    join(root, "supabase/migrations/20261225000200_account_export_vapi_usage_rpc.sql"),
+    join(root, "supabase/migrations/20261225125758_account_export_vapi_usage_rpc.sql"),
     "utf8",
   );
   const exportRoute = readFileSync(
