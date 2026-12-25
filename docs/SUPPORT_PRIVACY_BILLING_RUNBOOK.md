@@ -165,7 +165,7 @@ Escalate immediately if there is a suspected unauthorised account access, expose
 - [ ] A protected request log and access controls are in place.
 - [ ] Account identity-verification procedure is approved.
 - [ ] Refund decision-maker and Paddle handling process are assigned.
-- [x] Owner-scoped application-database export is implemented and the signed-in Preview download was verified December 24, 2026. [ ] Provider-only export, request tracking/monitoring, cross-provider deletion steps, retention exceptions, and closure evidence are still outstanding.
+- [x] Owner-scoped application-database export is implemented. The signed-in Preview download was verified December 24, 2026 for the exact-count completeness correction, and the updated owner-scoped Vapi usage RPC path was verified again on December 25, 2026 after its Staging migration. Chrome confirmed `febily-account-data (1).json` (32.6 KB, Done). [ ] Provider-only export, request tracking/monitoring, cross-provider deletion steps, retention exceptions, and closure evidence are still outstanding.
 - [x] Primary incident owner role assigned to the Febily service operator. [ ] Assign backup incident coverage.
 - [ ] Customer-facing response times are only published after staffing and operating coverage are proven.
 - [ ] Qualified legal/privacy review has approved the actual customer-facing policies and the applicable India/US requirements.
