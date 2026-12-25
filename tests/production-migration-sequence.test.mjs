@@ -131,6 +131,10 @@ test("account export reads Vapi usage through its owner-scoped RPC without broad
     join(root, "supabase/tests/20261223000100_production_server_role_table_acl_test.sql"),
     "utf8",
   );
+  const usageExportSqlTest = readFileSync(
+    join(root, "supabase/tests/20261225000200_account_export_vapi_usage_rpc_test.sql"),
+    "utf8",
+  );
   const usageExportMigration = readFileSync(
     join(root, "supabase/migrations/20261225000200_account_export_vapi_usage_rpc.sql"),
     "utf8",
@@ -147,8 +151,10 @@ test("account export reads Vapi usage through its owner-scoped RPC without broad
   assert.ok(usageExportMigration.includes("revoke all privileges on table public.vapi_call_usage"));
   assert.ok(usageExportMigration.includes("grant execute on function public.export_vapi_call_usage_for_owner(uuid)"));
   assert.ok(!/grant\s+select[^;]*vapi_call_usage/is.test(usageExportMigration));
-  assert.ok(aclSqlTest.includes("export_vapi_call_usage_for_owner(uuid)"));
   assert.ok(aclSqlTest.includes("service_role must not receive direct SELECT on the Vapi usage ledger"));
+  assert.ok(usageExportSqlTest.includes("export_vapi_call_usage_for_owner(uuid)"));
+  assert.ok(usageExportSqlTest.includes("Vapi usage export RPC must be postgres-owned, SECURITY DEFINER, search-path pinned, and owner-filtered"));
+  assert.ok(usageExportSqlTest.includes("Vapi usage export RPC must be executable only by service_role and its postgres owner"));
   assert.ok(exportRoute.includes('"export_vapi_call_usage_for_owner"'));
   assert.ok(!exportRoute.includes('.from("vapi_call_usage")'));
 });
