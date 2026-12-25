@@ -10,7 +10,19 @@ declare
   v_allowed text[];
   v_expected record;
   v_rel regclass;
+  v_table_privileges text[] := ARRAY[
+    'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
+  ]::text[];
+  v_non_read_table_privileges text[] := ARRAY[
+    'INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
+  ]::text[];
 begin
+  -- PostgreSQL 17 introduced MAINTAIN. Keep the test compatible with older
+  -- CI targets while asserting the PG17 privilege on Production's major version.
+  if current_setting('server_version_num')::integer >= 170000 then
+    v_table_privileges := array_append(v_table_privileges, 'MAINTAIN');
+    v_non_read_table_privileges := array_append(v_non_read_table_privileges, 'MAINTAIN');
+  end if;
   -- Every application table remains protected by RLS, and no PUBLIC/anon
   -- table ACL is carried into the release schema.
   for v_table in
@@ -47,9 +59,7 @@ begin
       raise exception 'PUBLIC retains a direct table ACL on public.%', v_table;
     end if;
 
-    foreach v_privilege in array array[
-      'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
-    ]
+    foreach v_privilege in array v_table_privileges
     loop
       if has_table_privilege('anon', v_rel, v_privilege) then
         raise exception 'anon retains % on public.%', v_privilege, v_table;
@@ -76,9 +86,7 @@ begin
     'legal_policy_acceptances'
   ]
   loop
-    foreach v_privilege in array array[
-      'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
-    ]
+    foreach v_privilege in array v_table_privileges
     loop
       if has_table_privilege('authenticated', format('public.%I', v_table), v_privilege) then
         raise exception 'authenticated retains % on server-only table public.%', v_privilege, v_table;
@@ -86,9 +94,7 @@ begin
     end loop;
   end loop;
 
-  foreach v_privilege in array array[
-    'INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
-  ]
+  foreach v_privilege in array v_non_read_table_privileges
   loop
     if has_table_privilege('authenticated', 'public.businesses', v_privilege)
       or has_table_privilege('authenticated', 'public.subscriptions', v_privilege)
@@ -137,9 +143,7 @@ begin
   create table public.__febily_future_acl_test (id uuid primary key);
   foreach v_table in array array['anon','authenticated','service_role']
   loop
-    foreach v_privilege in array array[
-      'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
-    ]
+    foreach v_privilege in array v_table_privileges
     loop
       if has_table_privilege(v_table, 'public.__febily_future_acl_test', v_privilege) then
         raise exception 'Future public tables still inherit % for role %', v_privilege, v_table;
@@ -222,9 +226,7 @@ begin
       ('legal_policy_acceptances', array['SELECT','INSERT']::text[])
     ) as expected(table_name, allowed)
   loop
-    foreach v_privilege in array array[
-      'SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'
-    ]
+    foreach v_privilege in array v_table_privileges
     loop
       if has_table_privilege(
         'service_role',
