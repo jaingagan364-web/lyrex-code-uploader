@@ -38,7 +38,7 @@ The release coordinator must record all of the following before any Production w
 
 ### 3.1 Freeze and establish the recovery point
 
-1. Freeze the release branch and record the full SHA and checksums for the 29 ordered SQL migration files.
+1. Freeze the release branch and record the full SHA and checksums for the 30 ordered SQL migration files.
 2. Confirm the latest Preview is READY for that exact SHA and the required GitHub checks are green.
 3. Take and verify the fresh Production backup. Record the backup's project identity and time separately from the earlier December 25 rehearsal backup.
 4. Capture the read-only live baseline and preserve query output in the restricted change record.
@@ -46,7 +46,7 @@ The release coordinator must record all of the following before any Production w
 
 ### 3.2 Apply the reviewed database sequence
 
-- Execute only the 29 files and order listed in Section 3 of `PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md`. Do not substitute the older Preview/Staging migrations, apply both a source migration and its Production replacement, or add rollback-only tests to the sequence.
+- Execute only the 30 files and order listed in Section 3 of `PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md`. Do not substitute the older Preview/Staging migrations, apply both a source migration and its Production replacement, or add rollback-only tests to the sequence.
 - Use the `postgres` migration role; migration 22 explicitly refuses another creator role. Verify `current_user = 'postgres'` in the actual session immediately before starting.
 - Apply one migration file at a time, each in its own transaction with errors treated as fatal. Capture the filename, file checksum, start/end time, transaction result and output. The local CI rehearsal's per-file `--single-transaction` behaviour is evidence for this atomic boundary; it is not a command to point the local helper at Production.
 - The Paddle compatibility SQL test's special ordering after migration 7 is a **CI/disposable-rehearsal requirement only**. Never run the rollback-only test on Production.
@@ -132,7 +132,7 @@ If these checks do not match the reviewed contract, do not merge PR #1. Keep the
 
 The default recovery strategy after the first Production migration commits is **forward repair**, not schema rollback.
 
-A schema rollback may be considered only if all of the following are true: no new application/provider traffic has used the affected objects; the exact migration has a reviewed reverse operation; the operation preserves all pre-existing and newly written data; the resulting schema remains compatible with the currently served application; the operation has passed a separate disposable rehearsal; and the owner explicitly approves the exact statements and window. The current 29-migration sequence does not have a complete set of tested down migrations, so this document does not authorize reversing it.
+A schema rollback may be considered only if all of the following are true: no new application/provider traffic has used the affected objects; the exact migration has a reviewed reverse operation; the operation preserves all pre-existing and newly written data; the resulting schema remains compatible with the currently served application; the operation has passed a separate disposable rehearsal; and the owner explicitly approves the exact statements and window. The current 30-migration sequence does not have a complete set of tested down migrations, so this document does not authorize reversing it.
 
 If an application deployment needs to be withdrawn after the database cutover, keep the database schema and durable data. Prefer a reviewed compatible hotfix/forward deployment. A Vercel rollback alone only changes the served deployment and does not reverse Supabase SQL, restore Paddle delivery, or repair queue/booking state. Do not re-enable old webhook code that bypasses the new ownership/HMAC contract.
 
@@ -161,6 +161,6 @@ Redact credentials and customer data from all captured command output. Store bac
 
 ## 8. Current decision
 
-**NO-GO for Production activation.** This plan is a draft to make recovery behaviour explicit; it does not close the remaining release-day gates. The completed local full-native-clone rehearsal (28 migrations/14 tests), the separate PostgreSQL 17 synthetic CI sequence (29 migrations/15 tests), hosted Production-versus-Staging role/default-ACL comparison, and READY Preview are distinct evidence items. None substitutes for the fresh release-day Production backup, current live preflight, provider identity verification, controlled Paddle maintenance/cutover, explicit acceptance of documented local-versus-managed service differences, exact commit approval, and complete release-specific rehearsal/authorization.
+**NO-GO for Production activation.** This plan is a draft to make recovery behaviour explicit; it does not close the remaining release-day gates. The completed local full-native-clone rehearsal (28 migrations/14 tests), the separate PostgreSQL 17 synthetic CI sequence (29 migrations/15 tests), which predates the new 30th export-RPC migration, hosted Production-versus-Staging role/default-ACL comparison, and READY Preview are distinct evidence items. None substitutes for the fresh release-day Production backup, current live preflight, provider identity verification, controlled Paddle maintenance/cutover, explicit acceptance of documented local-versus-managed service differences, exact commit approval, and complete release-specific rehearsal/authorization.
 
 Keep PR #1 Open and Draft. Do not merge, apply Production SQL, change Production provider settings, activate launch flags, buy phone capacity, or start customer traffic without a new explicit approval for the exact release candidate.
