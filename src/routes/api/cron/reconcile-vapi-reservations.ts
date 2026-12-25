@@ -2,6 +2,7 @@ import { createHash, timingSafeEqual } from "node:crypto";
 import { createFileRoute } from "@tanstack/react-router";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { isCronRequestAuthorized, isProductionCleanupRuntime, shouldSkipAutomaticVercelSchedule } from "@/lib/cron-auth";
+import { getReservationReconciliationResponseStatus } from "@/lib/cron-reconciliation-response";
 import { fetchVapiCall } from "@/lib/vapi-calendar-tools";
 import { getTrustedVapiCallControlUrl } from "@/lib/vapi-call-control";
 import {
@@ -353,7 +354,7 @@ export const Route = createFileRoute("/api/cron/reconcile-vapi-reservations")({
           }
 
           console.info("[vapi-reservation-reconcile] Run completed", summary);
-          return json(summary);
+          return json(summary, getReservationReconciliationResponseStatus(summary));
         } catch (error) {
           console.error(
             "[vapi-reservation-reconcile] Reconciliation run failed",
