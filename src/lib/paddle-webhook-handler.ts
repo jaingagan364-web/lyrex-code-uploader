@@ -1,7 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isValidPaddleEventId } from "./paddle-event-id.ts";
 import { resolvePaddlePlanPrice } from "./paddle-plan-price.ts";
-import { PADDLE_SUBSCRIPTION_EVENTS } from "./paddle-webhook-events.ts";
+import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "./paddle-webhook-events.ts";
 import { buildPaddleWebhookQueuePayload } from "./paddle-webhook-payload.ts";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "./request-body.ts";
 import { isNetlifyExternalCallbackAllowed } from "./deployment-environment.ts";
@@ -142,6 +142,18 @@ export function createPaddleWebhookHandler(dependencies: PaddleWebhookHandlerDep
       Number.isNaN(occurredAt.getTime())
     ) {
       return json({ error: "Webhook event is missing a valid event_id, event_type, or occurred_at" }, 400);
+    }
+
+    const isSupportedEvent =
+      PADDLE_SUBSCRIPTION_EVENTS.has(eventType) ||
+      PADDLE_TRANSACTION_EVENTS.has(eventType);
+
+    // Do not persist unrelated/future Paddle event types into the billing
+    // queue. The database worker handles only these subscription and
+    // subscription-transaction events; queueing anything else would otherwise
+    // let the worker mark an unapplied event as processed.
+    if (!isSupportedEvent) {
+      return json({ received: true, ignored: true });
     }
 
     const data = event.data ?? {};
