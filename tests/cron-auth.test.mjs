@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  isCronReconciliationModeAllowed,
   isCronRequestAuthorized,
   isProductionCleanupRuntime,
   shouldSkipAutomaticVercelSchedule,
@@ -115,9 +116,7 @@ test("Vercel cleanup remains authoritative over the app fallback", () => {
   assert.equal(isProductionCleanupRuntime("preview", "production"), false);
 });
 
-test("allows real reconciliation only in a Production runtime", async () => {
-  const { isCronReconciliationModeAllowed } = await import("../src/lib/cron-auth.ts");
-
+test("allows real reconciliation only in a Production runtime", () => {
   assert.equal(isCronReconciliationModeAllowed(true, false), true);
   assert.equal(isCronReconciliationModeAllowed(true, true), true);
   assert.equal(isCronReconciliationModeAllowed(false, true), true);
