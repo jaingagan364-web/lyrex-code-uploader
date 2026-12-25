@@ -42,7 +42,7 @@ The release coordinator must record all of the following before any Production w
 2. Confirm the latest Preview is READY for that exact SHA and the required GitHub checks are green.
 3. Take and verify the fresh Production backup. Record the backup's project identity and time separately from the earlier December 25 rehearsal backup.
 4. Capture the read-only live baseline and preserve query output in the restricted change record.
-5. Confirm the application is in the agreed maintenance posture and that the Live Paddle delivery hold is ready to be enabled using the provider-confirmed method. Do not change the Paddle endpoint before the agreed cutover step.
+5. Confirm the application is in the agreed maintenance posture and that the Live Paddle delivery hold is ready to be enabled using the provider-confirmed method. Before enabling it, capture the current notification destination, event subscriptions and outstanding notification IDs/statuses. Paddle documents up to 60 Live delivery attempts over about two days; exhausted notifications become `failed` and require an inspected manual replay after the cause is fixed. A `200` within five seconds marks a notification delivered, so it must not be used as a fake hold. At cutover, verify event-ID idempotency, `occurred_at` ordering, notification status and delivery logs; replay only eligible failed original notifications once the new handler is verified. References: [Paddle webhook delivery and retries](https://developer.paddle.com/webhooks/about/respond-to-webhooks/) and [Paddle event/notification guarantees](https://developer.paddle.com/webhooks/about/how-webhooks-work/). Do not assume retries cover an extended outage.
 
 ### 3.2 Apply the reviewed database sequence
 
