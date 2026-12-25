@@ -180,6 +180,7 @@ migrations=(
   "20261224130000_calendar_booking_uncertain_holds.sql"
   "20261224172604_calendar_booking_owner_resolution.sql"
   "20261225000100_unindexed_foreign_key_indexes.sql"
+  "20261225000200_account_export_vapi_usage_rpc.sql"
 )
 
 run_test() {
@@ -191,7 +192,7 @@ run_test() {
     fail "Regression test failed: $test_file"
 }
 
-printf '\nApplying the 29 ordered Production release application migrations...\n'
+printf '\nApplying the 30 ordered Production release application migrations...\n'
 total="${#migrations[@]}"
 index=0
 for migration in "${migrations[@]}"; do
