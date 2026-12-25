@@ -66,9 +66,12 @@ export const Route = createFileRoute("/api/account/data-export")({
                   .limit(ACCOUNT_EXPORT_MAX_ROWS_PER_CATEGORY + 1),
               ),
               readRows(
-                supabase.from("vapi_call_usage")
-                  .select("vapi_call_id,business_id,subscription_id,billing_period_start,billing_period_end,started_at,ended_at,duration_seconds,provider_cost_usd,call_type,created_at", { count: "exact" })
-                  .in("business_id", businessIds).order("started_at", { ascending: true })
+                supabase.rpc(
+                  "export_vapi_call_usage_for_owner",
+                  { p_owner_id: user.id },
+                  { count: "exact" },
+                )
+                  .order("started_at", { ascending: true })
                   .limit(ACCOUNT_EXPORT_MAX_ROWS_PER_CATEGORY + 1),
               ),
               readRows(
