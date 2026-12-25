@@ -160,6 +160,26 @@ Production (PostgreSQL 17.6) and Staging (PostgreSQL 17.11) were compared using 
 
 This closes the previously unexplained **hosted Production-vs-Staging role/default-ACL comparison**. It does not make the local native stack an exact managed-service clone: its PostgreSQL/Storage service versions and 46 extra Storage Iceberg table grants remain documented restore/version differences. The application release migrations are required to run as `postgres`; the candidate ACL migration enforces this so application objects use the matching `postgres` defaults, not the reserved `supabase_admin` defaults. No hosted roles, default ACLs, extensions or schemas were changed.
  
+## PostgreSQL 17.11 compatibility scan — December 25 (read-only)
+
+Supabase's [PostgreSQL 15.19 / 17.11 minor-release advisory](https://supabase.com/changelog/postgres-15-19-17-11-breaking-changes) identifies four possible upgrade actions: reindex affected `ltree` indexes; reindex `btree_gist` indexes whose key columns are `float4`/`float8` if they may contain `NaN`; inspect PGP data encrypted with legacy Blowfish/Cast5 ciphers; and identify user-created operators with non-built-in selectivity estimators before a future dump/restore or branch operation.
+
+The current project metadata and same read-only catalogue checks show:
+
+| Check | Febily-Staging | Febily Production |
+|---|---|---|
+| PostgreSQL | 17.11.0.003 | 17.6.1.166 |
+| Database encoding / collation provider | UTF8 / ICU | UTF8 / ICU |
+| `ltree` indexes | 0 | 0 |
+| `btree_gist` indexes on `float4`/`float8` key columns | 0 | `btree_gist` is not installed; 0 existing indexes |
+| User-defined operators with non-built-in restrict/join estimators (excluding extension-owned operators) | 0 | 0 |
+
+Staging has `btree_gist` 1.7 installed in `public`; its current GiST booking-exclusion index uses non-floating key types and was not returned by Supabase's float-opclass detection query. Production has not yet installed `btree_gist`; the reviewed release migrations create it for Calendar booking constraints. No affected index was identified, and no `REINDEX`, extension move, or schema/data change was performed.
+
+The reviewed application encrypts Google Calendar refresh-token material in the application runtime with Node.js `aes-256-gcm` (see `src/lib/google-calendar-server.ts`); no application-level PostgreSQL `pgp_*` encryption routine is known. This repository/source check is not a scan of arbitrary manually inserted or out-of-band database values. Before any future PostgreSQL 17.11 upgrade/restore decision, verify whether any PGP-formatted data was ever stored outside the application path; do not use the legacy-cipher probe on production data without identifying the exact table/column and a reviewed read-only scan.
+
+This closes the current `ltree`, floating-point `btree_gist`, and custom-operator catalogue checks for the inspected project states. Re-run the advisory's detection queries only if either database's extensions/indexes/operators change or before a future upgrade/restore boundary; do not add a blanket reindex step.
+
 ## Staging data integrity snapshot — December 23, 2026
 
 A read-only aggregate check was run after the object/ACL review. It did not select or disclose customer names, emails, phone numbers, provider IDs, call content or raw error text.
