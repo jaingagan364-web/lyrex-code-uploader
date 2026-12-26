@@ -35,6 +35,45 @@ export function createVapiToolCallFailure(
   };
 }
 
+/**
+ * Read the function name from either the current nested Vapi shape or the
+ * legacy flattened shape. Normalize it once so failure handling and dispatch
+ * apply the same booking-specific caller message.
+ */
+export function getVapiToolCallName(value: unknown): string {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return "";
+  const call = value as Record<string, unknown>;
+  const fn = call["function"];
+  if (typeof fn === "object" && fn !== null && !Array.isArray(fn)) {
+    const name = (fn as Record<string, unknown>)["name"];
+    if (typeof name === "string") return name.trim();
+  }
+  return typeof call["name"] === "string" ? call["name"].trim() : "";
+}
+
+/**
+ * Vapi expects one result for every toolCallId in a tool-calls response.
+ * Preserve the complete batch even when it exceeds our processing limit, so
+ * rejected calls receive explicit failures rather than being left unresolved.
+ */
+export function createVapiToolCallFailures(
+  toolCalls: unknown,
+  error: string,
+): VapiToolCallResult[] {
+  const calls = Array.isArray(toolCalls) ? toolCalls : [];
+  return calls.map((call) => {
+    const toolName = getVapiToolCallName(call);
+    return createVapiCalendarToolCallFailure(
+      getVapiToolCallId(call),
+      toolName,
+      error,
+      toolName === "calendar_set_appointment"
+        ? "I couldn't safely process your appointment request, so I cannot confirm a booking. Please contact the business directly. Goodbye."
+        : undefined,
+    );
+  });
+}
+
 /** Serialize a successful calendar-tool outcome into Vapi's flat result string. */
 export function createVapiToolCallSuccess(
   toolCallId: string,
