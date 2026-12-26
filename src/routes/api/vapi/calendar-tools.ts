@@ -3,7 +3,7 @@ import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { createVapiToolCallFailure, createVapiToolCallSuccess } from "@/lib/vapi-tool-response";
+import { createVapiToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
@@ -145,6 +145,37 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           const toolCalls = calls as ToolCall[];
           if (toolCalls.length < 1 || toolCalls.length > 5) {
             return toolErrorResponse(calls, "Invalid number of tool calls.");
+          }
+
+          // A booking changes external state. Reject the entire Vapi batch
+          // before dispatch if a booking is combined with any other tool call;
+          // the server must not guess ordering or create conflicting bookings.
+          if (hasUnsafeBookingToolBatch(toolCalls)) {
+            let terminalMessageAssigned = false;
+            const results = toolCalls.map((toolCall) => {
+              const toolCallId = getVapiToolCallId(toolCall);
+              const terminalCallerMessage =
+                !terminalMessageAssigned &&
+                (() => {
+                  if (!isRecord(toolCall)) return false;
+                  const fn = toolCall["function"];
+                  const name = isRecord(fn) && typeof fn["name"] === "string"
+                    ? fn["name"]
+                    : toolCall["name"];
+                  if (name !== "calendar_set_appointment") return false;
+                  terminalMessageAssigned = true;
+                  return true;
+                })();
+
+              return createVapiToolCallFailure(
+                toolCallId,
+                "Febily rejected this mixed or multiple booking tool batch. No appointment was created. Retry only one booking operation at a time.",
+                terminalCallerMessage
+                  ? "I couldn't safely process multiple appointment actions together, so I have not created an appointment. Please try one appointment request at a time. Goodbye."
+                  : undefined,
+              );
+            });
+            return json({ results });
           }
 
           const results = [];
