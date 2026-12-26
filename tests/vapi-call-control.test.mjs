@@ -330,3 +330,102 @@ test("does not send a control command for a call already ended", async () => {
     }
   });
 });
+
+test("falls back to ending the call when the server-authored refusal is rejected", async () => {
+  await withVapiEnvironment(async () => {
+    const originalFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (input, init) => {
+      calls.push({ url: String(input), init });
+      if (String(input) === `https://api.vapi.ai/call/${callId}`) {
+        return new Response(JSON.stringify({
+          id: callId,
+          orgId: "test-org",
+          assistantId: "assistant-123",
+          status: "in-progress",
+          monitor: {
+            controlUrl: `https://phone-call-websocket.vapi.ai/${callId}/control`,
+          },
+        }), { status: 200 });
+      }
+      if (calls.length === 2) {
+        return new Response(JSON.stringify({ error: "say unavailable" }), { status: 503 });
+      }
+      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    };
+
+    try {
+      await speakAndEndVapiCall(callId, "assistant-123", "The appointment was not created. Goodbye.");
+      assert.equal(calls.length, 3);
+      assert.equal(JSON.parse(calls[1].init.body).type, "say");
+      assert.equal(JSON.parse(calls[2].init.body).type, "end-call");
+      assert.equal(calls[2].init.method, "POST");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("falls back to ending the call when the refusal command times out or throws", async () => {
+  await withVapiEnvironment(async () => {
+    const originalFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (input, init) => {
+      calls.push({ url: String(input), init });
+      if (String(input) === `https://api.vapi.ai/call/${callId}`) {
+        return new Response(JSON.stringify({
+          id: callId,
+          orgId: "test-org",
+          assistantId: "assistant-123",
+          status: "in-progress",
+          monitor: {
+            controlUrl: `https://phone-call-websocket.vapi.ai/${callId}/control`,
+          },
+        }), { status: 200 });
+      }
+      if (calls.length === 2) throw new Error("simulated network timeout");
+      return new Response(JSON.stringify({ status: "ok" }), { status: 200 });
+    };
+
+    try {
+      await speakAndEndVapiCall(callId, "assistant-123", "The appointment was not created. Goodbye.");
+      assert.equal(calls.length, 3);
+      assert.equal(JSON.parse(calls[2].init.body).type, "end-call");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
+test("reports failure when both refusal speech and fallback call termination fail", async () => {
+  await withVapiEnvironment(async () => {
+    const originalFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = async (input, init) => {
+      calls.push({ url: String(input), init });
+      if (String(input) === `https://api.vapi.ai/call/${callId}`) {
+        return new Response(JSON.stringify({
+          id: callId,
+          orgId: "test-org",
+          assistantId: "assistant-123",
+          status: "in-progress",
+          monitor: {
+            controlUrl: `https://phone-call-websocket.vapi.ai/${callId}/control`,
+          },
+        }), { status: 200 });
+      }
+      return new Response(JSON.stringify({ error: "control unavailable" }), { status: 503 });
+    };
+
+    try {
+      await assert.rejects(
+        speakAndEndVapiCall(callId, "assistant-123", "The appointment was not created. Goodbye."),
+        /rejected both the server-authored refusal and the fallback end-call command/,
+      );
+      assert.equal(calls.length, 3);
+      assert.equal(JSON.parse(calls[2].init.body).type, "end-call");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
