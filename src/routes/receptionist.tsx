@@ -210,7 +210,7 @@ function ReceptionistPage() {
       reservedReservationId = result.reservationId;
       if (
         typeof result.businessLocalDate !== "string" ||
-        !/^\\d{4}-\\d{2}-\\d{2}$/.test(result.businessLocalDate) ||
+        !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(result.businessLocalDate) ||
         typeof result.businessLocalDateTime !== "string" ||
         !result.businessLocalDateTime.trim()
       ) {
