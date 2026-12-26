@@ -252,6 +252,18 @@ test("requires the first reply after the separate permission question to be affi
   assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
+test("rejects a direct refusal to callback-number storage permission", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    ["user", "No, don't save it."],
+  );
+  const result = verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /clear affirmative reply/i);
+});
+
 test("rejects a permission that is later retracted", () => {
   const artifact = transcript(
     validReadBack,
