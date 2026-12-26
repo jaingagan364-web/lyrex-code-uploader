@@ -90,19 +90,6 @@ export const Route = createFileRoute("/api/vapi/token")({
           }
 
           const business = businesses[0];
-          let businessClock: ReturnType<typeof formatBusinessLocalClock>;
-          try {
-            if (typeof business.timezone !== "string" || !business.timezone.trim()) {
-              throw new Error("The business timezone is not configured.");
-            }
-            businessClock = formatBusinessLocalClock(new Date(), business.timezone);
-          } catch {
-            return json(
-              { error: "Set a valid business timezone in Setup before starting the receptionist." },
-              409,
-            );
-          }
-
           if (
             business.vapi_provisioning_status !== "provisioned" ||
             typeof business.vapi_assistant_id !== "string" ||
@@ -158,6 +145,19 @@ export const Route = createFileRoute("/api/vapi/token")({
               assistantId,
             });
             return json({ error: "The receptionist configuration has changed. Sync the receptionist profile before starting a session." }, 503);
+          }
+
+          let businessClock: ReturnType<typeof formatBusinessLocalClock>;
+          try {
+            if (typeof business.timezone !== "string" || !business.timezone.trim()) {
+              throw new Error("The business timezone is not configured.");
+            }
+            businessClock = formatBusinessLocalClock(new Date(), business.timezone);
+          } catch {
+            return json(
+              { error: "Set a valid business timezone in Setup before starting the receptionist." },
+              409,
+            );
           }
 
           const { data: reservationResult, error: reservationError } = await supabase.rpc(
