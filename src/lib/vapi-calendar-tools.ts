@@ -11,7 +11,7 @@ import {
   googleCalendarRequest,
   type ServerSupabase,
 } from "@/lib/google-calendar-server";
-import { verifySpokenCallbackConsent } from "@/lib/callback-consent";
+import { hasConfirmedCallbackStorageConsent, verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import { speakAndEndVapiCall } from "@/lib/vapi-call-control";
 import {
   getEffectiveBookingCustomerName,
@@ -73,6 +73,26 @@ function safeString(value: unknown, maxLength = 200): string | null {
 
 function jsonError(message: string) {
   return { ok: false as const, message };
+}
+
+async function terminateBookingCallAfterConsentFailure(
+  callId: string,
+  business: BusinessCalendarProfile,
+) {
+  const refusalMessage =
+    "I cannot place this appointment because I could not verify the required callback-number confirmation and permission. I have not saved the number or created an appointment. Please contact the business directly. Goodbye.";
+  try {
+    if (!business.vapi_assistant_id) {
+      throw new Error("The business has no verified Vapi assistant ID for call termination.");
+    }
+    await speakAndEndVapiCall(callId, business.vapi_assistant_id, refusalMessage);
+  } catch (error) {
+    console.error("[vapi-calendar-tools] Could not terminate a booking call after consent verification failed", {
+      businessId: business.id,
+      callId,
+      error: error instanceof Error ? error.message : "Unknown error",
+    });
+  }
 }
 
 async function markBookingUncertain(
@@ -462,6 +482,25 @@ export async function dispatchCalendarTool(
   if (!isRecord(call.arguments)) return jsonError("The calendar request arguments were invalid.");
 
   const args = call.arguments;
+
+  // Enforce the storage-consent gate before date parsing, service resolution,
+  // Google token refresh, or availability calls can return a different error.
+  // A model-supplied boolean is never enough: the first reply to the first
+  // permission question must be an immediate, unambiguous yes, with no later
+  // withdrawal or number correction.
+  if (name === "calendar_set_appointment") {
+    const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
+    if (
+      args["customer_contact_consent"] !== true ||
+      !hasConfirmedCallbackStorageConsent(conversationArtifact, stagingTestPhoneEnabled)
+    ) {
+      await terminateBookingCallAfterConsentFailure(callId, business);
+      return jsonError(
+        "The callback-number storage permission was not clearly granted. No appointment was created. Do not claim that the appointment is confirmed.",
+      );
+    }
+  }
+
   const date = safeString(args["date"], 10);
   const serviceName = safeString(args["service_name"], 100);
   if (!date || !serviceName || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
@@ -628,27 +667,9 @@ export async function dispatchCalendarTool(
   // a server-authored refusal and end the call before returning the tool error.
   // This prevents a caller's "No" (or an incomplete/ambiguous consent
   // sequence) from being followed by a misleading spoken booking confirmation.
-  if (!consentEvidence.ok || args["customer_contact_consent"] !== true) {
-    const refusalMessage =
-      "I cannot place this appointment because I could not verify the required callback-number confirmation and permission. I have not saved the number or created an appointment. Please contact the business directly. Goodbye.";
-    try {
-      if (!business.vapi_assistant_id) {
-        throw new Error("The business has no verified Vapi assistant ID for call termination.");
-      }
-      await speakAndEndVapiCall(callId, business.vapi_assistant_id, refusalMessage);
-    } catch (error) {
-      console.error("[vapi-calendar-tools] Could not terminate a booking call after consent verification failed", {
-        businessId: business.id,
-        callId,
-        error: error instanceof Error ? error.message : "Unknown error",
-      });
-    }
-
-    return jsonError(
-      consentEvidence.ok
-        ? "The required callback-number permission was not explicitly confirmed. No appointment was created. Do not claim that the appointment is confirmed."
-        : consentEvidence.message,
-    );
+  if (!consentEvidence.ok) {
+    await terminateBookingCallAfterConsentFailure(callId, business);
+    return jsonError(consentEvidence.message);
   }
 
   const calendarAccountEmail = typeof calendarAccess.accountEmail === "string"
