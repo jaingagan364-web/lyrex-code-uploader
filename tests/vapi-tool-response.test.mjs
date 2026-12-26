@@ -208,6 +208,15 @@ test("rejects duplicate and whitespace-padded Vapi tool-call IDs", () => {
   );
 });
 
+test("rejects tool-call IDs longer than the dispatcher's accepted limit", () => {
+  assert.equal(
+    hasInvalidVapiToolCallBatch([
+      { id: "x".repeat(201), function: { name: "calendar_set_appointment" } },
+    ]),
+    true,
+  );
+});
+
 test("rejects padded function names so booking dispatch and batch guards agree", () => {
   assert.equal(
     hasInvalidVapiToolCallBatch([
