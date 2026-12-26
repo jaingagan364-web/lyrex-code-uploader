@@ -4,6 +4,8 @@ import test from "node:test";
 import {
   createVapiToolCallFailure,
   createVapiToolCallSuccess,
+  getVapiToolCallId,
+  hasUnsafeBookingToolBatch,
 } from "../src/lib/vapi-tool-response.ts";
 
 test("returns the documented terminal request-failed message for a refused booking", () => {
@@ -63,4 +65,56 @@ test("omits absent success data", () => {
     toolCallId: "tool-call-empty",
     result: JSON.stringify({ message: "The business is closed." }),
   });
+});
+
+
+test("rejects a Vapi batch containing multiple booking operations", () => {
+  assert.equal(
+    hasUnsafeBookingToolBatch([
+      { id: "booking-1", function: { name: "calendar_set_appointment" } },
+      { id: "booking-2", function: { name: "calendar_set_appointment" } },
+    ]),
+    true,
+  );
+});
+
+test("rejects a booking combined with availability or slot lookups", () => {
+  assert.equal(
+    hasUnsafeBookingToolBatch([
+      { id: "slots-1", function: { name: "calendar_slots" } },
+      { id: "booking-1", function: { name: "calendar_set_appointment" } },
+    ]),
+    true,
+  );
+  assert.equal(
+    hasUnsafeBookingToolBatch([
+      { id: "booking-1", name: "calendar_set_appointment" },
+      { id: "availability-1", name: "calendar_availability" },
+    ]),
+    true,
+  );
+});
+
+test("allows batches with no booking side effects and a single booking call", () => {
+  assert.equal(
+    hasUnsafeBookingToolBatch([
+      { id: "slots-1", function: { name: "calendar_slots" } },
+      { id: "availability-1", function: { name: "calendar_availability" } },
+    ]),
+    false,
+  );
+  assert.equal(
+    hasUnsafeBookingToolBatch([
+      { id: "booking-1", function: { name: "calendar_set_appointment" } },
+    ]),
+    false,
+  );
+  assert.equal(hasUnsafeBookingToolBatch([]), false);
+});
+
+test("extracts stable tool call IDs and safely handles malformed input", () => {
+  assert.equal(getVapiToolCallId({ id: "call-123" }), "call-123");
+  assert.equal(getVapiToolCallId({ id: "  " }), "unknown");
+  assert.equal(getVapiToolCallId(null), "unknown");
+  assert.equal(getVapiToolCallId([]), "unknown");
 });
