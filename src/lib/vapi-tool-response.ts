@@ -106,7 +106,10 @@ export function hasInvalidVapiToolCallBatch(toolCalls: unknown[]): boolean {
         ? (fn as Record<string, unknown>)["name"]
         : undefined;
     const name = typeof nestedName === "string" ? nestedName : call["name"];
-    if (typeof name !== "string" || !name.trim()) return true;
+    // Dispatch trims function names. Reject padded names here rather than
+    // allowing the booking-batch detector to see a different spelling from
+    // the dispatcher and accidentally miss a second booking operation.
+    if (typeof name !== "string" || !name.trim() || name.trim() !== name) return true;
   }
 
   return false;
