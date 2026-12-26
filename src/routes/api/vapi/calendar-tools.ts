@@ -172,31 +172,16 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           // before dispatch if a booking is combined with any other tool call;
           // the server must not guess ordering or create conflicting bookings.
           if (hasUnsafeBookingToolBatch(toolCalls)) {
-            let terminalMessageAssigned = false;
-            const results = toolCalls.map((toolCall) => {
-              const toolCallId = getVapiToolCallId(toolCall);
-              const terminalCallerMessage =
-                !terminalMessageAssigned &&
-                (() => {
-                  if (!isRecord(toolCall)) return false;
-                  const fn = toolCall["function"];
-                  const name = isRecord(fn) && typeof fn["name"] === "string"
-                    ? fn["name"]
-                    : toolCall["name"];
-                  if (name !== "calendar_set_appointment") return false;
-                  terminalMessageAssigned = true;
-                  return true;
-                })();
-
-              return createVapiCalendarToolCallFailure(
-                toolCallId,
+            const terminalMessage =
+              "I couldn't safely process those appointment actions together, so no booking has been confirmed. Please contact the business directly. Goodbye.";
+            const results = toolCalls.map((toolCall) =>
+              createVapiCalendarToolCallFailure(
+                getVapiToolCallId(toolCall),
                 getToolCallName(toolCall),
                 "Febily rejected this mixed or multiple booking tool batch. No appointment was created. Retry only one booking operation at a time.",
-                terminalCallerMessage
-                  ? "I couldn't safely process multiple appointment actions together, so I have not created an appointment. Please try one appointment request at a time. Goodbye."
-                  : undefined,
-              );
-            });
+                terminalMessage,
+              ),
+            );
             return json({ results });
           }
 
