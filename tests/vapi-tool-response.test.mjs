@@ -39,6 +39,21 @@ test("does not attach a terminal message to ordinary tool failures", () => {
   assert.equal("message" in result, false);
 });
 
+test("speaks a fixed recoverable booking failure without ending the call", () => {
+  const result = createVapiToolCallFailure(
+    "tool-call-retry",
+    "That time became unavailable.",
+    "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?",
+    false,
+  );
+
+  assert.deepEqual(result.message, {
+    type: "request-failed",
+    content: "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?",
+    endCallAfterSpokenEnabled: false,
+  });
+});
+
 test("omits blank terminal messages rather than sending an empty Vapi instruction", () => {
   const result = createVapiToolCallFailure("tool-call-789", "Booking refused.", "   ");
   assert.equal("message" in result, false);
