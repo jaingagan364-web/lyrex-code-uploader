@@ -5,7 +5,7 @@ export type VapiToolCallResult = {
   message?: {
     type: "request-failed";
     content: string;
-    endCallAfterSpokenEnabled: true;
+    endCallAfterSpokenEnabled: boolean;
   };
 };
 
@@ -18,6 +18,7 @@ export function createVapiToolCallFailure(
   toolCallId: string,
   error: string,
   callerMessage?: string,
+  endCallAfterSpokenEnabled = true,
 ): VapiToolCallResult {
   return {
     toolCallId,
@@ -27,7 +28,7 @@ export function createVapiToolCallFailure(
           message: {
             type: "request-failed" as const,
             content: callerMessage,
-            endCallAfterSpokenEnabled: true as const,
+            endCallAfterSpokenEnabled,
           },
         }
       : {}),
