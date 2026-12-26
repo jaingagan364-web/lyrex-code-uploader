@@ -5,6 +5,7 @@ import {
   createVapiToolCallFailure,
   createVapiToolCallSuccess,
   getVapiToolCallId,
+  hasInvalidVapiToolCallBatch,
   hasUnsafeBookingToolBatch,
 } from "../src/lib/vapi-tool-response.ts";
 
@@ -117,4 +118,42 @@ test("extracts stable tool call IDs and safely handles malformed input", () => {
   assert.equal(getVapiToolCallId({ id: "  " }), "unknown");
   assert.equal(getVapiToolCallId(null), "unknown");
   assert.equal(getVapiToolCallId([]), "unknown");
+});
+
+
+test("rejects malformed Vapi tool-call entries before dispatch", () => {
+  assert.equal(hasInvalidVapiToolCallBatch([null]), true);
+  assert.equal(hasInvalidVapiToolCallBatch(["not-an-object"]), true);
+  assert.equal(hasInvalidVapiToolCallBatch([{}]), true);
+  assert.equal(hasInvalidVapiToolCallBatch([{ id: "tool-1" }]), true);
+  assert.equal(
+    hasInvalidVapiToolCallBatch([{ id: "tool-1", function: { name: " " } }]),
+    true,
+  );
+});
+
+test("rejects duplicate and whitespace-padded Vapi tool-call IDs", () => {
+  assert.equal(
+    hasInvalidVapiToolCallBatch([
+      { id: "same-id", function: { name: "calendar_slots" } },
+      { id: "same-id", function: { name: "calendar_availability" } },
+    ]),
+    true,
+  );
+  assert.equal(
+    hasInvalidVapiToolCallBatch([
+      { id: " padded-id ", function: { name: "calendar_slots" } },
+    ]),
+    true,
+  );
+});
+
+test("accepts valid nested and legacy flattened Vapi tool-call shapes", () => {
+  assert.equal(
+    hasInvalidVapiToolCallBatch([
+      { id: "nested-1", function: { name: "calendar_slots", arguments: "{}" } },
+      { id: "flat-2", name: "calendar_availability", arguments: "{}" },
+    ]),
+    false,
+  );
 });
