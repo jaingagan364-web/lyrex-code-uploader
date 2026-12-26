@@ -282,8 +282,34 @@ export function verifySpokenCallbackConsent(
     };
   }
 
+  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
+
+  // Use the first complete-number read-back in this call, not the most recent
+  // one. A later assistant recap must not erase a caller's earlier refusal and
+  // turn "No" into consent after the model restarts the booking sequence.
+  let readBackIndex = -1;
+  for (let index = 0; index < turns.length; index += 1) {
+    const turn = turns[index];
+    if (
+      turn.role === "assistant" &&
+      isCallbackReadBackQuestion(turn.text, expectedPhoneDigits)
+    ) {
+      readBackIndex = index;
+      break;
+    }
+  }
+
+  if (readBackIndex < 0) {
+    return {
+      ok: false,
+      message: "The complete callback number was not read back and explicitly checked with the caller. Read the exact booking details and full callback number together, then ask whether they are correct. Do not book yet.",
+    };
+  }
+
+  // The first qualifying permission question after the read-back owns the
+  // consent sequence. A repeated question later in the call cannot reset it.
   let consentQuestionIndex = -1;
-  for (let index = turns.length - 1; index >= 0; index -= 1) {
+  for (let index = readBackIndex + 1; index < turns.length; index += 1) {
     const turn = turns[index];
     if (turn.role === "assistant" && isCallbackConsentQuestion(turn.text, stagingTestMode)) {
       consentQuestionIndex = index;
@@ -300,20 +326,7 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
-  let readBackIndex = -1;
-  for (let index = consentQuestionIndex - 1; index >= 0; index -= 1) {
-    const turn = turns[index];
-    if (
-      turn.role === "assistant" &&
-      isCallbackReadBackQuestion(turn.text, expectedPhoneDigits)
-    ) {
-      readBackIndex = index;
-      break;
-    }
-  }
-
-  if (readBackIndex < 0 || consentQuestionIndex - readBackIndex > 8) {
+  if (consentQuestionIndex - readBackIndex > 8) {
     return {
       ok: false,
       message: "The complete callback number was not read back and explicitly checked with the caller before permission was requested. Read the number back in natural US grouping, ask whether it is correct, wait for the caller's clear yes, then ask separately for permission to save it. Do not book yet.",
@@ -401,6 +414,19 @@ export function verifySpokenCallbackConsent(
       message: stagingTestMode
         ? "The live conversation does not show a clear affirmative reply after the staging test-number question. Do not create the staging appointment until the caller clearly agrees."
         : "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
+    };
+  }
+
+  // Once consent is granted, the next assistant action should be the booking
+  // tool call. A new question/re-read-back can confuse the caller and create a
+  // second yes/no sequence; never allow the model to reopen the transaction.
+  const assistantReopenedConfirmation = turns
+    .slice(consentQuestionIndex + 2)
+    .some((turn) => turn.role === "assistant" && /\?/.test(turn.text));
+  if (assistantReopenedConfirmation) {
+    return {
+      ok: false,
+      message: "The assistant asked another question after the caller granted permission. Do not reopen confirmation or book from this conversation; end this booking attempt.",
     };
   }
 
