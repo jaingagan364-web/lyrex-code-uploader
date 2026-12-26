@@ -4,6 +4,20 @@
 
 **Current PR Preview — December 24, 2026:** the validated application/test head `38caabb363ba9468472ee0609be5d2aeb380c471` has a separate READY Vercel Preview (`dpl_29UxiY62Wmep5DUtqJvgrLXD6Zp1`) with alias `calendar-staging.febily.com`. This is not a Netlify deployment and does not replace or publish the private Netlify trial. See [`RELEASE_READINESS.md`](./RELEASE_READINESS.md) for the current release snapshot; older Preview IDs and branch snapshots below are historical.
 
+## Current release-forward-port status — December 26, 2026
+
+The private Netlify trial remains connected to `deploy/netlify-free-migration` at commit `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`. It is **not** a current release deployment. A direct file-blob comparison against release code head `0c18d0a13fdda0f6372b18036385712a4e49a3f5` confirms material booking-safety drift:
+
+- The trial's `src/routes/api/vapi/calendar-tools.ts` is 7,738 bytes and its blob differs from the release version (11,024 bytes). The trial route lacks the full-batch malformed/duplicate-call validation and mixed/repeated-booking rejection.
+- The trial's `src/lib/vapi-calendar-tools.ts` (42,325 bytes) lacks the current first-response callback-consent refusal helper and fixed terminal messages for uncertain/unverified booking outcomes.
+- The trial's `src/lib/callback-consent.ts` (10,929 bytes) differs from the release version (18,767 bytes) and does not include the current first-affirmative-response guard.
+- The trial does not contain `src/lib/vapi-tool-response.ts`, the release's typed Vapi response serializer and batch validator.
+- The shared `package.json`, `package-lock.json`, and `netlify/functions/reconcile-vapi-reservations.mjs` blobs are byte-identical at the compared refs. The existing Netlify scheduled wrapper is therefore present, but these identical files do not make the application runtime equivalent.
+
+The current release source is covered by code-head `0c18d0a`: 442/442 webhook/booking tests passed, and all five PR workflows plus the Release Chain push check passed. Netlify release-candidate workflow #461 passed the official TanStack Start adapter build, scheduled-function safety checks, the 442-test suite, and production dependency audit. Those are **build/CI checks against the release PR**, not a deployment to the private Netlify site.
+
+**Do not switch the private Netlify site's deploy branch to the release branch, merge/force-push the divergent histories, or enable callbacks/scheduled mutations as a shortcut.** The trial is private, shares Staging services, and has its own deliberately disabled callback and schedule switches. A safe forward-port requires an owner-approved deployment-branch/site operation, reviewed provider-specific environment/secret scopes, and direct Netlify runtime checks. No Netlify site setting, deployment, DNS, callback, secret, schedule or visibility setting was changed by this review.
+
 ## What this branch changes
 
 - Uses Netlify's official `@netlify/vite-plugin-tanstack-start` adapter only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
