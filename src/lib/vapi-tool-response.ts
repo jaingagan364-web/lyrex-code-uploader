@@ -111,3 +111,30 @@ export function hasInvalidVapiToolCallBatch(toolCalls: unknown[]): boolean {
 
   return false;
 }
+
+/**
+ * Booking failures always use a server-authored caller message. Recoverable
+ * failures keep the call open; uncertain or unsafe outcomes pass a terminal
+ * message so the model cannot reinterpret an error as a confirmed booking.
+ */
+export function createVapiCalendarToolCallFailure(
+  toolCallId: string,
+  toolName: string,
+  error: string,
+  terminalCallerMessage?: string,
+): VapiToolCallResult {
+  if (typeof terminalCallerMessage === "string" && terminalCallerMessage.trim()) {
+    return createVapiToolCallFailure(toolCallId, error, terminalCallerMessage, true);
+  }
+
+  if (toolName === "calendar_set_appointment") {
+    return createVapiToolCallFailure(
+      toolCallId,
+      error,
+      "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?",
+      false,
+    );
+  }
+
+  return createVapiToolCallFailure(toolCallId, error);
+}
