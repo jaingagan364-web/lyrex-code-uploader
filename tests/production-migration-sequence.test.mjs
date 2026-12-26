@@ -1,0 +1,357 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import { dirname, join } from "node:path";
+import test from "node:test";
+
+const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+const script = readFileSync(
+  join(root, "scripts/local/rehearse-production-baseline.sh"),
+  "utf8",
+);
+const runbook = readFileSync(
+  join(root, "docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md"),
+  "utf8",
+);
+const googleGenerationTest = readFileSync(
+  join(root, "supabase/tests/20261224063143_google_calendar_connection_generation_fencing_test.sql"),
+  "utf8",
+);
+
+test("guarded local rehearsal applies the complete 30-migration runbook sequence in order", () => {
+  const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
+  assert.ok(migrationBlock, "script migration array must exist");
+
+  const scriptMigrations = [...migrationBlock.matchAll(/"([^"]+\.sql)"/g)]
+    .map((match) => match[1]);
+
+  const runbookSection = runbook.match(
+    /^## 3\. Proposed application order\n([\s\S]*?)^## 4\./m,
+  )?.[1];
+  assert.ok(runbookSection, "runbook migration order section must exist");
+
+  const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
+    .map((match) => match[1]);
+
+  assert.equal(scriptMigrations.length, 30);
+  assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
+  assert.deepEqual(scriptMigrations, runbookMigrations);
+  assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
+  assert.ok(scriptMigrations.includes("20261224130000_calendar_booking_uncertain_holds.sql"));
+  assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
+  assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
+  assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
+
+  for (const migration of scriptMigrations) {
+    assert.ok(
+      existsSync(join(root, "supabase/migrations", migration)),
+      "missing migration file: " + migration,
+    );
+  }
+});
+
+test("guarded local rehearsal runs all sixteen documented rollback-only SQL regressions", () => {
+  const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
+    .map((match) => match[1]);
+
+  assert.equal(scriptTests.length, 16);
+  assert.equal(new Set(scriptTests).size, scriptTests.length);
+
+  const paddleCompatibilityMigration = script.indexOf(
+    'if [[ "$migration" == "20261219000100_production_paddle_billing_period_compatibility.sql" ]]',
+  );
+  const paddleCompatibilityTest = script.indexOf(
+    'run_test "20261219000100_production_paddle_billing_period_compatibility_test.sql"',
+    paddleCompatibilityMigration,
+  );
+  const migrationLoopEnd = script.indexOf("\ndone", paddleCompatibilityMigration);
+  assert.ok(paddleCompatibilityMigration >= 0, "Paddle compatibility stage guard must exist");
+  assert.ok(paddleCompatibilityTest > paddleCompatibilityMigration);
+  assert.ok(migrationLoopEnd > paddleCompatibilityTest, "Paddle compatibility test must run inside the migration loop");
+  assert.equal(
+    scriptTests.filter((name) => name === "20261219000100_production_paddle_billing_period_compatibility_test.sql").length,
+    1,
+  );
+  assert.ok(scriptTests.includes("20261219000400_vapi_dashboard_recent_call_history_test.sql"));
+  assert.ok(scriptTests.includes("20261222000100_legal_policy_acceptances_test.sql"));
+  assert.ok(scriptTests.includes("20261223000100_production_server_role_table_acl_test.sql"));
+  assert.ok(scriptTests.includes("20261223000200_security_definer_search_path_test.sql"));
+  assert.ok(scriptTests.includes("20261224063143_google_calendar_connection_generation_fencing_test.sql"));
+  assert.ok(scriptTests.includes("20261224070000_paddle_webhook_durable_queue_test.sql"));
+  assert.ok(scriptTests.includes("20261224110000_unique_business_owner_test.sql"));
+  assert.ok(scriptTests.includes("20261224120000_vapi_active_reservation_retention_test.sql"));
+  assert.ok(scriptTests.includes("20261224130000_calendar_booking_uncertain_holds_test.sql"));
+  assert.ok(scriptTests.includes("20261224172604_calendar_booking_owner_resolution_test.sql"));
+  assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
+  assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
+
+  for (const testFile of scriptTests) {
+    assert.ok(
+      existsSync(join(root, "supabase/tests", testFile)),
+      "missing rollback-only test file: " + testFile,
+    );
+  }
+});
+
+
+test("separate FK index migration covers the four reviewed PostgreSQL 17 advisor findings", () => {
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261225000100_unindexed_foreign_key_indexes.sql"),
+    "utf8",
+  );
+  const sqlTest = readFileSync(
+    join(root, "supabase/tests/20261225000100_unindexed_foreign_key_indexes_test.sql"),
+    "utf8",
+  );
+
+  for (const indexName of [
+    "subscriptions_user_id_idx",
+    "business_calendar_oauth_states_business_id_idx",
+    "business_calendar_oauth_states_owner_id_idx",
+    "vapi_call_reservations_business_id_idx",
+  ]) {
+    assert.ok(migration.includes("create index if not exists " + indexName));
+    assert.ok(sqlTest.includes("'" + indexName + "'"));
+  }
+
+  assert.ok(!/create\s+index\s+concurrently/i.test(migration));
+  assert.ok(!migration.toLowerCase().includes("drop index"));
+  assert.ok(sqlTest.includes("i.indisvalid"));
+  assert.ok(sqlTest.includes("i.indisready"));
+  assert.ok(sqlTest.includes("i.indkey[0]"));
+  assert.ok(sqlTest.includes("rollback;"));
+});
+
+test("account export reads Vapi usage through its owner-scoped RPC without broadening ledger ACLs", () => {
+  const aclMigration = readFileSync(
+    join(root, "supabase/migrations/20261223000100_production_server_role_table_acl.sql"),
+    "utf8",
+  );
+  const aclSqlTest = readFileSync(
+    join(root, "supabase/tests/20261223000100_production_server_role_table_acl_test.sql"),
+    "utf8",
+  );
+  const usageExportSqlTest = readFileSync(
+    join(root, "supabase/tests/20261225125758_account_export_vapi_usage_rpc_test.sql"),
+    "utf8",
+  );
+  const usageExportMigration = readFileSync(
+    join(root, "supabase/migrations/20261225125758_account_export_vapi_usage_rpc.sql"),
+    "utf8",
+  );
+  const exportRoute = readFileSync(
+    join(root, "src/routes/api/account/data-export.ts"),
+    "utf8",
+  );
+
+  assert.ok(!aclMigration.includes("export_vapi_call_usage_for_owner"));
+  assert.ok(usageExportMigration.includes("create or replace function public.export_vapi_call_usage_for_owner"));
+  assert.ok(usageExportMigration.includes("join public.businesses as business"));
+  assert.ok(usageExportMigration.includes("where business.owner_id = p_owner_id"));
+  assert.ok(usageExportMigration.includes("revoke all privileges on table public.vapi_call_usage"));
+  assert.ok(usageExportMigration.includes("grant execute on function public.export_vapi_call_usage_for_owner(uuid)"));
+  assert.ok(!/grant\s+select[^;]*vapi_call_usage/is.test(usageExportMigration));
+  assert.ok(aclSqlTest.includes("service_role must not receive direct SELECT on the Vapi usage ledger"));
+  assert.ok(usageExportSqlTest.includes("export_vapi_call_usage_for_owner(uuid)"));
+  assert.ok(usageExportSqlTest.includes("Vapi usage export RPC must be postgres-owned, SECURITY DEFINER, search-path pinned, and owner-filtered"));
+  assert.ok(usageExportSqlTest.includes("Vapi usage export RPC must be executable only by service_role and its postgres owner"));
+  assert.ok(exportRoute.includes('"export_vapi_call_usage_for_owner"'));
+  assert.ok(!exportRoute.includes('.from("vapi_call_usage")'));
+});
+
+test("Setup profile writes use the authenticated server API, not browser table DML", () => {
+  const setupPage = readFileSync(join(root, "src/routes/setup.tsx"), "utf8");
+  const setupApi = readFileSync(join(root, "src/routes/api/business/setup.ts"), "utf8");
+
+  assert.ok(setupPage.includes('fetch("/api/business/setup"'));
+  assert.doesNotMatch(
+    setupPage,
+    /\.from\(["']businesses["']\)\s*\.\s*(?:insert|update|upsert)\s*\(/,
+    "the browser Setup page must not write business rows directly",
+  );
+  assert.ok(setupApi.includes('process.env["SUPABASE_SECRET_KEY"]'));
+  assert.ok(setupApi.includes("supabase.auth.getUser(accessToken)"));
+  assert.ok(setupApi.includes("userHasCurrentLegalAcceptance(supabase, authData.user.id)"));
+});
+
+test("business setup handles concurrent first-owner creation without exposing database errors", () => {
+  const setupRoute = readFileSync(
+    join(root, "src/routes/api/business/setup.ts"),
+    "utf8",
+  );
+  const ownerMigration = readFileSync(
+    join(root, "supabase/migrations/20261224110000_unique_business_owner.sql"),
+    "utf8",
+  );
+  const ownerSqlTest = readFileSync(
+    join(root, "supabase/tests/20261224110000_unique_business_owner_test.sql"),
+    "utf8",
+  );
+
+  assert.ok(setupRoute.includes("class SetupValidationError extends Error"));
+  assert.ok(setupRoute.includes('if (errorCode === "23505" && errorMessage.includes("businesses_owner_id_unique"))'));
+  assert.ok(setupRoute.includes("Refresh the page and continue."));
+  assert.ok(setupRoute.includes("Business setup could not be saved. Please try again."));
+  assert.ok(!setupRoute.includes("return json({ error: message }, 400)"));
+  assert.ok(ownerMigration.includes("create unique index if not exists businesses_owner_id_unique"));
+  assert.ok(ownerMigration.includes("having count(*) > 1"));
+  assert.ok(ownerSqlTest.includes("current_database() not in ('febily_full_sequence', 'febily_production_baseline')"));
+  assert.ok(ownerSqlTest.includes("when unique_violation then"));
+});
+
+test("local baseline guard rejects a partially applied dashboard history migration", () => {
+  assert.ok(
+    script.includes("to_regprocedure('public.get_vapi_recent_call_history(uuid,uuid,integer)') is null"),
+  );
+  assert.ok(script.includes("to_regclass('public.legal_policy_acceptances') is null"));
+  assert.ok(script.includes("Do not rerun this script automatically."));
+});
+
+test("Google Calendar generation regression refuses populated connection tables before touching business fixtures", () => {
+  const guard = googleGenerationTest.indexOf(
+    "Disposable-only test refused: business_calendar_connections contains existing rows",
+  );
+  const fixtureSelection = googleGenerationTest.indexOf("select b.id, b.owner_id");
+  const firstRpcMutation = googleGenerationTest.indexOf(
+    "v_result := public.begin_business_google_calendar_disconnect",
+  );
+  assert.ok(guard >= 0, "disposable-only populated-connection guard must exist");
+  assert.ok(fixtureSelection > guard, "guard must run before a business fixture is selected");
+  assert.ok(firstRpcMutation > guard, "guard must run before any fencing RPC is called");
+  assert.ok(googleGenerationTest.includes("synthetic Google grant fixtures already exist"));
+  assert.ok(googleGenerationTest.includes("v_shared_owner_id uuid := gen_random_uuid()"));
+  assert.ok(googleGenerationTest.includes("insert into auth.users (id) values (v_shared_owner_id)"));
+  assert.ok(googleGenerationTest.includes("v_shared_business_id, v_shared_owner_id, 0, v_oauth_started_at"));
+});
+
+test("Google Calendar generation regression is restricted to named disposable PostgreSQL databases", () => {
+  const databaseGuard = googleGenerationTest.indexOf(
+    "Disposable-only test refused: expected postgres on febily_full_sequence or febily_production_baseline",
+  );
+  const populatedConnectionGuard = googleGenerationTest.indexOf(
+    "Disposable-only test refused: business_calendar_connections contains existing rows",
+  );
+  const fixtureSelection = googleGenerationTest.indexOf("select b.id, b.owner_id");
+  const firstRpcMutation = googleGenerationTest.indexOf(
+    "v_result := public.begin_business_google_calendar_disconnect",
+  );
+  assert.ok(databaseGuard >= 0, "exact disposable database guard must exist");
+  assert.ok(populatedConnectionGuard > databaseGuard, "database guard must run before fixture checks");
+  assert.ok(fixtureSelection > populatedConnectionGuard, "database and data guards must run before fixture selection");
+  assert.ok(firstRpcMutation > fixtureSelection, "all test guards must run before fencing RPC calls");
+  assert.ok(googleGenerationTest.includes("current_database() not in ('febily_full_sequence', 'febily_production_baseline')"));
+  assert.ok(googleGenerationTest.includes("current_user <> 'postgres'"));
+});
+
+
+test("uncertain Google Calendar create outcomes remain durable booking overlap locks", () => {
+  const bookingTools = readFileSync(
+    join(root, "src/lib/vapi-calendar-tools.ts"),
+    "utf8",
+  );
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261224130000_calendar_booking_uncertain_holds.sql"),
+    "utf8",
+  );
+  const regression = readFileSync(
+    join(root, "supabase/tests/20261224130000_calendar_booking_uncertain_holds_test.sql"),
+    "utf8",
+  );
+
+  assert.ok(bookingTools.includes('"mark_business_calendar_booking_uncertain"'));
+  assert.ok(bookingTools.includes('reservationState === "reconciliation_required"'));
+  assert.ok(bookingTools.includes('existingHold.status !== "uncertain"'));
+  assert.ok(migration.includes("set status = 'uncertain'"));
+  assert.ok(migration.includes("where (status in ('creating', 'uncertain', 'confirmed'))"));
+  assert.ok(migration.includes("'state', 'reconciliation_required'"));
+  assert.ok(!migration.includes("delete from public.business_calendar_booking_holds"));
+  assert.ok(regression.includes("v_expired->>'state' is distinct from 'reconciliation_required'"));
+  assert.ok(regression.includes("v_second_conflict->>'state' is distinct from 'time_conflict'"));
+});
+
+
+test("owner booking reconciliation checks the selected writable Calendar before releasing uncertain holds", () => {
+  const route = readFileSync(
+    join(root, "src/routes/api/calendar/google/reconcile-booking.ts"),
+    "utf8",
+  );
+  const calendarServer = readFileSync(
+    join(root, "src/lib/google-calendar-server.ts"),
+    "utf8",
+  );
+  const selectRoute = readFileSync(
+    join(root, "src/routes/api/calendar/google/select.ts"),
+    "utf8",
+  );
+  const dashboardRoute = readFileSync(
+    join(root, "src/routes/api/business/dashboard.ts"),
+    "utf8",
+  );
+  const dashboardPage = readFileSync(
+    join(root, "src/routes/dashboard.tsx"),
+    "utf8",
+  );
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261224172604_calendar_booking_owner_resolution.sql"),
+    "utf8",
+  );
+  const regression = readFileSync(
+    join(root, "supabase/tests/20261224172604_calendar_booking_owner_resolution_test.sql"),
+    "utf8",
+  );
+
+  assert.ok(route.includes("getSingleOwnedBusiness(supabase, user.id)"));
+  assert.ok(route.includes("/users/me/calendarList/"));
+  assert.ok(route.includes('["owner", "writer"]'));
+  assert.ok(route.includes("googleStatus(error) !== 404"));
+  assert.ok(route.includes("uncertainSince + 120_000"));
+  assert.ok(route.includes("hold.google_calendar_id !== calendarAccess.calendarId"));
+  assert.ok(route.includes("hold.google_calendar_account_email !== activeCalendarEmail"));
+  assert.ok(route.includes("p_expected_connection_generation: calendarAccess.connectionGeneration"));
+  const generationRead = calendarServer.indexOf('.from("business_calendar_connection_generations")');
+  const connectionRead = calendarServer.indexOf('.from("business_calendar_connections")', generationRead);
+  assert.ok(generationRead >= 0 && connectionRead > generationRead);
+  assert.ok(calendarServer.includes("connectionGeneration"));
+  assert.ok(calendarServer.includes('"record_business_google_calendar_refresh_result"'));
+  assert.ok(calendarServer.includes("p_expected_generation: connectionGeneration"));
+  assert.ok(selectRoute.includes('"select_business_google_calendar_calendar"'));
+  assert.ok(selectRoute.includes("p_expected_generation: calendarAccess.connectionGeneration"));
+  assert.ok(route.includes('"list_business_uncertain_calendar_bookings"'));
+  assert.ok(route.includes('"release_business_calendar_booking_uncertain"'));
+  assert.ok(route.includes('privateProperties?.["febilyBusinessId"] === business.id'));
+  assert.ok(route.includes('privateProperties?.["febilyBookingId"] === hold.id'));
+  assert.ok(route.includes('privateProperties?.["customerPhoneE164"] === hold.customer_phone_e164'));
+  assert.ok(dashboardRoute.includes('"list_business_uncertain_calendar_bookings"'));
+  assert.ok(dashboardRoute.includes("uncertainAppointments:"));
+  assert.ok(dashboardPage.includes("/api/calendar/google/reconcile-booking"));
+  assert.ok(dashboardPage.includes("Check Google Calendar"));
+  assert.ok(migration.includes("h.status = 'uncertain'"));
+  assert.ok(migration.includes("h.updated_at <= now() - interval '2 minutes'"));
+  assert.ok(migration.includes("c.calendar_id = h.google_calendar_id"));
+  assert.ok(migration.includes("for share;"));
+  assert.ok(migration.includes("Serialize with disconnect/reconnect"));
+  assert.ok(migration.includes("h.google_calendar_account_email"));
+  assert.ok(migration.includes("p_expected_connection_generation bigint"));
+  assert.ok(migration.includes("g.generation = p_expected_connection_generation"));
+  assert.ok(migration.includes("select_business_google_calendar_calendar"));
+  assert.ok(migration.includes("create or replace function public.save_business_google_calendar_connection"));
+  assert.ok(migration.includes("set generation = g.generation + 1"));
+  assert.ok(migration.includes("return jsonb_build_object('result', 'saved', 'generation', v_generation)"));
+  assert.ok(migration.includes("create or replace function public.record_business_google_calendar_refresh_result"));
+  assert.ok(migration.includes("for update;"));
+  assert.ok(migration.includes("b.owner_id = p_owner_id"));
+  assert.ok(migration.includes("h.lease_expires_at <= now()"));
+  assert.ok(migration.includes("status = 'creating'"));
+  assert.ok(migration.includes("h.idempotency_key = p_idempotency_key"));
+  assert.ok(regression.includes("v_wrong_calendar_result is not false"));
+  assert.ok(regression.includes("v_stale_generation_result is not false"));
+  assert.ok(regression.includes("v_reconnect_stale_result is not false"));
+  assert.ok(regression.includes("v_reauthorization_stale_result is not false"));
+  assert.ok(regression.includes("v_stale_refresh_result is not false"));
+  assert.ok(regression.includes("v_too_early_result is not false"));
+  assert.ok(regression.includes("v_fresh_expired_release is not false"));
+  assert.ok(regression.includes("v_wrong_owner_result is not false"));
+  assert.ok(regression.includes("v_expired_status is distinct from 'uncertain'"));
+  assert.ok(regression.includes("v_wrong_owner_list_count <> 0"));
+  assert.ok(regression.includes("v_wrong_key_result is not false"));
+});

@@ -1,0 +1,488 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import {
+  hasConfirmedCallbackStorageConsent,
+  isCallbackConsentQuestion,
+  isCallbackReadBackQuestion,
+  isClearAffirmativeConsent,
+  isClearBookingDetailConfirmation,
+  verifySpokenCallbackConsent,
+} from "../src/lib/callback-consent.ts";
+
+test("accepts the standalone appointment-only callback consent question", () => {
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number only for appointment-related contact?"),
+    true,
+  );
+  assert.equal(
+    isCallbackConsentQuestion("Could we store the callback number only for appointment contact."),
+    true,
+  );
+});
+
+test("uses a separate staging-only test-number consent question without changing production wording", () => {
+  const stagingQuestion =
+    "May I save this test number only on the staging appointment record for verification?";
+
+  assert.equal(isCallbackConsentQuestion(stagingQuestion, true), true);
+  assert.equal(isCallbackConsentQuestion(stagingQuestion), false);
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number only for appointment-related contact?", true),
+    false,
+  );
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number only for appointment-related contact?"),
+    true,
+  );
+});
+
+test("rejects combined questions and broader or unrelated consent purposes", () => {
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number only for appointment-related contact, and what time works?"),
+    false,
+  );
+  assert.equal(
+    isCallbackConsentQuestion("May I save this number for appointments and promotions?"),
+    false,
+  );
+  assert.equal(
+    isCallbackConsentQuestion("Can I keep your phone number for future contact?"),
+    false,
+  );
+});
+
+test("requires the exact callback digits and an explicit read-back confirmation question", () => {
+  assert.equal(
+    isCallbackReadBackQuestion("I have 415-555-1212. Is that correct?", "4155551212"),
+    true,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("I have 415-555-1213. Is that correct?", "4155551212"),
+    false,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("I have +1 (415) 555-1212. Is that correct?", "4155551212"),
+    true,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("I have 415-555-12120. Is that correct?", "4155551212"),
+    false,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("I have 415-555-1212 ext 9. Is that correct?", "4155551212"),
+    false,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion("Your number is 415-555-1212.", "4155551212"),
+    false,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion(
+      "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+      "4155551212",
+    ),
+    true,
+  );
+  assert.equal(
+    isCallbackReadBackQuestion(
+      "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212 ext 9. Is that correct?",
+      "4155551212",
+    ),
+    false,
+  );
+});
+
+test("accepts only clear, complete affirmative replies", () => {
+  for (const reply of ["yes", "Yeah!", "yep", "Absolutely", "Of course", "No problem", "No worries"]) {
+    assert.equal(isClearAffirmativeConsent(reply), true, reply);
+  }
+});
+
+test("rejects negative, hesitant, or qualified replies", () => {
+  for (const reply of ["no", "not really", "I don't think so", "okay, I guess", "yes, but don't save it", "sure, maybe"]) {
+    assert.equal(isClearAffirmativeConsent(reply), false, reply);
+  }
+});
+
+const callbackNumber = "+14155551212";
+const bookingDetails = {
+  serviceName: "Test haircut",
+  date: "2026-12-18",
+  time: "9:00 AM",
+  customerName: "Jordan Miles",
+};
+
+function transcript(...turns) {
+  return { messages: turns.map(([role, message]) => ({ role, message })) };
+}
+
+const validReadBack = [
+  "assistant",
+  "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+];
+const validNumberReply = ["user", "Yes"];
+const validPermissionQuestion = [
+  "assistant",
+  "May I save this number only for appointment-related contact?",
+];
+const validPermissionReply = ["user", "Yes"];
+
+test("validates the live Vapi artifact bot/user message shape", () => {
+  const artifact = {
+    messages: [
+      {
+        role: "bot",
+        message: "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+      },
+      { role: "user", message: "Yes" },
+      {
+        role: "bot",
+        message: "May I save this number only for appointment-related contact?",
+      },
+      { role: "user", message: "Yes" },
+    ],
+  };
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
+});
+
+test("early callback-consent gate accepts only an immediate affirmative grant", () => {
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, validPermissionReply),
+    ),
+    true,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, ["user", "No, don't save it."]),
+    ),
+    false,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, ["user", "What will you use it for?"], validPermissionReply),
+    ),
+    false,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, validPermissionReply, ["user", "Actually, don't save it."]),
+    ),
+    false,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(transcript(validReadBack, validNumberReply)),
+    false,
+  );
+});
+
+test("early callback-consent gate recognizes the isolated staging permission question", () => {
+  const stagingQuestion = [
+    "assistant",
+    "May I save this test number only on the staging appointment record for verification?",
+  ];
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(stagingQuestion, validPermissionReply),
+      true,
+    ),
+    true,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(stagingQuestion, validPermissionReply),
+      false,
+    ),
+    false,
+  );
+});
+
+test("accepts the complete read-back and separate appointment-only permission sequence", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
+});
+
+test("accepts natural month abbreviations and spoken ampersand service names", () => {
+  const details = {
+    serviceName: "Wash & Blow-Dry",
+    date: "2026-12-18",
+    time: "9:30 AM",
+    customerName: "Avery O'Neil",
+  };
+  const artifact = transcript(
+    ["assistant", "For Fri, Dec 18 at 9:30 AM, I've got Wash and Blow-Dry for Avery O'Neil, callback 415-555-1212. Are those details correct?"],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, details), { ok: true });
+});
+
+test("rejects a callback-number confirmation that omits or changes booking details", () => {
+  const incompleteOrChangedRecaps = [
+    "I have a Beard trim appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Saturday, December 19 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Friday, December 18 at 9:15 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Friday, December 18 at 9 AM with Taylor Smith, and the callback number is 415-555-1212. Are those details correct?",
+  ];
+
+  for (const recap of incompleteOrChangedRecaps) {
+    const artifact = transcript(
+      ["assistant", recap],
+      validNumberReply,
+      validPermissionQuestion,
+      validPermissionReply,
+    );
+    assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false, recap);
+  }
+});
+
+test("accepts the complete isolated staging fixture recap and staging-only consent", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Test haircut",
+    date: "2026-12-18",
+    time: "9:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const stagingTranscript = transcript(
+    [
+      "assistant",
+      "I have a Test haircut appointment for Friday, December 18 at 9 AM for Staging Test Customer, using the non-routable test number 202-555-0143. Are those details correct?",
+    ],
+    ["user", "Yes"],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes"],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails, true),
+    { ok: true },
+  );
+  assert.equal(
+    verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails).ok,
+    false,
+  );
+});
+
+test("rejects a permission question without a preceding callback-number read-back", () => {
+  const artifact = transcript(validPermissionQuestion, validPermissionReply);
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("rejects a read-back containing a different callback number", () => {
+  const artifact = transcript(
+    ["assistant", "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1213. Are those details correct?"],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("requires the caller's first reply to directly answer the number read-back", () => {
+  const artifact = transcript(
+    validReadBack,
+    ["assistant", "I can help with that."],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("rejects a number confirmation that is later retracted", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    ["user", "Actually, that number is wrong."],
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("requires the first reply after the separate permission question to be affirmative", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    ["user", "What will you use it for?"],
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("rejects a direct refusal to callback-number storage permission", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    ["user", "No, don't save it."],
+  );
+  const result = verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /clear affirmative reply/i);
+});
+
+test("rejects a permission that is later retracted", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+    ["user", "Actually, don't save it."],
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("accepts natural confirmation wording for booking details without treating it as storage consent", () => {
+  assert.equal(isClearBookingDetailConfirmation("That's correct."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yeah, correct."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yes, that's right."), true);
+  assert.equal(isClearBookingDetailConfirmation("No, that's not correct."), false);
+  assert.equal(isClearAffirmativeConsent("That's correct."), false);
+});
+
+test("accepts the actual staging recap and later non-revoking remarks without reopening confirmation", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "10:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "assistant",
+      "I can do 10 AM on Monday, December 28, for a haircut. The callback number will be 202-555-0143. That's a non-working test number. I'll use the synthetic name Staging Test Customer. Please confirm these details are correct.",
+    ],
+    ["assistant", "Haircut."],
+    ["assistant", "Monday, December 28, at 10 AM, Staging Test Customer, 202-555-0143."],
+    ["user", "That's correct."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes."],
+    ["assistant", "Thank you. I will place that booking now."],
+    ["user", "You said it already."],
+    ["user", "Now book."],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true),
+    { ok: true },
+  );
+});
+
+test("rejects an earlier refusal even if the assistant repeats the recap and obtains another yes", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "10:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "assistant",
+      "I have a Haircut appointment for Monday, December 28 at 10 AM for Staging Test Customer, and the callback number is 202-555-0143. Are those details correct?",
+    ],
+    ["user", "No, that's not correct."],
+    [
+      "assistant",
+      "Let me read that back again: Haircut on Monday, December 28 at 10 AM for Staging Test Customer, callback number 202-555-0143. Is that correct?",
+    ],
+    ["user", "Yes, that's correct."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes."],
+  );
+
+  const result = verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /caller has not clearly confirmed the callback-number read-back/i);
+});
+
+test("rejects a second confirmation question after the caller grants storage permission", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "10:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "assistant",
+      "I have a Haircut appointment for Monday, December 28 at 10 AM for Staging Test Customer, and the callback number is 202-555-0143. Are those details correct?",
+    ],
+    ["user", "Yes, that's correct."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes."],
+    ["assistant", "I need to confirm the callback number. Is 202-555-0143 correct?"],
+    ["user", "Yes, that's correct."],
+  );
+
+  const result = verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /asked another question after the caller granted permission/i);
+});
+
+test("treats a later 'No, that's correct' as a terminal refusal after an earlier yes", () => {
+  const artifact = transcript(
+    [
+      "assistant",
+      "I can do Haircut at 10 AM on Monday, December 28. The customer name is Staging Test Customer and the callback test number is 202-555-0143. Are those details correct?",
+    ],
+    ["user", "Yes, that's correct."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes."],
+    ["assistant", "Would you like me to continue with the booking?"],
+    ["user", "No, that's correct."],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(
+      artifact,
+      "+12025550143",
+      {
+        serviceName: "Haircut - $25 - 30 minutes",
+        date: "2026-12-28",
+        time: "10:00 AM",
+        customerName: "Staging Test Customer",
+      },
+      true,
+    ),
+    {
+      ok: false,
+      message: "The live conversation does not show a clear affirmative reply after the staging test-number question. Do not create the staging appointment until the caller clearly agrees.",
+    },
+  );
+});
+
+test("rejects missing or malformed transcript artifacts", () => {
+  assert.equal(verifySpokenCallbackConsent(null, callbackNumber, bookingDetails).ok, false);
+  assert.equal(verifySpokenCallbackConsent({ messages: [{ role: "user", message: "Yes" }] }, callbackNumber, bookingDetails).ok, false);
+});

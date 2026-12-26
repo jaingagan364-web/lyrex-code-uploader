@@ -1,0 +1,83 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+const setup = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
+
+test("editing any business profile field marks Setup as dirty", () => {
+  for (const field of [
+    "setBusinessName(e.target.value)",
+    "setBusinessType(e.target.value)",
+    "setPhone(e.target.value)",
+    "setEmail(e.target.value)",
+    "setAddress(e.target.value)",
+    "setTimezone(e.target.value)",
+    "setInstructions(e.target.value)",
+    "setOpeningHours(e.target.value)",
+    "setServices(e.target.value)",
+    "setStaff(e.target.value)",
+    "setFaqs(e.target.value)",
+  ]) {
+    const i = setup.indexOf(field);
+    assert.ok(i >= 0, "missing profile field handler: " + field);
+    assert.ok(setup.slice(i, i + 120).includes("setProfileDirty(true)"), "field does not mark profile dirty: " + field);
+  }
+});
+
+test("Setup warns before unload and locks owner navigation while profile edits are unsaved", () => {
+  assert.ok(setup.includes("if (!profileDirty) return;"));
+  assert.ok(setup.includes('window.addEventListener("beforeunload", warnBeforeLeaving)'));
+  assert.ok(setup.includes('window.removeEventListener("beforeunload", warnBeforeLeaving)'));
+  assert.ok(setup.includes("navigationDisabled={saving || vapiPhoneBusy || calendarBusy || profileDirty}"));
+  assert.ok(setup.includes("Save your business details before leaving Setup."));
+  assert.ok(setup.includes("Save changes"));
+  assert.ok(setup.includes('businessId ? "No changes to save" : "Enter details to enable save"'));
+});
+
+test("all business profile fields are locked while the save request is in flight", () => {
+  for (const field of [
+    "setBusinessName(e.target.value)",
+    "setBusinessType(e.target.value)",
+    "setPhone(e.target.value)",
+    "setEmail(e.target.value)",
+    "setAddress(e.target.value)",
+    "setTimezone(e.target.value)",
+    "setInstructions(e.target.value)",
+    "setOpeningHours(e.target.value)",
+    "setServices(e.target.value)",
+    "setStaff(e.target.value)",
+    "setFaqs(e.target.value)",
+  ]) {
+    const i = setup.indexOf(field);
+    assert.ok(i >= 0, "missing profile field handler: " + field);
+    assert.ok(
+      setup.slice(i, i + 200).includes("disabled={saving}"),
+      "field remains editable while the save request is in flight: " + field,
+    );
+  }
+});
+
+test("saving clears the unsaved state only after the API confirms success", () => {
+  const responseCheck = setup.indexOf("if (!response.ok)");
+  const clearDirty = setup.indexOf("setProfileDirty(false)");
+  assert.ok(responseCheck >= 0);
+  assert.ok(clearDirty > responseCheck);
+  assert.ok(setup.includes("if (!profileDirty || saving) return;"));
+});
+
+test("Google OAuth connect is disabled until unsaved profile edits are saved", () => {
+  assert.ok(setup.includes("|| !calendarConsentAcknowledged || profileDirty"));
+  assert.ok(setup.includes("Save your business details before connecting or reconnecting Google Calendar."));
+});
+
+test("the bottom receptionist link cannot bypass the unsaved-profile guard", () => {
+  assert.ok(setup.includes("aria-disabled={profileDirty || saving || undefined}"));
+  assert.ok(setup.includes("if (profileDirty || saving) event.preventDefault()"));
+});
+
+test("phone import, connect and route repair wait until profile edits are saved", () => {
+  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty}"));
+  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim()"));
+  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}"));
+  assert.ok(setup.includes("Save your business details before importing, connecting or repairing phone routing. Disconnect remains available."));
+});

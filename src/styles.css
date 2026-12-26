@@ -144,3 +144,16 @@
     color: var(--color-foreground);
   }
 }
+
+/* Smoothly reveal hash-linked sections, including CTAs from other routes. */
+html {
+  scroll-behavior: smooth;
+  scroll-padding-top: 5rem;
+}
+
+/* Respect visitors who prefer reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

@@ -1,0 +1,54 @@
+name: Netlify release candidate build
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: netlify-release-candidate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verify Netlify release candidate build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out the release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check Netlify scheduled-function syntax
+        run: node --check netlify/functions/reconcile-vapi-reservations.mjs
+
+      - name: Test Netlify scheduled-function safety gates
+        run: node --test tests/netlify-scheduled-function.test.mjs
+
+      - name: Run the application regression suite
+        run: npm run test:webhooks
+
+      - name: Build using the official Netlify TanStack Start adapter
+        env:
+          NETLIFY: "true"
+          APP_DEPLOYMENT_ENV: preview
+        run: |
+          npm run build
+          test -d dist/client
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high

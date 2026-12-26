@@ -1,0 +1,328 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import test from "node:test";
+
+import { handleVapiAssistantRequest } from "../src/lib/vapi-inbound-phone.ts";
+
+const callId = "call-inbound-test-001";
+const phoneId = "phone-apex-test-001";
+const phoneNumber = "+15413200014";
+const assistantId = "assistant-apex-test-001";
+const businessId = "business-apex-test-001";
+const reservationId = "b2c8b7d2-48f0-4db1-8e31-54f8d44f9b20";
+
+const env = {
+  VERCEL_ENV: "preview",
+  VAPI_PHONE_LAUNCH_ENABLED: "true",
+  VAPI_ORG_ID: "org-febily-test",
+  PADDLE_PRICE_STARTER: "pri_starter_test",
+  PADDLE_PRICE_GROWTH: "pri_growth_test",
+  PADDLE_PRICE_PREMIUM: "pri_premium_test",
+};
+
+function makeRequest(options = {}) {
+  const {
+    type = "assistant-request",
+    orgId = env.VAPI_ORG_ID,
+    callType = "inboundPhoneCall",
+    callPhoneId = phoneId,
+    topLevelPhoneId = phoneId,
+    number = phoneNumber,
+  } = options;
+
+  return new Request("https://preview.febily.test/api/vapi/assistant-request", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({
+      phoneNumber: { id: topLevelPhoneId, number },
+      message: {
+        type,
+        call: {
+          id: callId,
+          orgId,
+          type: callType,
+          phoneNumberId: callPhoneId,
+          phoneNumber: { id: callPhoneId, number },
+        },
+      },
+    }),
+  });
+}
+
+function makeSupabase({
+  reserveData,
+  reserveError = null,
+  releaseError = null,
+}) {
+  const calls = [];
+  return {
+    calls,
+    client: {
+      rpc(name, args) {
+        calls.push({ name, args });
+        return {
+          async abortSignal() {
+            if (name === "reserve_vapi_inbound_call_minutes") {
+              const data = reserveData && typeof reserveData === "object"
+                ? { business_id: businessId, ...reserveData }
+                : reserveData ?? null;
+              return { data, error: reserveError };
+            }
+            if (name === "release_vapi_inbound_call_reservation") {
+              return { data: true, error: releaseError };
+            }
+            throw new Error("Unexpected RPC: " + name);
+          },
+        };
+      },
+    },
+  };
+}
+
+function makeDependencies(supabase, overrides = {}) {
+  return {
+    env: { ...env, ...overrides },
+    createSupabase: () => supabase.client,
+    hasLegalAcceptance: async () => true,
+
+  };
+}
+
+async function responseBody(response) {
+  assert.ok(response);
+  return response.json();
+}
+
+test("keeps assistant-request free of a Vapi API round-trip under its fixed 7.5-second deadline", () => {
+  const inboundSource = readFileSync(
+    new URL("../src/lib/vapi-inbound-phone.ts", import.meta.url),
+    "utf8",
+  );
+  assert.doesNotMatch(inboundSource, /fetchVapiAssistant/);
+  assert.match(inboundSource, /7\.5-second end-to-end deadline/);
+  assert.match(inboundSource, /INBOUND_LOOKUP_TIMEOUT_MS = 600/);
+  assert.match(inboundSource, /INBOUND_RESERVATION_TIMEOUT_MS = 2_700/);
+  assert.match(inboundSource, /INBOUND_CLEANUP_TIMEOUT_MS = 600/);
+  assert.match(inboundSource, /AbortSignal\.timeout\(INBOUND_LOOKUP_TIMEOUT_MS\)/);
+  assert.match(inboundSource, /AbortSignal\.timeout\(INBOUND_RESERVATION_TIMEOUT_MS\)/);
+  assert.match(inboundSource, /reserve_vapi_inbound_call_minutes/);
+  assert.match(inboundSource, /userHasCurrentLegalAcceptance\([\s\S]*AbortSignal\.timeout\(INBOUND_LOOKUP_TIMEOUT_MS\)/);
+  const legalAcceptanceSource = readFileSync(
+    new URL("../src/lib/legal-acceptance-server.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(legalAcceptanceSource, /query\.abortSignal\(signal\)/);
+});
+
+test("returns the verified saved assistant for a valid inbound request", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: false,
+    },
+  });
+
+  const response = await handleVapiAssistantRequest(makeRequest(), makeDependencies(supabase));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await responseBody(response), { assistantId });
+  assert.equal(supabase.calls.length, 1);
+  assert.equal(supabase.calls[0].name, "reserve_vapi_inbound_call_minutes");
+  assert.deepEqual(supabase.calls[0].args, {
+    p_vapi_phone_number_id: phoneId,
+    p_phone_number: phoneNumber,
+    p_vapi_call_id: callId,
+    p_starter_price_id: env.PADDLE_PRICE_STARTER,
+    p_growth_price_id: env.PADDLE_PRICE_GROWTH,
+    p_premium_price_id: env.PADDLE_PRICE_PREMIUM,
+  });
+});
+
+test("allows the Production inbound dispatcher only with both explicit opt-ins", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: false,
+    },
+  });
+  const response = await handleVapiAssistantRequest(
+    makeRequest(),
+    makeDependencies(supabase, {
+      VERCEL_ENV: "production",
+      VAPI_PHONE_LAUNCH_ENABLED: "true",
+      VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED: "true",
+    }),
+  );
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await responseBody(response), { assistantId });
+  assert.equal(supabase.calls.length, 1);
+  assert.equal(supabase.calls[0].name, "reserve_vapi_inbound_call_minutes");
+});
+
+test("fails closed before reserving minutes when the business has not accepted current policies", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: false,
+    },
+  });
+  const response = await handleVapiAssistantRequest(makeRequest(), {
+    ...makeDependencies(supabase),
+    hasLegalAcceptance: async () => false,
+  });
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /review updated service policies/i);
+  assert.equal(supabase.calls.length, 0);
+});
+
+test("accepts an idempotent active reservation for the same inbound call", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "active",
+      reservation_id: reservationId,
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+      reused: true,
+    },
+  });
+
+  const response = await handleVapiAssistantRequest(makeRequest(), makeDependencies(supabase));
+
+  assert.equal(response.status, 200);
+  assert.deepEqual(await responseBody(response), { assistantId });
+  assert.equal(supabase.calls.length, 1);
+});
+
+
+test("does not query the database when phone identity conflicts across payload locations", async () => {
+  const supabase = makeSupabase({ reserveData: null });
+  const response = await handleVapiAssistantRequest(
+    makeRequest({ topLevelPhoneId: "different-phone-id" }),
+    makeDependencies(supabase),
+  );
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /not configured/i);
+  assert.equal(supabase.calls.length, 0);
+});
+
+test("rejects a wrong Vapi organization or non-inbound call before reserving minutes", async () => {
+  for (const options of [
+    { orgId: "another-org" },
+    { callType: "outboundPhoneCall" },
+  ]) {
+    const supabase = makeSupabase({ reserveData: null });
+    const response = await handleVapiAssistantRequest(
+      makeRequest(options),
+      makeDependencies(supabase),
+    );
+    assert.equal(response.status, 200);
+    assert.match((await responseBody(response)).error, /verify this business phone call/i);
+    assert.equal(supabase.calls.length, 0);
+  }
+});
+
+test("fails closed outside Preview or when phone launch is disabled", async () => {
+  for (const overrides of [
+    { VERCEL_ENV: "production" },
+    {
+      VERCEL_ENV: "production",
+      VAPI_PHONE_LAUNCH_ENABLED: "true",
+    },
+    { VAPI_PHONE_LAUNCH_ENABLED: "false" },
+  ]) {
+    const supabase = makeSupabase({ reserveData: null });
+    const response = await handleVapiAssistantRequest(
+      makeRequest(),
+      makeDependencies(supabase, overrides),
+    );
+    assert.equal(response.status, 200);
+    assert.match((await responseBody(response)).error, /not active yet/i);
+    assert.equal(supabase.calls.length, 0);
+  }
+});
+
+test("returns a spoken denial for an unlinked number without inventing an assistant", async () => {
+  const supabase = makeSupabase({ reserveData: { state: "phone_not_linked" } });
+  const response = await handleVapiAssistantRequest(makeRequest(), makeDependencies(supabase));
+
+  assert.equal(response.status, 200);
+  const body = await responseBody(response);
+  assert.match(body.error, /not connected to an active Febily receptionist/i);
+  assert.equal("assistantId" in body, false);
+  assert.equal(supabase.calls.length, 1);
+});
+
+test("returns a spoken denial for an exhausted subscription", async () => {
+  const supabase = makeSupabase({ reserveData: { state: "exhausted" } });
+  const response = await handleVapiAssistantRequest(makeRequest(), makeDependencies(supabase));
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /used its included receptionist minutes/i);
+  assert.equal(supabase.calls.length, 1);
+});
+
+test("releases an ambiguous reservation when the reservation RPC errors", async () => {
+  const supabase = makeSupabase({
+    reserveError: { message: "simulated RPC timeout" },
+  });
+  const response = await handleVapiAssistantRequest(makeRequest(), makeDependencies(supabase));
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /temporarily unavailable/i);
+  assert.deepEqual(supabase.calls.map((call) => call.name), [
+    "reserve_vapi_inbound_call_minutes",
+    "release_vapi_inbound_call_reservation",
+  ]);
+  assert.deepEqual(supabase.calls[1].args, { p_vapi_call_id: callId });
+});
+
+test("releases a reserved row if the reservation RPC response is malformed", async () => {
+  const supabase = makeSupabase({
+    reserveData: {
+      state: "reserved",
+      reservation_id: "not-a-uuid",
+      assistant_id: assistantId,
+      max_duration_seconds: 600,
+    },
+  });
+  const response = await handleVapiAssistantRequest(makeRequest(), makeDependencies(supabase));
+
+  assert.equal(response.status, 200);
+  assert.match((await responseBody(response)).error, /temporarily unavailable/i);
+  assert.deepEqual(supabase.calls.map((call) => call.name), [
+    "reserve_vapi_inbound_call_minutes",
+    "release_vapi_inbound_call_reservation",
+  ]);
+});
+
+test("returns no assistant for malformed JSON or non-assistant messages", async () => {
+  const supabase = makeSupabase({ reserveData: null });
+  const invalidJson = new Request("https://preview.febily.test/api/vapi/assistant-request", {
+    method: "POST",
+    body: "{",
+  });
+  const invalidResponse = await handleVapiAssistantRequest(
+    invalidJson,
+    makeDependencies(supabase),
+  );
+  assert.equal(invalidResponse.status, 400);
+
+  const ignoredResponse = await handleVapiAssistantRequest(
+    makeRequest({ type: "end-of-call-report" }),
+    makeDependencies(supabase),
+  );
+  assert.equal(ignoredResponse, null);
+  assert.equal(supabase.calls.length, 0);
+});
