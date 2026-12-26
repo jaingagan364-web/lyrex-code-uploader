@@ -434,7 +434,7 @@ test("rejects a spoken staging number that differs from the fixed server fixture
     true,
   );
   assert.equal(result.ok, false);
-  if (!result.ok) assert.match(result.message, /did not match the fixed non-routable fixture/i);
+  if (!result.ok) assert.match(result.message, /complete callback number was not read back/i);
 });
 
 test("rejects a permission question without a preceding callback-number read-back", () => {
