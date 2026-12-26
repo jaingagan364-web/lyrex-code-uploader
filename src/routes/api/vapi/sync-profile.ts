@@ -281,16 +281,17 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             });
           }
 
+          const expectedSystemPrompt = buildBusinessReceptionistPrompt(
+            business,
+            true,
+            stagingTestPhoneEnabled,
+          );
           const updatedModel: JsonRecord = {
             ...model,
             messages: [
               {
                 role: "system",
-                content: buildBusinessReceptionistPrompt(
-                  business,
-                  true,
-                  stagingTestPhoneEnabled,
-                ),
+                content: expectedSystemPrompt,
               },
             ],
             tools: updatedTools,
@@ -365,6 +366,18 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             privateKey,
           );
           const persistedModel = isRecord(persisted.model) ? persisted.model : null;
+          const persistedModelMessages = Array.isArray(persistedModel?.["messages"])
+            ? persistedModel["messages"].filter(isRecord)
+            : [];
+          const persistedSystemPrompt = persistedModelMessages.find(
+            (item) => item["role"] === "system",
+          );
+          const persistedPromptMatches = Boolean(
+            persistedModel &&
+            isRecord(persistedSystemPrompt) &&
+            persistedSystemPrompt["content"] === expectedSystemPrompt &&
+            persistedModelMessages.length === 1,
+          );
           const persistedToolsMatch = Boolean(
             persistedModel &&
             calendarToolSetMatches(persistedModel["tools"], updatedTools),
@@ -411,9 +424,10 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             !persistedServerMessages.includes("assistant.started") ||
             !persistedServerMessages.includes("end-of-call-report") ||
             !persistedClientMessages.includes("transcript") ||
+            !persistedPromptMatches ||
             !persistedToolsMatch
           ) {
-            throw new Error("Vapi did not persist the expected first-message notice mode, calendar tools, assistant webhook, privacy artifact policy, live transcript client event, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
+            throw new Error("Vapi did not persist the expected system prompt, first-message notice mode, calendar tools, assistant webhook, privacy artifact policy, live transcript client event, timeout, retry policy, and minute-metering event configuration. The sync was not verified; do not start a test call or attempt a booking.");
           }
 
           return json({
