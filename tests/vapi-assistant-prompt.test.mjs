@@ -241,7 +241,10 @@ test("uses only synthetic name and non-routable number in isolated staging test 
   assert.match(prompt, /non-routable number/i);
   assert.match(prompt, /cannot receive calls/i);
   assert.match(prompt, /May I save this test number only on the staging appointment record for verification\?/);
-  assert.match(prompt, /complete callback test number 202-555-0143 in one uninterrupted assistant sentence/i);
+  assert.match(prompt, /fixed, server-assigned fictional Staging fixture/i);
+  assert.match(prompt, /Do not speak, recite, or generate any phone digits/i);
+  assert.match(prompt, /Recap the exact service, business-local date, time, and synthetic customer name/i);
+  assert.doesNotMatch(prompt, /complete callback test number 202-555-0143 in one uninterrupted assistant sentence/i);
   assert.match(prompt, /A clear 'no'.*is TERMINAL for this booking attempt/i);
   assert.match(prompt, /Immediately after the caller clearly says yes.*call calendar_set_appointment as your next assistant action/i);
   assert.match(prompt, /Only a new, separately initiated call may begin a new booking attempt/i);
