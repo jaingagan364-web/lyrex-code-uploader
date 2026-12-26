@@ -59,6 +59,13 @@ jobs:
             exit 1
           fi
 
+      # Run the complete repository webhook/booking regression suite on every
+      # release-branch push, including while the canonical release PR is Draft.
+      # This ensures consent and call-control changes are executed, not merely
+      # compiled and linted.
+      - name: Test webhook and booking regressions
+        run: npm run test:webhooks
+
       # TanStack Router generates the route tree during the build.
       - name: Production build
         run: npm run build
