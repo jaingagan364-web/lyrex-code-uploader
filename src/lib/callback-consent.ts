@@ -99,6 +99,53 @@ function explicitlyWithdrawsCallbackConsent(text: string): boolean {
   );
 }
 
+
+function explicitlyCorrectsCallbackNumber(text: string): boolean {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[.,!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  return (
+    /\b(?:number|phone)\b.{0,40}\b(?:wrong|incorrect|not correct|not right|a mistake)\b/.test(normalized) ||
+    /\b(?:wrong|incorrect)\s+(?:callback\s+)?(?:number|phone)\b/.test(normalized)
+  );
+}
+
+function containsExpectedCallbackDigits(text: string, expectedPhoneDigits: string): boolean {
+  const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
+  return new RegExp(
+    "(?<!\\\\d)(?:\\\\+?1[\\\\s().-]*)?" + phonePattern + "(?!\\\\d)",
+  ).test(text);
+}
+
+function assistantInterleavingsStayOnBookingDetails(
+  turns: ConversationTurn[],
+  readBackIndex: number,
+  firstUserIndex: number,
+  details: SpokenBookingDetails,
+  expectedPhoneDigits: string,
+): boolean {
+  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\\s)/, "");
+  return turns.slice(readBackIndex + 1, firstUserIndex).every((turn) => {
+    if (turn.role !== "assistant") return true;
+    const text = turn.text;
+    const neutralFiller = /^(?:one moment|hold on|just a second|give me a moment)[.!…]*$/i.test(text.trim());
+    if (neutralFiller) return true;
+
+    return (
+      spokenServiceNamePhrases(details.serviceName).some((phrase) => containsSpokenPhrase(text, phrase)) ||
+      expectedDatePhrases(details.date).some((phrase) => containsSpokenPhrase(text, phrase)) ||
+      containsSpokenPhrase(text, details.time) ||
+      containsSpokenPhrase(text, timeWithoutZeroMinutes) ||
+      containsSpokenPhrase(text, details.customerName) ||
+      containsExpectedCallbackDigits(text, expectedPhoneDigits)
+    );
+  });
+}
+
 type ConversationTurn = {
   role: "assistant" | "user";
   text: string;
@@ -282,16 +329,38 @@ export function verifySpokenCallbackConsent(
     .slice(readBackIndex + 1, consentQuestionIndex)
     .filter((turn) => turn.role === "user");
   const firstNumberConfirmation = numberReplies[0];
+  const firstNumberConfirmationIndex = turns.findIndex(
+    (turn, index) =>
+      index > readBackIndex &&
+      index < consentQuestionIndex &&
+      turn.role === "user",
+  );
+  const assistantAskedAnotherQuestion = turns
+    .slice(readBackIndex + 1, firstNumberConfirmationIndex)
+    .some((turn) => turn.role === "assistant" && /\?/.test(turn.text));
+  const interleavingsStayOnTopic = firstNumberConfirmationIndex >= 0 &&
+    !assistantAskedAnotherQuestion &&
+    assistantInterleavingsStayOnBookingDetails(
+      turns,
+      readBackIndex,
+      firstNumberConfirmationIndex,
+      bookingDetails,
+      expectedPhoneDigits,
+    );
   const laterNumberRetraction = numberReplies
     .slice(1)
-    .some((turn) => explicitlyWithdrawsCallbackConsent(turn.text));
+    .some((turn) =>
+      explicitlyWithdrawsCallbackConsent(turn.text) ||
+      explicitlyCorrectsCallbackNumber(turn.text)
+    );
 
-  // The assistant may naturally repeat or clarify details after the recap.
-  // Match the caller's first reply rather than requiring it to be the very
-  // next transcript turn, and fail only on an actual later retraction.
+  // The caller may answer after the assistant briefly repeats the same
+  // booking details, but unrelated assistant turns or a new question break
+  // the confirmation sequence. Actual later corrections still fail closed.
   if (
     !firstNumberConfirmation ||
     !isClearBookingDetailConfirmation(firstNumberConfirmation.text) ||
+    !interleavingsStayOnTopic ||
     laterNumberRetraction
   ) {
     return {
@@ -309,7 +378,10 @@ export function verifySpokenCallbackConsent(
   const firstConsentConfirmation = turns[consentQuestionIndex + 1];
   const laterConsentRetraction = consentReplies
     .slice(1)
-    .some((turn) => explicitlyWithdrawsCallbackConsent(turn.text));
+    .some((turn) =>
+      explicitlyWithdrawsCallbackConsent(turn.text) ||
+      explicitlyCorrectsCallbackNumber(turn.text)
+    );
 
   // The first reply must explicitly grant permission. Later non-retraction
   // remarks (for example, "You already said that" or "Now book") do not erase
