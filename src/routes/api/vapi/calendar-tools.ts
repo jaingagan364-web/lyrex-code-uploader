@@ -192,7 +192,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
               results.push({
                 toolCallId,
                 error: outcome.message,
-                ...("callerMessage" in outcome
+                ...("callerMessage" in outcome && typeof outcome.callerMessage === "string"
                   ? {
                       // Vapi's server-tool response can supply the exact
                       // request-failed message and end the call after speaking.
