@@ -99,6 +99,28 @@ test("accepts only clear, complete affirmative replies", () => {
   }
 });
 
+test("accepts explicit natural-language permission grants", () => {
+  for (const reply of [
+    "Yes, I give permission to save this test number for this test appointment.",
+    "I give permission to save this number for appointment-related contact.",
+    "I grant you permission to store this number for appointment-related contact.",
+    "I consent to saving this number for appointment-related contact.",
+    "You have my permission to keep this number for appointment-related contact.",
+  ]) {
+    assert.equal(isClearAffirmativeConsent(reply), true, reply);
+  }
+});
+
+test("rejects conditional or qualified natural-language permission grants", () => {
+  for (const reply of [
+    "I give permission to save this test number, but only if you call me first.",
+    "I grant you permission to store this number unless I change my mind.",
+    "Yes, I give permission to save this number, however not for this appointment.",
+  ]) {
+    assert.equal(isClearAffirmativeConsent(reply), false, reply);
+  }
+});
+
 test("rejects negative, hesitant, or qualified replies", () => {
   for (const reply of ["no", "not really", "I don't think so", "okay, I guess", "yes, but don't save it", "sure, maybe"]) {
     assert.equal(isClearAffirmativeConsent(reply), false, reply);
@@ -274,6 +296,41 @@ test("accepts the complete isolated staging fixture recap and staging-only conse
   assert.equal(
     verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails).ok,
     false,
+  );
+});
+
+test("accepts the live staging consent flow when Vapi splits the read-back and the caller gives explicit permission", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "11:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const stagingTranscript = transcript(
+    [
+      "assistant",
+      "11 AM is available for the haircut on Monday, December 28. For the staging test, I'll use Staging Test Customer and the callback number 202-550.",
+    ],
+    [
+      "assistant",
+      "0143, which is a fictional non-routable number saved only on the isolated staging appointment record and cannot receive calls. Are these details correct?",
+    ],
+    ["user", "Yeah."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    [
+      "user",
+      "Yes, I give permission to save this test number for this test appointment.",
+    ],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(stagingTranscript, true), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails, true),
+    { ok: true },
   );
 });
 

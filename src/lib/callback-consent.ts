@@ -53,6 +53,19 @@ export function isClearAffirmativeConsent(text: string): boolean {
     return false;
   }
 
+  // Accept an explicit natural-language permission grant, not just a one-word
+  // "yes". A caller may answer the purpose-limited question in a complete
+  // sentence (for example, "Yes, I give permission to save this test number
+  // for this test appointment."). Keep conditional or qualified grants closed.
+  const explicitPermissionGrant =
+    /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep)\b.{0,180})$/.test(normalized);
+  if (
+    explicitPermissionGrant &&
+    !/\b(?:but|however|unless|except|only if|as long as|provided that)\b/.test(normalized)
+  ) {
+    return true;
+  }
+
   // Require a complete, unambiguous affirmative reply. Do not accept a
   // positive prefix such as "okay" in hesitant or qualified answers like
   // "okay, I guess" or "yes, but don't save it".
@@ -211,7 +224,7 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
 
   if (!Array.isArray(rawMessages)) return [];
 
-  return rawMessages.flatMap((entry): ConversationTurn[] => {
+  const turns = rawMessages.flatMap((entry): ConversationTurn[] => {
     if (!isRecord(entry)) return [];
 
     const rawRole = typeof entry["role"] === "string"
@@ -229,6 +242,19 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
       ? [{ role, text }]
       : [];
   });
+
+  // Vapi can split one spoken assistant read-back over adjacent message
+  // fragments. Join consecutive assistant fragments so number/date/name
+  // validation sees the complete utterance, without merging across user turns.
+  return turns.reduce<ConversationTurn[]>((combined, turn) => {
+    const previous = combined[combined.length - 1];
+    if (previous?.role === "assistant" && turn.role === "assistant") {
+      previous.text += " " + turn.text;
+    } else {
+      combined.push({ ...turn });
+    }
+    return combined;
+  }, []);
 }
 
 export type SpokenBookingDetails = {
