@@ -4,7 +4,12 @@ import test from "node:test";
 import {
   endUnmeteredVapiCall,
   getTrustedVapiCallControlUrl,
+  speakAndEndVapiCall,
 } from "../src/lib/vapi-call-control.ts";
+
+test("keeps the legacy reservation-guard name as an alias of generic call termination", () => {
+  assert.equal(endUnmeteredVapiCall, speakAndEndVapiCall);
+});
 
 const callId = "00000000-0000-4000-8000-000000000001";
 
@@ -125,7 +130,7 @@ test("fetches and verifies the authoritative active call before sending control"
     };
 
     try {
-      await endUnmeteredVapiCall(
+      await speakAndEndVapiCall(
         callId,
         "assistant-123",
         "Reservation unavailable. Goodbye.",
