@@ -18,6 +18,20 @@ The current release source is covered by code-head `2ee73ee`: 446/446 webhook/bo
 
 **Do not switch the private Netlify site's deploy branch to the release branch, merge/force-push the divergent histories, or enable callbacks/scheduled mutations as a shortcut.** The trial is private, shares Staging services, and has its own deliberately disabled callback and schedule switches. A safe forward-port requires an owner-approved deployment-branch/site operation, reviewed provider-specific environment/secret scopes, and direct Netlify runtime checks. No Netlify site setting, deployment, DNS, callback, secret, schedule or visibility setting was changed by this review.
 
+### Owner-observed Netlify deployment log — December 26, 2026
+
+The owner opened the existing Netlify site's deployment log in the signed-in `lyrex-code-uploader` project. The log explicitly records:
+
+- Git reference: `refs/heads/deploy/netlify-free-migration`.
+- Netlify context: `production` (the site's primary Netlify deploy context; this does not mean Febily's commercial Production rollout is approved or active).
+- Build and deploy IDs: `6b29353e7a622031ce0ec08c` and `6b29353e7a622031ce0ec08e`.
+- The TanStack Start Vite build completed, the Netlify framework and scheduled functions were packaged, the secret scan checked 246 files and found no secrets, and Netlify reported the site deploy completed successfully.
+- The deployment uploaded zero new static files and zero new functions because the deployed contents already existed.
+
+This is direct owner-observed evidence that the existing Netlify site is building from a Git reference named `deploy/netlify-free-migration`, consistent with the same-named branch in this repository. The supplied excerpt does not itself print the remote repository URL or commit SHA, so those two values are not independently asserted from the log. The personal Netlify User settings page showed GitHub as "Not connected"; that account-level connected-account indicator is distinct from this project's observed Git-based deployment and is not a reason to reconnect or create a duplicate integration.
+
+The existing site is therefore still deploying the old migration branch, not the clean `deploy/netlify-free-release-candidate` branch. The clean candidate branch was created from the exact release PR head `e8c8bd946dca7ccb6acd159862bc31c2fc5c5490` and initially compared identical to `fix/secure-paddle-subscription-linking`. Do not change the site's production branch, enable a branch deploy, expose the site, move DNS, or alter credentials until the owner has a verified, working settings path and approves the isolated Preview operation. No Netlify setting was changed by this inspection.
+
 ## What this branch changes
 
 - Uses Netlify's official `@netlify/vite-plugin-tanstack-start` adapter only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
