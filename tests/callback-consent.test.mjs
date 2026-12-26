@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  hasConfirmedCallbackStorageConsent,
   isCallbackConsentQuestion,
   isCallbackReadBackQuestion,
   isClearAffirmativeConsent,
@@ -126,6 +127,58 @@ const validPermissionQuestion = [
   "May I save this number only for appointment-related contact?",
 ];
 const validPermissionReply = ["user", "Yes"];
+
+test("early callback-consent gate accepts only an immediate affirmative grant", () => {
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, validPermissionReply),
+    ),
+    true,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, ["user", "No, don't save it."]),
+    ),
+    false,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, ["user", "What will you use it for?"], validPermissionReply),
+    ),
+    false,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(validPermissionQuestion, validPermissionReply, ["user", "Actually, don't save it."]),
+    ),
+    false,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(transcript(validReadBack, validNumberReply)),
+    false,
+  );
+});
+
+test("early callback-consent gate recognizes the isolated staging permission question", () => {
+  const stagingQuestion = [
+    "assistant",
+    "May I save this test number only on the staging appointment record for verification?",
+  ];
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(stagingQuestion, validPermissionReply),
+      true,
+    ),
+    true,
+  );
+  assert.equal(
+    hasConfirmedCallbackStorageConsent(
+      transcript(stagingQuestion, validPermissionReply),
+      false,
+    ),
+    false,
+  );
+});
 
 test("accepts the complete read-back and separate appointment-only permission sequence", () => {
   const artifact = transcript(
