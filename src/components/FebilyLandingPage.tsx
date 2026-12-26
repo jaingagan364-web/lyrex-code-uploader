@@ -149,6 +149,10 @@ const faqs = [
     a: "Each AI receptionist session is limited to 10 minutes. The plan's monthly allowance is shared across calls during the billing period.",
   },
   {
+    q: "Do unused AI minutes roll over?",
+    a: "No. Your included AI minutes apply only to the current Paddle billing period and do not roll over. The allowance resets when the next billing period begins. If your minutes are used up, or there is not enough remaining to reserve a new session, new receptionist sessions are unavailable until the allowance renews. Febily does not automatically charge overage fees or upgrade your plan.",
+  },
+  {
     q: "Are phone-provider charges included in the monthly plan?",
     a: "Your Febily subscription includes the AI-minute allowance shown for your plan. Your phone or number provider may charge separately for number rental, call forwarding, or carrier usage. Check that provider's terms and rates for your account.",
   },
