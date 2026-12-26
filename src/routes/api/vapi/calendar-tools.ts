@@ -237,11 +237,14 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                 "callerMessage" in outcome &&
                 typeof outcome.callerMessage === "string" &&
                 outcome.callerMessage.trim().length > 0;
-              const callerMessage = hasTerminalCallerMessage
-                ? outcome.callerMessage
-                : name === "calendar_set_appointment"
-                  ? "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?"
-                  : undefined;
+              const callerMessage =
+                "callerMessage" in outcome &&
+                typeof outcome.callerMessage === "string" &&
+                outcome.callerMessage.trim().length > 0
+                  ? outcome.callerMessage
+                  : name === "calendar_set_appointment"
+                    ? "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?"
+                    : undefined;
 
               results.push(
                 createVapiToolCallFailure(
