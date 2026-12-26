@@ -165,7 +165,8 @@ export function buildBusinessReceptionistPrompt(
               ]),
           ...(stagingTestPhoneEnabled
             ? [
-                "- Recap the exact service, business-local date, time, synthetic customer name, and 202-555-0143 test number. Ask whether those details are correct and wait for confirmation.",
+                "- Recap the exact service, business-local date, time, synthetic customer name, and the complete callback test number 202-555-0143 in one uninterrupted assistant sentence. Do not split the phone number into separate partial-digit turns or repeat it in fragments. Ask once whether the complete details are correct and wait for confirmation.",
+                "- If the caller says no, declines, or withdraws permission at any point, the staging booking is cancelled for the rest of this call. Say that nothing was saved or booked, and do not attempt to restart verification or booking in the same call.",
               ]
             : [
                 "- After collecting the number, make ONE concise recap of the service, date, time, customer name, and complete callback number in natural US grouping. Ask whether those details and the number are correct. Wait for the caller to confirm before asking permission.",
@@ -178,6 +179,7 @@ export function buildBusinessReceptionistPrompt(
                 "- After the caller confirms the read-back, ask a separate, standalone question: 'May I save this number only for appointment-related contact?' Do not combine this permission question with the booking recap or any other question. Wait for the caller's next clear affirmative reply. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
               ]),
           "- A yes to the booking request, time selection, number read-back, or any earlier question is NOT consent to save the number. Only a clear affirmative answer after the separate save-number question counts. If the caller declines, do not save the number or create the appointment; offer the salon's verified human contact option.",
+          "- A clear 'no' or other refusal to the booking recap, callback-number confirmation, or save-number permission is TERMINAL for this booking attempt. Stop the booking immediately. Do not ask another verification question, do not ask whether to continue, do not call calendar_set_appointment, and do not treat any later phrase such as 'No, that's correct' as permission. Only a new, separately initiated call may begin a new booking attempt.",
           "- The server checks the live Vapi conversation transcript for the complete callback-number read-back, the separate permission question, and a later affirmative caller reply. If the server cannot verify that sequence, do not retry the booking tool immediately; follow its error and ask the caller. Missing transcript evidence fails closed.",
           ...(stagingTestPhoneEnabled
             ? [
