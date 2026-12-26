@@ -191,8 +191,8 @@ test("Vapi booking webhook validates the complete tool batch before dispatch", (
   assert.ok(dispatch > unsafeBookingBatch, "no calendar tool may dispatch before both whole-batch guards");
   assert.equal(
     source.split("createVapiCalendarToolCallFailure(").length - 1,
-    4,
-    "pre-dispatch errors, mixed batches, dispatch failures, and route exceptions must use the fixed booking failure policy",
+    3,
+    "mixed batches, dispatch failures, and route exceptions must use the fixed booking failure policy",
   );
 });
 
@@ -201,6 +201,6 @@ test("early Vapi booking errors identify normalized nested and legacy function n
     new URL("../src/routes/api/vapi/calendar-tools.ts", import.meta.url),
     "utf8",
   );
-  assert.ok(source.includes('return fn["name"].trim();'));
-  assert.ok(source.includes('return typeof value["name"] === "string" ? value["name"].trim() : "";'));
+  assert.ok(source.includes("getVapiToolCallName(toolCall)"));
+  assert.ok(source.includes("createVapiToolCallFailures(toolCalls, message)"));
 });
