@@ -235,6 +235,9 @@ test("uses only synthetic name and non-routable number in isolated staging test 
   assert.match(prompt, /non-routable number/i);
   assert.match(prompt, /cannot receive calls/i);
   assert.match(prompt, /May I save this test number only on the staging appointment record for verification\?/);
+  assert.match(prompt, /complete callback test number 202-555-0143 in one uninterrupted assistant sentence/i);
+  assert.match(prompt, /A clear 'no'.*is TERMINAL for this booking attempt/i);
+  assert.match(prompt, /Only a new, separately initiated call may begin a new booking attempt/i);
   assert.doesNotMatch(prompt, /Ask for a real phone number/);
   assert.doesNotMatch(prompt, /ask for a 10-digit US callback number/i);
 });
