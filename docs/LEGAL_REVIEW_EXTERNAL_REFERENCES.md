@@ -39,9 +39,26 @@
 
 ## 2. DPDP law and cross-border processing
 
-- [Digital Personal Data Protection Act, 2023 — official publication](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf).
-- [Digital Personal Data Protection Rules, 2025 — official Gazette publication](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf).
-- Ask privacy counsel familiar with the DPDP Act to confirm territorial scope, the commencement status of relevant provisions/rules as of the launch date, the operator's role, notices and rights handling, processor contracts, and cross-border access/transfers involving U.S. salons/callers and U.S.-hosted providers. This pack does not decide applicability or commencement.
+- [Digital Personal Data Protection Act, 2023 — official Gazette publication](https://www.meity.gov.in/static/uploads/2024/06/2bf1f0e9f04e6fb4f8fef35e82c42aa5.pdf).
+- [G.S.R. 843(E), 13 November 2025 — official DPDP Act commencement notification](https://egazette.gov.in/WriteReadData/2025/267647.pdf).
+- [Digital Personal Data Protection Rules, 2025 — official Gazette publication, G.S.R. 846(E)](https://www.meity.gov.in/static/uploads/2025/11/53450e6e5dc0bfa85ebd78686cadad39.pdf).
+- [G.S.R. 313(E), 11 April 2011 — official IT (Reasonable Security Practices and Procedures and Sensitive Personal Data or Information) Rules, 2011](https://meity.gov.in/sites/upload_files/dit/files/GSR313E_10511%281%29.pdf).
+
+### Commencement position checked 26 December 2026
+
+Do not describe the DPDP Act's main Data Fiduciary duties as already operative on this date. G.S.R. 843(E) appoints commencement in three tranches:
+
+| Effective date | Provisions brought into force by G.S.R. 843(E) | Practical interpretation for this review |
+|---|---|---|
+| 13 November 2025 | Act sections 1(2), 2, 18–26, 35, 38–43 and 44(1), 44(3); the Rules notification brings Rules 1, 2 and 17–21 into force | Definitions, Board/institutional and specified procedural provisions are operative. This is not the main set of Data Fiduciary processing duties. |
+| 13 November 2026 | Act section 6(9) and section 27(1)(d); Rule 4 of the 2025 Rules | This is the Consent Manager registration tranche. It is not the general commencement of the consent, notice, rights, security, processor-contract and Data Fiduciary obligations in sections 3–17. Febily is not presently designed as a Consent Manager; counsel should confirm that no activity changes this classification. |
+| 13 May 2027 | Act sections 3–5, section 6(1)–(8) and 6(10), sections 7–17, section 27 other than clause (d), sections 28–34, 36, 37 and 44(2); Rules 3, 5–16, 22 and 23 | The principal processing, notice, consent, Data Principal rights, Data Fiduciary/processor, security and related obligations are scheduled to commence in this tranche. Prepare before this date; do not claim they are already operative on 26 December 2026. |
+
+**Transitional point:** section 44(2), which omits section 43A of the Information Technology Act, 2000, is itself scheduled for 13 May 2027. Accordingly, on 26 December 2026, do not assume section 43A and the 2011 SPDI Rules have already been displaced. Counsel should assess whether Febily is within the relevant “body corporate” scope and whether any data processed is “sensitive personal data or information” under the SPDI Rules; ordinary caller contact details do not automatically fall into one of the listed SPDI categories. The commencement schedule is statutory timing only—it is not a conclusion that the SPDI Rules apply to every data item or that DPDP will not apply to Febily later.
+
+For Febily, treat the DPDP transition as a forward-readiness workstream: inventory data principals and processing locations; map controller/Data Fiduciary and processor roles; confirm lawful purposes/notices/consent; prepare access/correction/erasure/grievance handling, retention and security controls; execute appropriate processor terms; and map cross-border provider access. The Act's eventual section 3 territorial test focuses on processing within India and certain processing outside India in connection with offering goods/services to Data Principals in India. Since Febily is operated from India and processes live caller audio and account/customer data through its provider chain, have qualified counsel assess its exact role, processing locations, user/customer geography and commencement consequences. Do not assume the US salon target alone resolves territorial scope.
+
+Ask privacy counsel familiar with both the DPDP transition and the existing IT Act/SPDI framework to confirm the applicable regime as of the intended launch date, the operator's role, notices and rights handling, processor contracts, and cross-border access/transfers involving U.S. salons/callers and U.S.-hosted providers. This reference pack records the notified dates; it does not provide a fact-specific legal opinion or compliance clearance.
 
 ## 3. Google Calendar OAuth and user-data disclosures
 
