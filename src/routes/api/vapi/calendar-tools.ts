@@ -3,7 +3,7 @@ import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { createVapiToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
+import { createVapiToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
@@ -147,6 +147,13 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             return toolErrorResponse(calls, "Invalid number of tool calls.");
           }
 
+          // Validate every entry and ID before dispatching any member of the
+          // batch. Never process a partial batch or return ambiguous duplicate
+          // tool-call IDs that Vapi cannot map back to a single invocation.
+          if (hasInvalidVapiToolCallBatch(toolCalls)) {
+            return toolErrorResponse(calls, "The Vapi tool batch contains malformed or duplicate tool calls. No calendar action was processed.");
+          }
+
           // A booking changes external state. Reject the entire Vapi batch
           // before dispatch if a booking is combined with any other tool call;
           // the server must not guess ordering or create conflicting bookings.
@@ -180,7 +187,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
 
           const results = [];
           for (const toolCall of toolCalls) {
-            const toolCallId = typeof toolCall.id === "string" ? toolCall.id : "";
+            const toolCallId = getVapiToolCallId(toolCall);
             // Current Vapi ServerMessageToolCalls uses function.name and
             // function.arguments. Accept the older flattened variant too so
             // deployments during the schema transition remain compatible.
@@ -236,7 +243,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           );
           return json({
             results: (calls as ToolCall[]).map((toolCall) => ({
-              toolCallId: typeof toolCall.id === "string" ? toolCall.id : "unknown",
+              toolCallId: getVapiToolCallId(toolCall),
               error: "Febily could not safely complete this calendar request. Do not claim an appointment was booked.",
             })),
           });
