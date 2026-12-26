@@ -32,6 +32,17 @@ This is direct owner-observed evidence that the existing Netlify site is buildin
 
 The existing site is therefore still deploying the old migration branch, not the clean `deploy/netlify-free-release-candidate` branch. The clean candidate branch was created from the exact release PR head `e8c8bd946dca7ccb6acd159862bc31c2fc5c5490` and initially compared identical to `fix/secure-paddle-subscription-linking`. Do not change the site's production branch, enable a branch deploy, expose the site, move DNS, or alter credentials until the owner has a verified, working settings path and approves the isolated Preview operation. No Netlify setting was changed by this inspection.
 
+### Candidate Vercel Preview environment-scope review — December 26, 2026
+
+A read-only Vercel environment inventory was compared for the new `deploy/netlify-free-release-candidate` Preview branch and the existing `deploy/netlify-free-migration` Preview branch. No environment variables were changed and no secret values were retrieved.
+
+- The new release-candidate branch currently has **zero branch-scoped Preview variables**.
+- The existing migration branch has four branch-scoped Preview overrides: `APP_BASE_URL=https://calendar-staging.febily.com`, `GOOGLE_OAUTH_REDIRECT_URI=https://hooks-staging.febily.com/api/calendar/google/callback`, `CALLBACK_ONLY_HOST=hooks-staging.febily.com`, and `VAPI_PUBLIC_WEBHOOK_BASE_URL=https://hooks-staging.febily.com`.
+- Shared Preview `APP_BASE_URL` is `https://calendar-staging.febily.com`, but the shared Preview `GOOGLE_OAUTH_REDIRECT_URI` is `https://calendar-staging.febily.com/api/calendar/google/callback`. The candidate therefore does not inherit the existing migration branch's callback-only Google redirect or callback-host overrides.
+- The shared Preview configuration currently has these feature switches set to `true`: `GOOGLE_CALENDAR_CONNECT_ENABLED`, `VAPI_CALENDAR_TOOLS_ENABLED`, `VAPI_LAUNCH_ENABLED`, `VAPI_PHONE_LAUNCH_ENABLED`, and `VAPI_PROVISIONING_ENABLED`. These are existing shared Preview settings, not candidate-specific approvals.
+
+**Safety consequence:** the READY Vercel branch Preview is a build/deployment success only. Do not connect/disconnect Google, test OAuth, sync Vapi assistants/tools, launch/provision a phone, run a voice call, modify Paddle settings, or use customer data from this candidate until its Preview callback-routing and feature-enable scopes are deliberately reconciled. The old migration branch's callback-only routing must not be assumed to carry over to the candidate. Any candidate-scoped flag changes or callback-routing changes require explicit owner approval; production values, existing shared Preview values, and the old migration branch overrides must remain unchanged.
+
 ## What this branch changes
 
 - Uses Netlify's official `@netlify/vite-plugin-tanstack-start` adapter only when Netlify sets `NETLIFY=true`. Other builds keep the existing Lovable/Vercel configuration.
