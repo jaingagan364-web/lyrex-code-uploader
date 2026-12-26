@@ -105,6 +105,43 @@ function explicitlyWithdrawsCallbackConsent(text: string): boolean {
 }
 
 
+/**
+ * Cheap, fail-closed check used before availability or Calendar lookups.
+ * The first reply to the first callback-storage permission question must be an
+ * immediate affirmative, and no later user turn may withdraw or correct it.
+ * Full booking-detail/read-back verification remains in
+ * verifySpokenCallbackConsent.
+ */
+export function hasConfirmedCallbackStorageConsent(
+  artifact: unknown,
+  stagingTestMode = false,
+): boolean {
+  const turns = conversationTurnsFromArtifact(artifact);
+  const consentQuestionIndex = turns.findIndex(
+    (turn) =>
+      turn.role === "assistant" &&
+      isCallbackConsentQuestion(turn.text, stagingTestMode),
+  );
+  if (consentQuestionIndex < 0) return false;
+
+  const firstConsentReply = turns[consentQuestionIndex + 1];
+  if (
+    firstConsentReply?.role !== "user" ||
+    !isClearAffirmativeConsent(firstConsentReply.text)
+  ) {
+    return false;
+  }
+
+  return !turns
+    .slice(consentQuestionIndex + 2)
+    .filter((turn) => turn.role === "user")
+    .some(
+      (turn) =>
+        explicitlyWithdrawsCallbackConsent(turn.text) ||
+        explicitlyCorrectsCallbackNumber(turn.text),
+    );
+}
+
 function explicitlyCorrectsCallbackNumber(text: string): boolean {
   const normalized = text
     .toLowerCase()
