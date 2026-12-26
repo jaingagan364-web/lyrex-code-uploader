@@ -3,7 +3,7 @@ import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { createVapiCalendarToolCallFailure, createVapiToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
+import { createVapiCalendarToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
