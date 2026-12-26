@@ -190,7 +190,7 @@ test("Vapi booking webhook validates the complete tool batch before dispatch", (
   assert.ok(unsafeBookingBatch > invalidBatch, "mixed or repeated booking batches must be rejected after validation");
   assert.ok(dispatch > unsafeBookingBatch, "no calendar tool may dispatch before both whole-batch guards");
   assert.equal(
-    (source.match(/createVapiCalendarToolCallFailure\\(/g) ?? []).length,
+    source.split("createVapiCalendarToolCallFailure(").length - 1,
     4,
     "pre-dispatch errors, mixed batches, dispatch failures, and route exceptions must use the fixed booking failure policy",
   );
