@@ -645,11 +645,9 @@ export async function dispatchCalendarTool(
     stagingTestPhoneEnabled && customerPhone === "+12025550143",
   );
   // A model can ignore a failed tool result and still speak a false
-  // success message. When either the transcript or the model-supplied
-  // consent flag fails verification, interrupt that assistant response with
-  // a server-authored refusal and end the call before returning the tool error.
-  // This prevents a caller's "No" (or an incomplete/ambiguous consent
-  // sequence) from being followed by a misleading spoken booking confirmation.
+  // success message. Return a terminal request-failed message with the tool
+  // error so Vapi speaks this exact server-authored refusal and ends the call,
+  // rather than asking the model to decide how to handle an ambiguous result.
   if (!consentEvidence.ok) {
     return jsonTerminalError(
       consentEvidence.message,
