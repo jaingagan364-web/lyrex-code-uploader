@@ -59,6 +59,46 @@ export function isClearAffirmativeConsent(text: string): boolean {
   return /^(?:(?:yes|yeah|yep|yup|sure|absolutely|of course|okay|ok)(?:\s+(?:please|thanks|thank you|go ahead|do that|book it|save it|that's fine|that is fine|that's okay|that is okay|you may|you can))?|(?:that's fine|that is fine|that's okay|that is okay|go ahead|please do|i agree|you may|you can))$/.test(normalized);
 }
 
+
+/**
+ * A booking-detail read-back asks whether the details are correct, so natural
+ * replies such as "That's correct" are affirmative for that question. Keep
+ * this broader wording separate from storage consent, which still requires an
+ * unambiguous permission response such as "Yes".
+ */
+export function isClearBookingDetailConfirmation(text: string): boolean {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[.,!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without|instead)\b/.test(normalized)) {
+    return false;
+  }
+
+  if (isClearAffirmativeConsent(text)) return true;
+
+  return /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:that's|that is)\s+)?(?:correct|right|exactly)$/.test(normalized);
+}
+
+function explicitlyWithdrawsCallbackConsent(text: string): boolean {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[.,!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (isClearAffirmativeConsent(text)) return false;
+
+  return (
+    /^(?:no|no thanks|no thank you|stop|cancel|actually no|i changed my mind|i do not consent|i don't consent|don't save it|do not save it|please don't save it|please do not save it|withdraw my consent|revoke my consent)$/.test(normalized) ||
+    /\b(?:don't save|do not save|don't store|do not store|don't keep|do not keep|i withdraw consent|i revoke consent|i changed my mind)\b/.test(normalized)
+  );
+}
+
 type ConversationTurn = {
   role: "assistant" | "user";
   text: string;
@@ -152,10 +192,21 @@ function expectedDatePhrases(date: string) {
   ];
 }
 
+function spokenServiceNamePhrases(serviceName: string): string[] {
+  const fullName = serviceName.trim();
+  // Business service labels commonly include price and duration metadata,
+  // while a natural spoken recap may use the unique service name only.
+  // The calendar tool still receives and resolves the exact configured name.
+  const conciseName = fullName
+    .replace(/\s*[-–—]\s*\$\s*\d+(?:\.\d{1,2})?(?:\s*[-–—]\s*\d+\s*(?:minutes?|mins?|hours?|hrs?))?\s*$/i, "")
+    .trim();
+  return [...new Set([fullName, conciseName].filter(Boolean))];
+}
+
 function bookingDetailsWereReadBack(text: string, details: SpokenBookingDetails) {
   const timeWithoutZeroMinutes = details.time.replace(/:00(?=\s)/, "");
   return (
-    containsSpokenPhrase(text, details.serviceName) &&
+    spokenServiceNamePhrases(details.serviceName).some((phrase) => containsSpokenPhrase(text, phrase)) &&
     expectedDatePhrases(details.date).some((phrase) => containsSpokenPhrase(text, phrase)) &&
     (
       containsSpokenPhrase(text, details.time) ||
@@ -230,14 +281,18 @@ export function verifySpokenCallbackConsent(
   const numberReplies = turns
     .slice(readBackIndex + 1, consentQuestionIndex)
     .filter((turn) => turn.role === "user");
-  const firstNumberConfirmation = turns[readBackIndex + 1];
-  const lastNumberConfirmation = numberReplies.at(-1);
+  const firstNumberConfirmation = numberReplies[0];
+  const laterNumberRetraction = numberReplies
+    .slice(1)
+    .some((turn) => explicitlyWithdrawsCallbackConsent(turn.text));
 
+  // The assistant may naturally repeat or clarify details after the recap.
+  // Match the caller's first reply rather than requiring it to be the very
+  // next transcript turn, and fail only on an actual later retraction.
   if (
-    firstNumberConfirmation?.role !== "user" ||
-    !isClearAffirmativeConsent(firstNumberConfirmation.text) ||
-    !lastNumberConfirmation ||
-    !isClearAffirmativeConsent(lastNumberConfirmation.text)
+    !firstNumberConfirmation ||
+    !isClearBookingDetailConfirmation(firstNumberConfirmation.text) ||
+    laterNumberRetraction
   ) {
     return {
       ok: false,
@@ -252,13 +307,17 @@ export function verifySpokenCallbackConsent(
     .slice(consentQuestionIndex + 1)
     .filter((turn) => turn.role === "user");
   const firstConsentConfirmation = turns[consentQuestionIndex + 1];
-  const lastConsentConfirmation = consentReplies.at(-1);
+  const laterConsentRetraction = consentReplies
+    .slice(1)
+    .some((turn) => explicitlyWithdrawsCallbackConsent(turn.text));
 
+  // The first reply must explicitly grant permission. Later non-retraction
+  // remarks (for example, "You already said that" or "Now book") do not erase
+  // consent; an explicit later refusal still fails closed.
   if (
     firstConsentConfirmation?.role !== "user" ||
     !isClearAffirmativeConsent(firstConsentConfirmation.text) ||
-    !lastConsentConfirmation ||
-    !isClearAffirmativeConsent(lastConsentConfirmation.text)
+    laterConsentRetraction
   ) {
     return {
       ok: false,
