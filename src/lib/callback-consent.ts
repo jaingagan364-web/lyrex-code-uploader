@@ -93,6 +93,11 @@ function explicitlyWithdrawsCallbackConsent(text: string): boolean {
 
   if (isClearAffirmativeConsent(text)) return false;
 
+  // A reply beginning with "no" is a refusal even when followed by a
+  // clarification such as "No, that's correct." Once declined, do not
+  // reinterpret the rest of that turn as affirmative consent.
+  if (normalized === "no" || normalized.startsWith("no ")) return true;
+
   return (
     /^(?:no|no thanks|no thank you|stop|cancel|actually no|i changed my mind|i do not consent|i don't consent|don't save it|do not save it|please don't save it|please do not save it|withdraw my consent|revoke my consent)$/.test(normalized) ||
     /\b(?:don't save|do not save|don't store|do not store|don't keep|do not keep|i withdraw consent|i revoke consent|i changed my mind)\b/.test(normalized)
