@@ -48,8 +48,8 @@ function isRecord(value: unknown): value is JsonRecord {
 function getToolCallName(value: unknown): string {
   if (!isRecord(value)) return "";
   const fn = value["function"];
-  if (isRecord(fn) && typeof fn["name"] === "string") return fn["name"];
-  return typeof value["name"] === "string" ? value["name"] : "";
+  if (isRecord(fn) && typeof fn["name"] === "string") return fn["name"].trim();
+  return typeof value["name"] === "string" ? value["name"].trim() : "";
 }
 
 function toolErrorResponse(toolCalls: unknown, message: string) {
