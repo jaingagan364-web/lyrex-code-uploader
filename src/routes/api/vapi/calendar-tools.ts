@@ -146,7 +146,16 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             return toolErrorResponse(calls, "Invalid number of tool calls.");
           }
 
-          const results: Array<{ toolCallId: string; result?: string; error?: string }> = [];
+          const results: Array<{
+            toolCallId: string;
+            result?: string;
+            error?: string;
+            message?: {
+              type: "request-failed";
+              content: string;
+              endCallAfterSpokenEnabled: true;
+            };
+          }> = [];
           for (const toolCall of toolCalls) {
             const toolCallId = typeof toolCall.id === "string" ? toolCall.id : "";
             // Current Vapi ServerMessageToolCalls uses function.name and
@@ -180,7 +189,23 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             );
 
             if (!outcome.ok) {
-              results.push({ toolCallId, error: outcome.message });
+              results.push({
+                toolCallId,
+                error: outcome.message,
+                ...("callerMessage" in outcome
+                  ? {
+                      // Vapi's server-tool response can supply the exact
+                      // request-failed message and end the call after speaking.
+                      // This avoids relying on the model to interpret a tool
+                      // error correctly after a caller has refused consent.
+                      message: {
+                        type: "request-failed" as const,
+                        content: outcome.callerMessage,
+                        endCallAfterSpokenEnabled: true as const,
+                      },
+                    }
+                  : {}),
+              });
             } else {
               results.push({
                 toolCallId,
