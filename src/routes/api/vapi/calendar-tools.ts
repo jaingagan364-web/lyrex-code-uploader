@@ -45,13 +45,27 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
+function getToolCallName(value: unknown): string {
+  if (!isRecord(value)) return "";
+  const fn = value["function"];
+  if (isRecord(fn) && typeof fn["name"] === "string") return fn["name"];
+  return typeof value["name"] === "string" ? value["name"] : "";
+}
+
 function toolErrorResponse(toolCalls: unknown, message: string) {
   const calls = Array.isArray(toolCalls) ? toolCalls.slice(0, 5) : [];
   return json({
-    results: calls.map((call) => ({
-      toolCallId: isRecord(call) && typeof call.id === "string" ? call.id : "unknown",
-      error: message,
-    })),
+    results: calls.map((call) => {
+      const isBooking = getToolCallName(call) === "calendar_set_appointment";
+      return createVapiToolCallFailure(
+        getVapiToolCallId(call),
+        message,
+        isBooking
+          ? "I couldn't safely process your appointment request, so I cannot confirm a booking. Please contact the business directly. Goodbye."
+          : undefined,
+        true,
+      );
+    }),
   });
 }
 
@@ -219,13 +233,22 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             );
 
             if (!outcome.ok) {
+              const hasTerminalCallerMessage =
+                "callerMessage" in outcome &&
+                typeof outcome.callerMessage === "string" &&
+                outcome.callerMessage.trim().length > 0;
+              const callerMessage = hasTerminalCallerMessage
+                ? outcome.callerMessage
+                : name === "calendar_set_appointment"
+                  ? "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?"
+                  : undefined;
+
               results.push(
                 createVapiToolCallFailure(
                   toolCallId,
                   outcome.message,
-                  "callerMessage" in outcome && typeof outcome.callerMessage === "string"
-                    ? outcome.callerMessage
-                    : undefined,
+                  callerMessage,
+                  hasTerminalCallerMessage,
                 ),
               );
             } else {
@@ -241,11 +264,19 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             "[vapi-calendar-tools] Tool request failed",
             error instanceof Error ? error.message : "Unknown error",
           );
+          const failedCalls = Array.isArray(calls) ? calls as ToolCall[] : [];
           return json({
-            results: (calls as ToolCall[]).map((toolCall) => ({
-              toolCallId: getVapiToolCallId(toolCall),
-              error: "Febily could not safely complete this calendar request. Do not claim an appointment was booked.",
-            })),
+            results: failedCalls.map((toolCall) => {
+              const isBooking = getToolCallName(toolCall) === "calendar_set_appointment";
+              return createVapiToolCallFailure(
+                getVapiToolCallId(toolCall),
+                "Febily could not safely complete this calendar request. Do not claim an appointment was booked.",
+                isBooking
+                  ? "I can't verify whether that appointment was created. Please don't submit another booking. The business needs to check its calendar before confirming. Goodbye."
+                  : undefined,
+                true,
+              );
+            }),
           });
         }
       },
