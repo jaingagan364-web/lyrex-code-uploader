@@ -6,7 +6,7 @@
 
 ## Current release-forward-port status — December 26, 2026
 
-The private Netlify trial remains connected to `deploy/netlify-free-migration` at commit `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`. It is **not** a current release deployment. A direct file-blob comparison against release code head `0c18d0a13fdda0f6372b18036385712a4e49a3f5` confirms material booking-safety drift:
+The private Netlify trial remains connected to `deploy/netlify-free-migration` at commit `9b0b118e4f2857d1d4f71e0e27b6d16283bd8a2e`. It is **not** a current release deployment. A direct file-blob comparison against release code head `5a013bf609f9c9484e223ae14a401f472321f235` confirms material booking-safety drift:
 
 - The trial's `src/routes/api/vapi/calendar-tools.ts` is 7,738 bytes and its blob differs from the release version (11,024 bytes). The trial route lacks the full-batch malformed/duplicate-call validation and mixed/repeated-booking rejection.
 - The trial's `src/lib/vapi-calendar-tools.ts` (42,325 bytes) lacks the current first-response callback-consent refusal helper and fixed terminal messages for uncertain/unverified booking outcomes.
@@ -14,7 +14,7 @@ The private Netlify trial remains connected to `deploy/netlify-free-migration` a
 - The trial does not contain `src/lib/vapi-tool-response.ts`, the release's typed Vapi response serializer and batch validator.
 - The shared `package.json`, `package-lock.json`, and `netlify/functions/reconcile-vapi-reservations.mjs` blobs are byte-identical at the compared refs. The existing Netlify scheduled wrapper is therefore present, but these identical files do not make the application runtime equivalent.
 
-The current release source is covered by code-head `0c18d0a`: 442/442 webhook/booking tests passed, and all five PR workflows plus the Release Chain push check passed. Netlify release-candidate workflow #461 passed the official TanStack Start adapter build, scheduled-function safety checks, the 442-test suite, and production dependency audit. Those are **build/CI checks against the release PR**, not a deployment to the private Netlify site.
+The current release source is covered by code-head `5a013bf`: 444/444 webhook/booking tests passed, and the Release Chain push check #2604 plus PR Release Chain #2605 passed. PR Quality #1436, Netlify release-candidate #468, and Production Paddle SQL compatibility #1109 passed; the separate Mobile landing-page workflow #669 remains pending with no job published. Netlify release-candidate #468 passed the official TanStack Start adapter build, scheduled-function safety checks, the 444-test suite, and production dependency audit. Those are **build/CI checks against the release PR**, not a deployment to the private Netlify site.
 
 **Do not switch the private Netlify site's deploy branch to the release branch, merge/force-push the divergent histories, or enable callbacks/scheduled mutations as a shortcut.** The trial is private, shares Staging services, and has its own deliberately disabled callback and schedule switches. A safe forward-port requires an owner-approved deployment-branch/site operation, reviewed provider-specific environment/secret scopes, and direct Netlify runtime checks. No Netlify site setting, deployment, DNS, callback, secret, schedule or visibility setting was changed by this review.
 
