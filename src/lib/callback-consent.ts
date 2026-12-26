@@ -117,7 +117,7 @@ function explicitlyCorrectsCallbackNumber(text: string): boolean {
 function containsExpectedCallbackDigits(text: string, expectedPhoneDigits: string): boolean {
   const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
   return new RegExp(
-    "(?<!\\\\d)(?:\\\\+?1[\\\\s().-]*)?" + phonePattern + "(?!\\\\d)",
+    "(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)",
   ).test(text);
 }
 
@@ -369,8 +369,8 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  // Match the first user reply directly to the standalone permission
-  // question, while keeping the last user reply affirmative as well so an
+  // The first reply after the permission question must be a clear yes.
+  // Later remarks are allowed unless they explicitly revoke permission or correct the number.ffirmative as well so an
   // explicit later retraction fails closed.
   const consentReplies = turns
     .slice(consentQuestionIndex + 1)
