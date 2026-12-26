@@ -1,3 +1,5 @@
+import { STAGING_TEST_CALLBACK_PHONE } from "./staging-test-phone.ts";
+
 export function isCallbackConsentQuestion(text: string, stagingTestMode = false): boolean {
   // Require the purpose-limited standalone question the assistant is
   // instructed to ask. Merely mentioning "save", "phone", and "appointment"
@@ -318,6 +320,135 @@ function bookingDetailsWereReadBack(text: string, details: SpokenBookingDetails)
   );
 }
 
+function verifyStagingSpokenCallbackConsent(
+  turns: ConversationTurn[],
+  customerPhoneE164: string,
+  bookingDetails: SpokenBookingDetails,
+): { ok: true } | { ok: false; message: string } {
+  if (
+    customerPhoneE164.replace(/\D/g, "") !==
+    STAGING_TEST_CALLBACK_PHONE.replace(/\D/g, "")
+  ) {
+    return {
+      ok: false,
+      message: "The Staging callback number did not match Febily's fixed non-routable test fixture. Do not book.",
+    };
+  }
+
+  // Staging uses a server-assigned fictional number, not a caller-provided
+  // phone number. The assistant should identify it as the fixed test fixture
+  // without reciting digits; the server already knows the exact number.
+  // Still accept a digit read-back only when it matches the exact fixture.
+  let readBackIndex = -1;
+  let readBackText = "";
+  for (let index = 0; index < turns.length; index += 1) {
+    if (turns[index].role !== "assistant") continue;
+
+    let candidateText = turns[index].text;
+    if (
+      bookingDetailsWereReadBack(candidateText, bookingDetails) &&
+      /\b(?:correct|right|accurate|confirm|did\s+i\s+get|does\s+that\s+sound)\b/i.test(candidateText)
+    ) {
+      readBackIndex = index;
+      readBackText = candidateText;
+      break;
+    }
+
+    for (
+      let fragmentIndex = index + 1;
+      fragmentIndex < turns.length && turns[fragmentIndex].role === "assistant";
+      fragmentIndex += 1
+    ) {
+      candidateText += " " + turns[fragmentIndex].text;
+      if (
+        bookingDetailsWereReadBack(candidateText, bookingDetails) &&
+        /\b(?:correct|right|accurate|confirm|did\s+i\s+get|does\s+that\s+sound)\b/i.test(candidateText)
+      ) {
+        readBackIndex = fragmentIndex;
+        readBackText = candidateText;
+        break;
+      }
+    }
+
+    if (readBackIndex >= 0) break;
+  }
+
+  if (readBackIndex < 0) {
+    return {
+      ok: false,
+      message: "The exact Staging service, date, time, and test customer were not read back and confirmed. Do not book.",
+    };
+  }
+
+  const phoneLikeSequence = /(?:\+?1[\s().-]*)?\b\d{3}[\s().-]*\d{3}[\s().-]*\d{4}\b/.test(readBackText);
+  if (phoneLikeSequence && !isCallbackReadBackQuestion(readBackText, "2025550143")) {
+    return {
+      ok: false,
+      message: "The spoken Staging test number did not match the fixed non-routable fixture. Do not book.",
+    };
+  }
+
+  const numberConfirmation = turns[readBackIndex + 1];
+  if (
+    numberConfirmation?.role !== "user" ||
+    !isClearBookingDetailConfirmation(numberConfirmation.text)
+  ) {
+    return {
+      ok: false,
+      message: "The caller did not clearly confirm the Staging booking details. Do not book.",
+    };
+  }
+
+  const consentQuestionIndex = readBackIndex + 2;
+  const consentQuestion = turns[consentQuestionIndex];
+  if (
+    consentQuestion?.role !== "assistant" ||
+    !isCallbackConsentQuestion(consentQuestion.text, true)
+  ) {
+    return {
+      ok: false,
+      message: "Ask separately: 'May I save this test number only on the staging appointment record for verification?' Wait for a clear yes.",
+    };
+  }
+
+  const consentReply = turns[consentQuestionIndex + 1];
+  if (
+    consentReply?.role !== "user" ||
+    !isClearAffirmativeConsent(consentReply.text)
+  ) {
+    return {
+      ok: false,
+      message: "The caller did not clearly grant permission to save the Staging test number. Do not book.",
+    };
+  }
+
+  const laterRetraction = turns
+    .slice(consentQuestionIndex + 2)
+    .filter((turn) => turn.role === "user")
+    .some((turn) =>
+      explicitlyWithdrawsCallbackConsent(turn.text) ||
+      explicitlyCorrectsCallbackNumber(turn.text)
+    );
+  if (laterRetraction) {
+    return {
+      ok: false,
+      message: "The caller later withdrew Staging test-number permission or corrected the number. Do not book.",
+    };
+  }
+
+  const assistantReopenedConfirmation = turns
+    .slice(consentQuestionIndex + 2)
+    .some((turn) => turn.role === "assistant" && /\?/.test(turn.text));
+  if (assistantReopenedConfirmation) {
+    return {
+      ok: false,
+      message: "The assistant asked another question after the caller granted Staging permission. Do not book from this conversation.",
+    };
+  }
+
+  return { ok: true };
+}
+
 export function verifySpokenCallbackConsent(
   artifact: unknown,
   customerPhoneE164: string,
@@ -333,6 +464,10 @@ export function verifySpokenCallbackConsent(
   }
 
   const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
+
+  if (stagingTestMode) {
+    return verifyStagingSpokenCallbackConsent(turns, customerPhoneE164, bookingDetails);
+  }
 
   // Use the first complete-number read-back in this call, not the most recent
   // one. A later assistant recap must not erase a caller's earlier refusal and

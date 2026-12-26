@@ -375,6 +375,68 @@ test("accepts the explicit consent phrase but rejects the assistant's misread st
   }
 });
 
+test("accepts staging booking consent without reciting the server-assigned test number", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "11:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const stagingTranscript = transcript(
+    [
+      "assistant",
+      "For the staging test, I'll use Staging Test Customer and our fixed fictional non-routable Staging test number. I have a Haircut for Monday, December 28 at 11 AM. Are those booking details correct?",
+    ],
+    ["user", "Yeah."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    [
+      "user",
+      "Yes, I give permission to save this test number for this test appointment.",
+    ],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(stagingTranscript, true), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails, true),
+    { ok: true },
+  );
+});
+
+test("rejects a spoken staging number that differs from the fixed server fixture", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "11:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const wrongNumberTranscript = transcript(
+    [
+      "assistant",
+      "For Staging Test Customer, I have a Haircut for Monday, December 28 at 11 AM and callback number 202-550-0143. Are those details correct?",
+    ],
+    ["user", "Yes."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes, I give permission to save this test number for this test appointment."],
+  );
+
+  const result = verifySpokenCallbackConsent(
+    wrongNumberTranscript,
+    stagingPhone,
+    stagingDetails,
+    true,
+  );
+  assert.equal(result.ok, false);
+  if (!result.ok) assert.match(result.message, /did not match the fixed non-routable fixture/i);
+});
+
 test("rejects a permission question without a preceding callback-number read-back", () => {
   const artifact = transcript(validPermissionQuestion, validPermissionReply);
   assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);

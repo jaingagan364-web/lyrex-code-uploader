@@ -165,7 +165,8 @@ export function buildBusinessReceptionistPrompt(
               ]),
           ...(stagingTestPhoneEnabled
             ? [
-                "- Recap the exact service, business-local date, time, synthetic customer name, and the complete callback test number 202-555-0143 in one uninterrupted assistant sentence. Do not split the phone number into separate partial-digit turns or repeat it in fragments. Ask once whether the complete details are correct and wait for confirmation.",
+                "- The callback number is a fixed, server-assigned fictional Staging fixture. Do not speak, recite, or generate any phone digits. State only that the fixed non-routable Staging test number will be used for verification.",
+                "- Recap the exact service, business-local date, time, and synthetic customer name in one uninterrupted assistant sentence. Ask once whether those booking details are correct and wait for confirmation.",
                 "- If the caller says no, declines, or withdraws permission at any point, the staging booking is cancelled for the rest of this call. Say that nothing was saved or booked, and do not attempt to restart verification or booking in the same call.",
               ]
             : [
