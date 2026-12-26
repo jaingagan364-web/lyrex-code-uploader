@@ -354,7 +354,7 @@ test("rejects a second confirmation question after the caller grants storage per
     ],
     ["user", "Yes."],
     ["assistant", "I need to confirm the callback number. Is 202-555-0143 correct?"],
-    ["user", "No, that's correct."],
+    ["user", "Yes, that's correct."],
   );
 
   const result = verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true);
