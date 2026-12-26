@@ -220,14 +220,13 @@ test("browser launch passes server-calculated business-local clock values to Vap
     "utf8",
   );
 
-  assert.match(tokenRoute, /select\\("id,business_name,timezone,vapi_assistant_id,vapi_provisioning_status"\\)/);
-  assert.match(tokenRoute, /formatBusinessLocalClock\\(new Date\\(\\), business\\.timezone\\)/);
-  assert.match(tokenRoute, /businessLocalDate: businessClock\\.date/);
-  assert.match(tokenRoute, /businessLocalDateTime: businessClock\\.dateTime/);
-  assert.match(receptionistRoute, /febilyBusinessLocalDate: result\\.businessLocalDate/);
-  assert.match(receptionistRoute, /febilyBusinessLocalDateTime: result\\.businessLocalDateTime/);
+  assert.ok(tokenRoute.includes('.select("id,business_name,timezone,vapi_assistant_id,vapi_provisioning_status")'));
+  assert.ok(tokenRoute.includes("formatBusinessLocalClock(new Date(), business.timezone)"));
+  assert.ok(tokenRoute.includes("businessLocalDate: businessClock.date"));
+  assert.ok(tokenRoute.includes("businessLocalDateTime: businessClock.dateTime"));
+  assert.ok(receptionistRoute.includes("febilyBusinessLocalDate: result.businessLocalDate"));
+  assert.ok(receptionistRoute.includes("febilyBusinessLocalDateTime: result.businessLocalDateTime"));
 });
-
 test("uses only synthetic name and non-routable number in isolated staging test prompts", () => {
   const prompt = buildBusinessReceptionistPrompt(businessProfile, true, true);
 
