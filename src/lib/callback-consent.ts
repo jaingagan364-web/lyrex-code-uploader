@@ -224,7 +224,7 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
 
   if (!Array.isArray(rawMessages)) return [];
 
-  const turns = rawMessages.flatMap((entry): ConversationTurn[] => {
+  return rawMessages.flatMap((entry): ConversationTurn[] => {
     if (!isRecord(entry)) return [];
 
     const rawRole = typeof entry["role"] === "string"
@@ -242,19 +242,6 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
       ? [{ role, text }]
       : [];
   });
-
-  // Vapi can split one spoken assistant read-back over adjacent message
-  // fragments. Join consecutive assistant fragments so number/date/name
-  // validation sees the complete utterance, without merging across user turns.
-  return turns.reduce<ConversationTurn[]>((combined, turn) => {
-    const previous = combined[combined.length - 1];
-    if (previous?.role === "assistant" && turn.role === "assistant") {
-      previous.text += " " + turn.text;
-    } else {
-      combined.push({ ...turn });
-    }
-    return combined;
-  }, []);
 }
 
 export type SpokenBookingDetails = {
@@ -351,15 +338,35 @@ export function verifySpokenCallbackConsent(
   // one. A later assistant recap must not erase a caller's earlier refusal and
   // turn "No" into consent after the model restarts the booking sequence.
   let readBackIndex = -1;
+  let readBackText = "";
   for (let index = 0; index < turns.length; index += 1) {
-    const turn = turns[index];
-    if (
-      turn.role === "assistant" &&
-      isCallbackReadBackQuestion(turn.text, expectedPhoneDigits)
-    ) {
+    if (turns[index].role !== "assistant") continue;
+
+    let candidateText = turns[index].text;
+    if (isCallbackReadBackQuestion(candidateText, expectedPhoneDigits)) {
       readBackIndex = index;
+      readBackText = candidateText;
       break;
     }
+
+    // Vapi may split one uninterrupted spoken read-back across adjacent
+    // assistant message fragments. Join only until the first complete
+    // number-and-confirmation question is found. Later assistant turns remain
+    // separate so unrelated interleavings still fail closed.
+    for (
+      let fragmentIndex = index + 1;
+      fragmentIndex < turns.length && turns[fragmentIndex].role === "assistant";
+      fragmentIndex += 1
+    ) {
+      candidateText += " " + turns[fragmentIndex].text;
+      if (isCallbackReadBackQuestion(candidateText, expectedPhoneDigits)) {
+        readBackIndex = fragmentIndex;
+        readBackText = candidateText;
+        break;
+      }
+    }
+
+    if (readBackIndex >= 0) break;
   }
 
   if (readBackIndex < 0) {
@@ -396,7 +403,7 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  if (!bookingDetailsWereReadBack(turns[readBackIndex].text, bookingDetails)) {
+  if (!bookingDetailsWereReadBack(readBackText, bookingDetails)) {
     return {
       ok: false,
       message: "The exact service, date, time, and customer name were not all read back with the callback number. Recap those exact booking details and ask the caller to confirm before proceeding.",

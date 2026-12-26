@@ -310,7 +310,7 @@ test("accepts the live staging consent flow when Vapi splits the read-back and t
   const stagingTranscript = transcript(
     [
       "assistant",
-      "11 AM is available for the haircut on Monday, December 28. For the staging test, I'll use Staging Test Customer and the callback number 202-550.",
+      "11 AM is available for the haircut on Monday, December 28. For the staging test, I'll use Staging Test Customer and the callback number 202-555.",
     ],
     [
       "assistant",
@@ -332,6 +332,47 @@ test("accepts the live staging consent flow when Vapi splits the read-back and t
     verifySpokenCallbackConsent(stagingTranscript, stagingPhone, stagingDetails, true),
     { ok: true },
   );
+});
+
+test("accepts the explicit consent phrase but rejects the assistant's misread staging test number", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "11:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const stagingTranscript = transcript(
+    [
+      "assistant",
+      "11 AM is available for the haircut on Monday, December 28. For the staging test, I'll use Staging Test Customer and the callback number 202-550.",
+    ],
+    [
+      "assistant",
+      "0143, which is a fictional non-routable number saved only on the isolated staging appointment record and cannot receive calls. Are these details correct?",
+    ],
+    ["user", "Yeah."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    [
+      "user",
+      "Yes, I give permission to save this test number for this test appointment.",
+    ],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(stagingTranscript, true), true);
+  const result = verifySpokenCallbackConsent(
+    stagingTranscript,
+    stagingPhone,
+    stagingDetails,
+    true,
+  );
+  assert.equal(result.ok, false);
+  if (!result.ok) {
+    assert.match(result.message, /complete callback number was not read back/i);
+  }
 });
 
 test("rejects a permission question without a preceding callback-number read-back", () => {
