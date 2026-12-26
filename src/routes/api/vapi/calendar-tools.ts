@@ -3,7 +3,7 @@ import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { createVapiCalendarToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
+import { createVapiCalendarToolCallFailure, createVapiToolCallFailures, createVapiToolCallSuccess, getVapiToolCallId, getVapiToolCallName, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
@@ -45,28 +45,10 @@ function isRecord(value: unknown): value is JsonRecord {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-function getToolCallName(value: unknown): string {
-  if (!isRecord(value)) return "";
-  const fn = value["function"];
-  if (isRecord(fn) && typeof fn["name"] === "string") return fn["name"].trim();
-  return typeof value["name"] === "string" ? value["name"].trim() : "";
-}
-
 function toolErrorResponse(toolCalls: unknown, message: string) {
-  const calls = Array.isArray(toolCalls) ? toolCalls.slice(0, 5) : [];
-  return json({
-    results: calls.map((call) => {
-      const isBooking = getToolCallName(call) === "calendar_set_appointment";
-      return createVapiCalendarToolCallFailure(
-        getVapiToolCallId(call),
-        getToolCallName(call),
-        message,
-        isBooking
-          ? "I couldn't safely process your appointment request, so I cannot confirm a booking. Please contact the business directly. Goodbye."
-          : undefined,
-      );
-    }),
-  });
+  // Vapi requires one result for every call, including when the complete batch
+  // exceeds our processing limit and is rejected before dispatch.
+  return json({ results: createVapiToolCallFailures(toolCalls, message) });
 }
 
 export const Route = createFileRoute("/api/vapi/calendar-tools")({
@@ -177,7 +159,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             const results = toolCalls.map((toolCall) =>
               createVapiCalendarToolCallFailure(
                 getVapiToolCallId(toolCall),
-                getToolCallName(toolCall),
+                getVapiToolCallName(toolCall),
                 "Febily rejected this mixed or multiple booking tool batch. No appointment was created. Retry only one booking operation at a time.",
                 terminalMessage,
               ),
@@ -192,11 +174,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             // function.arguments. Accept the older flattened variant too so
             // deployments during the schema transition remain compatible.
             const toolFunction = toolCall.function;
-            const name = typeof toolFunction?.name === "string"
-              ? toolFunction.name
-              : typeof toolCall.name === "string"
-                ? toolCall.name
-                : "";
+            const name = getVapiToolCallName(toolCall);
             const rawArguments = toolFunction?.arguments ?? toolCall.arguments;
             if (!toolCallId || !name) {
               results.push({
@@ -256,10 +234,10 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           const failedCalls = Array.isArray(calls) ? calls as ToolCall[] : [];
           return json({
             results: failedCalls.map((toolCall) => {
-              const isBooking = getToolCallName(toolCall) === "calendar_set_appointment";
+              const isBooking = getVapiToolCallName(toolCall) === "calendar_set_appointment";
               return createVapiCalendarToolCallFailure(
                 getVapiToolCallId(toolCall),
-                getToolCallName(toolCall),
+                getVapiToolCallName(toolCall),
                 "Febily could not safely complete this calendar request. Do not claim an appointment was booked.",
                 isBooking
                   ? "I can't verify whether that appointment was created. Please don't submit another booking. The business needs to check its calendar before confirming. Goodbye."
