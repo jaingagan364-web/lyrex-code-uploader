@@ -5,6 +5,12 @@ on:
   push:
     branches:
       - fix/secure-paddle-subscription-linking
+    # The PR workflow still runs for every PR update and supplies the required
+    # check. Avoid duplicating the full push suite for docs-only checkpoint
+    # commits, which do not change the code under test.
+    paths-ignore:
+      - "docs/**"
+      - "**/*.md"
 
 permissions:
   contents: read
