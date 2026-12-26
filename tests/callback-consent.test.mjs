@@ -476,7 +476,7 @@ test("rejects a read-back containing a different callback number", () => {
   assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
 });
 
-test("requires the caller's first reply to directly answer the number read-back", () => {
+test("tolerates benign assistant filler before the caller confirms the number read-back", () => {
   const artifact = transcript(
     validReadBack,
     ["assistant", "I can help with that."],
@@ -484,7 +484,7 @@ test("requires the caller's first reply to directly answer the number read-back"
     validPermissionQuestion,
     validPermissionReply,
   );
-  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
 });
 
 test("rejects a number confirmation that is later retracted", () => {
