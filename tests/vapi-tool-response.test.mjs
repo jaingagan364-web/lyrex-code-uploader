@@ -208,6 +208,21 @@ test("rejects duplicate and whitespace-padded Vapi tool-call IDs", () => {
   );
 });
 
+test("rejects padded function names so booking dispatch and batch guards agree", () => {
+  assert.equal(
+    hasInvalidVapiToolCallBatch([
+      { id: "padded-booking", function: { name: " calendar_set_appointment " } },
+    ]),
+    true,
+  );
+  assert.equal(
+    hasInvalidVapiToolCallBatch([
+      { id: "padded-flat", name: "calendar_set_appointment " },
+    ]),
+    true,
+  );
+});
+
 test("accepts valid nested and legacy flattened Vapi tool-call shapes", () => {
   assert.equal(
     hasInvalidVapiToolCallBatch([
