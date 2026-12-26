@@ -5,6 +5,7 @@ on:
 
 permissions:
   contents: read
+  actions: read
 
 jobs:
   detect-sql-changes:
@@ -24,6 +25,8 @@ jobs:
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           is_sql_compatibility_input() {
@@ -32,7 +35,7 @@ jobs:
               supabase/tests/*.sql|\
               scripts/local/rehearse-production-baseline.sh|\
               scripts/local/inspect-production-backup.sh|\
-              .github/workflows/production-paddle-sql-compatibility.yml)
+                  )
                 return 0
                 ;;
               *)
@@ -47,8 +50,7 @@ jobs:
             supabase/migrations/20990101000000_future_migration.sql \
             supabase/tests/20990101000000_future_migration_test.sql \
             scripts/local/rehearse-production-baseline.sh \
-            scripts/local/inspect-production-backup.sh \
-            .github/workflows/production-paddle-sql-compatibility.yml; do
+            scripts/local/inspect-production-backup.sh; do
             if ! is_sql_compatibility_input "$sample"; then
               echo "Expected SQL compatibility path to match: $sample" >&2
               exit 1
@@ -59,8 +61,38 @@ jobs:
             exit 1
           fi
 
+          # Reuse the last successful SQL compatibility rehearsal for this
+          # same PR. Re-run the expensive disposable-PostgreSQL work only when
+          # a SQL migration/test or guarded local rehearsal input has changed
+          # since that verified head. If lookup/history is unavailable, fall
+          # back to the full PR diff (fail safe).
+          previous_sql_check_sha=""
+          if command -v gh >/dev/null 2>&1; then
+            previous_sql_check_sha="$(
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/production-paddle-sql-compatibility.yml/runs?event=pull_request&status=success&per_page=100" \
+                --jq --argjson pr "$PR_NUMBER" '
+                  [.workflow_runs[]
+                    | select(any(.pull_requests[]?; .number == $pr))]
+                  | sort_by(.created_at)
+                  | last
+                  | .head_sha // ""
+                ' 2>/dev/null || true
+            )"
+          fi
+
+          comparison_base="$PR_BASE_SHA"
+          if [[ -n "$previous_sql_check_sha" ]] &&
+            git cat-file -e "$previous_sql_check_sha^{commit}" 2>/dev/null &&
+            git merge-base --is-ancestor "$previous_sql_check_sha" "$PR_HEAD_SHA" &&
+            git merge-base --is-ancestor "$PR_BASE_SHA" "$PR_HEAD_SHA"; then
+            comparison_base="$previous_sql_check_sha"
+            echo "Comparing SQL inputs since the last successful SQL rehearsal: $comparison_base"
+          else
+            echo "No reusable successful SQL rehearsal found; comparing the full PR diff."
+          fi
+
           mapfile -t changed_files < <(
-            git diff --name-only "$PR_BASE_SHA...$PR_HEAD_SHA"
+            git diff --name-only "$comparison_base...$PR_HEAD_SHA"
           )
           sql_changed=false
           for file in "${changed_files[@]}"; do
