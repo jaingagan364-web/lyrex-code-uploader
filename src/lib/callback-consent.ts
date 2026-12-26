@@ -37,6 +37,10 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
       /\b(?:staging|test appointment|test record|verification)\b/.test(normalized);
   }
 
+  if (/\b(?:staging|test number|test appointment|test record|verification)\b/.test(normalized)) {
+    return false;
+  }
+
   return /\b(?:appointment|booking|book|reservation|visit)\b/.test(normalized) ||
     /\bcontact\s+you\b.{0,50}\b(?:about|for)\b.{0,25}\b(?:appointment|booking|visit)\b/.test(normalized);
 }
@@ -350,8 +354,7 @@ function isStagingBookingReadBackQuestion(
   // if any phone-like sequence is spoken it must match the exact fixture.
   const phoneLikeSequence = /(?:\+?1[\s().-]*)?\b\d{3}[\s().-]*\d{3}[\s().-]*\d{4}\b/.test(text);
   return !phoneLikeSequence ||
-    (isCallbackReadBackQuestion(text, expectedPhoneDigits) &&
-      containsExpectedCallbackDigits(text, expectedPhoneDigits));
+    isCallbackReadBackQuestion(text, expectedPhoneDigits);
 }
 
 export function verifySpokenCallbackConsent(

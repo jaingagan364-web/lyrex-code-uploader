@@ -265,7 +265,7 @@ test("does not include the staging callback fixture in normal business prompts",
   assert.doesNotMatch(prompt, /202-555-0143/);
   assert.doesNotMatch(prompt, /Staging Test Customer/);
   assert.match(prompt, /ask for a 10-digit US callback number/i);
-  assert.match(prompt, /Immediately after the caller clearly says yes.*call calendar_set_appointment as your next assistant action/i);
+  assert.match(prompt, /Immediately after the caller clearly grants permission.*call calendar_set_appointment as your next assistant action/i);
 });
 
 test("keeps saved business content below the fixed receptionist safety and consent rules", () => {
