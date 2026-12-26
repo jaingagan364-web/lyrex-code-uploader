@@ -175,3 +175,32 @@ test("Netlify provider callback routes require the matching explicit opt-in befo
   }
 });
 
+
+
+test("Vapi booking webhook validates the complete tool batch before dispatch", () => {
+  const source = readFileSync(
+    new URL("../src/routes/api/vapi/calendar-tools.ts", import.meta.url),
+    "utf8",
+  );
+  const invalidBatch = source.indexOf("if (hasInvalidVapiToolCallBatch(toolCalls))");
+  const unsafeBookingBatch = source.indexOf("if (hasUnsafeBookingToolBatch(toolCalls))");
+  const dispatch = source.indexOf("const outcome = await dispatchCalendarTool(");
+
+  assert.ok(invalidBatch >= 0, "malformed calls and duplicate IDs must be rejected");
+  assert.ok(unsafeBookingBatch > invalidBatch, "mixed or repeated booking batches must be rejected after validation");
+  assert.ok(dispatch > unsafeBookingBatch, "no calendar tool may dispatch before both whole-batch guards");
+  assert.equal(
+    (source.match(/createVapiCalendarToolCallFailure\\(/g) ?? []).length,
+    4,
+    "pre-dispatch errors, mixed batches, dispatch failures, and route exceptions must use the fixed booking failure policy",
+  );
+});
+
+test("early Vapi booking errors identify normalized nested and legacy function names", () => {
+  const source = readFileSync(
+    new URL("../src/routes/api/vapi/calendar-tools.ts", import.meta.url),
+    "utf8",
+  );
+  assert.ok(source.includes('return fn["name"].trim();'));
+  assert.ok(source.includes('return typeof value["name"] === "string" ? value["name"].trim() : "";'));
+});
