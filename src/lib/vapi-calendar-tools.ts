@@ -75,6 +75,10 @@ function jsonError(message: string) {
   return { ok: false as const, message };
 }
 
+function jsonTerminalError(message: string, callerMessage: string) {
+  return { ok: false as const, message, callerMessage };
+}
+
 async function terminateBookingCallAfterConsentFailure(
   callId: string,
   business: BusinessCalendarProfile,
@@ -495,8 +499,9 @@ export async function dispatchCalendarTool(
       !hasConfirmedCallbackStorageConsent(conversationArtifact, stagingTestPhoneEnabled)
     ) {
       await terminateBookingCallAfterConsentFailure(callId, business);
-      return jsonError(
+      return jsonTerminalError(
         "The callback-number storage permission was not clearly granted. No appointment was created. Do not claim that the appointment is confirmed.",
+        "I could not verify your permission to save the callback number, so I have not saved it or booked an appointment. Please contact the business directly. Goodbye.",
       );
     }
   }
@@ -669,7 +674,10 @@ export async function dispatchCalendarTool(
   // sequence) from being followed by a misleading spoken booking confirmation.
   if (!consentEvidence.ok) {
     await terminateBookingCallAfterConsentFailure(callId, business);
-    return jsonError(consentEvidence.message);
+    return jsonTerminalError(
+      consentEvidence.message,
+      "I could not verify the required callback-number confirmation and permission, so I have not saved your number or booked an appointment. Please contact the business directly. Goodbye.",
+    );
   }
 
   const calendarAccountEmail = typeof calendarAccess.accountEmail === "string"
