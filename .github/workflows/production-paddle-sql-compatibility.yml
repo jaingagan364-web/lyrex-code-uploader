@@ -34,8 +34,7 @@ jobs:
               supabase/migrations/*.sql|\
               supabase/tests/*.sql|\
               scripts/local/rehearse-production-baseline.sh|\
-              scripts/local/inspect-production-backup.sh|\
-                  )
+              scripts/local/inspect-production-backup.sh)
                 return 0
                 ;;
               *)
@@ -69,8 +68,8 @@ jobs:
           previous_sql_check_sha=""
           if command -v gh >/dev/null 2>&1; then
             previous_sql_check_sha="$(
-              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/production-paddle-sql-compatibility.yml/runs?event=pull_request&status=success&per_page=100" \
-                --jq --argjson pr "$PR_NUMBER" '
+              gh api "repos/$GITHUB_REPOSITORY/actions/workflows/production-paddle-sql-compatibility.yml/runs?event=pull_request&status=success&per_page=100" 2>/dev/null |
+                jq -r --argjson pr "$PR_NUMBER" '
                   [.workflow_runs[]
                     | select(any(.pull_requests[]?; .number == $pr))]
                   | sort_by(.created_at)
