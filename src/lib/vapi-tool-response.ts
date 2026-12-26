@@ -94,6 +94,7 @@ export function hasInvalidVapiToolCallBatch(toolCalls: unknown[]): boolean {
       typeof id !== "string" ||
       !id.trim() ||
       id.trim() !== id ||
+      id.length > 200 ||
       seenIds.has(id)
     ) {
       return true;
