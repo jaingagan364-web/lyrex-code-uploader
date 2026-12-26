@@ -198,15 +198,34 @@ test("never implies that an appointment was booked or confirmed", () => {
   assert.doesNotMatch(message, /appointment|scheduled|confirmed|booked/i);
   assert.doesNotMatch(message, /Wellness Partners/i);
 });
-test("injects a live business-local date and exact service guidance into calendar-enabled prompts", () => {
+test("uses server-calculated business-local date variables and exact service guidance", () => {
   const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
 
-  assert.ok(prompt.includes('{{ "now" | date: "%A, %B %d, %Y, %I:%M %p", "America/Los_Angeles" }}'));
-  assert.ok(prompt.includes('{{ "now" | date: "%Y-%m-%d", "America/Los_Angeles" }}'));
+  assert.ok(prompt.includes("{{febilyBusinessLocalDateTime}}"));
+  assert.ok(prompt.includes("{{febilyBusinessLocalDate}}"));
+  assert.match(prompt, /authenticated server calculated these values using the saved business timezone/i);
   assert.match(prompt, /weekday requests from this current business-local date/i);
   assert.match(prompt, /never query a past date/i);
   assert.match(prompt, /pass the exact service name.*verbatim/i);
   assert.match(prompt, /map it only when one configured service is an unambiguous match/i);
+});
+
+test("browser launch passes server-calculated business-local clock values to Vapi", () => {
+  const tokenRoute = readFileSync(
+    new URL("../src/routes/api/vapi/token.ts", import.meta.url),
+    "utf8",
+  );
+  const receptionistRoute = readFileSync(
+    new URL("../src/routes/receptionist.tsx", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(tokenRoute, /select\\("id,business_name,timezone,vapi_assistant_id,vapi_provisioning_status"\\)/);
+  assert.match(tokenRoute, /formatBusinessLocalClock\\(new Date\\(\\), business\\.timezone\\)/);
+  assert.match(tokenRoute, /businessLocalDate: businessClock\\.date/);
+  assert.match(tokenRoute, /businessLocalDateTime: businessClock\\.dateTime/);
+  assert.match(receptionistRoute, /febilyBusinessLocalDate: result\\.businessLocalDate/);
+  assert.match(receptionistRoute, /febilyBusinessLocalDateTime: result\\.businessLocalDateTime/);
 });
 
 test("uses only synthetic name and non-routable number in isolated staging test prompts", () => {
