@@ -3,7 +3,7 @@ import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { createVapiToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
+import { createVapiCalendarToolCallFailure, createVapiToolCallFailure, createVapiToolCallSuccess, getVapiToolCallId, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
@@ -57,13 +57,13 @@ function toolErrorResponse(toolCalls: unknown, message: string) {
   return json({
     results: calls.map((call) => {
       const isBooking = getToolCallName(call) === "calendar_set_appointment";
-      return createVapiToolCallFailure(
+      return createVapiCalendarToolCallFailure(
         getVapiToolCallId(call),
+        getToolCallName(call),
         message,
         isBooking
           ? "I couldn't safely process your appointment request, so I cannot confirm a booking. Please contact the business directly. Goodbye."
           : undefined,
-        true,
       );
     }),
   });
@@ -188,8 +188,9 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                   return true;
                 })();
 
-              return createVapiToolCallFailure(
+              return createVapiCalendarToolCallFailure(
                 toolCallId,
+                getToolCallName(toolCall),
                 "Febily rejected this mixed or multiple booking tool batch. No appointment was created. Retry only one booking operation at a time.",
                 terminalCallerMessage
                   ? "I couldn't safely process multiple appointment actions together, so I have not created an appointment. Please try one appointment request at a time. Goodbye."
@@ -247,11 +248,11 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                     : undefined;
 
               results.push(
-                createVapiToolCallFailure(
+                createVapiCalendarToolCallFailure(
                   toolCallId,
+                  name,
                   outcome.message,
-                  callerMessage,
-                  hasTerminalCallerMessage,
+                  hasTerminalCallerMessage ? callerMessage : undefined,
                 ),
               );
             } else {
@@ -271,13 +272,13 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           return json({
             results: failedCalls.map((toolCall) => {
               const isBooking = getToolCallName(toolCall) === "calendar_set_appointment";
-              return createVapiToolCallFailure(
+              return createVapiCalendarToolCallFailure(
                 getVapiToolCallId(toolCall),
+                getToolCallName(toolCall),
                 "Febily could not safely complete this calendar request. Do not claim an appointment was booked.",
                 isBooking
                   ? "I can't verify whether that appointment was created. Please don't submit another booking. The business needs to check its calendar before confirming. Goodbye."
                   : undefined,
-                true,
               );
             }),
           });
