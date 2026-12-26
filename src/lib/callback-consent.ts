@@ -1,27 +1,39 @@
 export function isCallbackConsentQuestion(text: string, stagingTestMode = false): boolean {
-  // Require the purpose-limited standalone question the assistant is
-  // instructed to ask. Merely mentioning "save", "phone", and "appointment"
-  // somewhere in a longer sentence could otherwise accept combined questions
-  // or consent that also covers marketing/unrelated contact.
   const normalized = text
     .toLowerCase()
     .replace(/[’]/g, "'")
     .replace(/\s+/g, " ")
     .trim();
 
-  if (stagingTestMode) {
-    return /^(?:may|can|could)\s+(?:i|we)\s+save\s+(?:this\s+)?test\s+number\s+only\s+on\s+the\s+staging\s+appointment\s+record\s+for\s+verification[?.!]*$/.test(normalized);
+  // Classify the intent, not a memorized sentence. The question must be about
+  // permission to save or use a phone number for this booking/appointment.
+  const asksPermission =
+    /\?/.test(normalized) ||
+    /\b(?:may|can|could|would|is it okay if|would it be okay if|would you mind if|do you mind if|do i have your permission to|can i get your permission to)\b/.test(normalized);
+  const mentionsNumber =
+    /\b(?:callback|phone|telephone|contact)\s+number\b/.test(normalized) ||
+    /\b(?:this|your|the)\s+(?:callback\s+)?number\b/.test(normalized) ||
+    /\b(?:this|your|the)\s+phone\b/.test(normalized);
+  const asksToStoreOrUse = /\b(?:save|store|keep|retain|record|note|write down|use|put)\b/.test(normalized);
+  const hasBroadPurpose = /\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized);
+
+  if (!asksPermission || !mentionsNumber || !asksToStoreOrUse || hasBroadPurpose) {
+    return false;
   }
 
-  return /^(?:may|can|could)\s+(?:i|we)\s+(?:save|store|keep)\s+(?:(?:this|the)\s+)?(?:(?:callback|phone)\s+)?number\s+only\s+for\s+appointment(?:[- ]related)?\s+contact[?.!]*$/.test(normalized);
+  if (stagingTestMode) {
+    return /\btest\s+number\b/.test(normalized) &&
+      /\b(?:staging|test appointment|test record|verification)\b/.test(normalized);
+  }
+
+  return /\b(?:appointment|booking|book|reservation|visit)\b/.test(normalized) ||
+    /\bcontact\s+you\b.{0,50}\b(?:about|for)\b.{0,25}\b(?:appointment|booking|visit)\b/.test(normalized);
 }
 
 export function isCallbackReadBackQuestion(
   text: string,
   expectedPhoneDigits: string,
 ): boolean {
-  // The booking recap also contains numeric date/time details, so match the
-  // exact callback number as a contiguous digit sequence with common grouping.
   const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
   const includesNumber = new RegExp(
     "(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)",
@@ -31,7 +43,7 @@ export function isCallbackReadBackQuestion(
     "i",
   ).test(text);
   const asksForConfirmation =
-    /\b(?:correct|right|accurate|confirm|did\s+i\s+get|does\s+that\s+sound)\b/i.test(text);
+    /(?:\?|\\b(?:correct|right|accurate|okay|ok|good|match|matches|confirm|check|sound|look|did\\s+i\\s+get|have\\s+i\\s+got|is\\s+that|are\\s+those)\\b)/i.test(text);
   return includesNumber && !includesExtension && asksForConfirmation;
 }
 
@@ -43,42 +55,35 @@ export function isClearAffirmativeConsent(text: string): boolean {
     .replace(/\s+/g, " ")
     .trim();
 
-  // "No problem" and "No worries" are affirmative idioms in response to a
-  // permission question; accept them only as complete, non-negated replies.
-  if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:thanks|thank you))?$/.test(normalized)) {
+  if (!normalized) return false;
+
+  // Common spoken affirmative idioms are intentional exceptions to the
+  // generic negative-word check ("no problem", "I don't mind").
+  if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:at all|thanks|thank you))?$/.test(normalized)) {
+    return true;
+  }
+  if (/^(?:i\s+)?don't mind(?:\s+(?:at all|if you do|you doing that))?$/.test(normalized)) {
+    return true;
+  }
+  if (/^(?:i\s+)?(?:have )?no problem with (?:that|it)$/.test(normalized)) {
     return true;
   }
 
-  if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without|instead)\b/.test(normalized)) {
+  // Refusals, hesitation, and conditions always win over an affirmative prefix.
+  if (/\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|not comfortable|not okay|not fine|maybe|perhaps|possibly|i guess|i suppose|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(normalized)) {
     return false;
   }
 
-  // Accept an explicit natural-language permission grant, not just a one-word
-  // "yes". A caller may answer the purpose-limited question in a complete
-  // sentence (for example, "Yes, I give permission to save this test number
-  // for this test appointment."). Keep conditional or qualified grants closed.
   const explicitPermissionGrant =
-    /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep)\b.{0,180})$/.test(normalized);
-  if (
-    explicitPermissionGrant &&
-    !/\b(?:but|however|unless|except|only if|as long as|provided that)\b/.test(normalized)
-  ) {
-    return true;
-  }
+    /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)[, ]+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|(?:you\s+can|you\s+may|please|go ahead and|feel free to)\s+(?:save|store|keep|record|retain|note|use)\b.{0,180})$/.test(normalized);
+  if (explicitPermissionGrant) return true;
 
-  // Require a complete, unambiguous affirmative reply. Do not accept a
-  // positive prefix such as "okay" in hesitant or qualified answers like
-  // "okay, I guess" or "yes, but don't save it".
-  return /^(?:(?:yes|yeah|yep|yup|sure|absolutely|of course|okay|ok)(?:\s+(?:please|thanks|thank you|go ahead|do that|book it|save it|that's fine|that is fine|that's okay|that is okay|you may|you can))?|(?:that's fine|that is fine|that's okay|that is okay|go ahead|please do|i agree|you may|you can))$/.test(normalized);
+  const affirmativePhrases =
+    /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|certainly|of course|okay|ok|all right|alright|you bet|sure thing|no problem|no worries|perfect|great|fine|correct|right|exactly|agreed)(?:\s+(?:please|thanks|thank you|go ahead|do that|book it|save it|that's fine|that is fine|that's okay|that is okay|that's alright|that is alright|that works|sounds good|looks good|keep it with the booking|you may|you can|by me|with me))?|(?:that's|that is|it's|it is)\s+(?:fine|okay|ok|all right|alright|good|perfect)(?:\s+(?:with me|by me|to me))?|(?:sounds good(?: to me)?|looks good(?: to me)?|that works|works for me|fine by me|good by me|go ahead|please do|i agree|you may|you can|feel free|i am okay with that|i'm okay with that|i am comfortable with that|i'm comfortable with that|i am fine with that|i'm fine with that))$/.test(normalized);
+  return affirmativePhrases;
 }
 
 
-/**
- * A booking-detail read-back asks whether the details are correct, so natural
- * replies such as "That's correct" are affirmative for that question. Keep
- * this broader wording separate from storage consent, which still requires an
- * unambiguous permission response such as "Yes".
- */
 export function isClearBookingDetailConfirmation(text: string): boolean {
   const normalized = text
     .toLowerCase()
@@ -87,14 +92,15 @@ export function isClearBookingDetailConfirmation(text: string): boolean {
     .replace(/\s+/g, " ")
     .trim();
 
-  if (/\b(?:no|not|don't|do not|cannot|can't|rather not|without|instead)\b/.test(normalized)) {
+  if (/^(?:no|not|don't|do not|cannot|can't|rather not|instead)\b/.test(normalized)) {
     return false;
   }
-
   if (isClearAffirmativeConsent(text)) return true;
 
-  return /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:that's|that is)\s+)?(?:correct|right|exactly)$/.test(normalized);
+  return /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:that's|that is)\s+)?(?:correct|right|exactly|the one)$/.test(normalized) ||
+    /^(?:that matches|you got it|you've got it|you got that right|that's the one|all correct|everything is correct|everything looks good|all good|looks good to me|sounds good to me)$/.test(normalized);
 }
+
 
 function explicitlyWithdrawsCallbackConsent(text: string): boolean {
   const normalized = text
@@ -130,14 +136,14 @@ export function hasConfirmedCallbackStorageConsent(
   stagingTestMode = false,
 ): boolean {
   const turns = conversationTurnsFromArtifact(artifact);
-  const consentQuestionIndex = turns.findIndex(
-    (turn) =>
-      turn.role === "assistant" &&
-      isCallbackConsentQuestion(turn.text, stagingTestMode),
+  const question = findAssistantIntent(
+    turns,
+    0,
+    (text) => isCallbackConsentQuestion(text, stagingTestMode),
   );
-  if (consentQuestionIndex < 0) return false;
+  if (!question) return false;
 
-  const firstConsentReply = turns[consentQuestionIndex + 1];
+  const firstConsentReply = turns[question.endIndex + 1];
   if (
     firstConsentReply?.role !== "user" ||
     !isClearAffirmativeConsent(firstConsentReply.text)
@@ -146,12 +152,11 @@ export function hasConfirmedCallbackStorageConsent(
   }
 
   return !turns
-    .slice(consentQuestionIndex + 2)
+    .slice(question.endIndex + 2)
     .filter((turn) => turn.role === "user")
-    .some(
-      (turn) =>
-        explicitlyWithdrawsCallbackConsent(turn.text) ||
-        explicitlyCorrectsCallbackNumber(turn.text),
+    .some((turn) =>
+      explicitlyWithdrawsCallbackConsent(turn.text) ||
+      explicitlyCorrectsCallbackNumber(turn.text)
     );
 }
 
@@ -169,36 +174,16 @@ function explicitlyCorrectsCallbackNumber(text: string): boolean {
   );
 }
 
-function containsExpectedCallbackDigits(text: string, expectedPhoneDigits: string): boolean {
-  const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
-  return new RegExp(
-    "(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)",
-  ).test(text);
-}
-
 function assistantInterleavingsStayOnBookingDetails(
   turns: ConversationTurn[],
   readBackIndex: number,
   firstUserIndex: number,
-  details: SpokenBookingDetails,
-  expectedPhoneDigits: string,
 ): boolean {
-  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\s)/, "");
-  return turns.slice(readBackIndex + 1, firstUserIndex).every((turn) => {
-    if (turn.role !== "assistant") return true;
-    const text = turn.text;
-    const neutralFiller = /^(?:one moment|hold on|just a second|give me a moment)[.!…]*$/i.test(text.trim());
-    if (neutralFiller) return true;
-
-    return (
-      spokenServiceNamePhrases(details.serviceName).some((phrase) => containsSpokenPhrase(text, phrase)) ||
-      expectedDatePhrases(details.date).some((phrase) => containsSpokenPhrase(text, phrase)) ||
-      containsSpokenPhrase(text, details.time) ||
-      containsSpokenPhrase(text, timeWithoutZeroMinutes) ||
-      containsSpokenPhrase(text, details.customerName) ||
-      containsExpectedCallbackDigits(text, expectedPhoneDigits)
-    );
-  });
+  // The model may add a harmless fragment or filler. Only a new assistant
+  // question before the caller's reply makes the previous answer ambiguous.
+  return turns
+    .slice(readBackIndex + 1, firstUserIndex)
+    .every((turn) => turn.role !== "assistant" || !/[?]/.test(turn.text));
 }
 
 type ConversationTurn = {
@@ -242,6 +227,23 @@ function conversationTurnsFromArtifact(artifact: unknown): ConversationTurn[] {
       ? [{ role, text }]
       : [];
   });
+}
+
+function findAssistantIntent(
+  turns: ConversationTurn[],
+  startIndex: number,
+  predicate: (text: string) => boolean,
+): { startIndex: number; endIndex: number; text: string } | null {
+  for (let start = startIndex; start < turns.length; start += 1) {
+    if (turns[start].role !== "assistant") continue;
+
+    let combined = "";
+    for (let end = start; end < turns.length && turns[end].role === "assistant"; end += 1) {
+      combined = combined ? combined + " " + turns[end].text : turns[end].text;
+      if (predicate(combined)) return { startIndex: start, endIndex: end, text: combined };
+    }
+  }
+  return null;
 }
 
 export type SpokenBookingDetails = {
@@ -355,41 +357,15 @@ export function verifySpokenCallbackConsent(
   // Use the first complete-number read-back in this call, not the most recent
   // one. A later assistant recap must not erase a caller's earlier refusal and
   // turn "No" into consent after the model restarts the booking sequence.
-  let readBackIndex = -1;
-  let readBackText = "";
-  for (let index = 0; index < turns.length; index += 1) {
-    if (turns[index].role !== "assistant") continue;
-
-    let candidateText = turns[index].text;
-    if ((stagingTestMode
-        ? isStagingBookingReadBackQuestion(candidateText, expectedPhoneDigits, bookingDetails)
-        : isCallbackReadBackQuestion(candidateText, expectedPhoneDigits))) {
-      readBackIndex = index;
-      readBackText = candidateText;
-      break;
-    }
-
-    // Vapi may split one uninterrupted spoken read-back across adjacent
-    // assistant message fragments. Join only until the first complete
-    // number-and-confirmation question is found. Later assistant turns remain
-    // separate so unrelated interleavings still fail closed.
-    for (
-      let fragmentIndex = index + 1;
-      fragmentIndex < turns.length && turns[fragmentIndex].role === "assistant";
-      fragmentIndex += 1
-    ) {
-      candidateText += " " + turns[fragmentIndex].text;
-      if ((stagingTestMode
-        ? isStagingBookingReadBackQuestion(candidateText, expectedPhoneDigits, bookingDetails)
-        : isCallbackReadBackQuestion(candidateText, expectedPhoneDigits))) {
-        readBackIndex = fragmentIndex;
-        readBackText = candidateText;
-        break;
-      }
-    }
-
-    if (readBackIndex >= 0) break;
-  }
+  const readBack = findAssistantIntent(
+    turns,
+    0,
+    (text) => stagingTestMode
+      ? isStagingBookingReadBackQuestion(text, expectedPhoneDigits, bookingDetails)
+      : isCallbackReadBackQuestion(text, expectedPhoneDigits),
+  );
+  const readBackIndex = readBack?.endIndex ?? -1;
+  const readBackText = readBack?.text ?? "";
 
   if (readBackIndex < 0) {
     return {
@@ -400,14 +376,12 @@ export function verifySpokenCallbackConsent(
 
   // The first qualifying permission question after the read-back owns the
   // consent sequence. A repeated question later in the call cannot reset it.
-  let consentQuestionIndex = -1;
-  for (let index = readBackIndex + 1; index < turns.length; index += 1) {
-    const turn = turns[index];
-    if (turn.role === "assistant" && isCallbackConsentQuestion(turn.text, stagingTestMode)) {
-      consentQuestionIndex = index;
-      break;
-    }
-  }
+  const consentQuestion = findAssistantIntent(
+    turns,
+    readBackIndex + 1,
+    (text) => isCallbackConsentQuestion(text, stagingTestMode),
+  );
+  const consentQuestionIndex = consentQuestion?.endIndex ?? -1;
 
   if (consentQuestionIndex < 0) {
     return {
@@ -415,13 +389,6 @@ export function verifySpokenCallbackConsent(
       message: stagingTestMode
         ? "Before booking this staging test, ask separately: 'May I save this test number only on the staging appointment record for verification?' Wait for the caller's clear yes."
         : "Before booking, ask separately: 'May I save this number only for appointment-related contact?' Wait for the caller's clear yes. Do not combine this permission question with the booking recap.",
-    };
-  }
-
-  if (consentQuestionIndex - readBackIndex > 8) {
-    return {
-      ok: false,
-      message: "The complete callback number was not read back and explicitly checked with the caller before permission was requested. Read the number back in natural US grouping, ask whether it is correct, wait for the caller's clear yes, then ask separately for permission to save it. Do not book yet.",
     };
   }
 
@@ -445,17 +412,11 @@ export function verifySpokenCallbackConsent(
       index < consentQuestionIndex &&
       turn.role === "user",
   );
-  const assistantAskedAnotherQuestion = turns
-    .slice(readBackIndex + 1, firstNumberConfirmationIndex)
-    .some((turn) => turn.role === "assistant" && /\?/.test(turn.text));
   const interleavingsStayOnTopic = firstNumberConfirmationIndex >= 0 &&
-    !assistantAskedAnotherQuestion &&
     assistantInterleavingsStayOnBookingDetails(
       turns,
       readBackIndex,
       firstNumberConfirmationIndex,
-      bookingDetails,
-      expectedPhoneDigits,
     );
   const laterNumberRetraction = numberReplies
     .slice(1)

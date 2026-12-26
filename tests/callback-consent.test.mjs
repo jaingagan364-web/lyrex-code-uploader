@@ -19,6 +19,14 @@ test("accepts the standalone appointment-only callback consent question", () => 
     isCallbackConsentQuestion("Could we store the callback number only for appointment contact."),
     true,
   );
+  for (const wording of [
+    "Would it be okay if I saved your phone number for your appointment?",
+    "Would you mind if I kept this number to contact you about the booking?",
+    "Can I note your callback number so the salon can confirm your visit?",
+    "Is it okay for us to use this number for appointment-related contact?",
+  ]) {
+    assert.equal(isCallbackConsentQuestion(wording), true, wording);
+  }
 });
 
 test("uses a separate staging-only test-number consent question without changing production wording", () => {
@@ -93,8 +101,15 @@ test("requires the exact callback digits and an explicit read-back confirmation 
   );
 });
 
-test("accepts only clear, complete affirmative replies", () => {
-  for (const reply of ["yes", "Yeah!", "yep", "Absolutely", "Of course", "No problem", "No worries"]) {
+test("accepts ordinary natural-language affirmative replies without exact keywords", () => {
+  for (const reply of [
+    "yes", "Yeah!", "yep", "Absolutely", "Of course", "No problem", "No worries",
+    "sure thing", "you bet", "sounds good", "looks good to me", "that's fine",
+    "that works for me", "go ahead", "please do", "I don't mind", "I'm okay with that",
+    "I'm comfortable with that", "yep, that's alright", "correct", "exactly",
+    "Yes, you can save it for the appointment.",
+    "Sure, keep it with the booking.",
+  ]) {
     assert.equal(isClearAffirmativeConsent(reply), true, reply);
   }
 });
@@ -168,6 +183,15 @@ test("validates the live Vapi artifact bot/user message shape", () => {
 
   assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
   assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
+});
+
+test("recognizes a naturally phrased permission question split across assistant transcript fragments", () => {
+  const artifact = transcript(
+    ["assistant", "Would it be okay if I saved your phone number"],
+    ["assistant", "for appointment-related contact?"],
+    ["user", "Sounds good to me."],
+  );
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
 });
 
 test("early callback-consent gate accepts only an immediate affirmative grant", () => {
@@ -509,9 +533,19 @@ test("rejects a permission that is later retracted", () => {
 });
 
 test("accepts natural confirmation wording for booking details without treating it as storage consent", () => {
-  assert.equal(isClearBookingDetailConfirmation("That's correct."), true);
-  assert.equal(isClearBookingDetailConfirmation("Yeah, correct."), true);
-  assert.equal(isClearBookingDetailConfirmation("Yes, that's right."), true);
+  for (const reply of [
+    "That's correct.",
+    "Yeah, correct.",
+    "Yes, that's right.",
+    "Looks good to me.",
+    "Sounds good.",
+    "Perfect.",
+    "You got it.",
+    "That's the one.",
+    "Everything looks right.",
+  ]) {
+    assert.equal(isClearBookingDetailConfirmation(reply), true, reply);
+  }
   assert.equal(isClearBookingDetailConfirmation("No, that's not correct."), false);
   assert.equal(isClearAffirmativeConsent("That's correct."), false);
 });

@@ -289,8 +289,8 @@ export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false
       function: {
         name: "calendar_set_appointment",
         description: stagingTestPhoneEnabled
-          ? "Book a confirmed appointment in the isolated Staging verification calendar. Only use the synthetic customer name Staging Test Customer and the fictional, non-routable callback fixture 202-555-0143. Read back the exact service, date, time, name, and test number; then ask separately whether the test number may be saved only on the Staging appointment record for verification. The server verifies the transcript and Preview test-business marker before creating the event. This fixture cannot receive calls and must never be used outside this Staging test."
-          : "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, then answered yes to a separate question asking permission to save that number only for appointment-related contact. The server independently checks the live Vapi conversation transcript for the read-back, permission question, and later affirmative reply; the boolean argument alone is not sufficient. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
+          ? "Book a confirmed appointment in the isolated Staging verification calendar. Only use the synthetic customer name Staging Test Customer and the fictional, non-routable callback fixture 202-555-0143. Read back the exact service, date, time, name, and test number; then ask separately whether the test number may be saved only on the Staging appointment record for verification. The server verifies the spoken recap, Staging-only permission question, affirmative caller reply, and Preview test-business marker before creating the event. The live transcript is authoritative; do not generate a consent boolean. This fixture cannot receive calls and must never be used outside this Staging test."
+          : "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, then answered yes to a separate question asking permission to save that number only for appointment-related contact. The server independently checks the live Vapi conversation transcript for the read-back, permission question, and caller's natural affirmative reply. The transcript is authoritative; do not provide a consent boolean. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
         parameters: {
           type: "object",
           additionalProperties: false,
@@ -310,14 +310,8 @@ export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false
                 ? "Use only the isolated Staging test fixture 202-555-0143. This fictional, non-routable number is accepted only for the explicitly marked Preview verification business."
                 : "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers.",
             },
-            customer_contact_consent: {
-              type: "boolean",
-              description: stagingTestPhoneEnabled
-                ? "Must be true only after the caller says yes to the separate Staging test-number storage question. The server verifies the staging-specific question and affirmative reply from the live transcript."
-                : "Must be true only after the caller clearly says yes to a separate permission question asked after the full callback number was read back. The server verifies this sequence from the live Vapi conversation transcript; never infer consent.",
-            },
           },
-          required: ["date", "time", "service_name", "customer_name", "customer_phone", "customer_contact_consent"],
+          required: ["date", "time", "service_name", "customer_name", "customer_phone"],
         },
       },
     },
@@ -475,15 +469,11 @@ export async function dispatchCalendarTool(
 
   // Enforce the storage-consent gate before date parsing, service resolution,
   // Google token refresh, or availability calls can return a different error.
-  // A model-supplied boolean is never enough: the first reply to the first
-  // permission question must be an immediate, unambiguous yes, with no later
-  // withdrawal or number correction.
+  // The transcript is the source of truth. Do not require a separate
+  // model-generated boolean that can disagree with the caller's spoken consent.
   if (name === "calendar_set_appointment") {
     const stagingTestPhoneEnabled = isFebilyStagingVerificationBusiness(business);
-    if (
-      args["customer_contact_consent"] !== true ||
-      !hasConfirmedCallbackStorageConsent(conversationArtifact, stagingTestPhoneEnabled)
-    ) {
+    if (!hasConfirmedCallbackStorageConsent(conversationArtifact, stagingTestPhoneEnabled)) {
       return jsonTerminalError(
         "The callback-number storage permission was not clearly granted. No appointment was created. Do not claim that the appointment is confirmed.",
         "I could not verify your permission to save the callback number, so I have not saved it or booked an appointment. Please contact the business directly. Goodbye.",

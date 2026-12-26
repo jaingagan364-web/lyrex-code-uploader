@@ -65,7 +65,6 @@ function fixtureTools() {
             service_name: { type: "string" },
             customer_name: { type: "string" },
             customer_phone: { type: "string" },
-            customer_contact_consent: { type: "boolean" },
           },
           required: [
             "date",
@@ -73,7 +72,6 @@ function fixtureTools() {
             "service_name",
             "customer_name",
             "customer_phone",
-            "customer_contact_consent",
           ],
         },
       },
@@ -133,6 +131,12 @@ test("rejects calendar tools that are asynchronous or omit the explicit synchron
 
   assert.equal(calendarToolSetMatches(asynchronous, expected), false);
   assert.equal(calendarToolSetMatches(unspecified, expected), false);
+});
+
+test("does not require a model-generated callback-consent boolean", () => {
+  const booking = fixtureTools()[2].function.parameters;
+  assert.equal(Object.hasOwn(booking.properties, "customer_contact_consent"), false);
+  assert.equal(booking.required.includes("customer_contact_consent"), false);
 });
 
 test("rejects an out-of-date calendar function schema", () => {

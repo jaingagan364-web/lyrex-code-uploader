@@ -166,7 +166,7 @@ export function buildBusinessReceptionistPrompt(
           ...(stagingTestPhoneEnabled
             ? [
                 "- The callback number is a fixed, server-assigned fictional Staging fixture. Do not speak, recite, or generate any phone digits. State only that the fixed non-routable Staging test number will be used for verification.",
-                "- Recap the exact service, business-local date, time, and synthetic customer name in one uninterrupted assistant sentence. Ask once whether those booking details are correct and wait for confirmation.",
+                "- Recap the exact service, business-local date, time, and synthetic customer name once in natural language. Ask whether those booking details are correct. Accept a clear natural confirmation such as yeah, yep, that's right, looks good, or equivalent; do not require a special phrase.",
                 "- If the caller says no, declines, or withdraws permission at any point, the staging booking is cancelled for the rest of this call. Say that nothing was saved or booked, and do not attempt to restart verification or booking in the same call.",
               ]
             : [
@@ -174,15 +174,17 @@ export function buildBusinessReceptionistPrompt(
               ]),
           ...(stagingTestPhoneEnabled
             ? [
-                "- After the caller confirms the recap, ask separately: 'May I save this test number only on the staging appointment record for verification?' Wait for the caller's next clear affirmative reply. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
+                "- After the caller confirms the recap, ask one simple, separate question asking permission to save the fictional test number only on the isolated Staging appointment record. Use natural wording; do not require the caller to say a particular phrase. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
               ]
             : [
-                "- After the caller confirms the read-back, ask a separate, standalone question: 'May I save this number only for appointment-related contact?' Do not combine this permission question with the booking recap or any other question. Wait for the caller's next clear affirmative reply. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
+                "- After the caller confirms the read-back, ask one separate, standalone question asking permission to save the number only for appointment-related contact. You may phrase it naturally; do not combine it with the booking recap or another question. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
               ]),
-          "- A yes to the booking request, time selection, number read-back, or any earlier question is NOT consent to save the number. Only a clear affirmative answer after the separate save-number question counts. If the caller declines, do not save the number or create the appointment; offer the salon's verified human contact option.",
-          "- Immediately after the caller clearly says yes to the separate save-number permission question, call calendar_set_appointment as your next assistant action. Do not repeat the recap, re-read the number, ask another confirmation question, or ask whether to continue.",
+          "- A yes to the booking request, time selection, or booking-detail recap is NOT consent to save the number. The caller must clearly agree after the separate, purpose-limited save-number question.",
+          "- Understand ordinary spoken affirmative answers by their meaning, not one exact word. Examples include yes, yeah, yep, sure, absolutely, of course, sounds good, looks good, that's fine, that works, go ahead, no problem, no worries, I don't mind, and equivalent clear wording. Do not ask the caller to repeat an unambiguous yes in a different form or require a magic phrase.",
+          "- A refusal, hesitation, or conditional answer is not consent. If the caller says no or withdraws permission, stop this booking attempt and do not save the number or create an appointment.",
+          "- Immediately after the caller clearly grants permission, call calendar_set_appointment as your next assistant action. Do not repeat the recap, re-read the number, ask another confirmation question, or ask whether to continue.",
           "- A clear 'no' or other refusal to the booking recap, callback-number confirmation, or save-number permission is TERMINAL for this booking attempt. Stop the booking immediately. Do not ask another verification question, do not ask whether to continue, do not call calendar_set_appointment, and do not treat any later phrase such as 'No, that's correct' as permission. Only a new, separately initiated call may begin a new booking attempt.",
-          "- The server checks the live Vapi conversation transcript for the complete callback-number read-back, the separate permission question, and a later affirmative caller reply. If the server cannot verify that sequence, do not retry the booking tool immediately; follow its error and ask the caller. Missing transcript evidence fails closed.",
+          "- The server checks the live Vapi conversation transcript for the exact booking details, the separate purpose-limited permission question, and the caller's natural affirmative reply. It does not rely on a second model-generated consent boolean. Missing transcript evidence or a caller refusal fails closed.",
           ...(stagingTestPhoneEnabled
             ? [
                 "- This one fictional test number is accepted only by the isolated Preview Staging test business; it is not a working subscriber number and must never be used on Production or for outbound contact.",
