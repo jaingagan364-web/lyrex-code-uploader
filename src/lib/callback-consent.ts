@@ -43,7 +43,7 @@ export function isCallbackReadBackQuestion(
     "i",
   ).test(text);
   const asksForConfirmation =
-    /(?:\?|\\b(?:correct|right|accurate|okay|ok|good|match|matches|confirm|check|sound|look|did\\s+i\\s+get|have\\s+i\\s+got|is\\s+that|are\\s+those)\\b)/i.test(text);
+    /\?|\b(?:correct|right|accurate|okay|ok|good|match|matches|confirm|check|sound|look|did\s+i\s+get|have\s+i\s+got|is\s+that|are\s+those)\b/i.test(text);
   return includesNumber && !includesExtension && asksForConfirmation;
 }
 
@@ -62,7 +62,11 @@ export function isClearAffirmativeConsent(text: string): boolean {
   if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:at all|thanks|thank you))?$/.test(normalized)) {
     return true;
   }
-  if (/^(?:i\s+)?don't mind(?:\s+(?:at all|if you do|you doing that))?$/.test(normalized)) {
+  if (/^(?:i\s+)?don't mind(?:\s+(?:at all|if you do|you doing that|you saving it|you storing it|you keeping it))?$/.test(normalized) ||
+      /^i\s+don't mind\s+(?:if you|you)\s+(?:save|store|keep|record|retain)\b.{0,120}$/.test(normalized)) {
+    return true;
+  }
+  if (/^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,150}$/.test(normalized)) {
     return true;
   }
   if (/^(?:i\s+)?(?:have )?no problem with (?:that|it)$/.test(normalized)) {
