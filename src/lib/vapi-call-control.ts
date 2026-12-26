@@ -103,22 +103,57 @@ export async function speakAndEndVapiCall(
     throw new Error("Vapi did not provide a trusted control URL for the active call.");
   }
 
-  const response = await fetch(controlUrl, {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({
-      type: "say",
-      content: spokenMessage,
-      endCallAfterSpoken: true,
-      interruptAssistantEnabled: true,
-      interruptionsEnabled: false,
-    }),
-    signal: AbortSignal.timeout(3500),
-  });
-
-  if (!response.ok) {
-    throw new Error("Vapi did not accept the call termination command.");
+  let spokenRefusalAccepted = false;
+  try {
+    const response = await fetch(controlUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        type: "say",
+        content: spokenMessage,
+        endCallAfterSpoken: true,
+        interruptAssistantEnabled: true,
+        interruptionsEnabled: false,
+      }),
+      signal: AbortSignal.timeout(3500),
+    });
+    spokenRefusalAccepted = response.ok;
+  } catch {
+    // The request may have timed out after Vapi received it. Still attempt the
+    // independent end-call command; it is safe if the first command already
+    // ended the call.
   }
+
+  if (spokenRefusalAccepted) return;
+
+  // If Vapi cannot accept the server-authored refusal (or the request times
+  // out), do not return to the model and let it continue speaking. Attempt
+  // the provider's independent end-call command as a fail-closed fallback.
+  let fallbackError: unknown = null;
+  try {
+    const endResponse = await fetch(controlUrl, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ type: "end-call" }),
+      signal: AbortSignal.timeout(3500),
+    });
+    if (endResponse.ok) {
+      console.warn(
+        "[vapi-call-control] Server-authored refusal was not accepted; the active call was ended without the spoken message.",
+        { callId },
+      );
+      return;
+    }
+    fallbackError = new Error("Vapi rejected the fallback end-call command.");
+  } catch (error) {
+    fallbackError = error;
+  }
+
+  throw new Error(
+    fallbackError instanceof Error
+      ? "Vapi rejected both the server-authored refusal and the fallback end-call command."
+      : "Vapi could not confirm either call-control command.",
+  );
 }
 
 
