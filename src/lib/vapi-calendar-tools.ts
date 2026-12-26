@@ -12,7 +12,6 @@ import {
   type ServerSupabase,
 } from "@/lib/google-calendar-server";
 import { hasConfirmedCallbackStorageConsent, verifySpokenCallbackConsent } from "@/lib/callback-consent";
-import { speakAndEndVapiCall } from "@/lib/vapi-call-control";
 import {
   getEffectiveBookingCustomerName,
   isDesignatedStagingTestCallbackPhone,
@@ -77,26 +76,6 @@ function jsonError(message: string) {
 
 function jsonTerminalError(message: string, callerMessage: string) {
   return { ok: false as const, message, callerMessage };
-}
-
-async function terminateBookingCallAfterConsentFailure(
-  callId: string,
-  business: BusinessCalendarProfile,
-) {
-  const refusalMessage =
-    "I cannot place this appointment because I could not verify the required callback-number confirmation and permission. I have not saved the number or created an appointment. Please contact the business directly. Goodbye.";
-  try {
-    if (!business.vapi_assistant_id) {
-      throw new Error("The business has no verified Vapi assistant ID for call termination.");
-    }
-    await speakAndEndVapiCall(callId, business.vapi_assistant_id, refusalMessage);
-  } catch (error) {
-    console.error("[vapi-calendar-tools] Could not terminate a booking call after consent verification failed", {
-      businessId: business.id,
-      callId,
-      error: error instanceof Error ? error.message : "Unknown error",
-    });
-  }
 }
 
 async function markBookingUncertain(
@@ -498,7 +477,6 @@ export async function dispatchCalendarTool(
       args["customer_contact_consent"] !== true ||
       !hasConfirmedCallbackStorageConsent(conversationArtifact, stagingTestPhoneEnabled)
     ) {
-      await terminateBookingCallAfterConsentFailure(callId, business);
       return jsonTerminalError(
         "The callback-number storage permission was not clearly granted. No appointment was created. Do not claim that the appointment is confirmed.",
         "I could not verify your permission to save the callback number, so I have not saved it or booked an appointment. Please contact the business directly. Goodbye.",
@@ -673,7 +651,6 @@ export async function dispatchCalendarTool(
   // This prevents a caller's "No" (or an incomplete/ambiguous consent
   // sequence) from being followed by a misleading spoken booking confirmation.
   if (!consentEvidence.ok) {
-    await terminateBookingCallAfterConsentFailure(callId, business);
     return jsonTerminalError(
       consentEvidence.message,
       "I could not verify the required callback-number confirmation and permission, so I have not saved your number or booked an appointment. Please contact the business directly. Goodbye.",
