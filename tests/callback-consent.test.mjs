@@ -5,6 +5,7 @@ import {
   isCallbackConsentQuestion,
   isCallbackReadBackQuestion,
   isClearAffirmativeConsent,
+  isClearBookingDetailConfirmation,
   verifySpokenCallbackConsent,
 } from "../src/lib/callback-consent.ts";
 
@@ -260,6 +261,47 @@ test("rejects a permission that is later retracted", () => {
     ["user", "Actually, don't save it."],
   );
   assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok, false);
+});
+
+test("accepts natural confirmation wording for booking details without treating it as storage consent", () => {
+  assert.equal(isClearBookingDetailConfirmation("That's correct."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yeah, correct."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yes, that's right."), true);
+  assert.equal(isClearBookingDetailConfirmation("No, that's not correct."), false);
+  assert.equal(isClearAffirmativeConsent("That's correct."), false);
+});
+
+test("accepts the actual staging recap with a natural service label, assistant filler, and later non-revoking remarks", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-28",
+    time: "10:00 AM",
+    customerName: "Staging Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "assistant",
+      "I can do 10 AM on Monday, December 28, for a haircut. The callback number will be 202-555-0143. That's a non-working test number. I'll use the synthetic name Staging Test Customer. Please confirm these details are correct.",
+    ],
+    ["assistant", "Haircut."],
+    ["assistant", "Monday, December 28, at 10 AM, Staging Test Customer, 202-555-0143."],
+    ["user", "That's correct."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes."],
+    ["assistant", "I need to confirm the callback number. Is 202-555-0143 correct?"],
+    ["user", "Yeah, correct."],
+    ["user", "You said it already."],
+    ["user", "Now book."],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true),
+    { ok: true },
+  );
 });
 
 test("rejects missing or malformed transcript artifacts", () => {
