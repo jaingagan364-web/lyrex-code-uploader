@@ -168,3 +168,16 @@ The revised MSA expressly addresses usage-based products. Clause 9.2 requires a 
 - Ask qualified Indian counsel to resolve the open Rules 2/3/4 classification and January 1 duties in the India e-commerce identity review; do not publish brand-only identity as legally cleared.
 
 **Do not** alter supplier KYC/legal identity, public Terms or plan disclosures by assumption. Do not add a Paddle usage-reporting integration or start charging overages without a separate product/billing design and approval. The current public Terms remain unapproved drafts.
+
+
+### Product-metering and Paddle customer-portal behavior verified in source — December 26, 2026
+
+The release-branch code confirms the actual included-minute behavior:
+- Starter includes 150, Growth 600 and Premium 1,200 minutes per Paddle billing period; the pricing page also shows a 10-minute per-session cap.
+- Metered seconds are stored in the Febily Supabase Vapi usage ledger and grouped by the exact Paddle current-period-start timestamp. The billing webhook supplies the current-period start. At the next Paddle period start, the usage query points to the new period bucket, so prior-period unused minutes do not roll over. This means “no rollover” is the implementation behavior, but it is not yet expressly stated in the public Terms.
+- The Vapi usage route settles duration against the Febily ledger. The reviewed metering path does not post usage events to Paddle. Do not assume this satisfies or falls outside the new MSA Usage Data provisions; ask Paddle.
+- Febily's Paddle customer-portal integration creates a subscription portal session, uses the view_subscription link for “manage”, and uses cancel_subscription for cancellation. The code has no bespoke plan-change API. Paddle's public guide says portal upgrades/downgrades use product collections and are currently **early access** via an application/waitlist. Verify account access and product-collection configuration before claiming customers can self-serve plan changes.
+
+Public customer wording currently describes monthly included minutes and blocked new sessions at depletion, but does not expressly state no rollover and does not fully describe an additional purchase or upgrade route. Current Terms state that automatic overage charges and automatic upgrades do not occur. Do not infer that Paddle's early-access plan-change feature is available on Febily's account.
+
+Sources are indexed in the updated external reference pack: Paddle's September 28, 2026 view_subscription deep-link change, the current customer portal guide, and the upgrade/downgrade early-access guide. No Paddle setting, usage-reporting integration, billing term, or public page was changed.
