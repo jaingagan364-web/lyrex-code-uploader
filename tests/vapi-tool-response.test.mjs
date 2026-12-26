@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createVapiCalendarToolCallFailure,
   createVapiToolCallFailure,
   createVapiToolCallSuccess,
   getVapiToolCallId,
@@ -57,6 +58,50 @@ test("speaks a fixed recoverable booking failure without ending the call", () =>
 test("omits blank terminal messages rather than sending an empty Vapi instruction", () => {
   const result = createVapiToolCallFailure("tool-call-789", "Booking refused.", "   ");
   assert.equal("message" in result, false);
+});
+
+test("booking tool failures never fall back to model-written confirmation", () => {
+  const result = createVapiCalendarToolCallFailure(
+    "booking-failed",
+    "calendar_set_appointment",
+    "Google Calendar could not be checked before booking.",
+  );
+
+  assert.deepEqual(result, {
+    toolCallId: "booking-failed",
+    error: "Google Calendar could not be checked before booking.",
+    message: {
+      type: "request-failed",
+      content: "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?",
+      endCallAfterSpokenEnabled: false,
+    },
+  });
+});
+
+test("uncertain booking outcomes speak a fixed review instruction and end the call", () => {
+  const result = createVapiCalendarToolCallFailure(
+    "booking-uncertain",
+    "calendar_set_appointment",
+    "Google Calendar may have accepted the event but could not be verified.",
+    "I can't verify whether that appointment was created. Please don't submit another booking. The business needs to check its calendar before confirming. Goodbye.",
+  );
+
+  assert.equal(result.message?.endCallAfterSpokenEnabled, true);
+  assert.match(result.message?.content ?? "", /don't submit another booking/i);
+  assert.equal(result.error, "Google Calendar may have accepted the event but could not be verified.");
+});
+
+test("non-booking tool failures remain model-interpretable", () => {
+  const result = createVapiCalendarToolCallFailure(
+    "slots-failed",
+    "calendar_slots",
+    "Google Calendar could not be checked right now.",
+  );
+
+  assert.deepEqual(result, {
+    toolCallId: "slots-failed",
+    error: "Google Calendar could not be checked right now.",
+  });
 });
 
 test("serializes successful tool data as Vapi's flat result string", () => {
