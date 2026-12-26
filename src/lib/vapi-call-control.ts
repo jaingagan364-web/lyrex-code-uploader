@@ -49,11 +49,11 @@ export function getTrustedVapiCallControlUrl(
 }
 
 /**
- * Fail closed when Vapi has started an assistant without a valid Febily
- * reservation. The call record supplies the control URL; never build it from
- * a call ID or accept a non-Vapi host from the webhook body.
+ * Replace the assistant's current response with a server-authored message and
+ * end this exact active Vapi call. The authoritative call record supplies the
+ * control URL; never build it from a call ID or trust a URL from a webhook.
  */
-export async function endUnmeteredVapiCall(
+export async function speakAndEndVapiCall(
   callId: string,
   assistantId: string,
   spokenMessage: string,
@@ -117,6 +117,10 @@ export async function endUnmeteredVapiCall(
   });
 
   if (!response.ok) {
-    throw new Error("Vapi did not accept the fail-closed call termination command.");
+    throw new Error("Vapi did not accept the call termination command.");
   }
 }
+
+
+// Retain the original name for the assistant.started reservation guard.
+export const endUnmeteredVapiCall = speakAndEndVapiCall;
