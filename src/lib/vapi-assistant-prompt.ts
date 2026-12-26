@@ -68,10 +68,10 @@ export function buildBusinessReceptionistPrompt(
     ...(runtimeTimezone
       ? [
           "",
-          "CURRENT BUSINESS-LOCAL DATE AND TIME — LIVE AT THE START OF THIS CALL",
-          `Current date and time: {{ "now" | date: "%A, %B %d, %Y, %I:%M %p", "${runtimeTimezone}" }}`,
-          `Current date (YYYY-MM-DD): {{ "now" | date: "%Y-%m-%d", "${runtimeTimezone}" }}`,
-          "- These are Vapi runtime values and refresh for each call. Treat them as the authoritative current business-local date and time; do not guess the year, month, or day.",
+          "CURRENT BUSINESS-LOCAL DATE AND TIME — SERVER-CALCULATED FOR THIS SESSION",
+          "Current date and time: {{febilyBusinessLocalDateTime}}",
+          "Current date (YYYY-MM-DD): {{febilyBusinessLocalDate}}",
+          "- Febily's authenticated server calculated these values using the saved business timezone immediately before issuing this session. They are authoritative for this call. Never replace them with the UTC date, an assumed year, or a model-estimated clock.",
           "- Resolve today, tomorrow, and weekday requests from this current business-local date. A weekday request means the next occurrence on or after today, never a date in the past.",
           "- If a caller explicitly requests a date earlier than the current business-local date, politely explain that it has passed and ask for a future date. Do not call a calendar tool for a past date.",
         ]

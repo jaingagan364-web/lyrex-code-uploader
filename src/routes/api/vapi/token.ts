@@ -6,6 +6,7 @@ import { getCurrentSubscriptionUsage } from "@/lib/vapi-usage";
 import { getAllowedVapiTokenOrigins } from "@/lib/vapi-token-origins.ts";
 import { fetchVapiAssistant } from "@/lib/vapi-assistant-runtime";
 import { hasFebilyRuntimeAssistantConfig } from "@/lib/vapi-assistant-prompt";
+import { formatBusinessLocalClock } from "@/lib/business-local-clock";
 
 const RESPONSE_HEADERS = { "cache-control": "no-store" };
 function json(body: Record<string, unknown>, status: number) {
@@ -62,7 +63,7 @@ export const Route = createFileRoute("/api/vapi/token")({
           const userId = authData.user.id;
           const { data: businesses, error: businessError } = await supabase
             .from("businesses")
-            .select("id,business_name,vapi_assistant_id,vapi_provisioning_status")
+            .select("id,business_name,timezone,vapi_assistant_id,vapi_provisioning_status")
             .eq("owner_id", userId)
             .limit(2);
 
@@ -144,6 +145,19 @@ export const Route = createFileRoute("/api/vapi/token")({
               assistantId,
             });
             return json({ error: "The receptionist configuration has changed. Sync the receptionist profile before starting a session." }, 503);
+          }
+
+          let businessClock: ReturnType<typeof formatBusinessLocalClock>;
+          try {
+            if (typeof business.timezone !== "string" || !business.timezone.trim()) {
+              throw new Error("The business timezone is not configured.");
+            }
+            businessClock = formatBusinessLocalClock(new Date(), business.timezone);
+          } catch {
+            return json(
+              { error: "Set a valid business timezone in Setup before starting the receptionist." },
+              409,
+            );
           }
 
           const { data: reservationResult, error: reservationError } = await supabase.rpc(
@@ -251,6 +265,8 @@ export const Route = createFileRoute("/api/vapi/token")({
             assistantId,
             maxDurationSeconds: reservation.max_duration_seconds,
             reservationId: reservation.reservation_id,
+            businessLocalDate: businessClock.date,
+            businessLocalDateTime: businessClock.dateTime,
             includedMinutes: usageResult.usage.includedMinutes,
             remainingSeconds: reservation.remaining_seconds ?? 0,
           }, 200);
