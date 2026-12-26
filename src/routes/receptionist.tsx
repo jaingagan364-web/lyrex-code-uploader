@@ -29,6 +29,8 @@ type TokenResponse = {
   provisioningStatus?: string;
   maxDurationSeconds?: number;
   reservationId?: string;
+  businessLocalDate?: string;
+  businessLocalDateTime?: string;
   includedMinutes?: number;
   remainingSeconds?: number;
 };
@@ -206,6 +208,14 @@ function ReceptionistPage() {
         throw new Error("Febily could not reserve your remaining session allowance. No voice session was started.");
       }
       reservedReservationId = result.reservationId;
+      if (
+        typeof result.businessLocalDate !== "string" ||
+        !/^\\d{4}-\\d{2}-\\d{2}$/.test(result.businessLocalDate) ||
+        typeof result.businessLocalDateTime !== "string" ||
+        !result.businessLocalDateTime.trim()
+      ) {
+        throw new Error("Febily could not determine the business-local date and time. No voice session was started.");
+      }
       setCanSyncProfile(true);
 
       // Load the SDK only after an authenticated user explicitly starts a call.
@@ -358,6 +368,8 @@ function ReceptionistPage() {
       const call = await client.start(result.assistantId, {
         variableValues: {
           febilyUsageReservationId: result.reservationId,
+          febilyBusinessLocalDate: result.businessLocalDate,
+          febilyBusinessLocalDateTime: result.businessLocalDateTime,
         },
       });
       if (!call && isMountedRef.current) {
