@@ -128,6 +128,26 @@ const validPermissionQuestion = [
 ];
 const validPermissionReply = ["user", "Yes"];
 
+test("validates the live Vapi artifact bot/user message shape", () => {
+  const artifact = {
+    messages: [
+      {
+        role: "bot",
+        message: "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 415-555-1212. Are those details correct?",
+      },
+      { role: "user", message: "Yes" },
+      {
+        role: "bot",
+        message: "May I save this number only for appointment-related contact?",
+      },
+      { role: "user", message: "Yes" },
+    ],
+  };
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
+  assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
+});
+
 test("early callback-consent gate accepts only an immediate affirmative grant", () => {
   assert.equal(
     hasConfirmedCallbackStorageConsent(
