@@ -304,6 +304,41 @@ test("accepts the actual staging recap with a natural service label, assistant f
   );
 });
 
+test("treats a later 'No, that's correct' as a terminal refusal after an earlier yes", () => {
+  const artifact = transcript(
+    [
+      "assistant",
+      "I can do Haircut at 10 AM on Monday, December 28. The customer name is Staging Test Customer and the callback test number is 202-555-0143. Are those details correct?",
+    ],
+    ["user", "Yes, that's correct."],
+    [
+      "assistant",
+      "May I save this test number only on the staging appointment record for verification?",
+    ],
+    ["user", "Yes."],
+    ["assistant", "Would you like me to continue with the booking?"],
+    ["user", "No, that's correct."],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(
+      artifact,
+      "+12025550143",
+      {
+        serviceName: "Haircut - $25 - 30 minutes",
+        date: "2026-12-28",
+        time: "10:00 AM",
+        customerName: "Staging Test Customer",
+      },
+      true,
+    ),
+    {
+      ok: false,
+      message: "The live conversation does not show a clear affirmative reply after the staging test-number question. Do not create the staging appointment until the caller clearly agrees.",
+    },
+  );
+});
+
 test("rejects missing or malformed transcript artifacts", () => {
   assert.equal(verifySpokenCallbackConsent(null, callbackNumber, bookingDetails).ok, false);
   assert.equal(verifySpokenCallbackConsent({ messages: [{ role: "user", message: "Yes" }] }, callbackNumber, bookingDetails).ok, false);
