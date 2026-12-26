@@ -78,6 +78,13 @@ function jsonTerminalError(message: string, callerMessage: string) {
   return { ok: false as const, message, callerMessage };
 }
 
+function jsonTerminalBookingReviewError(message: string) {
+  return jsonTerminalError(
+    message,
+    "I can't verify whether that appointment was created. Please don't submit another booking. The business needs to check its calendar before confirming. Goodbye.",
+  );
+}
+
 async function markBookingUncertain(
   supabase: ServerSupabase,
   businessId: string,
@@ -695,7 +702,7 @@ export async function dispatchCalendarTool(
         typeof existingBookingId !== "string" ||
         !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existingBookingId)
       ) {
-        return jsonError(
+        return jsonTerminalBookingReviewError(
           "Google Calendar has an event matching this request, but Febily could not verify its business and booking ownership. Do not create another appointment; ask the business owner to review it.",
         );
       }
@@ -712,7 +719,7 @@ export async function dispatchCalendarTool(
         .maybeSingle();
 
       if (existingHoldError || !existingHold) {
-        return jsonError(
+        return jsonTerminalBookingReviewError(
           "The calendar event exists, but its Febily booking record could not be found. Do not create another appointment; ask the business owner to reconcile the booking.",
         );
       }
@@ -721,7 +728,7 @@ export async function dispatchCalendarTool(
         existingHold.google_calendar_id !== calendarAccess.calendarId ||
         existingHold.google_calendar_account_email !== calendarAccountEmail
       ) {
-        return jsonError(
+        return jsonTerminalBookingReviewError(
           "This earlier booking belongs to a different Google Calendar connection. Do not create another appointment; ask the business owner to review the original calendar.",
         );
       }
@@ -744,7 +751,7 @@ export async function dispatchCalendarTool(
       }
 
       if (existingHold.status !== "creating" && existingHold.status !== "uncertain") {
-        return jsonError(
+        return jsonTerminalBookingReviewError(
           "The calendar event exists, but its Febily booking record is in an unexpected state. Do not create another appointment; ask the business owner to review it.",
         );
       }
@@ -760,7 +767,7 @@ export async function dispatchCalendarTool(
       );
 
       if (reconciliationError || reconciled !== true) {
-        return jsonError(
+        return jsonTerminalBookingReviewError(
           "The calendar event exists, but Febily could not reconcile its confirmation record. Do not create another appointment; ask the business owner to review it.",
         );
       }
@@ -811,18 +818,17 @@ export async function dispatchCalendarTool(
     // confirmed database hold alone is not proof that the event still exists:
     // an owner may have deleted or moved it in Google Calendar. Fail closed
     // rather than telling the caller this time is booked without verification.
-    return jsonError(
+    return jsonTerminalBookingReviewError(
       "Febily has a booking record for this request, but the matching Google Calendar event could not be verified. Do not create another appointment; ask the business owner to review the calendar.",
     );
   }
   if (reservationState === "in_progress") {
-    return {
-      ok: true as const,
-      message: "This appointment request is already being processed. Do not submit it again; check the result before speaking to the caller.",
-    };
+    return jsonTerminalBookingReviewError(
+      "This appointment request is already being processed. It is not confirmed yet. Do not submit it again; the business must verify the result before confirming.",
+    );
   }
   if (reservationState === "reconciliation_required") {
-    return jsonError(
+    return jsonTerminalBookingReviewError(
       "A previous attempt to book this exact appointment has an uncertain Google Calendar outcome. The time remains reserved. Do not create another appointment; ask the business owner to verify the calendar event before retrying.",
     );
   }
@@ -832,12 +838,12 @@ export async function dispatchCalendarTool(
     );
   }
   if (reservationState === "calendar_identity_changed") {
-    return jsonError(
+    return jsonTerminalBookingReviewError(
       "This exact booking request belongs to a different or older Google Calendar connection. Do not create another appointment; ask the owner to review the original calendar.",
     );
   }
   if (reservationState === "idempotency_conflict") {
-    return jsonError(
+    return jsonTerminalBookingReviewError(
       "This booking request reused an earlier request identifier with different appointment details. No new appointment was created; ask the business owner to review the existing booking.",
     );
   }
@@ -954,7 +960,7 @@ export async function dispatchCalendarTool(
         responseStatus: responseStatus || null,
         error: error instanceof Error ? error.message : "Unknown error",
       });
-      return jsonError(
+      return jsonTerminalBookingReviewError(
         "Google Calendar may have accepted this appointment, but its response could not be verified. Keep this time reserved; do not submit a new booking. The owner must verify the calendar before retrying.",
       );
     }
@@ -994,7 +1000,7 @@ export async function dispatchCalendarTool(
           bookingId,
           "calendar_event_id_conflict_unverified",
         );
-        return jsonError(
+        return jsonTerminalBookingReviewError(
           "Google Calendar already has this event ID, but Febily could not verify that it belongs to this booking. Keep the slot reserved and ask the owner to review the calendar.",
         );
       }
@@ -1008,7 +1014,7 @@ export async function dispatchCalendarTool(
         bookingId,
         "calendar_event_conflict_lookup_failed",
       );
-      return jsonError(
+      return jsonTerminalBookingReviewError(
         "Google Calendar may already have accepted this appointment. Febily could not verify it yet; do not create another booking until the owner checks the calendar.",
       );
     }
@@ -1048,7 +1054,7 @@ export async function dispatchCalendarTool(
       eventId: createdEvent.id ?? null,
       eventStatus: createdEvent.status ?? null,
     });
-    return jsonError(
+    return jsonTerminalBookingReviewError(
       "Google Calendar may have accepted the appointment, but Febily could not verify the exact event details. Keep this time reserved and ask the owner to review the calendar.",
     );
   }
@@ -1072,7 +1078,7 @@ export async function dispatchCalendarTool(
       bookingId,
       "calendar_booking_confirmation_failed",
     );
-    return jsonError("The calendar event may have been created but Febily could not finish its confirmation record. Do not promise a confirmed booking; the owner must verify the calendar.");
+    return jsonTerminalBookingReviewError("The calendar event may have been created but Febily could not finish its confirmation record. Do not promise a confirmed booking; the owner must verify the calendar.");
   }
 
   return {
