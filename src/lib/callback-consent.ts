@@ -128,7 +128,7 @@ function assistantInterleavingsStayOnBookingDetails(
   details: SpokenBookingDetails,
   expectedPhoneDigits: string,
 ): boolean {
-  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\\s)/, "");
+  const timeWithoutZeroMinutes = details.time.replace(/:00(?=\s)/, "");
   return turns.slice(readBackIndex + 1, firstUserIndex).every((turn) => {
     if (turn.role !== "assistant") return true;
     const text = turn.text;
