@@ -98,6 +98,14 @@ test("hero copy does not guarantee that no bookings will be missed", () => {
   );
 });
 
+test("pricing clearly discloses the billing-period minute reset and no-rollover behavior", () => {
+  assert.match(landingPage, /Do unused AI minutes roll over\?/);
+  assert.match(landingPage, /do not roll over/i);
+  assert.match(landingPage, /allowance resets when the next billing period begins/i);
+  assert.match(landingPage, /new receptionist sessions are unavailable until the allowance renews/i);
+  assert.match(landingPage, /does not automatically charge overage fees or upgrade your plan/i);
+});
+
 test("public copy discloses the 10-minute per-session limit", () => {
   assert.match(landingPage, /Each AI receptionist session is limited to 10 minutes/);
   assert.match(landingPage, /After confirmation, the appointment is added to your selected Google Calendar/);
