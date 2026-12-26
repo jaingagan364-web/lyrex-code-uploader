@@ -152,3 +152,19 @@ Complete this record only after the factual checks above:
 - Do not merge PR #1 or deploy the legal pages to Production before review.
 - Do not make new retention, deletion, legal-compliance, or provider-certification promises without evidence.
 - Do not enable Production phone, Calendar, or receptionist launch switches as part of this review.
+
+
+## Paddle MSA transition and included-minute disclosure — December 26, 2026
+
+A current public Paddle contract update was identified after the prior review. Paddle's public MSA shows “Last updated: 3 December 2026”; its acceptance clause applies changes immediately to Suppliers signing up on or after publication and 30 days after publication to existing Suppliers, with an email notice on or before publication. Paddle's change-log page states that the update takes effect on January 3, 2027 for existing Suppliers. Febily's actual account creation/acceptance date and the notice email have not been verified; do not assume its effective date.
+
+The revised MSA expressly addresses usage-based products. Clause 9.2 requires a Supplier URL to disclose units/allowance, pricing and inclusions, expiry, rollover, depletion and cancellation consequences, refunds, and additional purchase/upgrade routes where access is based on Usage Data. Clauses 9.4–9.7 require accurate Usage Data and state Paddle relies on it for charges, allowances and balances. Febily has fixed monthly plans with included receptionist minutes and app-side metering, but no automatic overage billing. This is a potential contract requirement, not proof that Paddle considers Febily a usage-based product or that Paddle-side usage reporting is required.
+
+**Owner/provider verification before January 3:**
+- Check the Paddle Supplier Account's creation/acceptance date and locate the MSA-change notice in the actual registered vendor mailbox.
+- Ask Paddle in writing whether fixed subscription tiers with included minutes, internal duration metering and no overage are “usage-based products” under the new clauses and whether Paddle Usage Data submissions are required.
+- Ask Paddle what the customer-facing site must say about minute expiry/reset, rollover, depletion, cancellation, refund and upgrade/additional purchase options. Verify the current app's billing-period reset behavior before drafting any statement.
+- Ask Paddle to confirm actual Checkout, invoice, receipt and portal seller-name fields for the actual account; the public handbook's sole-proprietor brand guidance is not proof that the legal name is hidden from buyers.
+- Ask qualified Indian counsel to resolve the open Rules 2/3/4 classification and January 1 duties in the India e-commerce identity review; do not publish brand-only identity as legally cleared.
+
+**Do not** alter supplier KYC/legal identity, public Terms or plan disclosures by assumption. Do not add a Paddle usage-reporting integration or start charging overages without a separate product/billing design and approval. The current public Terms remain unapproved drafts.
