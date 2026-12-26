@@ -76,3 +76,37 @@ export function getVapiToolCallId(value: unknown): string {
   const id = (value as Record<string, unknown>)["id"];
   return typeof id === "string" && id.trim() ? id : "unknown";
 }
+
+/**
+ * Validate the complete batch before any tool is dispatched. A malformed
+ * sibling must not be able to turn a multi-tool request into a partial write,
+ * and duplicate IDs make Vapi's result-to-call matching ambiguous.
+ */
+export function hasInvalidVapiToolCallBatch(toolCalls: unknown[]): boolean {
+  const seenIds = new Set<string>();
+
+  for (const entry of toolCalls) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) return true;
+    const call = entry as Record<string, unknown>;
+    const id = call["id"];
+    if (
+      typeof id !== "string" ||
+      !id.trim() ||
+      id.trim() !== id ||
+      seenIds.has(id)
+    ) {
+      return true;
+    }
+    seenIds.add(id);
+
+    const fn = call["function"];
+    const nestedName =
+      typeof fn === "object" && fn !== null && !Array.isArray(fn)
+        ? (fn as Record<string, unknown>)["name"]
+        : undefined;
+    const name = typeof nestedName === "string" ? nestedName : call["name"];
+    if (typeof name !== "string" || !name.trim()) return true;
+  }
+
+  return false;
+}
