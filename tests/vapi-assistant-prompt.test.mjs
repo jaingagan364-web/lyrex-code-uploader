@@ -63,6 +63,12 @@ test("forces the disclosed greeting to be spoken before caller speech, regardles
   assert.match(syncProfileRoute, /persisted\.firstMessageInterruptionsEnabled !== FEBILY_FIRST_MESSAGE_INTERRUPTIONS_ENABLED/);
   assert.match(syncProfileRoute, /persisted\.firstMessageMode !== FEBILY_FIRST_MESSAGE_MODE/);
   assert.match(syncProfileRoute, /persisted\.firstMessage !== buildBusinessFirstMessage/);
+  assert.match(syncProfileRoute, /const expectedSystemPrompt = buildBusinessReceptionistPrompt/);
+  assert.match(syncProfileRoute, /content: expectedSystemPrompt/);
+  assert.match(syncProfileRoute, /persistedModelMessages\.length === 1/);
+  assert.match(syncProfileRoute, /persistedSystemPrompt\["content"\] === expectedSystemPrompt/);
+  assert.match(syncProfileRoute, /!persistedPromptMatches/);
+  assert.match(syncProfileRoute, /expected system prompt, first-message notice mode/);
 });
 
 
