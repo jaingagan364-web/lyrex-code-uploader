@@ -4,8 +4,10 @@ import test from "node:test";
 import {
   createVapiCalendarToolCallFailure,
   createVapiToolCallFailure,
+  createVapiToolCallFailures,
   createVapiToolCallSuccess,
   getVapiToolCallId,
+  getVapiToolCallName,
   hasInvalidVapiToolCallBatch,
   hasUnsafeBookingToolBatch,
 } from "../src/lib/vapi-tool-response.ts";
@@ -180,6 +182,31 @@ test("extracts stable tool call IDs and safely handles malformed input", () => {
   assert.equal(getVapiToolCallId([]), "unknown");
 });
 
+
+test("returns a failure result for every call in a rejected oversized Vapi batch", () => {
+  const calls = Array.from({ length: 7 }, (_, index) => ({
+    id: "tool-" + index,
+    function: {
+      name: index === 6 ? "calendar_set_appointment" : "calendar_slots",
+      arguments: "{}",
+    },
+  }));
+
+  const results = createVapiToolCallFailures(calls, "The Vapi batch is too large. No calendar action was processed.");
+
+  assert.equal(results.length, calls.length);
+  assert.deepEqual(results.map((result) => result.toolCallId), calls.map((call) => call.id));
+  assert.equal(results[0].error, "The Vapi batch is too large. No calendar action was processed.");
+  assert.equal(results[6].message?.type, "request-failed");
+  assert.equal(results[6].message?.endCallAfterSpokenEnabled, true);
+  assert.match(results[6].message?.content ?? "", /cannot confirm a booking/i);
+});
+
+test("extracts normalized function names from nested and legacy Vapi calls", () => {
+  assert.equal(getVapiToolCallName({ function: { name: " calendar_slots " } }), "calendar_slots");
+  assert.equal(getVapiToolCallName({ name: " calendar_set_appointment " }), "calendar_set_appointment");
+  assert.equal(getVapiToolCallName({}), "");
+});
 
 test("rejects malformed Vapi tool-call entries before dispatch", () => {
   assert.equal(hasInvalidVapiToolCallBatch([null]), true);
