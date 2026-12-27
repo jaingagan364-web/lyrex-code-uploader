@@ -227,7 +227,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
                     : subscription?.status === "active"
                       ? subscriptionPeriodIsCurrent ? "active" : "needs_attention"
                       : subscription?.status === "trialing"
-                        ? "trialing"
+                        ? subscriptionPeriodIsCurrent ? "trialing" : "needs_attention"
                         : subscription?.status === "past_due"
                           ? "past_due"
                           : "paused",
