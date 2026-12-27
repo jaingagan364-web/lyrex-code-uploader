@@ -1045,7 +1045,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void disconnectVapiPhoneNumber()}
-                    disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
+                    disabled={vapiPhoneBusy}
                     className="mt-3 rounded-xl border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-red-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Disconnecting..." : "Disconnect from Febily"}
