@@ -2,7 +2,7 @@
 
 **Status:** internal preparation only; not legal advice, a signed data-processing agreement, or approval to publish.  
 **Reviewed release branch:** `fix/secure-paddle-subscription-linking`  
-**Review date:** December 22, 2026
+**Review date:** December 27, 2026
 
 This worksheet records what the current application code does and separates it from provider/account settings that have not been independently verified. It is intended to make any later human review or AI-assisted editing concrete, without requiring a reviewer to reverse-engineer the whole repository.
 
@@ -85,6 +85,8 @@ The current draft identifies Supabase, Vercel, Vapi, Google, Paddle, and Formspr
 - Any additional analytics, error-reporting, email, or support services enabled in the actual Production environment. Do not list a service merely because it is present in dependencies or was considered during development.
 
 ## 4. Decisions and controls still open
+
+- **Colorado conversational-AI scope:** Obtain a Colorado-specific opinion on HB 26-1263 / SB 26-189 before offering Febily to Colorado salons or callers. From January 1, 2027, current § 6-1-1701(4.5)(b)(II) and (IV) expressly exclude certain customer-service/transactional software and software primarily designed/marketed for business-entity operations. Febily's salon receptionist/customer-service design may fit, but that is not a legal conclusion. If covered, § 6-1-1710 contains AI disclosure, minor-safeguard, crisis-response and later reporting requirements. No Vapi call is required or authorised for this scope review.
 
 These are not wording-only issues. The policies must not claim they are resolved until the corresponding owner decision, provider setting, or control exists.
 

@@ -1,7 +1,7 @@
 # Public operator identity and India e-commerce disclosure review
 
 **Status:** Internal research note only. Not legal advice, a final classification, or approval to publish.  
-**Checked:** December 23, 2026.  
+**Checked:** December 27, 2026.  
 **Purpose:** Protect the owner's preference not to publish personal/family names or a home location, while avoiding an unsupported promise that brand-only public terms satisfy every applicable law.
 
 ## 1. Owner's stated public-privacy preference
@@ -156,4 +156,4 @@ The new usage-data wording is relevant because Febily sells fixed monthly plans 
 7. Does Rule 4(15)'s yearly dark-pattern self-audit/certificate apply to Febily as an e-commerce entity, and what audit scope/evidence/display is required? If so, the audit must actually occur before a certificate is displayed.
 8. Which marketplace-only amendments in Rule 5, if any, apply to Paddle's and/or Febily's actual legal roles? Do not apply those marketplace clauses to the current SaaS simply because they are in the same amendment.
 
-**Current decision remains unresolved:** the January 1, 2027 commencement is six days away as of this note. The brand-only public legal copy remains a draft, not a compliance workaround or legal clearance. If counsel confirms that public legal-name/address or grievance-officer identity disclosure is required, pause public launch until a lawful, accurate disclosure path is agreed; do not falsify a legal name, entity, officer or address.
+**Current decision remains unresolved — time-critical as of December 27, 2026:** the amended Rules commence in **five calendar days, on January 1, 2027**. This is not a conclusion that the Rules necessarily cover Febily's exact US-focused B2B/Paddle arrangement. It is a deadline to obtain a qualified, fact-specific Indian e-commerce opinion on (i) whether Febily's own Supplier URL is an e-commerce entity, (ii) Paddle's legal role and any marketplace exclusion, (iii) whether US salon buyers and the cross-border facts affect scope, and (iv) what lawful entity identity, address and grievance-officer disclosures are required if covered. Until that classification is resolved, the brand-only public pages remain drafts and **not legal clearance**. Do not publish an invented company/person/address, do not expose a home address merely as a precaution, and do not assume a support Gmail alias substitutes for an appointed grievance officer. If counsel confirms any applicable disclosure or operating duty, pause public launch until a lawful and operationally real path is agreed.
