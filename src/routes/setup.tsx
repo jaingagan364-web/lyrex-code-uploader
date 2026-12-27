@@ -1159,7 +1159,15 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               <p className="mt-3 text-xs leading-5 text-white/45">
-                After importing a Twilio number above, its Vapi Phone Number ID is filled in here. You can also paste an ID for a number that was imported manually in Vapi. Febily verifies the number's organization, provider, current assignment, assistant ownership and usage webhook before activating the business mapping. A connected call can use up to 10 minutes from the business's current Febily allowance.
+                {phoneNumberActivationAvailable ? (
+                  <>
+                    After importing a Twilio number above, its Vapi Phone Number ID is filled in here. You can also paste an ID for a number that was imported manually in Vapi. Febily verifies the number&apos;s organization, provider, current assignment, assistant ownership and usage webhook before activating the business mapping. A connected call can use up to 10 minutes from the business&apos;s current Febily allowance.
+                  </>
+                ) : (
+                  <>
+                    Phone-number import, connection and routing repair are unavailable on this deployment. Your saved number and mapping remain unchanged unless you choose to disconnect the Febily mapping. When activation is enabled, Febily verifies number ownership and routing before it activates the connection.
+                  </>
+                )}
               </p>
               <p className="mt-2 text-xs leading-5 text-white/45">
                 Disconnecting stops Febily from routing new calls to this receptionist. It does not delete the number from Vapi or cancel provider/telephony charges.

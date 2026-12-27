@@ -24,3 +24,9 @@ test("owner disconnect remains available even when activation is unavailable", (
   assert.ok(setup.slice(disconnectIndex, disconnectIndex + 180).includes("disabled={vapiPhoneBusy}"));
   assert.ok(!setup.slice(disconnectIndex, disconnectIndex + 180).includes("phoneNumberActivationAvailable"));
 });
+test("Setup explains phone-number activation limits without implying calls can start on a disabled deployment", () => {
+  assert.ok(setup.includes("Phone-number import, connection and routing repair are unavailable on this deployment."));
+  assert.ok(setup.includes("Your saved number and mapping remain unchanged unless you choose to disconnect the Febily mapping."));
+  assert.ok(setup.includes("When activation is enabled, Febily verifies number ownership and routing before it activates the connection."));
+  assert.ok(setup.includes("A connected call can use up to 10 minutes"));
+});
