@@ -323,7 +323,7 @@ function BusinessDashboardPage() {
           : planState === "paused"
             ? "Your subscription is paused. Use Manage billing above to review its status."
             : planState === "needs_attention"
-              ? "The subscription is marked active, but its billing period is missing or expired. Contact Febily Support before using the receptionist."
+              ? "The subscription billing period is missing or expired. Contact Febily Support before using the receptionist."
               : "";
 
   return (
