@@ -66,14 +66,21 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
           }, 409);
         }
 
+        const customerEmail = data.user.email?.trim();
+        if (!customerEmail) {
+          return json({ error: "Add a verified email address to your Febily account before checkout." }, 409);
+        }
+
         // The signature proves this user ID was issued by our authenticated
         // server endpoint. Browser-supplied custom_data alone is not trusted.
+        // Return the email from the same verified Supabase session so Paddle
+        // checkout starts with this Febily account's billing identity.
         const userId = data.user.id;
         const signature = createHmac("sha256", identitySigningSecret)
           .update(`febily:checkout-user:v1:${userId}`)
           .digest("hex");
 
-        return json({ userId, signature });
+        return json({ userId, signature, customerEmail });
       },
     },
   },
