@@ -100,6 +100,15 @@ test("business time zone offers common US choices while allowing custom IANA zon
   assert.ok(setup.includes("another valid IANA time zone"));
 });
 
+test("Setup announces save success and exposes save/load failures as errors", () => {
+  assert.ok(setup.includes('const [messageTone, setMessageTone] = useState<"success" | "error">("success")'));
+  assert.ok(setup.includes('setMessageTone("error")'));
+  assert.ok(setup.includes('setMessageTone("success")'));
+  assert.ok(setup.includes('role={messageTone === "error" ? "alert" : "status"}'));
+  assert.ok(setup.includes('aria-live={messageTone === "error" ? "assertive" : "polite"}'));
+  assert.ok(setup.includes('messageTone === "error" ? "text-rose-300" : "text-emerald-300"'));
+});
+
 test("Setup detects multiple owned profiles and does not open an arbitrary one for editing", () => {
   const lookupStart = setup.indexOf('.from("businesses")');
   const lookupEnd = setup.indexOf("if (error) throw error;", lookupStart);
