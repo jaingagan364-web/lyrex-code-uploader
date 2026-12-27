@@ -81,6 +81,24 @@ test("phone import, connect and route repair wait until profile edits are saved"
   assert.ok(setup.includes("disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}"));
   assert.ok(setup.includes("Save your business details before importing, connecting or repairing phone routing. Disconnect remains available."));
 });
+test("business time zone offers common US choices while allowing custom IANA zones", () => {
+  assert.ok(setup.includes('list="febily-business-timezones"'));
+  assert.ok(setup.includes('<datalist id="febily-business-timezones">'));
+  for (const zone of [
+    "America/New_York",
+    "America/Chicago",
+    "America/Denver",
+    "America/Phoenix",
+    "America/Los_Angeles",
+    "America/Anchorage",
+    "Pacific/Honolulu",
+  ]) {
+    assert.ok(setup.includes(`value="${zone}"`), "missing suggested business time zone: " + zone);
+  }
+  assert.ok(setup.includes("Choose the time zone where your business operates."));
+  assert.ok(setup.includes("another valid IANA time zone"));
+});
+
 test("Setup title matches the selected business type and customer onboarding is grouped into clear sections", () => {
   assert.ok(setup.includes('businessType === "barbershop"'));
   assert.ok(setup.includes('"Set up your barbershop"'));
