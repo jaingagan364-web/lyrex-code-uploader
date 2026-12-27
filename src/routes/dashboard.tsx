@@ -24,7 +24,7 @@ type DashboardData = {
     timezone: string | null;
   };
   subscription?: {
-    state: "missing" | "ambiguous" | "active" | "trialing" | "past_due" | "paused" | "unrecognized_plan";
+    state: "missing" | "ambiguous" | "active" | "trialing" | "past_due" | "paused" | "needs_attention" | "unrecognized_plan";
     planName: string | null;
     periodEnd: string | null;
   };
@@ -322,7 +322,9 @@ function BusinessDashboardPage() {
           ? "Your subscription payment is past due. Use Manage billing above to review your payment method."
           : planState === "paused"
             ? "Your subscription is paused. Use Manage billing above to review its status."
-            : "";
+            : planState === "needs_attention"
+              ? "The subscription is marked active, but its billing period is missing or expired. Contact Febily Support before using the receptionist."
+              : "";
 
   return (
     <main className="min-h-screen bg-[#050509] px-4 py-8 text-white sm:px-6 sm:py-12">
