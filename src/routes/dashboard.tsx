@@ -406,7 +406,7 @@ function BusinessDashboardPage() {
             <p className="mt-2 text-sm text-white/55">
               Your business information and call usage are only available to its signed-in owner.
             </p>
-            <a href="/account" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-black">
+            <a href="/account?mode=signin&returnTo=%2Fdashboard" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-black">
               Sign in <ArrowRight className="h-4 w-4" />
             </a>
           </section>

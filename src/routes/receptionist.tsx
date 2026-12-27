@@ -657,7 +657,7 @@ function ReceptionistPage() {
             )}
             {phase === "signed-out" && (
               <a
-                href="/account"
+                href="/account?mode=signin&returnTo=%2Freceptionist"
                 className="rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-white hover:bg-white/10"
               >
                 Sign in to Febily
