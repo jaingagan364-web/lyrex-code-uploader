@@ -4,6 +4,7 @@ create temporary table febily_paddle_customer_ownership_test_results (
   subscription_backfill_unambiguous boolean,
   checkout_intent_claimed_customer boolean,
   customer_event_digest_removed boolean,
+  delayed_customer_event_still_claimed boolean,
   unrelated_customer_left_unclaimed boolean,
   signed_transaction_ready_claimed_customer boolean,
   cross_owner_reassignment_blocked boolean,
