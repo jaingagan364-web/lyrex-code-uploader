@@ -600,7 +600,24 @@ function BusinessDashboardPage() {
             {planMessage && (
               <section className="mt-8 flex gap-3 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm text-amber-100/90">
                 <ShieldAlert className="mt-0.5 h-5 w-5 shrink-0" />
-                <p>{planMessage}</p>
+                <div className="min-w-0">
+                  <p>{planMessage}</p>
+                  {planState === "missing" ? (
+                    <a
+                      href="/#pricing"
+                      className="mt-3 inline-flex font-semibold text-white underline underline-offset-4"
+                    >
+                      Choose a plan
+                    </a>
+                  ) : (
+                    <a
+                      href="mailto:febilysupport@gmail.com?subject=Febily%20subscription%20review"
+                      className="mt-3 inline-flex font-semibold text-white underline underline-offset-4"
+                    >
+                      Contact Febily Support
+                    </a>
+                  )}
+                </div>
               </section>
             )}
 
