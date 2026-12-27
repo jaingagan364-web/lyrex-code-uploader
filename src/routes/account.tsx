@@ -49,7 +49,7 @@ function getAccountConfirmationUrl(): string {
 }
 
 function AccountPage() {
-  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">(() => getRequestedAccountMode());
+  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">("signup");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -61,6 +61,8 @@ function AccountPage() {
   const [resendingConfirmation, setResendingConfirmation] = useState(false);
 
   useEffect(() => {
+    // Keep server HTML and the first hydrated render identical; read the URL after hydration.
+    setMode(getRequestedAccountMode());
     let active = true;
     const authListener = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" && active) {
