@@ -207,8 +207,6 @@ function Card({
   );
 }
 
-let activeScrollFrame: number | null = null;
-
 const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLButtonElement>) => {
   e.preventDefault();
   const element = document.getElementById(id);
@@ -221,42 +219,14 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
     0,
     element.getBoundingClientRect().top + window.scrollY - targetOffset,
   );
+  const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  if (activeScrollFrame !== null) {
-    window.cancelAnimationFrame(activeScrollFrame);
-    activeScrollFrame = null;
-  }
-
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    window.scrollTo({ top: targetPosition, behavior: "auto" });
-    return;
-  }
-
-  const startPosition = window.scrollY;
-  const distance = targetPosition - startPosition;
-  if (Math.abs(distance) < 4) return;
-
-  const duration = Math.min(950, Math.max(500, Math.abs(distance) * 0.5));
-  let startTime: number | null = null;
-
-  const animateScroll = (timestamp: number) => {
-    if (startTime === null) startTime = timestamp;
-    const progress = Math.min((timestamp - startTime) / duration, 1);
-    const easedProgress =
-      progress < 0.5
-        ? 4 * progress * progress * progress
-        : 1 - Math.pow(-2 * progress + 2, 3) / 2;
-
-    window.scrollTo(0, startPosition + distance * easedProgress);
-
-    if (progress < 1) {
-      activeScrollFrame = window.requestAnimationFrame(animateScroll);
-    } else {
-      activeScrollFrame = null;
-    }
-  };
-
-  activeScrollFrame = window.requestAnimationFrame(animateScroll);
+  // Let the browser own the scroll animation. Avoid stacking a custom RAF
+  // loop on top of the global CSS scroll-behavior setting.
+  window.scrollTo({
+    top: targetPosition,
+    behavior: prefersReducedMotion ? "auto" : "smooth",
+  });
 };
 
 const scrollToForm = scrollTo("request-demo");
