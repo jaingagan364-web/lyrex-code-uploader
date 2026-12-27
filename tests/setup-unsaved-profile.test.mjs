@@ -109,7 +109,21 @@ test("Setup announces save success and exposes save/load failures as errors", ()
   assert.ok(setup.includes('messageTone === "error" ? "text-rose-300" : "text-emerald-300"'));
 });
 
-test("Setup detects multiple owned profiles and does not open an arbitrary one for editing", () => {
+test("Setup blocks edits and saving when the existing business profile could not be loaded", () => {
+  assert.ok(setup.includes('const [businessProfileLoadFailed, setBusinessProfileLoadFailed] = useState(false)'));
+  assert.ok(setup.includes("setBusinessProfileLoadFailed(true)"));
+  assert.ok(setup.includes("} : businessProfileLoadFailed ? ("));
+  assert.ok(setup.includes("Business details could not be loaded"));
+  assert.ok(setup.includes("Your existing profile has not been changed."));
+  assert.ok(setup.includes("Retry loading profile"));
+  assert.ok(setup.includes("onClick={() => window.location.reload()}"));
+  const failedState = setup.indexOf("businessProfileLoadFailed ? (");
+  const formStart = setup.indexOf("<form onSubmit={handleSubmit}", failedState);
+  assert.ok(failedState >= 0 && formStart > failedState);
+  assert.ok(setup.slice(failedState, formStart).includes("Retry loading profile"));
+});
+
+
   const lookupStart = setup.indexOf('.from("businesses")');
   const lookupEnd = setup.indexOf("if (error) throw error;", lookupStart);
   const lookup = setup.slice(lookupStart, lookupEnd);
