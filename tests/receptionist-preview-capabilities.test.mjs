@@ -41,3 +41,11 @@ test("disabled Preview features are explained and cannot appear as available act
   assert.match(receptionistPage, /Assistant profile sync is unavailable in this environment/);
   assert.match(receptionistPage, /canProvision && receptionistProvisioningEnabled/);
 });
+test("Preview-disabled receptionist controls are neutral static status text and transcript copy is accurate", () => {
+  assert.match(receptionistPage, /: !voiceSessionEnabled \\? \\([\\s\\S]*?aria-disabled="true"/);
+  assert.match(receptionistPage, /Checking availability/);
+  assert.match(receptionistPage, /Unavailable in this Preview/);
+  assert.match(receptionistPage, /no conversation can be started here/);
+  assert.match(receptionistPage, /will not start[\\s\\S]{0,100}reserve AI minutes/);
+  assert.doesNotMatch(receptionistPage, /Your conversation will appear here after the receptionist starts[\\s\\S]{0,40}speaking/);
+});

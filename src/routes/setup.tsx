@@ -668,11 +668,14 @@ faqs: parseFaqsField(faqs),
         />
 
         <h1 className="mt-7 text-3xl font-semibold">
-          Set up your salon
+          {businessType === "barbershop"
+            ? "Set up your barbershop"
+            : businessType === "other"
+              ? "Set up your business"
+              : "Set up your salon"}
         </h1>
         <p className="mt-2 text-sm leading-6 text-white/60">
-          Add your business details so we can prepare your personalized AI
-          receptionist.
+          Add your business details and receptionist instructions so Febily can represent your business accurately.
         </p>
 
         {legalAcceptanceRequired && (
@@ -695,6 +698,12 @@ faqs: parseFaqsField(faqs),
           </p>
         ) : (
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
+            <div className="border-b border-white/10 pb-2">
+              <h2 className="text-base font-semibold">Business profile</h2>
+              <p className="mt-1 text-xs leading-5 text-white/50">
+                Add the contact details customers use to identify and reach your business.
+              </p>
+            </div>
             <label className="block text-sm">
               Business name *
               <input
@@ -768,6 +777,12 @@ faqs: parseFaqsField(faqs),
               />
             </label>
 
+            <div className="border-b border-white/10 pb-2 pt-3">
+              <h2 className="text-base font-semibold">Receptionist knowledge</h2>
+              <p className="mt-1 text-xs leading-5 text-white/50">
+                Tell Febily how your business works, including opening hours, services, staff and common questions.
+              </p>
+            </div>
             <label className="block text-sm">
               Receptionist instructions
               <textarea
@@ -831,6 +846,12 @@ faqs: parseFaqsField(faqs),
   />
 </label>
 
+            <div className="border-b border-white/10 pb-2 pt-3">
+              <h2 className="text-base font-semibold">Connections</h2>
+              <p className="mt-1 text-xs leading-5 text-white/50">
+                Connect the calendar and phone routing used by your receptionist. These integrations are checked separately from your saved business profile.
+              </p>
+            </div>
             <section className="rounded-2xl border border-white/10 bg-black/20 p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>

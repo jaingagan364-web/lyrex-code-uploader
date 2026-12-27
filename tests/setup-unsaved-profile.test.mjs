@@ -81,3 +81,12 @@ test("phone import, connect and route repair wait until profile edits are saved"
   assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}"));
   assert.ok(setup.includes("Save your business details before importing, connecting or repairing phone routing. Disconnect remains available."));
 });
+test("Setup title matches the selected business type and customer onboarding is grouped into clear sections", () => {
+  assert.ok(setup.includes('businessType === "barbershop"'));
+  assert.ok(setup.includes('"Set up your barbershop"'));
+  assert.ok(setup.includes('"Set up your salon"'));
+  assert.ok(setup.includes('"Set up your business"'));
+  assert.ok(setup.includes("<h2 className=\"text-base font-semibold\">Business profile</h2>"));
+  assert.ok(setup.includes("<h2 className=\"text-base font-semibold\">Receptionist knowledge</h2>"));
+  assert.ok(setup.includes("<h2 className=\"text-base font-semibold\">Connections</h2>"));
+});

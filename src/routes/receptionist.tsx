@@ -593,8 +593,9 @@ function ReceptionistPage() {
                 Your AI receptionist
               </h1>
               <p className="mt-2 max-w-xl text-sm leading-6 text-white/60">
-                Start a private browser voice session with the assistant assigned
-                to your business.
+                {voiceSessionEnabled
+                  ? "Start a private browser voice session with the assistant assigned to your business."
+                  : "Review the receptionist assigned to your business. Live voice sessions are not enabled in this Preview."}
               </p>
             </div>
             <span
@@ -646,25 +647,34 @@ function ReceptionistPage() {
                       : "End session"}
                 </button>
               </>
+            ) : phase === "checking" ? (
+              <span
+                className="inline-flex min-h-11 items-center rounded-xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white/50"
+                role="status"
+              >
+                Checking availability...
+              </span>
+            ) : !voiceSessionEnabled ? (
+              <span
+                className="inline-flex min-h-11 items-center rounded-xl border border-white/10 bg-white/[0.04] px-5 py-3 text-sm font-semibold text-white/55"
+                aria-disabled="true"
+              >
+                Voice sessions disabled
+              </span>
             ) : (
               <button
                 type="button"
                 onClick={startCall}
-                disabled={!voiceSessionEnabled || isBusy || phase === "signed-out"}
-                title={!voiceSessionEnabled ? "Voice sessions are disabled in this environment." : undefined}
+                disabled={isBusy || phase === "signed-out"}
                 className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-black hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {!voiceSessionEnabled
-                  ? "Voice sessions disabled"
-                  : phase === "checking"
-                  ? "Checking sign-in..."
-                  : phase === "loading"
-                    ? "Checking access..."
-                    : phase === "connecting"
-                      ? "Connecting..."
-                      : phase === "provisioning"
-                        ? "Creating receptionist..."
-                        : "Start voice session"}
+                {phase === "loading"
+                  ? "Checking access..."
+                  : phase === "connecting"
+                    ? "Connecting..."
+                    : phase === "provisioning"
+                      ? "Creating receptionist..."
+                      : "Start voice session"}
               </button>
             )}
             {canProvision && receptionistProvisioningEnabled && phase !== "signed-out" && !isInCall && (
@@ -738,10 +748,15 @@ function ReceptionistPage() {
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-sm font-semibold">Conversation transcript</h2>
               <span className="text-xs text-white/40">
-                Visible only during this browser session
+                {voiceSessionEnabled ? "Visible only during this browser session" : "Unavailable in this Preview"}
               </span>
             </div>
-            {transcript.length === 0 ? (
+            {!voiceSessionEnabled ? (
+              <p className="mt-4 text-sm leading-6 text-white/45">
+                A live transcript appears here during an enabled browser voice session. Voice sessions
+                are disabled in this Preview, so no conversation can be started here.
+              </p>
+            ) : transcript.length === 0 ? (
               <p className="mt-4 text-sm text-white/45">
                 Your conversation will appear here after the receptionist starts
                 speaking.
@@ -761,11 +776,18 @@ function ReceptionistPage() {
           </div>
 
           <div className="mt-6 space-y-2 text-xs leading-5 text-white/45">
-            <p>
-              Access is checked by Febily's server on every launch. The browser
-              receives only a short-lived token restricted to the assistant
-              assigned to your business.
-            </p>
+            {voiceSessionEnabled ? (
+              <p>
+                Access is checked by Febily's server on every launch. The browser
+                receives only a short-lived token restricted to the assistant
+                assigned to your business.
+              </p>
+            ) : (
+              <p>
+                Preview-only: browser voice sessions are turned off here. This page will not start
+                a call, open an audio stream, or reserve AI minutes.
+              </p>
+            )}
             <p>
               This is the website voice-session layer. Phone-number activation,
               per-business calendar connections, and assistant provisioning
