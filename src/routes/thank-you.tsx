@@ -55,6 +55,7 @@ function ThankYouPage() {
 
         <Link
           to="/account"
+          search={{ mode: "signup" }}
           className="mt-10 inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)]"
         >
           Sign in or create account <ArrowRight className="h-4 w-4" />
