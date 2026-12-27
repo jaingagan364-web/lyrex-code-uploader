@@ -70,6 +70,7 @@ function parseFaqsField(value: string) {
 }
 function SetupPage() {
   const [businessId, setBusinessId] = useState<string | null>(null);
+  const [businessProfileConflict, setBusinessProfileConflict] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState("salon");
   const [phone, setPhone] = useState("");
@@ -504,49 +505,54 @@ const [faqs, setFaqs] = useState("");
          "id,business_name,business_type,phone,email,address,timezone,receptionist_instructions,opening_hours,services,staff,faqs"
           )
           .eq("owner_id", auth.user.id)
-          .limit(1)
-          .maybeSingle();
+          .limit(2);
 
         if (error) throw error;
         if (cancelled) return;
 
-        if (data) {
-          setBusinessId(data.id);
-          setBusinessName(data.business_name ?? "");
-          setBusinessType(data.business_type ?? "salon");
-          setPhone(data.phone ?? "");
-          setEmail(data.email ?? "");
-          setAddress(data.address ?? "");
-          setTimezone(data.timezone ?? "");
-          setInstructions(data.receptionist_instructions ?? "");
+        if ((data?.length ?? 0) > 1) {
+          setBusinessProfileConflict(true);
+          return;
+        }
+
+        const business = data?.[0];
+        if (business) {
+          setBusinessId(business.id);
+          setBusinessName(business.business_name ?? "");
+          setBusinessType(business.business_type ?? "salon");
+          setPhone(business.phone ?? "");
+          setEmail(business.email ?? "");
+          setAddress(business.address ?? "");
+          setTimezone(business.timezone ?? "");
+          setInstructions(business.receptionist_instructions ?? "");
           setOpeningHours(
-  data.opening_hours && typeof data.opening_hours === "object"
-    ? Object.entries(data.opening_hours as Record<string, unknown>)
+  business.opening_hours && typeof business.opening_hours === "object"
+    ? Object.entries(business.opening_hours as Record<string, unknown>)
         .map(([day, hours]) => `${day}: ${String(hours)}`)
         .join("\n")
-    : String(data.opening_hours ?? "")
+    : String(business.opening_hours ?? "")
 );
 
 setServices(
-  data.services == null
+  business.services == null
     ? ""
-    : Array.isArray(data.services) && data.services.every((item: unknown) => typeof item === "string")
-      ? data.services.join("\n")
-      : JSON.stringify(data.services, null, 2)
+    : Array.isArray(business.services) && business.services.every((item: unknown) => typeof item === "string")
+      ? business.services.join("\n")
+      : JSON.stringify(business.services, null, 2)
 );
 
 setStaff(
-  data.staff == null
+  business.staff == null
     ? ""
-    : Array.isArray(data.staff) && data.staff.every((item: unknown) => typeof item === "string")
-      ? data.staff.join("\n")
-      : JSON.stringify(data.staff, null, 2)
+    : Array.isArray(business.staff) && business.staff.every((item: unknown) => typeof item === "string")
+      ? business.staff.join("\n")
+      : JSON.stringify(business.staff, null, 2)
 );
 
 setFaqs(
-  data.faqs == null
+  business.faqs == null
     ? ""
-    : JSON.stringify(data.faqs, null, 2)
+    : JSON.stringify(business.faqs, null, 2)
 );
         }
       } catch (error) {
@@ -699,6 +705,19 @@ faqs: parseFaqsField(faqs),
           <p className="mt-6 text-sm text-white/70">
             Loading your business details...
           </p>
+        ) : businessProfileConflict ? (
+          <section role="alert" className="mt-7 rounded-xl border border-amber-300/25 bg-amber-300/[0.06] p-5 text-sm leading-6 text-amber-100/90">
+            <h2 className="font-semibold">Business profile needs support</h2>
+            <p className="mt-2">
+              More than one business profile is linked to this account. Febily will not choose one automatically or risk changing the wrong business.
+            </p>
+            <a
+              href="mailto:febilysupport@gmail.com?subject=Febily%20business%20profile%20review"
+              className="mt-4 inline-flex font-semibold text-white underline underline-offset-4"
+            >
+              Contact Febily Support
+            </a>
+          </section>
         ) : (
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
             <div className="border-b border-white/10 pb-2">
