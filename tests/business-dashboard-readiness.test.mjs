@@ -49,6 +49,14 @@ test("ambiguous owned business profiles stop Dashboard and expose a support path
   assert.ok(dashboardPage.includes('mailto:febilysupport@gmail.com?subject=Febily%20business%20profile%20review'));
 });
 
+test("dashboard gives an owner without an active plan a direct pricing path", () => {
+  assert.ok(dashboardPage.includes('planState === "missing" ?'));
+  assert.ok(dashboardPage.includes('href="/#pricing"'));
+  assert.ok(dashboardPage.includes("Choose a plan"));
+  assert.ok(dashboardPage.includes('mailto:febilysupport@gmail.com?subject=Febily%20subscription%20review'));
+  assert.ok(dashboardPage.includes("Contact Febily Support"));
+});
+
 test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
   assert.ok(dashboardPage.includes("Receptionist readiness"));
   assert.ok(dashboardPage.includes("Subscription"));
