@@ -71,7 +71,7 @@ type DashboardData = {
   error?: string;
 };
 
-type LoadState = "loading" | "ready" | "signed-out" | "error";
+type LoadState = "loading" | "ready" | "signed-out" | "needs-setup" | "error";
 
 export const Route = createFileRoute("/dashboard")({
   component: BusinessDashboardPage,
@@ -160,6 +160,14 @@ function BusinessDashboardPage() {
         if (response.status === 401) {
           setData(null);
           setState("signed-out");
+          return;
+        }
+        // The dashboard API returns 404 only when this signed-in owner has
+        // not created a business profile yet. Turn that into the next setup
+        // step instead of presenting it as a server failure.
+        if (response.status === 404) {
+          setData(null);
+          setState("needs-setup");
           return;
         }
         throw new Error(result.error || "Could not load your business dashboard.");
@@ -410,6 +418,21 @@ function BusinessDashboardPage() {
             </p>
             <a href="/account?mode=signin&returnTo=%2Fdashboard" className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-black">
               Sign in <ArrowRight className="h-4 w-4" />
+            </a>
+          </section>
+        )}
+
+        {state === "needs-setup" && (
+          <section className="mt-10 rounded-2xl border border-white/10 bg-white/[0.035] p-7">
+            <h2 className="text-xl font-semibold">Finish setting up your business</h2>
+            <p className="mt-2 max-w-xl text-sm leading-6 text-white/55">
+              Your dashboard is ready once you save your salon or barbershop profile. Add your business details and receptionist instructions to continue.
+            </p>
+            <a
+              href="/setup"
+              className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-black"
+            >
+              Complete business setup <ArrowRight className="h-4 w-4" />
             </a>
           </section>
         )}
