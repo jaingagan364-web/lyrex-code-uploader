@@ -41,7 +41,7 @@ test("guarded local rehearsal applies the complete 31-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
   assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
   assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
-  assert.ok(scriptMigrations.includes("20261227000100_paddle_customer_ownership_intents.sql"));
+  assert.ok(scriptMigrations.includes("20261227132936_paddle_customer_ownership_intents.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -85,7 +85,7 @@ test("guarded local rehearsal runs all seventeen documented rollback-only SQL re
   assert.ok(scriptTests.includes("20261224172604_calendar_booking_owner_resolution_test.sql"));
   assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
   assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
-  assert.ok(scriptTests.includes("20261227000100_paddle_customer_ownership_test.sql"));
+  assert.ok(scriptTests.includes("20261227132936_paddle_customer_ownership_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
