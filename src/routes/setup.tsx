@@ -850,7 +850,7 @@ faqs: parseFaqsField(faqs),
                           ? "Connection error"
                           : calendarStatus === "unavailable"
                             ? "Unavailable on this deployment"
-                            : "Not connected"
+                            : "Not connected"}
                 </span>
               </div>
               {calendarEmail && (
