@@ -84,22 +84,8 @@ begin
 
   -- A second real Auth row makes the cross-owner immutability check meaningful.
   v_other_owner_id := gen_random_uuid();
-  insert into auth.users (
-    id, aud, role, email, encrypted_password, email_confirmed_at,
-    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
-  )
-  values (
-    v_other_owner_id,
-    'authenticated',
-    'authenticated',
-    'paddle-owner-conflict-' || replace(v_other_owner_id::text, '-', '') || '@example.invalid',
-    '',
-    now(),
-    '{}'::jsonb,
-    '{}'::jsonb,
-    now(),
-    now()
-  );
+  insert into auth.users (id)
+  values (v_other_owner_id);
 
   -- Abandoned Checkout: a signed customer.created event claims a new customer
   -- using the authenticated checkout intent, before any subscription exists.
