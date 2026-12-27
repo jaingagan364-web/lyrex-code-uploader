@@ -71,6 +71,7 @@ function parseFaqsField(value: string) {
 function SetupPage() {
   const [businessId, setBusinessId] = useState<string | null>(null);
   const [businessProfileConflict, setBusinessProfileConflict] = useState(false);
+  const [businessProfileLoadFailed, setBusinessProfileLoadFailed] = useState(false);
   const [businessName, setBusinessName] = useState("");
   const [businessType, setBusinessType] = useState("salon");
   const [phone, setPhone] = useState("");
@@ -567,6 +568,7 @@ setFaqs(
         ? error.message
         : String(error);
 
+  setBusinessProfileLoadFailed(true);
   setMessageTone("error");
   setMessage(`Could not load your business details: ${detail}`);
 }
@@ -722,6 +724,20 @@ faqs: parseFaqsField(faqs),
             >
               Contact Febily Support
             </a>
+          </section>
+        ) : businessProfileLoadFailed ? (
+          <section role="alert" className="mt-7 rounded-xl border border-rose-300/25 bg-rose-300/[0.06] p-5 text-sm leading-6 text-rose-100/90">
+            <h2 className="font-semibold">Business details could not be loaded</h2>
+            <p className="mt-2">
+              Your existing profile has not been changed. Retry loading it before making edits or saving anything.
+            </p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="mt-4 inline-flex rounded-lg border border-white/20 px-4 py-2 font-semibold text-white transition hover:bg-white/[0.06]"
+            >
+              Retry loading profile
+            </button>
           </section>
         ) : (
           <form onSubmit={handleSubmit} className="mt-7 space-y-4">
