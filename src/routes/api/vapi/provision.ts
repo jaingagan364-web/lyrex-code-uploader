@@ -243,6 +243,57 @@ async function findExistingProvisionedAssistant(
 export const Route = createFileRoute("/api/vapi/provision")({
   server: {
     handlers: {
+      GET: async ({ request }) => {
+        const authorization = request.headers.get("authorization");
+        const bearer = authorization?.match(/^Bearer\\s+(\\S+)$/i)?.[1];
+        if (!bearer) return json({ error: "A signed-in session is required." }, 401);
+
+        const supabaseUrl = process.env["SUPABASE_URL"];
+        const supabaseSecretKey = process.env["SUPABASE_SECRET_KEY"];
+        if (!supabaseUrl || !supabaseSecretKey) {
+          return json({ error: "Receptionist status is temporarily unavailable." }, 503);
+        }
+
+        const supabase = createClient(supabaseUrl, supabaseSecretKey, {
+          auth: {
+            persistSession: false,
+            autoRefreshToken: false,
+            detectSessionInUrl: false,
+          },
+        });
+
+        try {
+          const { data: authData, error: authError } = await supabase.auth.getUser(bearer);
+          if (authError || !authData.user) {
+            return json({ error: "Your sign-in session is invalid or expired." }, 401);
+          }
+          if (!(await userHasCurrentLegalAcceptance(supabase, authData.user.id))) {
+            return json({ error: "Review and accept the current Terms of Service and Privacy Policy before accessing the receptionist." }, 403);
+          }
+
+          const hasVapiCoreConfig = Boolean(
+            process.env["VAPI_PRIVATE_KEY"] && process.env["VAPI_ORG_ID"],
+          );
+          const provisioningEnabled =
+            process.env["VAPI_PROVISIONING_ENABLED"] === "true" &&
+            hasVapiCoreConfig;
+          return json({
+            voiceSessionEnabled:
+              process.env["VAPI_LAUNCH_ENABLED"] === "true" &&
+              hasVapiCoreConfig,
+            receptionistProvisioningEnabled:
+              provisioningEnabled &&
+              /^[0-9a-f-]{36}$/i.test(process.env["VAPI_TEMPLATE_ASSISTANT_ID"] ?? ""),
+            receptionistProfileSyncEnabled: provisioningEnabled,
+          });
+        } catch (error) {
+          console.error(
+            "[vapi-provision] Could not load receptionist capabilities",
+            error instanceof Error ? error.message : "Unknown error",
+          );
+          return json({ error: "Receptionist status is temporarily unavailable." }, 503);
+        }
+      },
       POST: async ({ request }) => {
         const authorization = request.headers.get("authorization");
         const bearer = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];

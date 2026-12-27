@@ -42,6 +42,13 @@ type ProvisionResponse = {
   error?: string;
 };
 
+type ReceptionistCapabilities = {
+  voiceSessionEnabled?: boolean;
+  receptionistProvisioningEnabled?: boolean;
+  receptionistProfileSyncEnabled?: boolean;
+  error?: string;
+};
+
 type SyncProfileResponse = {
   success?: boolean;
   message?: string;
@@ -64,6 +71,8 @@ function ReceptionistPage() {
   const [muted, setMuted] = useState(false);
   const [canProvision, setCanProvision] = useState(false);
   const [canSyncProfile, setCanSyncProfile] = useState(false);
+  const [voiceSessionEnabled, setVoiceSessionEnabled] = useState(false);
+  const [receptionistProvisioningEnabled, setReceptionistProvisioningEnabled] = useState(false);
   const [transcript, setTranscript] = useState<TranscriptLine[]>([]);
   const vapiRef = useRef<VapiClient | null>(null);
   const isMountedRef = useRef(true);
@@ -89,8 +98,21 @@ function ReceptionistPage() {
           setPhase("signed-out");
           return;
         }
+        const capabilitiesResponse = await fetch("/api/vapi/provision", {
+          method: "GET",
+          headers: { authorization: `Bearer ${accessToken}` },
+          cache: "no-store",
+        });
+        const capabilities = (await capabilitiesResponse.json().catch(() => ({}))) as ReceptionistCapabilities;
+        if (!capabilitiesResponse.ok) {
+          throw new Error(capabilities.error || "Could not check receptionist availability.");
+        }
+        if (cancelled) return;
+
+        setVoiceSessionEnabled(capabilities.voiceSessionEnabled === true);
+        setCanSyncProfile(capabilities.receptionistProfileSyncEnabled === true);
+        setReceptionistProvisioningEnabled(capabilities.receptionistProvisioningEnabled === true);
         setPhase("idle");
-        setCanSyncProfile(true);
       } catch {
         if (cancelled) return;
         setPhase("error");
@@ -111,6 +133,10 @@ function ReceptionistPage() {
   }, []);
 
   async function startCall() {
+    if (!voiceSessionEnabled) {
+      setMessage("Voice sessions are disabled in this environment. No call will start and no AI minutes will be reserved.");
+      return;
+    }
     if (
       vapiRef.current ||
       phase === "loading" ||
@@ -172,8 +198,9 @@ function ReceptionistPage() {
       const result = (await response.json().catch(() => ({}))) as TokenResponse;
       if (!response.ok) {
         if (
-          result.provisioningStatus === "pending" ||
-          result.provisioningStatus === "failed"
+          receptionistProvisioningEnabled &&
+          (result.provisioningStatus === "pending" ||
+            result.provisioningStatus === "failed")
         ) {
           setCanProvision(true);
         }
@@ -397,7 +424,7 @@ function ReceptionistPage() {
   }
 
   async function createReceptionist() {
-    if (phase === "provisioning") return;
+    if (!receptionistProvisioningEnabled || phase === "provisioning") return;
 
     setPhase("provisioning");
     setMessage("Creating your business-specific receptionist...");
@@ -441,6 +468,10 @@ function ReceptionistPage() {
   }
 
   async function syncReceptionistProfile() {
+    if (!canSyncProfile) {
+      setMessage("Assistant profile sync is disabled in this environment. Your saved business details have not been changed.");
+      return;
+    }
     if (phase === "in-call" || phase === "connecting" || phase === "ending") {
       return;
     }
@@ -584,7 +615,9 @@ function ReceptionistPage() {
                           ? "Needs attention"
                           : phase === "checking"
                             ? "Checking session"
-                            : "Ready to start"}
+                            : !voiceSessionEnabled
+                              ? "Preview only"
+                              : "Ready to start"}
             </span>
           </div>
 
@@ -617,10 +650,13 @@ function ReceptionistPage() {
               <button
                 type="button"
                 onClick={startCall}
-                disabled={isBusy || phase === "signed-out"}
+                disabled={!voiceSessionEnabled || isBusy || phase === "signed-out"}
+                title={!voiceSessionEnabled ? "Voice sessions are disabled in this environment." : undefined}
                 className="rounded-xl bg-emerald-400 px-5 py-3 text-sm font-semibold text-black hover:bg-emerald-300 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                {phase === "checking"
+                {!voiceSessionEnabled
+                  ? "Voice sessions disabled"
+                  : phase === "checking"
                   ? "Checking sign-in..."
                   : phase === "loading"
                     ? "Checking access..."
@@ -631,7 +667,7 @@ function ReceptionistPage() {
                         : "Start voice session"}
               </button>
             )}
-            {canProvision && phase !== "signed-out" && !isInCall && (
+            {canProvision && receptionistProvisioningEnabled && phase !== "signed-out" && !isInCall && (
               <button
                 type="button"
                 onClick={createReceptionist}
@@ -664,6 +700,29 @@ function ReceptionistPage() {
               </a>
             )}
           </div>
+
+          {!voiceSessionEnabled && phase !== "checking" && phase !== "signed-out" && (
+            <div
+              className="mt-5 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-4 text-sm leading-6 text-amber-100/90"
+              role="status"
+            >
+              <p className="font-semibold">Voice sessions are disabled in this environment.</p>
+              <p className="mt-1">
+                You can review your receptionist here, but a call will not start and no AI minutes
+                will be reserved from this Preview.
+              </p>
+            </div>
+          )}
+
+          {!canSyncProfile && phase !== "checking" && phase !== "signed-out" && (
+            <div
+              className="mt-3 rounded-xl border border-white/10 bg-black/20 p-4 text-sm leading-6 text-white/65"
+              role="status"
+            >
+              Assistant profile sync is unavailable in this environment. You can still edit and
+              save business details in Setup; those changes will not be pushed to Vapi from this Preview.
+            </div>
+          )}
 
           {message && (
             <p
