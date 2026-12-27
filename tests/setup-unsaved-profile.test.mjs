@@ -124,6 +124,7 @@ test("Setup blocks edits and saving when the existing business profile could not
 });
 
 
+test("Setup detects multiple owned profiles and does not open an arbitrary one for editing", () => {
   const lookupStart = setup.indexOf('.from("businesses")');
   const lookupEnd = setup.indexOf("if (error) throw error;", lookupStart);
   const lookup = setup.slice(lookupStart, lookupEnd);
