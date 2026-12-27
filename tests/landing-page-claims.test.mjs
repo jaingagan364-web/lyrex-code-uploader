@@ -153,6 +153,9 @@ test("Get Started CTAs scroll directly to the visible pricing heading", () => {
     ...landingPage.matchAll(/<a href="#pricing"[\s\S]*?>[\s\S]*?Get Started[\s\S]*?<\/a>/g),
   ];
   assert.equal(getStartedLinks.length, 3);
+  for (const [link] of getStartedLinks) {
+    assert.match(link, /scrollTo\("pricing"\)/, "Get Started must use the shared sticky-header-aware scroll handler");
+  }
   assert.doesNotMatch(landingPage, /scrollToPricing|pricing-heading/);
   assert.match(landingPage, /<div id="pricing" className="mx-auto max-w-2xl text-center">/);
   assert.doesNotMatch(landingPage, /<section id="pricing"/);
