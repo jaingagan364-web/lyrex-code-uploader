@@ -193,7 +193,7 @@ run_test() {
     fail "Regression test failed: $test_file"
 }
 
-printf '\nApplying the 30 ordered Production release application migrations...\n'
+printf '\nApplying the 31 ordered Production release application migrations...\n'
 total="${#migrations[@]}"
 index=0
 for migration in "${migrations[@]}"; do
@@ -231,5 +231,5 @@ psql -X -v ON_ERROR_STOP=1 "$BASELINE_URL" -c "
   select 'paddle_webhook_events', count(*) from public.paddle_webhook_events;
 "
 
-printf '\nSUCCESS: all 29 ordered Production release migrations and fifteen rollback-only regression tests passed on the LOCAL baseline database.\n'
+printf '\nSUCCESS: all 31 ordered Production release migrations and seventeen rollback-only regression tests passed on the LOCAL baseline database.\n'
 printf 'The local baseline now contains the rehearsed target schema. Supabase Production was not contacted by this script.\n'

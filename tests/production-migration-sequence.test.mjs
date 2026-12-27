@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 30-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 31-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,7 +33,7 @@ test("guarded local rehearsal applies the complete 30-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 30);
+  assert.equal(scriptMigrations.length, 31);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -41,6 +41,7 @@ test("guarded local rehearsal applies the complete 30-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261224172604_calendar_booking_owner_resolution.sql"));
   assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
   assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
+  assert.ok(scriptMigrations.includes("20261227000100_paddle_customer_ownership_intents.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -50,11 +51,11 @@ test("guarded local rehearsal applies the complete 30-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all sixteen documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all seventeen documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 16);
+  assert.equal(scriptTests.length, 17);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -84,6 +85,7 @@ test("guarded local rehearsal runs all sixteen documented rollback-only SQL regr
   assert.ok(scriptTests.includes("20261224172604_calendar_booking_owner_resolution_test.sql"));
   assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
   assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
+  assert.ok(scriptTests.includes("20261227000100_paddle_customer_ownership_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(

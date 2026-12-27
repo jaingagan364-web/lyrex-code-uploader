@@ -87,91 +87,6 @@ having count(distinct subscription.user_id) = 1
    and count(*) filter (where subscription.user_id is null) = 0
 on conflict (paddle_customer_id) do nothing;
 
-create or replace function public.apply_paddle_customer_ownership(
-  p_customer_id text,
-  p_transaction_id text,
-  p_user_id uuid,
-  p_source text,
-  p_source_event_id text
-)
-returns jsonb
-language plpgsql
-security definer
-set search_path = pg_catalog, public, pg_temp
-as $$
-declare
-  v_owner_id uuid;
-begin
-  if p_user_id is null
-    or not exists (select 1 from auth.users where id = p_user_id)
-  then
-    return jsonb_build_object('accepted', false, 'reason', 'verified_owner_required');
-  end if;
-
-  if p_customer_id is null
-    or p_customer_id !~ '^ctm_[a-z0-9]{26}$'
-    or (p_transaction_id is not null and p_transaction_id !~ '^txn_[a-z0-9]{26}$')
-    or p_source is null
-    or p_source not in ('checkout_intent', 'signed_transaction')
-    or p_source_event_id is null
-    or p_source_event_id !~ '^evt_[a-z0-9]{26}$'
-  then
-    return jsonb_build_object('accepted', false, 'reason', 'invalid_customer_ownership_evidence');
-  end if;
-
-  insert into public.paddle_customer_ownership (
-    paddle_customer_id,
-    user_id,
-    source,
-    source_event_id,
-    last_transaction_id,
-    first_seen_at,
-    last_seen_at
-  )
-  values (
-    p_customer_id,
-    p_user_id,
-    p_source,
-    p_source_event_id,
-    p_transaction_id,
-    now(),
-    now()
-  )
-  on conflict (paddle_customer_id) do update
-    set source = case
-          when excluded.source = 'signed_transaction'
-            or public.paddle_customer_ownership.source = 'subscription_backfill'
-          then excluded.source
-          else public.paddle_customer_ownership.source
-        end,
-        source_event_id = excluded.source_event_id,
-        last_transaction_id = coalesce(
-          excluded.last_transaction_id,
-          public.paddle_customer_ownership.last_transaction_id
-        ),
-        last_seen_at = greatest(
-          public.paddle_customer_ownership.last_seen_at,
-          excluded.last_seen_at
-        )
-    where public.paddle_customer_ownership.user_id = excluded.user_id
-  returning user_id into v_owner_id;
-
-  if not found then
-    return jsonb_build_object('accepted', false, 'reason', 'customer_owner_mismatch');
-  end if;
-
-  return jsonb_build_object('accepted', true, 'owner_id', v_owner_id);
-end;
-$$;
-
-revoke all on function public.apply_paddle_customer_ownership(text, text, uuid, text, text)
-  from public, anon, authenticated, service_role;
-grant execute on function public.apply_paddle_customer_ownership(text, text, uuid, text, text)
-  to postgres;
-
-comment on function public.apply_paddle_customer_ownership(text, text, uuid, text, text) is
-  'Internal Paddle worker helper. Creates a customer-owner mapping only from a verified checkout intent or HMAC-verified transaction custom_data, and never reassigns an existing customer to another owner.';
-
 -- Extend the existing worker without changing queue scheduling, event ordering,
 -- retry policy, or the subscription/transaction processing paths.
 create or replace function public.process_paddle_webhook_events()
@@ -195,14 +110,17 @@ declare
   v_reason text;
   v_email_hmac text;
   v_candidate_owner_count integer;
+  v_mapped_owner_id uuid;
 begin
   if not pg_try_advisory_xact_lock(20261224, 7001) then
     return jsonb_build_object('claimed', 0, 'processed', 0, 'quarantined', 0, 'retried', 0, 'locked', true);
   end if;
 
-  -- Intents are useful only for the 24-hour checkout correlation window.
+  -- Intents are eligible for matching for 24 hours. Retain expired rows for
+  -- seven additional days so a signed event received within its valid window
+  -- can still be correlated after normal queue retries or a temporary backlog.
   delete from public.paddle_checkout_identity_intents
-    where expires_at <= now();
+    where expires_at <= now() - interval '7 days';
 
   for v_event in
     select *
@@ -285,19 +203,42 @@ begin
           v_quarantined := v_quarantined + 1;
           continue;
         elsif v_candidate_owner_count = 1 then
-          v_result := public.apply_paddle_customer_ownership(
+          insert into public.paddle_customer_ownership (
+            paddle_customer_id,
+            user_id,
+            source,
+            source_event_id,
+            last_transaction_id,
+            first_seen_at,
+            last_seen_at
+          )
+          values (
             v_data->>'id',
-            null,
             v_user_id,
             'checkout_intent',
-            v_event.event_id
-          );
+            v_event.event_id,
+            null,
+            now(),
+            now()
+          )
+          on conflict (paddle_customer_id) do update
+            set source = case
+                  when public.paddle_customer_ownership.source = 'subscription_backfill'
+                  then excluded.source
+                  else public.paddle_customer_ownership.source
+                end,
+                source_event_id = excluded.source_event_id,
+                last_seen_at = greatest(
+                  public.paddle_customer_ownership.last_seen_at,
+                  excluded.last_seen_at
+                )
+            where public.paddle_customer_ownership.user_id = excluded.user_id
+          returning user_id into v_mapped_owner_id;
 
-          if coalesce((v_result->>'accepted')::boolean, false) is not true then
-            v_reason := coalesce(v_result->>'reason', 'customer_ownership_rejected');
+          if not found then
             update public.paddle_webhook_events
               set processing_status = 'failed',
-                  last_error = left(v_reason, 1000),
+                  last_error = 'customer_owner_mismatch',
                   payload = jsonb_set(v_event.payload, '{data}', v_data - 'customer_email_hmac')
               where event_id = v_event.event_id;
             v_quarantined := v_quarantined + 1;
@@ -328,19 +269,39 @@ begin
           continue;
         end if;
 
-        v_result := public.apply_paddle_customer_ownership(
+        insert into public.paddle_customer_ownership (
+          paddle_customer_id,
+          user_id,
+          source,
+          source_event_id,
+          last_transaction_id,
+          first_seen_at,
+          last_seen_at
+        )
+        values (
           v_data->>'customer_id',
-          v_data->>'id',
           v_user_id,
           'signed_transaction',
-          v_event.event_id
-        );
+          v_event.event_id,
+          v_data->>'id',
+          now(),
+          now()
+        )
+        on conflict (paddle_customer_id) do update
+          set source = 'signed_transaction',
+              source_event_id = excluded.source_event_id,
+              last_transaction_id = excluded.last_transaction_id,
+              last_seen_at = greatest(
+                public.paddle_customer_ownership.last_seen_at,
+                excluded.last_seen_at
+              )
+          where public.paddle_customer_ownership.user_id = excluded.user_id
+        returning user_id into v_mapped_owner_id;
 
-        if coalesce((v_result->>'accepted')::boolean, false) is not true then
-          v_reason := coalesce(v_result->>'reason', 'transaction_customer_ownership_rejected');
+        if not found then
           update public.paddle_webhook_events
             set processing_status = 'failed',
-                last_error = left(v_reason, 1000)
+                last_error = 'customer_owner_mismatch'
             where event_id = v_event.event_id;
           v_quarantined := v_quarantined + 1;
           continue;
