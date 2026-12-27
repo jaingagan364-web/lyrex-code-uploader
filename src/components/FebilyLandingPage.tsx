@@ -561,12 +561,12 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             >
               Contact Sales
             </button>
-            <Link
+            <a
               href="/account?mode=signin&returnTo=%2Fdashboard"
               className="hidden shrink-0 px-2 text-sm font-medium text-white/65 transition-colors hover:text-white sm:inline-flex"
             >
               Sign in
-            </Link>
+            </a>
             <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-[0_2px_20px_-2px_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_28px_-2px_rgba(255,255,255,0.35)] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm max-md:px-4 max-md:py-2.5 max-md:text-[13px] max-md:active:scale-[0.98]">
               Get Started <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
             
@@ -607,13 +607,13 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                 </a>
               ))}
             </nav>
-            <Link
+            <a
               href="/account?mode=signin&returnTo=%2Fdashboard"
               onClick={() => setMobileMenuOpen(false)}
               className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
               Sign in
-            </Link>
+            </a>
             <button
               type="button"
               onClick={() => {
