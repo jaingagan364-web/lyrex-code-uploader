@@ -79,6 +79,7 @@ test("dashboard only directs paused or past-due owners to billing when the porta
 });
 
 
+test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
   assert.ok(dashboardPage.includes("Receptionist readiness"));
   assert.ok(dashboardPage.includes("Subscription"));
   assert.ok(dashboardPage.includes("AI receptionist"));
