@@ -5,15 +5,12 @@ import { acceptCurrentLegalPolicies, getCurrentLegalAcceptance } from "@/lib/leg
 
 
 export const Route = createFileRoute("/account")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    ...search,
+    mode: search.mode === "signin" ? "signin" : "signup",
+  }),
   component: AccountPage,
 });
-
-function getRequestedAccountMode(): "signup" | "signin" {
-  if (typeof window === "undefined") return "signup";
-  return new URLSearchParams(window.location.search).get("mode") === "signin"
-    ? "signin"
-    : "signup";
-}
 
 function getRequestedCheckoutPlan(): "Starter" | "Growth" | "Premium" | null {
   const requestedPlan = new URLSearchParams(window.location.search).get("plan");
@@ -49,7 +46,8 @@ function getAccountConfirmationUrl(): string {
 }
 
 function AccountPage() {
-  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">("signup");
+  const requestedMode = Route.useSearch().mode;
+  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">(requestedMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -61,8 +59,10 @@ function AccountPage() {
   const [resendingConfirmation, setResendingConfirmation] = useState(false);
 
   useEffect(() => {
-    // Keep server HTML and the first hydrated render identical; read the URL after hydration.
-    setMode(getRequestedAccountMode());
+    setMode(requestedMode);
+  }, [requestedMode]);
+
+  useEffect(() => {
     let active = true;
     const authListener = supabase.auth.onAuthStateChange((event) => {
       if (event === "PASSWORD_RECOVERY" && active) {
