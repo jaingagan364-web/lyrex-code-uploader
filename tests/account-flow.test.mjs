@@ -75,7 +75,10 @@ test("Paddle checkout returns customers to the real Setup flow after payment", (
   assert.ok(landingPage.includes('successUrl: `${window.location.origin}/setup`'));
 });
 
-test("account page server rendering does not access the browser window during its initial state", () => {
-  assert.ok(accountRoute.includes('if (typeof window === "undefined") return "signup";'));
-  assert.ok(accountRoute.includes("useState<\"signup\" | \"signin\" | \"reset\" | \"update-password\">(() => getRequestedAccountMode())"));
+test("account mode is applied after hydration without a server/client initial-state mismatch", () => {
+  assert.ok(accountRoute.includes('useState<"signup" | "signin" | "reset" | "update-password">("signup")'));
+  const effectStart = accountRoute.indexOf("useEffect(() => {");
+  const modeSync = accountRoute.indexOf("setMode(getRequestedAccountMode());", effectStart);
+  assert.ok(effectStart >= 0 && modeSync > effectStart);
+  assert.ok(accountRoute.includes('new URLSearchParams(window.location.search).get("mode")'));
 });
