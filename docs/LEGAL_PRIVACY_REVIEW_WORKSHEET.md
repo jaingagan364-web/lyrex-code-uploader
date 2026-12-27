@@ -22,6 +22,14 @@ This worksheet records what the current application code does and separates it f
 
 The Preview/release-branch Contact Sales form sends the following fields to Formspree: name, business name, email, and phone number. Its endpoint is in `src/components/FebilyLandingPage.tsx`. This does not establish the account's current Formspree plan, processor agreement, deletion settings, notification guarantees, or over-limit handling. The release-readiness record notes that the Free plan is published as 50 submissions/month and its 30-day dashboard archive is not an automatic deletion period. Verify the current account settings before publication.
 
+### Browser authentication storage and optional error reporting — reviewed December 27, 2026
+
+- `src/lib/supabase.ts` creates the browser Supabase client with `persistSession: true`, `autoRefreshToken: true`, and `detectSessionInUrl: true`, and does not provide a custom storage adapter. Supabase's current JavaScript documentation states that the browser client persists the authenticated session in local storage by default. This is essential sign-in/session storage, not an advertising tracker or analytics cookie. It can contain authentication session material, including access/refresh tokens, and should be described accurately in the Privacy Policy and any applicable browser-storage notice. Do not call it a cookie unless the implementation actually uses one.
+- `src/routes/__root.tsx` calls `reportLovableError` from the root React error boundary. `src/lib/lovable-error-reporting.ts` forwards the error, route path and supplied context only when the optional `window.__lovableEvents.captureException` hook exists. The source does not identify the runtime that injects this hook, whether it is enabled on the current Netlify Preview or future Production host, which extra fields it receives, or its retention/deletion settings. The code-level absence of a named analytics SDK does not prove that the optional host hook is inactive. The Vercel Web Analytics setting was previously inspected as disabled; this does not establish the state of a Netlify/Lovable injected error-reporting hook.
+- **Publication gap:** the current Privacy Policy does not expressly name browser local-storage session persistence or identify the optional error-reporting recipient/retention. Before approving public wording, verify the hook against the actual deployed HTML/runtime and the host's settings, then disclose only the provider and fields actually enabled. Do not add a provider name or assert "no analytics" based on an absent package alone.
+
+**Sources:** [Supabase JavaScript client initialization](https://supabase.com/docs/reference/javascript/initializing) and [Supabase Auth overview](https://supabase.com/docs/reference/javascript/auth).
+
 ### Account, business setup, and application database
 
 - Supabase Auth handles email/password account signup and sign-in.
