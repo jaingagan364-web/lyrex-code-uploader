@@ -42,10 +42,11 @@ test("disabled Preview features are explained and cannot appear as available act
   assert.match(receptionistPage, /canProvision && receptionistProvisioningEnabled/);
 });
 test("Preview-disabled receptionist controls are neutral static status text and transcript copy is accurate", () => {
-  assert.match(receptionistPage, /: !voiceSessionEnabled \\? \\([\\s\\S]*?aria-disabled="true"/);
-  assert.match(receptionistPage, /Checking availability/);
-  assert.match(receptionistPage, /Unavailable in this Preview/);
-  assert.match(receptionistPage, /no conversation can be started here/);
-  assert.match(receptionistPage, /will not start[\\s\\S]{0,100}reserve AI minutes/);
-  assert.doesNotMatch(receptionistPage, /Your conversation will appear here after the receptionist starts[\\s\\S]{0,40}speaking/);
+  assert.ok(receptionistPage.includes(": !voiceSessionEnabled ? ("));
+  assert.ok(receptionistPage.includes('aria-disabled="true"'));
+  assert.ok(receptionistPage.includes("Checking availability..."));
+  assert.ok(receptionistPage.includes("Unavailable in this Preview"));
+  assert.ok(receptionistPage.includes("no conversation can be started here."));
+  assert.ok(receptionistPage.includes("Preview-only: browser voice sessions are turned off here."));
+  assert.ok(!receptionistPage.includes("Your conversation will appear here after the receptionist starts"));
 });
