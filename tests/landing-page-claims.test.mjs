@@ -180,6 +180,19 @@ test("existing customers can reach account sign-in from desktop and mobile navig
   assert.ok(mobileLink.includes("setMobileMenuOpen(false)"), "mobile sign-in should close the menu");
 });
 
+test("pricing checkout prevents parallel identity requests and exposes a busy state", () => {
+  const start = landingPage.indexOf("const checkout = async");
+  const end = landingPage.indexOf("const handleRequestDemo", start);
+  const checkout = landingPage.slice(start, end);
+  assert.ok(checkout.includes("if (checkoutInFlight.current) return;"));
+  assert.ok(checkout.includes("checkoutInFlight.current = true;"));
+  assert.ok(checkout.includes("checkoutInFlight.current = false;"));
+  assert.ok(checkout.includes("setCheckoutInProgressPlan(null);"));
+  assert.ok(landingPage.includes("disabled={checkoutInProgressPlan !== null}"));
+  assert.ok(landingPage.includes("aria-busy={checkoutInProgressPlan === plan.name}"));
+  assert.ok(landingPage.includes('"Verifying..."'));
+});
+
 test("Contact Sales exposes an accessible submission state and announcement", () => {
   assert.ok(landingPage.includes('aria-busy={formStatus === "submitting"}'));
   assert.ok(landingPage.includes('role="status"'));
