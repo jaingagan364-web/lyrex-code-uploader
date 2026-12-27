@@ -98,10 +98,10 @@ export const Route = createFileRoute("/api/business/dashboard")({
           ] = await Promise.all([
             supabase
               .from("subscriptions")
-              .select("id,price_id,current_period_start,current_period_end")
+              .select("id,price_id,status,current_period_start,current_period_end")
               .eq("user_id", user.id)
               .eq("business_id", business.id)
-              .eq("status", "active")
+              .in("status", ["active", "trialing", "past_due", "paused"])
               .not("paddle_subscription_id", "is", null)
               .lte("current_period_start", nowIso)
               .gt("current_period_end", nowIso)
@@ -173,7 +173,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
             currentPeriodEnd: string;
           } | null = null;
 
-          if (subscription && plan) {
+          if (subscription && subscription.status === "active" && plan) {
             // Read both totals from one SQL statement snapshot. Separate
             // usage/reservation queries can straddle an atomic settlement
             // commit and briefly double-count or omit the call.
@@ -213,9 +213,15 @@ export const Route = createFileRoute("/api/business/dashboard")({
                 ? "missing"
                 : subscriptions.length > 1
                   ? "ambiguous"
-                  : plan
-                    ? "active"
-                    : "unrecognized_plan",
+                  : !plan
+                    ? "unrecognized_plan"
+                    : subscription?.status === "active"
+                      ? "active"
+                      : subscription?.status === "trialing"
+                        ? "trialing"
+                        : subscription?.status === "past_due"
+                          ? "past_due"
+                          : "paused",
               planName: plan?.name ?? null,
               periodEnd: subscription?.current_period_end ?? null,
             },
