@@ -29,9 +29,7 @@ function ThankYouPage() {
           <CheckCircle2 className="relative h-12 w-12 text-emerald-300" />
         </div>
 
-        <h1 className="mt-10 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">
-          Thank You!
-        </h1>
+        <h1 className="mt-10 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">Continue with Febily</h1>
 
         <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-white/65 sm:text-base sm:leading-7">
           Sign in or create your Febily account to continue to business setup.

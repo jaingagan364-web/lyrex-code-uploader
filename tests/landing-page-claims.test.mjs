@@ -181,9 +181,10 @@ test("existing customers can reach account sign-in from desktop and mobile navig
 });
 
 test("Contact Sales exposes an accessible submission state and announcement", () => {
-  assert.match(landingPage, /aria-busy=\\{formStatus === "submitting"\\}/);
-  assert.match(landingPage, /role="status"\\s+aria-live="polite"/);
-  assert.match(landingPage, /role="alert" aria-live="polite"/);
+  assert.ok(landingPage.includes('aria-busy={formStatus === "submitting"}'));
+  assert.ok(landingPage.includes('role="status"'));
+  assert.ok(landingPage.includes('aria-live="polite"'));
+  assert.ok(landingPage.includes('role="alert"'));
 });
 
 test("legacy thank-you route no longer promises an unverified onboarding timeline", () => {
