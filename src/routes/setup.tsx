@@ -87,6 +87,7 @@ const [faqs, setFaqs] = useState("");
   const [profileDirty, setProfileDirty] = useState(false);
   const [legalAcceptanceRequired, setLegalAcceptanceRequired] = useState(false);
   const [message, setMessage] = useState("");
+  const [messageTone, setMessageTone] = useState<"success" | "error">("success");
   const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error" | "unavailable">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
   const [calendarDisconnectPending, setCalendarDisconnectPending] = useState(false);
@@ -566,6 +567,7 @@ setFaqs(
         ? error.message
         : String(error);
 
+  setMessageTone("error");
   setMessage(`Could not load your business details: ${detail}`);
 }
         
@@ -602,6 +604,7 @@ setFaqs(
     }
     setSaving(true);
     setMessage("");
+    setMessageTone("success");
 
     try {
       const { data: sessionData, error: sessionError } =
@@ -648,8 +651,10 @@ faqs: parseFaqsField(faqs),
 
       if (result.businessId) setBusinessId(result.businessId);
       setProfileDirty(false);
+      setMessageTone("success");
       setMessage(result.message || "Business details saved.");
     } catch (error) {
+      setMessageTone("error");
       setMessage(
         error instanceof Error
           ? error.message
@@ -1223,7 +1228,11 @@ faqs: parseFaqsField(faqs),
         )}
 
         {message && (
-          <p role="status" className="mt-5 break-words text-sm text-emerald-300">
+          <p
+            role={messageTone === "error" ? "alert" : "status"}
+            aria-live={messageTone === "error" ? "assertive" : "polite"}
+            className={`mt-5 break-words text-sm ${messageTone === "error" ? "text-rose-300" : "text-emerald-300"}`}
+          >
             {message}
           </p>
         )}
