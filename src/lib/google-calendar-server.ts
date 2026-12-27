@@ -88,6 +88,24 @@ export function isValidGoogleTokenEncryptionKey(encoded: unknown): encoded is st
   return key.length === 32 && key.toString("base64") === normalized;
 }
 
+/**
+ * Netlify can share Staging Supabase data without owning the compatible
+ * Google OAuth callback and token-encryption configuration. Do not attempt
+ * to decrypt credentials on that host unless the complete integration is
+ * deliberately enabled. Vercel and local runtimes retain existing behavior.
+ */
+export function isGoogleCalendarIntegrationAvailable(
+  env: Record<string, string | undefined> = process.env,
+): boolean {
+  if (!env["SITE_ID"]?.trim()) return true;
+  return env["GOOGLE_CALENDAR_CONNECT_ENABLED"] === "true"
+    && env["GOOGLE_NETLIFY_CALLBACKS_ENABLED"] === "true"
+    && isValidGoogleTokenEncryptionKey(env["GOOGLE_TOKEN_ENCRYPTION_KEY"])
+    && Boolean(env["GOOGLE_OAUTH_CLIENT_ID"]?.trim())
+    && Boolean(env["GOOGLE_OAUTH_CLIENT_SECRET"]?.trim())
+    && Boolean(env["GOOGLE_OAUTH_REDIRECT_URI"]?.trim());
+}
+
 function encryptionKey(): Buffer {
   const encoded = process.env["GOOGLE_TOKEN_ENCRYPTION_KEY"];
   if (!isValidGoogleTokenEncryptionKey(encoded)) {
