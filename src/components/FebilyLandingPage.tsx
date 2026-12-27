@@ -25,6 +25,7 @@ import { supabase } from "@/lib/supabase";
 
 type PaddleCheckoutOptions = {
   items: Array<{ priceId: string; quantity: number }>;
+  customer: { email: string };
   customData: { user_id: string; user_id_signature: string };
   settings: { successUrl: string };
 };
@@ -414,6 +415,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
     const identity = (await identityResponse.json().catch(() => ({}))) as {
       userId?: string;
       signature?: string;
+      customerEmail?: string;
       error?: string;
     };
 
@@ -426,7 +428,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       window.location.assign("/setup");
       return;
     }
-    if (!identityResponse.ok || !identity.userId || !identity.signature) {
+    if (!identityResponse.ok || !identity.userId || !identity.signature || !identity.customerEmail) {
       throw new Error(identity.error || "Could not securely verify your checkout identity.");
     }
 
@@ -438,6 +440,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
     paddle.Checkout.open({
       items: [{ priceId, quantity: 1 }],
+      customer: { email: identity.customerEmail },
       customData: {
         user_id: identity.userId,
         user_id_signature: identity.signature,
