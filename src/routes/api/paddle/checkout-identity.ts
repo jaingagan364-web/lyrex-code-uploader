@@ -68,7 +68,7 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
 
         const customerEmail = data.user.email?.trim();
         if (!customerEmail) {
-          return json({ error: "Add a verified email address to your Febily account before checkout." }, 409);
+          return json({ error: "Add an email address to your Febily account before checkout." }, 409);
         }
 
         // The signature proves this user ID was issued by our authenticated
