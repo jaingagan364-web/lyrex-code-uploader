@@ -302,6 +302,7 @@ export default function FebilyLandingPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [resumePlan, setResumePlan] = useState<"Starter" | "Growth" | "Premium" | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   const handleMobileNavClick =
     (id: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -390,10 +391,11 @@ useEffect(() => {
 }, [paddleClientToken, paddleEnvironment]);
 
 const checkout = async (plan: keyof typeof paddlePriceIds) => {
+  setCheckoutError(null);
   const priceId = paddlePriceIds[plan];
 
   if (!paddleClientToken || !priceId) {
-    alert("Checkout is not configured for this environment yet.");
+    setCheckoutError("Checkout is not configured for this environment yet.");
     return;
   }
 
@@ -433,7 +435,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
       // Customer ownership conflicts and other billing-identity failures must
       // stay on Pricing. Sending every 409 to Setup hides the actual reason.
-      alert(identity.error || "Checkout could not verify this billing identity. Please contact support.");
+      setCheckoutError(identity.error || "Checkout could not verify this billing identity. Please contact support.");
       return;
     }
     if (!identityResponse.ok || !identity.userId || !identity.signature || !identity.customerEmail) {
@@ -442,7 +444,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
     const paddle = (window as PaddleWindow).Paddle;
     if (!paddle) {
-      alert("Checkout is loading. Please try again.");
+      setCheckoutError("Paddle Checkout is still loading. Please try again in a moment.");
       return;
     }
 
@@ -460,7 +462,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
     });
   } catch (error) {
     console.error("Checkout sign-in verification failed:", error);
-    alert(error instanceof Error ? error.message : "Could not verify your sign-in. Please sign in again.");
+    setCheckoutError(error instanceof Error ? error.message : "Could not verify your sign-in. Please sign in again.");
   }
 };
 
@@ -867,6 +869,24 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               <p role="status" className="mt-4 text-sm text-emerald-200">
                 Your account is ready. Continue with your {resumePlan} plan below to finish checkout.
               </p>
+            )}
+            {checkoutError && (
+              <div
+                role="alert"
+                className="mt-4 rounded-2xl border border-amber-300/25 bg-amber-300/10 px-4 py-4 text-left text-sm leading-6 text-amber-100"
+              >
+                <p className="font-semibold">Checkout paused for billing verification</p>
+                <p className="mt-1">{checkoutError}</p>
+                <p className="mt-2 text-amber-100/75">
+                  No payment or subscription was created. Contact Febily Support to verify this billing account before trying again.
+                </p>
+                <a
+                  href="mailto:febilysupport@gmail.com?subject=Febily%20checkout%20ownership%20verification"
+                  className="mt-3 inline-flex font-semibold text-white underline decoration-white/50 underline-offset-4 hover:decoration-white"
+                >
+                  Contact Febily Support
+                </a>
+              </div>
             )}
           </motion.div>
           </div>
