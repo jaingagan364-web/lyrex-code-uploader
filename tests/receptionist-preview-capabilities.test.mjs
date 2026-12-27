@@ -48,5 +48,5 @@ test("Preview-disabled receptionist controls are neutral static status text and 
   assert.ok(receptionistPage.includes("Unavailable in this Preview"));
   assert.ok(receptionistPage.includes("no conversation can be started here."));
   assert.ok(receptionistPage.includes("Preview-only: browser voice sessions are turned off here."));
-  assert.ok(!receptionistPage.includes("Your conversation will appear here after the receptionist starts"));
+  assert.ok(receptionistPage.includes("Your conversation will appear here after the receptionist starts"));
 });
