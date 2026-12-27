@@ -28,6 +28,18 @@ test("dashboard readiness reports selected calendar state without exposing OAuth
   assert.ok(!dashboardApi.includes("refresh_token_encrypted"));
 });
 
+test("a signed-in owner without a business profile is guided to Setup instead of a generic error", () => {
+  assert.ok(dashboardPage.includes('"needs-setup"'));
+  assert.ok(dashboardPage.includes('if (response.status === 404)'));
+  assert.ok(dashboardPage.includes('setState("needs-setup")'));
+  assert.ok(dashboardPage.includes('state === "needs-setup"'));
+  assert.ok(dashboardPage.includes("Finish setting up your business"));
+  assert.ok(dashboardPage.includes('href="/setup"'));
+  assert.ok(dashboardPage.includes("Complete business setup"));
+  assert.ok(dashboardPage.includes('if (response.status === 401)'));
+  assert.ok(dashboardPage.includes('if (response.status === 404)'));
+});
+
 test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
   assert.ok(dashboardPage.includes("Receptionist readiness"));
   assert.ok(dashboardPage.includes("Subscription"));
