@@ -117,3 +117,14 @@ test("checkout identity fails closed unless the read-only Paddle customer lookup
 test("Paddle Checkout cannot change the authenticated account email after preflight", () => {
   assert.ok(landingPage.includes("allowLogout: false"));
 });
+
+test("only an existing subscription redirects checkout to Setup; ownership conflicts remain on Pricing", () => {
+  const conflictHandler = landingPage.slice(
+    landingPage.indexOf("if (identityResponse.status === 409)"),
+    landingPage.indexOf("if (!identityResponse.ok"),
+  );
+  assert.ok(conflictHandler.includes('identity.code === "subscription_already_exists"'));
+  assert.equal((conflictHandler.match(/window\\.location\\.assign\\("\\/setup"\\)/g) ?? []).length, 1);
+  assert.match(conflictHandler, /alert\\(identity\\.error/);
+  assert.match(conflictHandler, /billing-identity failures must/);
+});
