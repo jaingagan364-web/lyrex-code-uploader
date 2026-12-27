@@ -7,7 +7,6 @@ import {
 } from "@/lib/google-calendar-server";
 import {
   getPaddleApiBaseUrl,
-  hasPaddleCustomerOwnerConflict,
   resolvePaddlePortalUrl,
   type PaddlePortalAction,
 } from "@/lib/paddle-customer-portal";
@@ -117,20 +116,16 @@ export const Route = createFileRoute("/api/paddle/customer-portal")({
           // Paddle customer records are customer-wide, including payment history.
           // Never expose one Paddle customer's portal to two separate Febily owners,
           // even when the other account's subscription is only historical/cancelled.
-          const { data: customerOwnerRows, error: customerOwnerLookupError } = await supabase
+          const { data: conflictingCustomerOwnerRows, error: customerOwnerLookupError } = await supabase
             .from("subscriptions")
             .select("user_id")
             .eq("paddle_customer_id", customerId)
             .not("user_id", "is", null)
-            .limit(100);
+            .neq("user_id", user.id)
+            .limit(1);
 
           if (customerOwnerLookupError) throw customerOwnerLookupError;
-          if (
-            hasPaddleCustomerOwnerConflict(
-              customerOwnerRows?.map((row) => row.user_id) ?? [],
-              user.id,
-            )
-          ) {
+          if (conflictingCustomerOwnerRows?.length) {
             console.error("[paddle-customer-portal] Paddle customer is linked to multiple Febily owners");
             return json(
               {
