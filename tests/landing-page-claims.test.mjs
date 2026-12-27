@@ -138,9 +138,13 @@ test("SEO descriptions do not promise plan-based business-hours or 24/7 coverage
 });
 
 
-test("pricing links keep the heading visible below the sticky header", () => {
+test("pricing links use native smooth scrolling and respect reduced-motion preferences", () => {
   assert.ok(landingPage.includes('const stickyHeader = document.querySelector("header")'));
   assert.ok(landingPage.includes("const targetOffset = headerOffset + 16;"));
   assert.ok(landingPage.includes('const scrollToPricing = scrollTo("pricing-heading")'));
+  assert.ok(landingPage.includes('const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;'));
+  assert.ok(landingPage.includes('behavior: prefersReducedMotion ? "auto" : "smooth"'));
+  assert.doesNotMatch(landingPage, /requestAnimationFrame\(animateScroll\)/);
+  assert.doesNotMatch(landingPage, /activeScrollFrame/);
   assert.ok(!landingPage.includes("isPricingHeading"));
 });
