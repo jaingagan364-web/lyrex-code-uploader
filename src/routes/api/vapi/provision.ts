@@ -245,7 +245,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
     handlers: {
       GET: async ({ request }) => {
         const authorization = request.headers.get("authorization");
-        const bearer = authorization?.match(/^Bearer\\s+(\\S+)$/i)?.[1];
+        const bearer = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
         if (!bearer) return json({ error: "A signed-in session is required." }, 401);
 
         const supabaseUrl = process.env["SUPABASE_URL"];

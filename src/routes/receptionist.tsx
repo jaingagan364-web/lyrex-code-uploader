@@ -116,7 +116,7 @@ function ReceptionistPage() {
       } catch {
         if (cancelled) return;
         setPhase("error");
-        setMessage("Could not verify the current Terms of Service and Privacy Policy. Please try again.");
+        setMessage("Could not verify receptionist availability. Refresh the page and try again.");
       }
     });
 
