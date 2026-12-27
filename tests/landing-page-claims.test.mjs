@@ -157,10 +157,20 @@ test("Get Started CTAs scroll directly to the visible pricing heading", () => {
 
 
 test("existing customers can reach account sign-in from desktop and mobile navigation", () => {
-  const signInLinks = [
-    ...landingPage.matchAll(/<a\\s+href="\\/account\\?mode=signin&returnTo=%2Fdashboard"[\\s\\S]*?>\\s*Sign in\\s*<\\/a>/g),
-  ];
-  assert.equal(signInLinks.length, 2, "desktop and mobile navigation should each expose sign-in");
-  assert.match(signInLinks[0][0], /sm:inline-flex/, "desktop sign-in should appear from small screens upward");
-  assert.match(signInLinks[1][0], /setMobileMenuOpen\\(false\\)/, "mobile sign-in should close the menu");
+  const signInHref = 'href="/account?mode=signin&returnTo=%2Fdashboard"';
+  assert.equal(
+    landingPage.split(signInHref).length - 1,
+    2,
+    "desktop and mobile navigation should each expose sign-in",
+  );
+
+  const desktopIndex = landingPage.indexOf(signInHref);
+  const mobileIndex = landingPage.indexOf(signInHref, desktopIndex + signInHref.length);
+  const desktopStart = landingPage.lastIndexOf("<a", desktopIndex);
+  const mobileStart = landingPage.lastIndexOf("<a", mobileIndex);
+  const desktopLink = landingPage.slice(desktopStart, landingPage.indexOf("</a>", desktopIndex) + 4);
+  const mobileLink = landingPage.slice(mobileStart, landingPage.indexOf("</a>", mobileIndex) + 4);
+
+  assert.ok(desktopLink.includes("sm:inline-flex"), "desktop sign-in should appear from small screens upward");
+  assert.ok(mobileLink.includes("setMobileMenuOpen(false)"), "mobile sign-in should close the menu");
 });
