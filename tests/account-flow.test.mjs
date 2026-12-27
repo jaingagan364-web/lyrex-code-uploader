@@ -70,3 +70,7 @@ test("homepage sign-in opens the sign-in mode and returns existing customers to 
   assert.ok(landingPage.includes('href="/account?mode=signin&returnTo=%2Fdashboard"'));
   assert.ok(accountRoute.includes('returnTo === "/setup" || returnTo === "/dashboard" || returnTo === "/receptionist"'));
 });
+
+test("Paddle checkout returns customers to the real Setup flow after payment", () => {
+  assert.ok(landingPage.includes('successUrl: `${window.location.origin}/setup`'));
+});

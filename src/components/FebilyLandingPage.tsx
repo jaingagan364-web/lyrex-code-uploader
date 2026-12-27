@@ -1029,7 +1029,11 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
                 <Card className="p-6 max-md:p-5 sm:p-7">
                   {formStatus === "success" ? (
-                    <div className="flex flex-col items-center justify-center py-8 text-center">
+                    <div
+                      role="status"
+                      aria-live="polite"
+                      className="flex flex-col items-center justify-center py-8 text-center"
+                    >
                       <div className="flex h-16 w-16 items-center justify-center rounded-full bg-emerald-400/20">
                         <CheckCircle2 className="h-8 w-8 text-emerald-400" />
                       </div>
@@ -1051,7 +1055,12 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                       </button>
                     </div>
                   ) : (
-                    <form onSubmit={handleRequestDemo} noValidate className="space-y-3 max-md:space-y-4">
+                    <form
+                      onSubmit={handleRequestDemo}
+                      noValidate
+                      aria-busy={formStatus === "submitting"}
+                      className="space-y-3 max-md:space-y-4"
+                    >
                       <input
                         type="text"
                         name="_gotcha"

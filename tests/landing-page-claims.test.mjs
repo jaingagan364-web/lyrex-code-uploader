@@ -17,6 +17,11 @@ const indexRoute = readFileSync(
   "utf8",
 );
 
+const thankYouPage = readFileSync(
+  new URL("../src/routes/thank-you.tsx", import.meta.url),
+  "utf8",
+);
+
 const usageMetering = readFileSync(
   new URL("../src/lib/vapi-usage.ts", import.meta.url),
   "utf8",
@@ -173,4 +178,17 @@ test("existing customers can reach account sign-in from desktop and mobile navig
 
   assert.ok(desktopLink.includes("sm:inline-flex"), "desktop sign-in should appear from small screens upward");
   assert.ok(mobileLink.includes("setMobileMenuOpen(false)"), "mobile sign-in should close the menu");
+});
+
+test("Contact Sales exposes an accessible submission state and announcement", () => {
+  assert.match(landingPage, /aria-busy=\\{formStatus === "submitting"\\}/);
+  assert.match(landingPage, /role="status"\\s+aria-live="polite"/);
+  assert.match(landingPage, /role="alert" aria-live="polite"/);
+});
+
+test("legacy thank-you route no longer promises an unverified onboarding timeline", () => {
+  assert.match(thankYouPage, /Continue with Febily/);
+  assert.match(thankYouPage, /Sign in or create account/);
+  assert.match(thankYouPage, /business profile and receptionist instructions/);
+  assert.doesNotMatch(thankYouPage, /within 24 hours|Live in under 24 hours|Confirmation email on its way/i);
 });
