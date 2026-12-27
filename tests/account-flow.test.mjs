@@ -64,9 +64,9 @@ test("Google Calendar connection has an in-context disclosure and separate affir
   assert.ok(normalizedSetupPage.includes("!calendarConsentAcknowledged"));
 });
 
-test("homepage sign-in opens the sign-in mode and returns existing customers to Dashboard", () => {
-  assert.ok(accountRoute.includes('new URLSearchParams(window.location.search).get("mode")'));
-  assert.ok(accountRoute.includes('=== "signin"'));
+test("homepage sign-in opens the validated sign-in mode and returns existing customers to Dashboard", () => {
+  assert.ok(accountRoute.includes('mode: search.mode === "signin"'));
+  assert.ok(accountRoute.includes('const requestedMode = Route.useSearch().mode;'));
   assert.ok(landingPage.includes('href="/account?mode=signin&returnTo=%2Fdashboard"'));
   assert.ok(accountRoute.includes('returnTo === "/setup" || returnTo === "/dashboard" || returnTo === "/receptionist"'));
 });
