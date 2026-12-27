@@ -72,7 +72,13 @@ test("dashboard reflects trial, past-due and paused subscriptions without offeri
   assert.ok(dashboardPage.includes("Use Manage billing above to review its status."));
 });
 
-test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
+test("dashboard only directs paused or past-due owners to billing when the portal is available", () => {
+  assert.ok(dashboardPage.includes('(planState === "past_due" || planState === "paused") && data.billingManagementAvailable'));
+  assert.ok(dashboardPage.includes("Use the Manage billing action at the top of this page."));
+  assert.ok(dashboardPage.includes('mailto:febilysupport@gmail.com?subject=Febily%20subscription%20review'));
+});
+
+
   assert.ok(dashboardPage.includes("Receptionist readiness"));
   assert.ok(dashboardPage.includes("Subscription"));
   assert.ok(dashboardPage.includes("AI receptionist"));
