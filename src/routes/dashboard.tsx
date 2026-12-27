@@ -71,7 +71,7 @@ type DashboardData = {
   error?: string;
 };
 
-type LoadState = "loading" | "ready" | "signed-out" | "needs-setup" | "error";
+type LoadState = "loading" | "ready" | "signed-out" | "needs-setup" | "needs-review" | "error";
 
 export const Route = createFileRoute("/dashboard")({
   component: BusinessDashboardPage,
@@ -168,6 +168,12 @@ function BusinessDashboardPage() {
         if (response.status === 404) {
           setData(null);
           setState("needs-setup");
+          return;
+        }
+        if (response.status === 409) {
+          setData(null);
+          setError(result.error || "Your business profiles need support review before continuing.");
+          setState("needs-review");
           return;
         }
         throw new Error(result.error || "Could not load your business dashboard.");
@@ -433,6 +439,22 @@ function BusinessDashboardPage() {
               className="mt-5 inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-black"
             >
               Complete business setup <ArrowRight className="h-4 w-4" />
+            </a>
+          </section>
+        )}
+
+        {state === "needs-review" && (
+          <section role="alert" className="mt-10 rounded-2xl border border-amber-300/25 bg-amber-300/[0.06] p-6">
+            <h2 className="font-semibold text-amber-100">Business profiles need support review</h2>
+            <p className="mt-2 text-sm leading-6 text-amber-100/75">{error}</p>
+            <p className="mt-2 text-sm leading-6 text-amber-100/75">
+              Febily will not guess which profile to use or change billing and receptionist links automatically.
+            </p>
+            <a
+              href="mailto:febilysupport@gmail.com?subject=Febily%20business%20profile%20review"
+              className="mt-4 inline-flex font-semibold text-white underline underline-offset-4"
+            >
+              Contact Febily Support
             </a>
           </section>
         )}
