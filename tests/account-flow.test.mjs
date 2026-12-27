@@ -77,7 +77,7 @@ test("Paddle checkout returns customers to the real Setup flow after payment", (
 
 test("account mode comes from validated route search so SSR and hydration render the same mode", () => {
   assert.ok(accountRoute.includes('validateSearch: (search: Record<string, unknown>) => ({'));
-  assert.ok(accountRoute.includes('mode: search.mode === "signin" ? "signin" : "signup"'));
+  assert.ok(accountRoute.includes('mode: search.mode === "signin" ? ("signin" as const) : ("signup" as const)'));
   assert.ok(accountRoute.includes("const requestedMode = Route.useSearch().mode;"));
   assert.ok(accountRoute.includes('useState<"signup" | "signin" | "reset" | "update-password">(requestedMode)'));
   assert.ok(accountRoute.includes("setMode(requestedMode);"));
