@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const setup = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
+const setupApi = readFileSync(new URL("../src/routes/api/business/setup.ts", import.meta.url), "utf8");
 
 test("editing any business profile field marks Setup as dirty", () => {
   for (const field of [
@@ -97,6 +98,27 @@ test("business time zone offers common US choices while allowing custom IANA zon
   }
   assert.ok(setup.includes("Choose the time zone where your business operates."));
   assert.ok(setup.includes("another valid IANA time zone"));
+});
+
+test("Setup detects multiple owned profiles and does not open an arbitrary one for editing", () => {
+  const lookupStart = setup.indexOf('.from("businesses")');
+  const lookupEnd = setup.indexOf("if (error) throw error;", lookupStart);
+  const lookup = setup.slice(lookupStart, lookupEnd);
+  assert.ok(lookup.includes(".limit(2)"));
+  assert.ok(!lookup.includes(".maybeSingle()"));
+  assert.ok(setup.includes("if ((data?.length ?? 0) > 1)"));
+  assert.ok(setup.includes("setBusinessProfileConflict(true)"));
+  assert.ok(setup.includes('businessProfileConflict ? ('));
+  assert.ok(setup.includes('role="alert"'));
+  assert.ok(setup.includes("Business profile needs support"));
+  assert.ok(setup.includes('mailto:febilysupport@gmail.com?subject=Febily%20business%20profile%20review'));
+});
+
+test("the save API independently refuses to update when multiple owned profiles exist", () => {
+  assert.ok(setupApi.includes(".limit(2)"));
+  assert.ok(setupApi.includes("(existingBusinesses?.length ?? 0) > 1"));
+  assert.ok(setupApi.includes("}, 409)"));
+  assert.ok(setupApi.includes(".eq(\"owner_id\", userId)"));
 });
 
 test("Setup title matches the selected business type and customer onboarding is grouped into clear sections", () => {
