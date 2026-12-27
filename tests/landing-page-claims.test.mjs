@@ -158,7 +158,7 @@ test("Get Started CTAs scroll directly to the visible pricing heading", () => {
 
 test("existing customers can reach account sign-in from desktop and mobile navigation", () => {
   const signInLinks = [
-    ...landingPage.matchAll(/<Link\\s+to="\\/account"[\\s\\S]*?>\\s*Sign in\\s*<\\/Link>/g),
+    ...landingPage.matchAll(/<a\\s+href="\\/account\\?mode=signin&returnTo=%2Fdashboard"[\\s\\S]*?>\\s*Sign in\\s*<\\/a>/g),
   ];
   assert.equal(signInLinks.length, 2, "desktop and mobile navigation should each expose sign-in");
   assert.match(signInLinks[0][0], /sm:inline-flex/, "desktop sign-in should appear from small screens upward");

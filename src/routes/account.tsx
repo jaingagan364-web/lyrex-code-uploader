@@ -8,6 +8,12 @@ export const Route = createFileRoute("/account")({
   component: AccountPage,
 });
 
+function getRequestedAccountMode(): "signup" | "signin" {
+  return new URLSearchParams(window.location.search).get("mode") === "signin"
+    ? "signin"
+    : "signup";
+}
+
 function getRequestedCheckoutPlan(): "Starter" | "Growth" | "Premium" | null {
   const requestedPlan = new URLSearchParams(window.location.search).get("plan");
   return requestedPlan === "Starter" || requestedPlan === "Growth" || requestedPlan === "Premium"
@@ -42,7 +48,7 @@ function getAccountConfirmationUrl(): string {
 }
 
 function AccountPage() {
-  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">("signup");
+  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">(() => getRequestedAccountMode());
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");

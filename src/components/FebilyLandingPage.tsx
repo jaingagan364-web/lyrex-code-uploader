@@ -562,7 +562,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               Contact Sales
             </button>
             <Link
-              to="/account"
+              href="/account?mode=signin&returnTo=%2Fdashboard"
               className="hidden shrink-0 px-2 text-sm font-medium text-white/65 transition-colors hover:text-white sm:inline-flex"
             >
               Sign in
@@ -608,7 +608,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               ))}
             </nav>
             <Link
-              to="/account"
+              href="/account?mode=signin&returnTo=%2Fdashboard"
               onClick={() => setMobileMenuOpen(false)}
               className="mt-2 flex min-h-11 w-full items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04] px-4 text-sm font-semibold text-white transition hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70"
             >
