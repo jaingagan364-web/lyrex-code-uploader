@@ -303,7 +303,7 @@ export default function FebilyLandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [resumePlan, setResumePlan] = useState<"Starter" | "Growth" | "Premium" | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
-  const [checkoutInProgressPlan, setCheckoutInProgressPlan] = useState<keyof typeof paddlePriceIds | null>(null);
+  const [checkoutInProgressPlan, setCheckoutInProgressPlan] = useState<"Starter" | "Growth" | "Premium" | null>(null);
   const checkoutInFlight = useRef(false);
 
   const handleMobileNavClick =
