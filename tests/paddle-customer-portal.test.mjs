@@ -4,7 +4,6 @@ import test from "node:test";
 
 import {
   getPaddleApiBaseUrl,
-  hasPaddleCustomerOwnerConflict,
   resolvePaddlePortalUrl,
 } from "../src/lib/paddle-customer-portal.ts";
 
