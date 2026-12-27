@@ -322,7 +322,7 @@ begin
     v_service_role_scopes_limited,
     v_row_level_security_forced
   );
-end
+end;
 $paddle_customer_ownership_test$;
 
 select * from febily_paddle_customer_ownership_test_results;
