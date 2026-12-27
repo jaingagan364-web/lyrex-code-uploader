@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   getPaddleApiBaseUrl,
+  hasPaddleCustomerOwnerConflict,
   resolvePaddlePortalUrl,
 } from "../src/lib/paddle-customer-portal.ts";
 
@@ -59,6 +60,13 @@ test("Preview and development only use the Paddle sandbox API", () => {
   assert.equal(getPaddleApiBaseUrl("preview", "production"), null);
   assert.equal(getPaddleApiBaseUrl("production", "sandbox"), null);
   assert.equal(getPaddleApiBaseUrl("other", "sandbox"), null);
+});
+
+test("detects Paddle customers shared across separate Febily owners, including cancelled history", () => {
+  assert.equal(hasPaddleCustomerOwnerConflict(["owner-a"], "owner-a"), false);
+  assert.equal(hasPaddleCustomerOwnerConflict(["owner-a", "owner-b"], "owner-a"), true);
+  assert.equal(hasPaddleCustomerOwnerConflict(["owner-a", null], "owner-a"), false);
+  assert.equal(hasPaddleCustomerOwnerConflict([], "owner-a"), false);
 });
 
 test("returns the Paddle manage link only for the expected customer and subscription", () => {
