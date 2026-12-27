@@ -3,7 +3,9 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
+  buildPaddleCustomerEmailHmac,
   buildPaddleCustomerLookupUrl,
+  paddleCustomerSubscriptionRowsAreConsistent,
   paddleCustomersBelongToOwner,
   resolvePaddleCustomerLookup,
 } from "../src/lib/paddle-customer-identity.ts";
@@ -76,6 +78,29 @@ test("fails closed for wrong emails, malformed IDs, duplicate IDs, and incomplet
   assert.equal(resolvePaddleCustomerLookup({ data: [] }, email).ok, false);
 });
 
+test("creates a stable namespaced email HMAC without storing raw email", () => {
+  const secret = "a-signing-secret-long-enough-to-be-safe-32-bytes";
+  const first = buildPaddleCustomerEmailHmac(email, secret);
+  const second = buildPaddleCustomerEmailHmac("  SALON@EXAMPLE.COM  ", secret);
+  assert.equal(first, second);
+  assert.match(first, /^[0-9a-f]{64}$/);
+  assert.equal(buildPaddleCustomerEmailHmac(" ", secret), null);
+  assert.equal(buildPaddleCustomerEmailHmac(email, "short"), null);
+});
+
+test("checks subscription history as a consistency signal without requiring a subscription for new customers", () => {
+  assert.equal(paddleCustomerSubscriptionRowsAreConsistent([customerId], [], ownerId), true);
+  assert.equal(paddleCustomerSubscriptionRowsAreConsistent(
+    [customerId], [{ paddle_customer_id: customerId, user_id: ownerId }], ownerId,
+  ), true);
+  assert.equal(paddleCustomerSubscriptionRowsAreConsistent(
+    [customerId], [{ paddle_customer_id: customerId, user_id: null }], ownerId,
+  ), false);
+  assert.equal(paddleCustomerSubscriptionRowsAreConsistent(
+    [customerId], [{ paddle_customer_id: customerId, user_id: otherOwnerId }], ownerId,
+  ), false);
+});
+
 test("allows reuse only when every existing Paddle customer maps exclusively to this Febily owner", () => {
   assert.equal(paddleCustomersBelongToOwner([], [], ownerId), true);
   assert.equal(paddleCustomersBelongToOwner(
@@ -106,6 +131,9 @@ test("allows reuse only when every existing Paddle customer maps exclusively to 
 
 test("checkout identity fails closed unless the read-only Paddle customer lookup is configured", () => {
   assert.ok(checkoutRoute.includes('process.env["PADDLE_CUSTOMER_LOOKUP_API_KEY"]'));
+  assert.ok(checkoutRoute.includes('from("paddle_customer_ownership")'));
+  assert.ok(checkoutRoute.includes('from("paddle_checkout_identity_intents")'));
+  assert.ok(checkoutRoute.includes("buildPaddleCustomerEmailHmac"));
   assert.ok(checkoutRoute.includes("resolvePaddleCustomerLookup"));
   assert.ok(checkoutRoute.includes("paddleCustomersBelongToOwner"));
   assert.ok(checkoutRoute.includes('"billing_customer_owner_conflict"'));

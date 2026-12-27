@@ -1,3 +1,5 @@
+export const PADDLE_CUSTOMER_EVENTS = new Set(["customer.created"]);
+
 export const PADDLE_SUBSCRIPTION_EVENTS = new Set([
   "subscription.created",
   "subscription.trialing",
@@ -10,6 +12,7 @@ export const PADDLE_SUBSCRIPTION_EVENTS = new Set([
 ]);
 
 export const PADDLE_TRANSACTION_EVENTS = new Set([
+  "transaction.ready",
   "transaction.completed",
   "transaction.paid",
   "transaction.payment_failed",

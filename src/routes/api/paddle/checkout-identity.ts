@@ -5,7 +5,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { getPaddleApiBaseUrl } from "@/lib/paddle-customer-portal";
 import {
+  buildPaddleCustomerEmailHmac,
   buildPaddleCustomerLookupUrl,
+  paddleCustomerSubscriptionRowsAreConsistent,
   paddleCustomersBelongToOwner,
   resolvePaddleCustomerLookup,
 } from "@/lib/paddle-customer-identity";
@@ -128,23 +130,54 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
         }
 
         if (customerLookup.customerIds.length > 0) {
-          const { data: ownershipRows, error: ownershipLookupError } = await supabase
-            .from("subscriptions")
-            .select("paddle_customer_id,user_id")
-            .in("paddle_customer_id", customerLookup.customerIds)
-            .limit(1001);
+          const [ownershipResult, subscriptionOwnershipResult] = await Promise.all([
+            supabase.from("paddle_customer_ownership")
+              .select("paddle_customer_id,user_id")
+              .in("paddle_customer_id", customerLookup.customerIds).limit(1001),
+            supabase.from("subscriptions")
+              .select("paddle_customer_id,user_id")
+              .in("paddle_customer_id", customerLookup.customerIds).limit(1001),
+          ]);
 
-          if (ownershipLookupError || !Array.isArray(ownershipRows) || ownershipRows.length > 1000) {
-            console.error("[paddle-checkout-identity] Existing Paddle customer ownership lookup failed", ownershipLookupError?.code ?? "incomplete");
+          if (
+            ownershipResult.error || subscriptionOwnershipResult.error ||
+            !Array.isArray(ownershipResult.data) || !Array.isArray(subscriptionOwnershipResult.data) ||
+            ownershipResult.data.length > 1000 || subscriptionOwnershipResult.data.length > 1000
+          ) {
+            console.error("[paddle-checkout-identity] Existing Paddle customer ownership lookup failed", {
+              ownership: ownershipResult.error?.code ?? "ok",
+              subscription: subscriptionOwnershipResult.error?.code ?? "ok",
+            });
             return json({ error: "Could not verify your billing customer. Please contact support." }, 503);
           }
 
-          if (!paddleCustomersBelongToOwner(customerLookup.customerIds, ownershipRows, data.user.id)) {
+          if (
+            !paddleCustomersBelongToOwner(customerLookup.customerIds, ownershipResult.data, data.user.id) ||
+            !paddleCustomerSubscriptionRowsAreConsistent(customerLookup.customerIds, subscriptionOwnershipResult.data, data.user.id)
+          ) {
             return json({
               error: "This Paddle customer is already linked to another or unverified Febily account. Contact support before checking out.",
               code: "billing_customer_owner_conflict",
             }, 409);
           }
+        }
+
+        // Remember the authenticated email as a short-lived keyed digest before
+        // Paddle creates a customer. No raw email is stored in the intent.
+        const customerEmailHmac = buildPaddleCustomerEmailHmac(customerEmail, identitySigningSecret);
+        if (!customerEmailHmac) {
+          return json({ error: "Secure checkout is temporarily unavailable." }, 503);
+        }
+        const { error: intentError } = await supabase
+          .from("paddle_checkout_identity_intents")
+          .upsert({
+            email_hmac: customerEmailHmac,
+            user_id: data.user.id,
+            expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString(),
+          }, { onConflict: "email_hmac,user_id" });
+        if (intentError) {
+          console.error("[paddle-checkout-identity] Could not register short-lived checkout identity intent", intentError.code ?? "unknown");
+          return json({ error: "Secure checkout is temporarily unavailable." }, 503);
         }
 
         // The signature proves this user ID was issued by our authenticated

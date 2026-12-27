@@ -1,7 +1,12 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { isValidPaddleEventId } from "./paddle-event-id.ts";
 import { resolvePaddlePlanPrice } from "./paddle-plan-price.ts";
-import { PADDLE_SUBSCRIPTION_EVENTS, PADDLE_TRANSACTION_EVENTS } from "./paddle-webhook-events.ts";
+import {
+  PADDLE_CUSTOMER_EVENTS,
+  PADDLE_SUBSCRIPTION_EVENTS,
+  PADDLE_TRANSACTION_EVENTS,
+} from "./paddle-webhook-events.ts";
+import { buildPaddleCustomerEmailHmac } from "./paddle-customer-identity.ts";
 import { buildPaddleWebhookQueuePayload } from "./paddle-webhook-payload.ts";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "./request-body.ts";
 import { isNetlifyExternalCallbackAllowed } from "./deployment-environment.ts";
@@ -10,6 +15,7 @@ import { verifyPaddleSignature } from "./paddle-webhook-signature.ts";
 type PaddleData = {
   id?: string;
   customer_id?: string | null;
+  email?: string | null;
   subscription_id?: string | null;
   transaction_id?: string | null;
   status?: string;
@@ -146,8 +152,22 @@ export function createPaddleWebhookHandler(dependencies: PaddleWebhookHandlerDep
     }
 
     const isSupportedEvent =
+      PADDLE_CUSTOMER_EVENTS.has(eventType) ||
       PADDLE_SUBSCRIPTION_EVENTS.has(eventType) ||
       PADDLE_TRANSACTION_EVENTS.has(eventType);
+
+    // Paddle customer.created carries the customer email but no trusted
+    // checkout owner. Correlate only via a keyed digest and a server intent.
+    let customerEmailHmac: string | null = null;
+    if (eventType === "customer.created") {
+      if (typeof event.data.email !== "string" || !event.data.email.trim()) {
+        return json({ error: "Customer event is missing a valid email address" }, 400);
+      }
+      customerEmailHmac = buildPaddleCustomerEmailHmac(event.data.email, identitySigningSecret);
+      if (!customerEmailHmac) {
+        return json({ error: "Customer event identity could not be normalized" }, 400);
+      }
+    }
 
     // Do not persist unrelated/future Paddle event types into the billing
     // queue. The database worker handles only these subscription and
@@ -174,6 +194,7 @@ export function createPaddleWebhookHandler(dependencies: PaddleWebhookHandlerDep
       data,
       extractUserId(data, identitySigningSecret),
       planResolution,
+      customerEmailHmac,
     );
 
     let enqueueResult: EnqueuePaddleWebhookEventResult;

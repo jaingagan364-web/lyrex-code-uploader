@@ -21,6 +21,7 @@ type PaddleWebhookQueuePayload = {
     transaction_id: string | null;
     status: string | null;
     verified_user_id: string | null;
+    customer_email_hmac: string | null;
     price_id: string | null;
     price_error: string | null;
     current_period_start: string | null;
@@ -42,12 +43,14 @@ function nullableTimestamp(value: unknown): string | null {
 /**
  * Keep only fields consumed by subscription/transaction processing. In
  * particular, never persist raw Paddle payloads, buyer email/address,
- * custom_data signatures, item arrays, or unrelated customer PII.
+ * custom_data signatures, item arrays, or unrelated customer PII. A keyed email digest
+ * is included only for signed customer.created correlation and then removed by the worker.
  */
 export function buildPaddleWebhookQueuePayload(
   data: PaddleDataForQueue,
   verifiedUserId: string | null,
   planResolution: PaddlePlanPriceResolution | null,
+  customerEmailHmac: string | null = null,
 ): PaddleWebhookQueuePayload {
   return {
     version: 1,
@@ -58,6 +61,7 @@ export function buildPaddleWebhookQueuePayload(
       transaction_id: nullableString(data.transaction_id),
       status: nullableString(data.status),
       verified_user_id: verifiedUserId,
+      customer_email_hmac: customerEmailHmac,
       price_id: planResolution?.ok ? planResolution.priceId : null,
       price_error: planResolution && !planResolution.ok ? planResolution.reason : null,
       current_period_start: nullableTimestamp(data.current_billing_period?.starts_at),

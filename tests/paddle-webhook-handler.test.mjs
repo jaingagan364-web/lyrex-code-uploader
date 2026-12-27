@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import test from "node:test";
 
 import { createPaddleWebhookHandler } from "../src/lib/paddle-webhook-handler.ts";
+import { buildPaddleCustomerEmailHmac } from "../src/lib/paddle-customer-identity.ts";
 
 const nowMilliseconds = 1_800_000_000_000;
 const nowSeconds = Math.floor(nowMilliseconds / 1000);
@@ -89,6 +90,7 @@ test("verifies, minimizes, and durably enqueues a Paddle subscription before ret
         transaction_id: "txn_febily_test_123",
         status: "active",
         verified_user_id: userId,
+        customer_email_hmac: null,
         price_id: priceId,
         price_error: null,
         current_period_start: "2026-12-24T00:00:00.000Z",
@@ -122,9 +124,72 @@ test("acknowledges unsupported Paddle event types without putting them in the bi
     return { data: "queued", error: null };
   }));
 
-  const response = await handler(makeRequest(makeEvent({ event_type: "customer.created" })));
+  const response = await handler(makeRequest(makeEvent({ event_type: "business.created" })));
   assert.equal(response.status, 200);
   assert.deepEqual(await response.json(), { received: true, ignored: true });
+  assert.equal(calls, 0);
+});
+
+test("queues customer.created with only a keyed email digest and no raw email", async () => {
+  const customerId = `ctm_${"c".repeat(26)}`;
+  const customerEmail = "Buyer@Example.com";
+  let queuedPayload;
+  const handler = createPaddleWebhookHandler(createDependencies(async (args) => {
+    queuedPayload = args.p_payload;
+    return { data: "queued", error: null };
+  }));
+  const event = makeEvent({
+    event_type: "customer.created",
+    data: { id: customerId, email: customerEmail, status: "active", custom_data: null },
+  });
+  const response = await handler(makeRequest(event));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { received: true, queued: true });
+  assert.equal(queuedPayload.data.id, customerId);
+  assert.equal(queuedPayload.data.customer_id, null);
+  assert.equal(queuedPayload.data.verified_user_id, null);
+  assert.equal(queuedPayload.data.customer_email_hmac, buildPaddleCustomerEmailHmac(customerEmail, identitySecret));
+  assert.equal(JSON.stringify(queuedPayload).includes(customerEmail), false);
+});
+
+test("queues transaction.ready only with its HMAC-verified Febily owner", async () => {
+  const customerId = `ctm_${"c".repeat(26)}`;
+  const transactionId = `txn_${"t".repeat(26)}`;
+  let queuedPayload;
+  const handler = createPaddleWebhookHandler(createDependencies(async (args) => {
+    queuedPayload = args.p_payload;
+    return { data: "queued", error: null };
+  }));
+  const event = makeEvent({
+    event_type: "transaction.ready",
+    data: {
+      id: transactionId, customer_id: customerId, status: "ready",
+      custom_data: {
+        user_id: userId,
+        user_id_signature: hmac(identitySecret, `febily:checkout-user:v1:${userId}`),
+      },
+    },
+  });
+  const response = await handler(makeRequest(event));
+  assert.equal(response.status, 200);
+  assert.deepEqual(await response.json(), { received: true, queued: true });
+  assert.equal(queuedPayload.data.id, transactionId);
+  assert.equal(queuedPayload.data.customer_id, customerId);
+  assert.equal(queuedPayload.data.verified_user_id, userId);
+  assert.equal(queuedPayload.data.customer_email_hmac, null);
+});
+
+test("rejects a malformed customer.created email instead of queuing an uncorrelatable event", async () => {
+  let calls = 0;
+  const handler = createPaddleWebhookHandler(createDependencies(async () => {
+    calls += 1;
+    return { data: "queued", error: null };
+  }));
+  const response = await handler(makeRequest(makeEvent({
+    event_type: "customer.created",
+    data: { id: `ctm_${"c".repeat(26)}`, email: "  " },
+  })));
+  assert.equal(response.status, 400);
   assert.equal(calls, 0);
 });
 

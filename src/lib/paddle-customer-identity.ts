@@ -1,3 +1,5 @@
+import { createHmac } from "node:crypto";
+
 export type PaddleCustomerOwnershipRow = {
   paddle_customer_id: string | null;
   user_id: string | null;
@@ -80,4 +82,26 @@ export function paddleCustomersBelongToOwner(
     const linkedRows = rows.filter((row) => row.paddle_customer_id === customerId);
     return linkedRows.length > 0 && linkedRows.every((row) => row.user_id === ownerId);
   });
+}
+
+
+/** Keyed digest for a signed customer.created webhook and authenticated checkout intent. */
+export function buildPaddleCustomerEmailHmac(email: string, signingSecret: string): string | null {
+  const normalizedEmail = email.trim().toLowerCase();
+  if (!normalizedEmail || signingSecret.length < 32) return null;
+  return createHmac("sha256", signingSecret)
+    .update(`febily:paddle-customer-email:v1:${normalizedEmail}`)
+    .digest("hex");
+}
+
+/** Existing subscription history is a consistency check; customer records precede subscriptions. */
+export function paddleCustomerSubscriptionRowsAreConsistent(
+  customerIds: string[],
+  rows: PaddleCustomerOwnershipRow[],
+  ownerId: string,
+): boolean {
+  return customerIds.every((customerId) =>
+    rows.filter((row) => row.paddle_customer_id === customerId)
+      .every((row) => row.user_id === ownerId)
+  );
 }
