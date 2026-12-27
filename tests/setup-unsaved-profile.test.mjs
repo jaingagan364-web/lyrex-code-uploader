@@ -112,7 +112,7 @@ test("Setup announces save success and exposes save/load failures as errors", ()
 test("Setup blocks edits and saving when the existing business profile could not be loaded", () => {
   assert.ok(setup.includes('const [businessProfileLoadFailed, setBusinessProfileLoadFailed] = useState(false)'));
   assert.ok(setup.includes("setBusinessProfileLoadFailed(true)"));
-  assert.ok(setup.includes("} : businessProfileLoadFailed ? ("));
+  assert.ok(setup.includes(") : businessProfileLoadFailed ? ("));
   assert.ok(setup.includes("Business details could not be loaded"));
   assert.ok(setup.includes("Your existing profile has not been changed."));
   assert.ok(setup.includes("Retry loading profile"));
