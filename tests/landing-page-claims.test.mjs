@@ -143,13 +143,14 @@ test("SEO descriptions do not promise plan-based business-hours or 24/7 coverage
 });
 
 
-test("Get Started CTAs use native anchor scrolling to the stable pricing section", () => {
+test("Get Started CTAs scroll directly to the visible pricing heading", () => {
   const getStartedLinks = [
     ...landingPage.matchAll(/<a href="#pricing"[\s\S]*?>[\s\S]*?Get Started[\s\S]*?<\/a>/g),
   ];
   assert.equal(getStartedLinks.length, 3);
   assert.doesNotMatch(landingPage, /scrollToPricing|pricing-heading/);
-  assert.match(landingPage, /<section id="pricing" className="relative overflow-hidden">/);
+  assert.match(landingPage, /<div id="pricing" className="mx-auto max-w-2xl text-center">/);
+  assert.doesNotMatch(landingPage, /<section id="pricing"/);
   assert.match(globalStyles, /html\s*\{\s*scroll-behavior:\s*smooth;/);
   assert.match(globalStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?scroll-behavior:\s*auto;/);
 });
