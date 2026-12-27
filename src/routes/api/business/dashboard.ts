@@ -103,8 +103,6 @@ export const Route = createFileRoute("/api/business/dashboard")({
               .eq("business_id", business.id)
               .in("status", ["active", "trialing", "past_due", "paused"])
               .not("paddle_subscription_id", "is", null)
-              .lte("current_period_start", nowIso)
-              .gt("current_period_end", nowIso)
               .limit(2),
             supabase
               .from("subscriptions")
@@ -163,6 +161,17 @@ export const Route = createFileRoute("/api/business/dashboard")({
           const subscriptions = subscriptionResult.data ?? [];
           const subscription = subscriptions.length === 1 ? subscriptions[0] : null;
           const plan = subscription ? planForPrice(subscription.price_id) : null;
+          const currentPeriodStart = subscription?.current_period_start
+            ? Date.parse(subscription.current_period_start)
+            : Number.NaN;
+          const currentPeriodEnd = subscription?.current_period_end
+            ? Date.parse(subscription.current_period_end)
+            : Number.NaN;
+          const subscriptionPeriodIsCurrent =
+            Number.isFinite(currentPeriodStart) &&
+            Number.isFinite(currentPeriodEnd) &&
+            currentPeriodStart <= now.getTime() &&
+            currentPeriodEnd > now.getTime();
 
           let usage: {
             includedMinutes: number;
@@ -173,7 +182,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
             currentPeriodEnd: string;
           } | null = null;
 
-          if (subscription && subscription.status === "active" && plan) {
+          if (subscription && subscription.status === "active" && subscriptionPeriodIsCurrent && plan) {
             // Read both totals from one SQL statement snapshot. Separate
             // usage/reservation queries can straddle an atomic settlement
             // commit and briefly double-count or omit the call.
@@ -216,7 +225,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
                   : !plan
                     ? "unrecognized_plan"
                     : subscription?.status === "active"
-                      ? "active"
+                      ? subscriptionPeriodIsCurrent ? "active" : "needs_attention"
                       : subscription?.status === "trialing"
                         ? "trialing"
                         : subscription?.status === "past_due"
