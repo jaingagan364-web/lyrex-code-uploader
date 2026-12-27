@@ -86,7 +86,7 @@ const [faqs, setFaqs] = useState("");
   const [profileDirty, setProfileDirty] = useState(false);
   const [legalAcceptanceRequired, setLegalAcceptanceRequired] = useState(false);
   const [message, setMessage] = useState("");
-  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error">("loading");
+  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error" | "unavailable">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
   const [calendarDisconnectPending, setCalendarDisconnectPending] = useState(false);
   const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
@@ -136,8 +136,15 @@ const [faqs, setFaqs] = useState("");
         calendars?: Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>;
         error?: string;
         reconnectRequired?: boolean;
+        integrationUnavailable?: boolean;
       };
       if (!calendarsResponse.ok) {
+        if (calendarResult.integrationUnavailable) {
+          setCalendarStatus("unavailable");
+          setCalendars([]);
+          setCalendarMessage(calendarResult.error || "Google Calendar is unavailable on this deployment. Your saved connection has not been changed.");
+          return;
+        }
         if (calendarResult.reconnectRequired) {
           setCalendarStatus("reconnect_required");
           setCalendarMessage("Reconnect Google Calendar to restore access.");
@@ -834,7 +841,9 @@ faqs: parseFaqsField(faqs),
                         ? "Reconnect required"
                         : calendarStatus === "error"
                           ? "Connection error"
-                          : "Not connected"}
+                          : calendarStatus === "unavailable"
+                            ? "Unavailable on this deployment"
+                            : "Not connected"
                 </span>
               </div>
               {calendarEmail && (
@@ -906,6 +915,7 @@ faqs: parseFaqsField(faqs),
                   </span>
                 </label>
               </div>
+              {calendarStatus !== "unavailable" && (
               <div className="mt-4 flex flex-wrap gap-3">
                 <button
                   type="button"
@@ -930,6 +940,7 @@ faqs: parseFaqsField(faqs),
                   </button>
                 )}
               </div>
+              )}
               {calendarDisconnectPending && (
                 <p className="mt-3 text-xs leading-5 text-amber-200/80">
                   Google access is disabled in Febily, but disconnect cleanup is not complete. Retry Google disconnect before reconnecting.
@@ -941,7 +952,7 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               {calendarMessage && (
-                <p role="status" className="mt-3 text-sm leading-6 text-emerald-300">
+                <p role="status" className={`mt-3 text-sm leading-6 ${calendarStatus === "unavailable" ? "text-amber-200" : "text-emerald-300"}`}>
                   {calendarMessage}
                 </p>
               )}
