@@ -834,7 +834,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="relative overflow-hidden">
+        <section className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-[30%] h-[700px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.1)_0%,rgba(139,92,246,0.05)_35%,transparent_65%)] blur-3xl max-md:top-[20%] max-md:h-[400px] max-md:w-[120%]" />
             <div className="absolute right-[-8%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.07)_0%,transparent_65%)] blur-3xl max-md:right-[-20%] max-md:h-[200px] max-md:w-[200px]" />
@@ -842,7 +842,8 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-violet-400/10 to-transparent" />
           </div>
           <div className="relative z-10 mx-auto max-w-7xl px-4 py-28 max-md:px-5 max-md:py-16 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
-          <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
+          <div id="pricing" className="mx-auto max-w-2xl text-center">
+          <motion.div {...fadeUp}>
             <SectionLabel>Pricing</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
               Simple monthly pricing. No long-term contracts.
@@ -856,6 +857,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               </p>
             )}
           </motion.div>
+          </div>
 
           <div className="mt-14 grid gap-5 max-md:mt-10 max-md:gap-4 lg:grid-cols-3 lg:items-stretch lg:gap-6">
             {pricing.map((plan, index) => (
