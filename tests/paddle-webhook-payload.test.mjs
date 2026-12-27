@@ -38,6 +38,7 @@ test("stores only the minimal verified Paddle fields needed by the worker", () =
       transaction_id: "txn_febily_123",
       status: "active",
       verified_user_id: "10000000-0000-4000-8000-000000000001",
+      customer_email_hmac: null,
       price_id: "pri_starter",
       price_error: null,
       current_period_start: "2026-12-24T00:00:00.000Z",
@@ -60,6 +61,20 @@ test("preserves price-resolution failures for worker-side permanent quarantine",
   assert.equal(result.data.price_id, null);
   assert.equal(result.data.price_error, "ambiguous_active_plan_prices");
   assert.equal(result.data.verified_user_id, null);
+  assert.equal(result.data.customer_email_hmac, null);
+});
+
+test("includes only an explicitly supplied keyed customer email digest", () => {
+  const digest = "a".repeat(64);
+  const result = buildPaddleWebhookQueuePayload(
+    { id: "ctm_123" },
+    null,
+    null,
+    digest,
+  );
+
+  assert.equal(result.data.customer_email_hmac, digest);
+  assert.equal(JSON.stringify(result).includes("buyer@example.com"), false);
 });
 
 test("does not invent a plan price for events without subscription processing", () => {
