@@ -1,4 +1,4 @@
-import { createServerSupabase, getSingleOwnedBusiness, requireUser } from "@/lib/google-calendar-server";
+import { createServerSupabase, getSingleOwnedBusiness, isGoogleCalendarIntegrationAvailable, requireUser } from "@/lib/google-calendar-server";
 import { createFileRoute } from "@tanstack/react-router";
 
 function json(body: Record<string, unknown>, status = 200) {
@@ -30,6 +30,7 @@ export const Route = createFileRoute("/api/calendar/google/status")({
             connectedAt: data?.connected_at ?? null,
             lastVerifiedAt: data?.last_verified_at ?? null,
             reconnectRequired: data?.connection_status === "reconnect_required",
+            integrationAvailable: isGoogleCalendarIntegrationAvailable(),
           });
         } catch (error) {
           console.error("[google-calendar-status] Failed", error instanceof Error ? error.message : "unknown");
