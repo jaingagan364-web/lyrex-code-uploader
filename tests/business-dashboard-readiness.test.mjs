@@ -40,6 +40,15 @@ test("a signed-in owner without a business profile is guided to Setup instead of
   assert.ok(dashboardPage.includes('if (response.status === 404)'));
 });
 
+test("ambiguous owned business profiles stop Dashboard and expose a support path", () => {
+  assert.ok(dashboardPage.includes('if (response.status === 409)'));
+  assert.ok(dashboardPage.includes('setState("needs-review")'));
+  assert.ok(dashboardPage.includes('state === "needs-review"'));
+  assert.ok(dashboardPage.includes("Business profiles need support review"));
+  assert.ok(dashboardPage.includes("Febily will not guess which profile to use"));
+  assert.ok(dashboardPage.includes('mailto:febilysupport@gmail.com?subject=Febily%20business%20profile%20review'));
+});
+
 test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
   assert.ok(dashboardPage.includes("Receptionist readiness"));
   assert.ok(dashboardPage.includes("Subscription"));
