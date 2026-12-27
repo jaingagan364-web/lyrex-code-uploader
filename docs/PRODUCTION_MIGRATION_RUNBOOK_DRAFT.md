@@ -10,6 +10,16 @@ This document is an execution design, not permission to run SQL. The files with 
 
 ## 1. Confirmed Production baseline
 
+**Fresh read-only preflight — December 27, 2026 (supersedes earlier row-count snapshots):**
+
+- Project `Febily` is `ACTIVE_HEALTHY`, PostgreSQL `17.6.1.166`, `us-east-1`.
+- Exact SQL row counts: `public.businesses=1`, `public.subscriptions=1`, `public.paddle_webhook_events=0`. The one business has no duplicate owner group. The one subscription is still an expired orphan: both owner/business links and the Paddle subscription-event cursor are NULL; `current_period_start` is absent. Do not repair or remove it without provider evidence and explicit approval.
+- Supabase reports no applied migrations; neither `supabase_migrations.schema_migrations` nor `public.schema_migrations` exists. The current seven-argument `apply_paddle_subscription_event` and three-argument `claim_paddle_webhook_event` remain SECURITY DEFINER with legacy `search_path=public, pg_temp`.
+- RLS is enabled but not forced on all three current public tables. Current explicit policies: businesses (owner SELECT/INSERT/UPDATE), subscriptions (owner SELECT), webhook events (none). Current access grants still require candidate 001/022: authenticated retains business writes; service_role lacks business SELECT/INSERT/UPDATE; service_role has broad webhook-ledger DELETE/maintenance privileges; browser/service roles retain PostgreSQL 17 MAINTAIN/TRUNCATE/REFERENCES/TRIGGER rights on relevant existing tables. Postgres-owned public-table default ACLs still grant TRUNCATE/REFERENCES/TRIGGER/MAINTAIN to anon, authenticated and service_role.
+- Installed extensions: `pgcrypto 1.3`, `pg_stat_statements 1.11`, `plpgsql 1.0`, `supabase_vault 0.3.1`, `uuid-ossp 1.1`. `btree_gist 1.7` and `pg_cron 1.6.4` are available but not installed. The eight existing application indexes and base constraints remain present.
+- Read-only verification only; no Production data, ACL, function, extension, migration, environment variable, deployment or provider setting was changed. This current snapshot supersedes older row-count/extension statements below where the dates differ.
+
+The owner performed read-only checks in the Supabase project labelled Production. Findings are recorded in `docs/PRODUCTION_MIGRATION_PLAN.md` and `docs/RELEASE_READINESS.md`.
 The owner performed read-only checks in the Supabase project labelled Production. Findings are recorded in `docs/PRODUCTION_MIGRATION_PLAN.md` and `docs/RELEASE_READINESS.md`.
 
 - Present and verified: `public.subscriptions`, `public.paddle_webhook_events`, `public.claim_paddle_webhook_event(text,text,timestamptz)`, and the older seven-argument `public.apply_paddle_subscription_event`.
