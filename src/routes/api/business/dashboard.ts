@@ -5,6 +5,8 @@ import {
   isGoogleCalendarIntegrationAvailable,
   requireUser,
 } from "@/lib/google-calendar-server";
+import { getVapiAssistantRequestWebhookConfiguration } from "@/lib/vapi-calendar-tools";
+import { isVapiPhoneLaunchEnabled } from "@/lib/vapi-phone-launch";
 
 type JsonRecord = Record<string, unknown>;
 
@@ -230,6 +232,19 @@ export const Route = createFileRoute("/api/business/dashboard")({
                 calendarReadinessResult.data?.connection_status === "connected" &&
                 Boolean(calendarReadinessResult.data?.calendar_id),
               calendarIntegrationAvailable: isGoogleCalendarIntegrationAvailable(),
+              phoneNumberActivationAvailable:
+                isVapiPhoneLaunchEnabled(
+                  process.env["VERCEL_ENV"],
+                  process.env["VAPI_PHONE_LAUNCH_ENABLED"],
+                  process.env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+                  process.env["APP_DEPLOYMENT_ENV"],
+                  Boolean(process.env["SITE_ID"]?.trim()),
+                ) &&
+                Boolean(
+                  process.env["VAPI_PRIVATE_KEY"] &&
+                  process.env["VAPI_ORG_ID"] &&
+                  getVapiAssistantRequestWebhookConfiguration(),
+                ),
             },
             phoneNumber: (phoneResult.data ?? []).length === 1
               ? phoneResult.data![0]

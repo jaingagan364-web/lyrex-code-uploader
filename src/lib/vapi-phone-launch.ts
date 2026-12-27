@@ -1,24 +1,30 @@
+import { getDeploymentEnvironment } from "./deployment-environment.ts";
+
 /**
  * Phone-number routing rollout gate.
- *
- * Preview retains the existing VAPI_PHONE_LAUNCH_ENABLED switch.
- * Production additionally requires VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED.
- * All other Vercel environments fail closed.
+ * Preview retains the general opt-in; Production requires a second explicit
+ * opt-in. Netlify Functions resolve host context from APP_DEPLOYMENT_ENV,
+ * while Vercel uses VERCEL_ENV. Unknown environments fail closed.
  */
 export function isVapiPhoneLaunchEnabled(
   vercelEnvironment: string | undefined,
   phoneLaunchEnabled: string | undefined,
   productionPhoneLaunchEnabled: string | undefined,
+  appDeploymentEnvironment?: string,
+  isNetlifyRuntime = false,
 ): boolean {
-  if (vercelEnvironment === "preview") {
+  const environment = getDeploymentEnvironment(
+    vercelEnvironment,
+    appDeploymentEnvironment,
+    isNetlifyRuntime,
+  );
+
+  if (environment === "preview") {
     return phoneLaunchEnabled === "true";
   }
 
-  if (vercelEnvironment === "production") {
-    return (
-      phoneLaunchEnabled === "true" &&
-      productionPhoneLaunchEnabled === "true"
-    );
+  if (environment === "production") {
+    return phoneLaunchEnabled === "true" && productionPhoneLaunchEnabled === "true";
   }
 
   return false;

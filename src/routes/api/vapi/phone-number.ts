@@ -110,7 +110,23 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
         if ((mappings ?? []).length > 1) {
           return json({ error: "Multiple active phone numbers require support review." }, 409);
         }
-        return json({ phoneNumber: mappings?.[0] ?? null });
+        const phoneNumberActivationAvailable =
+          isVapiPhoneLaunchEnabled(
+            process.env["VERCEL_ENV"],
+            process.env["VAPI_PHONE_LAUNCH_ENABLED"],
+            process.env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+            process.env["APP_DEPLOYMENT_ENV"],
+            Boolean(process.env["SITE_ID"]?.trim()),
+          ) &&
+          Boolean(
+            process.env["VAPI_PRIVATE_KEY"] &&
+            process.env["VAPI_ORG_ID"] &&
+            getVapiAssistantRequestWebhookConfiguration(),
+          );
+        return json({
+          phoneNumber: mappings?.[0] ?? null,
+          phoneNumberActivationAvailable,
+        });
       },
 
       DELETE: async ({ request }) => {
@@ -176,6 +192,8 @@ export const Route = createFileRoute("/api/vapi/phone-number")({
             process.env["VERCEL_ENV"],
             process.env["VAPI_PHONE_LAUNCH_ENABLED"],
             process.env["VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED"],
+            process.env["APP_DEPLOYMENT_ENV"],
+            Boolean(process.env["SITE_ID"]?.trim()),
           )
         ) {
           return json({ error: "Phone-number connection is not enabled in this environment." }, 503);

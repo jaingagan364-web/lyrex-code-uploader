@@ -95,6 +95,7 @@ const [faqs, setFaqs] = useState("");
   const [calendarConsentAcknowledged, setCalendarConsentAcknowledged] = useState(false);
   const [vapiPhoneNumberId, setVapiPhoneNumberId] = useState("");
   const [connectedVapiPhone, setConnectedVapiPhone] = useState<{ vapi_phone_number_id: string; phone_number: string; provider: string } | null>(null);
+  const [phoneNumberActivationAvailable, setPhoneNumberActivationAvailable] = useState(false);
   const [vapiPhoneBusy, setVapiPhoneBusy] = useState(false);
   const [vapiPhoneMessage, setVapiPhoneMessage] = useState("");
   const [twilioPhoneNumber, setTwilioPhoneNumber] = useState("");
@@ -178,10 +179,12 @@ const [faqs, setFaqs] = useState("");
       });
       const result = await response.json().catch(() => ({})) as {
         phoneNumber?: { vapi_phone_number_id: string; phone_number: string; provider: string } | null;
+        phoneNumberActivationAvailable?: boolean;
         error?: string;
       };
       if (!response.ok) throw new Error(result.error || "Could not check phone connection.");
       setConnectedVapiPhone(result.phoneNumber ?? null);
+      setPhoneNumberActivationAvailable(result.phoneNumberActivationAvailable === true);
     } catch (error) {
       setVapiPhoneMessage(error instanceof Error ? error.message : "Could not check Vapi phone connection.");
     }
@@ -998,7 +1001,13 @@ faqs: parseFaqsField(faqs),
                   </p>
                 </div>
                 <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/70">
-                  {connectedVapiPhone ? "Connected" : "Not connected"}
+                  {connectedVapiPhone
+                    ? phoneNumberActivationAvailable
+                      ? "Connected"
+                      : "Saved · unavailable here"
+                    : phoneNumberActivationAvailable
+                      ? "Not connected"
+                      : "Activation unavailable here"}
                 </span>
               </div>
 
@@ -1008,14 +1017,24 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
 
+              {!phoneNumberActivationAvailable && (
+                <p role="status" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-100/85">
+                  {connectedVapiPhone
+                    ? "This phone-number mapping is saved, but phone activation is unavailable on this deployment. Your existing Vapi number and saved mapping have not been changed. You can still disconnect the Febily mapping."
+                    : "Phone-number activation is unavailable on this deployment. Importing or connecting a number is disabled here."}
+                </p>
+              )}
+
               {connectedVapiPhone ? (
-                <div className="mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-3">
+                <div className={phoneNumberActivationAvailable
+                  ? "mt-4 rounded-xl border border-emerald-300/20 bg-emerald-300/5 p-3"
+                  : "mt-4 rounded-xl border border-white/10 bg-black/20 p-3"}>
                   <p className="text-sm font-medium text-emerald-200">{connectedVapiPhone.phone_number}</p>
                   <p className="mt-1 text-xs text-white/50">Provider: {connectedVapiPhone.provider}</p>
                   <button
                     type="button"
                     onClick={() => void connectVapiPhoneNumber(connectedVapiPhone.vapi_phone_number_id)}
-                    disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty}
+                    disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty}
                     className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Verifying routing..." : "Repair inbound routing"}
@@ -1026,7 +1045,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void disconnectVapiPhoneNumber()}
-                    disabled={vapiPhoneBusy}
+                    disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                     className="mt-3 rounded-xl border border-red-300/30 px-4 py-2.5 text-sm font-semibold text-red-200 hover:bg-red-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Disconnecting..." : "Disconnect from Febily"}
@@ -1045,7 +1064,7 @@ faqs: parseFaqsField(faqs),
                         type="tel"
                         value={twilioPhoneNumber}
                         onChange={(event) => setTwilioPhoneNumber(event.target.value)}
-                        disabled={vapiPhoneBusy}
+                        disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                         autoComplete="off"
                         className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400 disabled:opacity-50"
                         placeholder="+1 541 320 0014"
@@ -1056,7 +1075,7 @@ faqs: parseFaqsField(faqs),
                       <input
                         value={twilioAccountSid}
                         onChange={(event) => setTwilioAccountSid(event.target.value)}
-                        disabled={vapiPhoneBusy}
+                        disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                         autoComplete="off"
                         spellCheck={false}
                         className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400 disabled:opacity-50"
@@ -1068,7 +1087,7 @@ faqs: parseFaqsField(faqs),
                       <input
                         value={twilioApiKey}
                         onChange={(event) => setTwilioApiKey(event.target.value)}
-                        disabled={vapiPhoneBusy}
+                        disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                         autoComplete="off"
                         spellCheck={false}
                         className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400 disabled:opacity-50"
@@ -1081,7 +1100,7 @@ faqs: parseFaqsField(faqs),
                         type="password"
                         value={twilioApiSecret}
                         onChange={(event) => setTwilioApiSecret(event.target.value)}
-                        disabled={vapiPhoneBusy}
+                        disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                         autoComplete="new-password"
                         spellCheck={false}
                         className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 font-mono text-sm outline-none focus:border-emerald-400 disabled:opacity-50"
@@ -1093,7 +1112,7 @@ faqs: parseFaqsField(faqs),
                         type="checkbox"
                         checked={confirmTwilioVoiceRouting}
                         onChange={(event) => setConfirmTwilioVoiceRouting(event.target.checked)}
-                        disabled={vapiPhoneBusy}
+                        disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                         className="mt-1"
                       />
                       <span>
@@ -1103,7 +1122,7 @@ faqs: parseFaqsField(faqs),
                     <button
                       type="button"
                       onClick={() => void importTwilioPhoneNumber()}
-                      disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim() || !twilioAccountSid.trim() || !twilioApiKey.trim() || !twilioApiSecret || !confirmTwilioVoiceRouting}
+                      disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim() || !twilioAccountSid.trim() || !twilioApiKey.trim() || !twilioApiSecret || !confirmTwilioVoiceRouting}
                       className="mt-3 rounded-xl border border-sky-300/40 px-4 py-2.5 text-sm font-semibold text-sky-200 hover:bg-sky-300/10 disabled:opacity-50"
                     >
                       {vapiPhoneBusy ? "Importing..." : "Import existing Twilio number"}
@@ -1118,7 +1137,7 @@ faqs: parseFaqsField(faqs),
                     <input
                       value={vapiPhoneNumberId}
                       onChange={(event) => setVapiPhoneNumberId(event.target.value)}
-                      disabled={vapiPhoneBusy}
+                      disabled={!phoneNumberActivationAvailable || vapiPhoneBusy}
                       className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400 disabled:opacity-50"
                       placeholder="Paste the ID shown in Vapi → Phone Numbers"
                     />
@@ -1126,7 +1145,7 @@ faqs: parseFaqsField(faqs),
                   <button
                     type="button"
                     onClick={() => void connectVapiPhoneNumber()}
-                    disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}
+                    disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}
                     className="mt-4 rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                   >
                     {vapiPhoneBusy ? "Connecting..." : "Connect Vapi phone number"}

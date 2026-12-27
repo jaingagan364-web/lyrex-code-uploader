@@ -49,6 +49,7 @@ type DashboardData = {
     calendarStatus: string;
     calendarSelected: boolean;
     calendarIntegrationAvailable: boolean;
+    phoneNumberActivationAvailable: boolean;
   };
   calls?: Array<{
     startedAt: string;
@@ -515,20 +516,34 @@ function BusinessDashboardPage() {
                 <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-white/85">Phone number</p>
-                    <span className={data.phoneNumber && !data.phoneNumberNeedsReview ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                    <span className={
+                      data.phoneNumberNeedsReview
+                        ? "text-xs text-amber-200"
+                        : data.phoneNumber && data.readiness?.phoneNumberActivationAvailable
+                          ? "text-xs text-emerald-200"
+                          : "text-xs text-amber-200"
+                    }>
                       {data.phoneNumberNeedsReview
                         ? "Needs review"
                         : data.phoneNumber
-                          ? "Connected"
-                          : "Not connected"}
+                          ? data.readiness?.phoneNumberActivationAvailable
+                            ? "Connected"
+                            : "Saved · unavailable here"
+                          : data.readiness?.phoneNumberActivationAvailable
+                            ? "Not connected"
+                            : "Activation unavailable here"}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-white/45">
                     {data.phoneNumber
-                      ? data.phoneNumber.phone_number
+                      ? data.readiness?.phoneNumberActivationAvailable
+                        ? data.phoneNumber.phone_number
+                        : `${data.phoneNumber.phone_number} · saved mapping; phone activation is unavailable on this deployment. Your Vapi number and mapping are unchanged.`
                       : data.phoneNumberNeedsReview
                         ? "Multiple active phone mappings need support review."
-                        : "Import or connect an existing Twilio number in Setup."}
+                        : data.readiness?.phoneNumberActivationAvailable
+                          ? "Import or connect an existing Twilio number in Setup."
+                          : "Phone-number activation is disabled or incomplete on this deployment."}
                   </p>
                   <a href="/setup" className="mt-3 inline-flex text-xs font-semibold text-emerald-200 transition hover:text-white">
                     Manage phone number <ArrowRight className="ml-1 h-3.5 w-3.5" />
@@ -585,8 +600,12 @@ function BusinessDashboardPage() {
                   {data.phoneNumberNeedsReview
                     ? "Multiple active numbers need support review"
                     : data.phoneNumber
-                      ? `Connected · ${data.phoneNumber.provider}`
-                      : "Connect a number in business setup"}
+                      ? data.readiness?.phoneNumberActivationAvailable
+                        ? `Connected · ${data.phoneNumber.provider}`
+                        : "Saved · activation unavailable here"
+                      : data.readiness?.phoneNumberActivationAvailable
+                        ? "Connect a number in business setup"
+                        : "Phone activation unavailable on this deployment"}
                 </p>
               </div>
             </section>

@@ -22,6 +22,7 @@ test("dashboard readiness reports selected calendar state without exposing OAuth
   assert.ok(dashboardApi.includes('.eq("business_id", business.id)'));
   assert.ok(dashboardApi.includes("calendarSelected:"));
   assert.ok(dashboardApi.includes("calendarIntegrationAvailable: isGoogleCalendarIntegrationAvailable()"));
+  assert.ok(dashboardApi.includes("phoneNumberActivationAvailable:"));
   assert.ok(dashboardApi.includes('connection_status === "connected"'));
   assert.ok(!dashboardApi.includes("refresh_token"));
   assert.ok(!dashboardApi.includes("refresh_token_encrypted"));
@@ -45,4 +46,11 @@ test("dashboard distinguishes a saved calendar connection from an integration un
   assert.ok(dashboardPage.includes("Google Calendar access is disabled on this deployment."));
   assert.ok(dashboardPage.includes("Your saved connection is unchanged."));
   assert.ok(dashboardPage.includes('"Connected"'));
+});
+
+test("dashboard distinguishes a saved phone mapping from activation unavailable on this deployment", () => {
+  assert.ok(dashboardPage.includes("phoneNumberActivationAvailable: boolean"));
+  assert.ok(dashboardPage.includes('"Saved · unavailable here"'));
+  assert.ok(dashboardPage.includes("saved mapping; phone activation is unavailable on this deployment."));
+  assert.ok(dashboardPage.includes('"Activation unavailable here"'));
 });
