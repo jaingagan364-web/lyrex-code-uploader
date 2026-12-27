@@ -74,3 +74,8 @@ test("homepage sign-in opens the sign-in mode and returns existing customers to 
 test("Paddle checkout returns customers to the real Setup flow after payment", () => {
   assert.ok(landingPage.includes('successUrl: `${window.location.origin}/setup`'));
 });
+
+test("account page server rendering does not access the browser window during its initial state", () => {
+  assert.ok(accountRoute.includes('if (typeof window === "undefined") return "signup";'));
+  assert.ok(accountRoute.includes("useState<\"signup\" | \"signin\" | \"reset\" | \"update-password\">(() => getRequestedAccountMode())"));
+});

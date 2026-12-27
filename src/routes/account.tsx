@@ -9,6 +9,7 @@ export const Route = createFileRoute("/account")({
 });
 
 function getRequestedAccountMode(): "signup" | "signin" {
+  if (typeof window === "undefined") return "signup";
   return new URLSearchParams(window.location.search).get("mode") === "signin"
     ? "signin"
     : "signup";
