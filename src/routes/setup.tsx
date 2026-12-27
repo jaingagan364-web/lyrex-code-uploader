@@ -116,11 +116,18 @@ const [faqs, setFaqs] = useState("");
         connected?: boolean;
         accountEmail?: string | null;
         connectionStatus?: string;
+        integrationAvailable?: boolean;
         error?: string;
       };
       if (!statusResponse.ok) throw new Error(status.error || "Could not check Google Calendar status.");
       setCalendarEmail(status.connectionStatus === "revoked" ? "" : (status.accountEmail ?? ""));
       setCalendarDisconnectPending(status.connectionStatus === "revoked");
+      if (status.integrationAvailable === false) {
+        setCalendarStatus("unavailable");
+        setCalendars([]);
+        setCalendarMessage("Google Calendar is not enabled on this Netlify deployment. Your saved connection has not been changed.");
+        return;
+      }
       if (!status.connected) {
         setCalendarStatus(
           status.connectionStatus === "reconnect_required" || status.connectionStatus === "revoked"
@@ -941,7 +948,7 @@ faqs: parseFaqsField(faqs),
                 )}
               </div>
               )}
-              {calendarDisconnectPending && (
+              {calendarStatus !== "unavailable" && calendarDisconnectPending && (
                 <p className="mt-3 text-xs leading-5 text-amber-200/80">
                   Google access is disabled in Febily, but disconnect cleanup is not complete. Retry Google disconnect before reconnecting.
                 </p>
