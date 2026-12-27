@@ -230,7 +230,6 @@ const scrollTo = (id: string) => (e: React.MouseEvent<HTMLAnchorElement | HTMLBu
 };
 
 const scrollToForm = scrollTo("request-demo");
-const scrollToPricing = scrollTo("pricing-heading");
 
 function HeroChat() {
   const [visible, setVisible] = useState(1);
@@ -537,7 +536,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
           <nav aria-label="Primary navigation" className="hidden items-center gap-8 text-sm text-white/60 md:flex">
             <a href="#demo" onClick={scrollTo("demo")} className="transition-colors duration-200 hover:text-white">Sample Call</a>
             <a href="#features" onClick={scrollTo("features")} className="transition-colors duration-200 hover:text-white">Features</a>
-            <a href="#pricing" onClick={scrollToPricing} className="transition-colors duration-200 hover:text-white">Pricing</a>
+            <a href="#pricing" className="transition-colors duration-200 hover:text-white">Pricing</a>
             <a href="#faq" onClick={scrollTo("faq")} className="transition-colors duration-200 hover:text-white">FAQ</a>
           </nav>
 
@@ -548,15 +547,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             >
               Contact Sales
             </button>
-            <button type="button"
-              onClick={(event) => {
-                setMobileMenuOpen(false);
-                scrollToPricing(event);
-              }}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-[0_2px_20px_-2px_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_28px_-2px_rgba(255,255,255,0.35)] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm max-md:px-4 max-md:py-2.5 max-md:text-[13px] max-md:active:scale-[0.98]"
-            >
+            <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-white px-4 py-2 text-xs font-semibold text-black shadow-[0_2px_20px_-2px_rgba(255,255,255,0.25)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_28px_-2px_rgba(255,255,255,0.35)] sm:gap-2 sm:px-5 sm:py-2.5 sm:text-sm max-md:px-4 max-md:py-2.5 max-md:text-[13px] max-md:active:scale-[0.98]">
               Get Started <ArrowRight className="h-3.5 w-3.5 sm:h-4 sm:w-4" />
-            </button>
+            
+            </a>
             <button
               type="button"
               className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/[0.12] bg-white/[0.04] text-white/85 transition-colors hover:border-white/20 hover:bg-white/[0.08] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/70 md:hidden"
@@ -632,12 +626,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
               </p>
 
               <div className="mt-8 flex flex-col gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row sm:gap-4">
-                <button type="button"
-                  onClick={scrollToPricing}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
-                >
+                <a href="#pricing" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto">
                   Get Started <ArrowRight className="h-4 w-4" />
-                </button>
+                
+                </a>
                 <button type="button"
                   onClick={scrollTo("demo")}
                   className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] backdrop-blur-sm transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-4 max-md:text-[15px] max-md:active:bg-white/[0.1] sm:w-auto"
@@ -842,7 +834,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
         </section>
 
         {/* PRICING */}
-        <section id="pricing" className="relative scroll-mt-24 overflow-hidden">
+        <section id="pricing" className="relative overflow-hidden">
           <div className="pointer-events-none absolute inset-0">
             <div className="absolute left-1/2 top-[30%] h-[700px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgba(99,102,241,0.1)_0%,rgba(139,92,246,0.05)_35%,transparent_65%)] blur-3xl max-md:top-[20%] max-md:h-[400px] max-md:w-[120%]" />
             <div className="absolute right-[-8%] bottom-[5%] h-[350px] w-[350px] rounded-full bg-[radial-gradient(circle,rgba(59,130,246,0.07)_0%,transparent_65%)] blur-3xl max-md:right-[-20%] max-md:h-[200px] max-md:w-[200px]" />
@@ -850,7 +842,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-transparent via-violet-400/10 to-transparent" />
           </div>
           <div className="relative z-10 mx-auto max-w-7xl px-4 py-28 max-md:px-5 max-md:py-16 sm:px-6 sm:py-28 lg:px-8 lg:py-32">
-          <motion.div id="pricing-heading" {...fadeUp} className="mx-auto max-w-2xl text-center">
+          <motion.div {...fadeUp} className="mx-auto max-w-2xl text-center">
             <SectionLabel>Pricing</SectionLabel>
             <h2 className="mt-5 text-3xl font-semibold tracking-[-0.02em] sm:text-4xl">
               Simple monthly pricing. No long-term contracts.
@@ -1162,12 +1154,10 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                 </p>
 
                 <div className="mt-8 flex flex-col items-center justify-center gap-3 max-md:mt-6 max-md:gap-2.5 sm:flex-row">
-                  <button type="button"
-                    onClick={scrollToPricing}
-                    className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto"
-                  >
-                    Get Started <ArrowRight className="h-4 w-4" />
-                  </button>
+                  <a href="#pricing" className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)] max-md:py-4 max-md:text-[15px] max-md:active:scale-[0.98] sm:w-auto">
+                  Get Started <ArrowRight className="h-4 w-4" />
+                  
+                </a>
                   <button type="button"
                     onClick={scrollTo("demo")}
                     className="inline-flex w-full items-center justify-center gap-2 rounded-full border border-white/[0.12] bg-white/[0.04] px-6 py-3.5 text-sm font-semibold text-white/90 shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] transition-all duration-200 hover:border-white/20 hover:bg-white/[0.07] max-md:py-4 max-md:text-[15px] max-md:active:bg-white/[0.1] sm:w-auto"
@@ -1201,7 +1191,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
             <div>
               <div className="text-xs font-semibold uppercase tracking-[0.2em] text-white/45 max-md:text-[11px] max-md:text-white/50">Explore</div>
               <ul className="mt-4 space-y-2 text-sm text-white/60 max-md:space-y-2.5 max-md:text-[13px] max-md:text-white/65">
-                <li><a href="#pricing" onClick={scrollTo("pricing")} className="hover:text-white">Pricing</a></li>
+                <li><a href="#pricing" className="hover:text-white">Pricing</a></li>
                 <li><a href="#demo" onClick={scrollTo("demo")} className="hover:text-white">Sample Call</a></li>
                 <li><a href="#faq" onClick={scrollTo("faq")} className="hover:text-white">FAQ</a></li>
               </ul>

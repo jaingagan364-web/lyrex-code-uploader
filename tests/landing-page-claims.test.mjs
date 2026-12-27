@@ -22,6 +22,11 @@ const usageMetering = readFileSync(
   "utf8",
 );
 
+const globalStyles = readFileSync(
+  new URL("../src/styles.css", import.meta.url),
+  "utf8",
+);
+
 test("public plan tiers advertise the implemented monthly minute allowances", () => {
   assert.match(landingPage, /Up to 150 AI minutes per month/);
   assert.match(landingPage, /Up to 600 AI minutes per month/);
@@ -138,13 +143,13 @@ test("SEO descriptions do not promise plan-based business-hours or 24/7 coverage
 });
 
 
-test("pricing links use native smooth scrolling and respect reduced-motion preferences", () => {
-  assert.ok(landingPage.includes('const stickyHeader = document.querySelector("header")'));
-  assert.ok(landingPage.includes("const targetOffset = headerOffset + 16;"));
-  assert.ok(landingPage.includes('const scrollToPricing = scrollTo("pricing-heading")'));
-  assert.ok(landingPage.includes('const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;'));
-  assert.ok(landingPage.includes('behavior: prefersReducedMotion ? "auto" : "smooth"'));
-  assert.doesNotMatch(landingPage, /requestAnimationFrame\(animateScroll\)/);
-  assert.doesNotMatch(landingPage, /activeScrollFrame/);
-  assert.ok(!landingPage.includes("isPricingHeading"));
+test("Get Started CTAs use native anchor scrolling to the stable pricing section", () => {
+  const getStartedLinks = [
+    ...landingPage.matchAll(/<a href="#pricing"[\s\S]*?>[\s\S]*?Get Started[\s\S]*?<\/a>/g),
+  ];
+  assert.equal(getStartedLinks.length, 3);
+  assert.doesNotMatch(landingPage, /scrollToPricing|pricing-heading/);
+  assert.match(landingPage, /<section id="pricing" className="relative overflow-hidden">/);
+  assert.match(globalStyles, /html\s*\{\s*scroll-behavior:\s*smooth;/);
+  assert.match(globalStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?scroll-behavior:\s*auto;/);
 });
