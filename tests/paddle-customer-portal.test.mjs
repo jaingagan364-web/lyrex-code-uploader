@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -11,6 +12,11 @@ const customerId = "ctm_0123456789abcdefghijklmnop";
 const subscriptionId = "sub_0123456789abcdefghijklmnop";
 const manageUrl = "https://customer-portal.paddle.com/session?action=view_subscription";
 const cancelUrl = "https://customer-portal.paddle.com/session?action=cancel_subscription";
+
+const customerPortalRoute = readFileSync(
+  new URL("../src/routes/api/paddle/customer-portal.ts", import.meta.url),
+  "utf8",
+);
 
 function payload(overrides = {}) {
   return {
@@ -60,13 +66,6 @@ test("Preview and development only use the Paddle sandbox API", () => {
   assert.equal(getPaddleApiBaseUrl("preview", "production"), null);
   assert.equal(getPaddleApiBaseUrl("production", "sandbox"), null);
   assert.equal(getPaddleApiBaseUrl("other", "sandbox"), null);
-});
-
-test("detects Paddle customers shared across separate Febily owners, including cancelled history", () => {
-  assert.equal(hasPaddleCustomerOwnerConflict(["owner-a"], "owner-a"), false);
-  assert.equal(hasPaddleCustomerOwnerConflict(["owner-a", "owner-b"], "owner-a"), true);
-  assert.equal(hasPaddleCustomerOwnerConflict(["owner-a", null], "owner-a"), false);
-  assert.equal(hasPaddleCustomerOwnerConflict([], "owner-a"), false);
 });
 
 test("returns the Paddle manage link only for the expected customer and subscription", () => {
@@ -167,3 +166,11 @@ test("preserves Paddle's temporary authenticated token in a valid HTTPS portal l
     authenticatedUrl,
   );
 });
+test("customer portal rejects any different owner without a fixed row cap", () => {
+  assert.match(
+    customerPortalRoute,
+    /\.from\("subscriptions"\)[\s\S]*?\.eq\("paddle_customer_id", customerId\)[\s\S]*?\.not\("user_id", "is", null\)[\s\S]*?\.neq\("user_id", user\.id\)[\s\S]*?\.limit\(1\)/,
+  );
+  assert.doesNotMatch(customerPortalRoute, /\.limit\(100\)/);
+});
+
