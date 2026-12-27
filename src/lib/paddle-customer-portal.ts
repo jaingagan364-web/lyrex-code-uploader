@@ -2,6 +2,20 @@ import { getDeploymentEnvironment } from "./deployment-environment.ts";
 
 export type PaddlePortalAction = "manage" | "cancel";
 
+/**
+ * Paddle customer portal sessions expose customer-level billing history.
+ * A Paddle customer linked to another Febily owner must not be opened by
+ * this account, even when the other owner's subscription is cancelled.
+ */
+export function hasPaddleCustomerOwnerConflict(
+  ownerIds: readonly unknown[],
+  expectedUserId: string,
+): boolean {
+  return ownerIds.some(
+    (ownerId) => typeof ownerId === "string" && ownerId !== expectedUserId,
+  );
+}
+
 type JsonRecord = Record<string, unknown>;
 
 function isRecord(value: unknown): value is JsonRecord {
