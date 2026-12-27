@@ -76,9 +76,9 @@ test("the bottom receptionist link cannot bypass the unsaved-profile guard", () 
 });
 
 test("phone import, connect and route repair wait until profile edits are saved", () => {
-  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty}"));
-  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim()"));
-  assert.ok(setup.includes("disabled={legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}"));
+  assert.ok(setup.includes("disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty}"));
+  assert.ok(setup.includes("disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !twilioPhoneNumber.trim()"));
+  assert.ok(setup.includes("disabled={!phoneNumberActivationAvailable || legalAcceptanceRequired || vapiPhoneBusy || profileDirty || !vapiPhoneNumberId.trim()}"));
   assert.ok(setup.includes("Save your business details before importing, connecting or repairing phone routing. Disconnect remains available."));
 });
 test("Setup title matches the selected business type and customer onboarding is grouped into clear sections", () => {
