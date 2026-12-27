@@ -7,6 +7,7 @@ import {
 } from "@/lib/google-calendar-server";
 import {
   getPaddleApiBaseUrl,
+  hasPaddleCustomerOwnerConflict,
   resolvePaddlePortalUrl,
   type PaddlePortalAction,
 } from "@/lib/paddle-customer-portal";
@@ -111,6 +112,33 @@ export const Route = createFileRoute("/api/paddle/customer-portal")({
           ) {
             console.error("[paddle-customer-portal] Stored Paddle identifiers are malformed");
             return json({ error: "The saved billing record needs support review." }, 409);
+          }
+
+          // Paddle customer records are customer-wide, including payment history.
+          // Never expose one Paddle customer's portal to two separate Febily owners,
+          // even when the other account's subscription is only historical/cancelled.
+          const { data: customerOwnerRows, error: customerOwnerLookupError } = await supabase
+            .from("subscriptions")
+            .select("user_id")
+            .eq("paddle_customer_id", customerId)
+            .not("user_id", "is", null)
+            .limit(100);
+
+          if (customerOwnerLookupError) throw customerOwnerLookupError;
+          if (
+            hasPaddleCustomerOwnerConflict(
+              customerOwnerRows?.map((row) => row.user_id) ?? [],
+              user.id,
+            )
+          ) {
+            console.error("[paddle-customer-portal] Paddle customer is linked to multiple Febily owners");
+            return json(
+              {
+                error: "This billing customer is linked to more than one Febily account. Contact support to resolve billing ownership.",
+                code: "billing_customer_owner_conflict",
+              },
+              409,
+            );
           }
 
           const response = await fetch(
