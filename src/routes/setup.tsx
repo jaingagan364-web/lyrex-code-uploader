@@ -769,15 +769,29 @@ faqs: parseFaqsField(faqs),
             </label>
 
             <label className="block text-sm">
-              Time zone *
+              Business time zone *
               <input
                 required
+                list="febily-business-timezones"
+                aria-describedby="business-timezone-help"
                 value={timezone}
                 onChange={(e) => { setTimezone(e.target.value); setProfileDirty(true); }}
                 disabled={saving}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
-                placeholder="e.g. America/New_York"
+                placeholder="Choose a time zone, e.g. America/New_York"
               />
+              <datalist id="febily-business-timezones">
+                <option value="America/New_York" label="Eastern Time" />
+                <option value="America/Chicago" label="Central Time" />
+                <option value="America/Denver" label="Mountain Time" />
+                <option value="America/Phoenix" label="Arizona" />
+                <option value="America/Los_Angeles" label="Pacific Time" />
+                <option value="America/Anchorage" label="Alaska Time" />
+                <option value="Pacific/Honolulu" label="Hawaii Time" />
+              </datalist>
+              <p id="business-timezone-help" className="mt-2 text-xs leading-5 text-white/50">
+                Choose the time zone where your business operates. You can also enter another valid IANA time zone; abbreviations such as EST or PST are not accepted.
+              </p>
             </label>
 
             <div className="border-b border-white/10 pb-2 pt-3">
