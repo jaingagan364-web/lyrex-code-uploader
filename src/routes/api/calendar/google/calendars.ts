@@ -3,6 +3,7 @@ import {
   GOOGLE_CALENDAR_LIST_FIELDS,
   getBusinessCalendarAccess,
   getSingleOwnedBusiness,
+  isGoogleCalendarIntegrationAvailable,
   requireOneActiveSubscription,
   requireUser,
   listGoogleCalendarItems,
@@ -29,6 +30,13 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
           }
           if (!(await requireOneActiveSubscription(supabase, user.id, business.id))) {
             return json({ error: "An active subscription linked to this business is required." }, 403);
+          }
+
+          if (!isGoogleCalendarIntegrationAvailable()) {
+            return json({
+              error: "Google Calendar is not enabled on this Netlify deployment. Your saved connection has not been changed.",
+              integrationUnavailable: true,
+            }, 503);
           }
 
           const { accessToken, calendarId } = await getBusinessCalendarAccess(supabase, business.id);
