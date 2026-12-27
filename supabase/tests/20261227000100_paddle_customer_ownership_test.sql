@@ -247,15 +247,16 @@ begin
 
   v_worker_result := public.process_paddle_webhook_events();
 
-  select
-    mapping.user_id = v_owner_id
-      and event.processing_status = 'failed'
-      and event.last_error = 'customer_owner_mismatch'
-  into v_cross_owner_reassignment_blocked
-  from public.paddle_customer_ownership as mapping
-  join public.paddle_webhook_events as event
-    on event.event_id = v_cross_owner_event_id
-  where mapping.paddle_customer_id = v_customer_id;
+  v_cross_owner_reassignment_blocked := exists (
+    select 1
+    from public.paddle_customer_ownership as customer_owner
+    join public.paddle_webhook_events as webhook_event
+      on webhook_event.event_id = v_cross_owner_event_id
+    where customer_owner.paddle_customer_id = v_customer_id
+      and customer_owner.user_id = v_owner_id
+      and webhook_event.processing_status = 'failed'
+      and webhook_event.last_error = 'customer_owner_mismatch'
+  );
 
   select
     not has_table_privilege('anon', 'public.paddle_customer_ownership', 'SELECT')
