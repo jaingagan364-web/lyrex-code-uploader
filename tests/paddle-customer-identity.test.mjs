@@ -109,7 +109,9 @@ test("checkout identity fails closed unless the read-only Paddle customer lookup
   assert.ok(checkoutRoute.includes("resolvePaddleCustomerLookup"));
   assert.ok(checkoutRoute.includes("paddleCustomersBelongToOwner"));
   assert.ok(checkoutRoute.includes('"billing_customer_owner_conflict"'));
-  assert.ok(checkoutRoute.indexOf("resolvePaddleCustomerLookup") < checkoutRoute.indexOf("createHmac"));
+  const lookupExecution = checkoutRoute.indexOf("resolvePaddleCustomerLookup(customerLookupPayload");
+  const signatureCreation = checkoutRoute.indexOf("const signature = createHmac");
+  assert.ok(lookupExecution >= 0 && lookupExecution < signatureCreation);
 });
 
 test("Paddle Checkout cannot change the authenticated account email after preflight", () => {
