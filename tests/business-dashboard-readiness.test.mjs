@@ -57,6 +57,21 @@ test("dashboard gives an owner without an active plan a direct pricing path", ()
   assert.ok(dashboardPage.includes("Contact Febily Support"));
 });
 
+test("dashboard reflects trial, past-due and paused subscriptions without offering a duplicate plan", () => {
+  assert.ok(dashboardApi.includes('.in("status", ["active", "trialing", "past_due", "paused"])'));
+  assert.ok(dashboardApi.includes("const subscriptionPeriodIsCurrent"));
+  assert.ok(dashboardApi.includes('subscription.status === "active" && subscriptionPeriodIsCurrent && plan'));
+  assert.ok(dashboardPage.includes('"trialing"'));
+  assert.ok(dashboardPage.includes('"past_due"'));
+  assert.ok(dashboardPage.includes('"paused"'));
+  assert.ok(dashboardPage.includes('"needs_attention"'));
+  assert.ok(dashboardPage.includes('"Trial"'));
+  assert.ok(dashboardPage.includes('"Past due"'));
+  assert.ok(dashboardPage.includes('"Paused"'));
+  assert.ok(dashboardPage.includes("Use Manage billing above to review your payment method."));
+  assert.ok(dashboardPage.includes("Use Manage billing above to review its status."));
+});
+
 test("owner dashboard presents subscription, receptionist, calendar and phone next steps", () => {
   assert.ok(dashboardPage.includes("Receptionist readiness"));
   assert.ok(dashboardPage.includes("Subscription"));
