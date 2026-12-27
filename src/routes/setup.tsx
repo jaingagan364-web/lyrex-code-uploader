@@ -1132,7 +1132,7 @@ faqs: parseFaqsField(faqs),
         <p className="mt-6 text-center text-sm text-white/60">
           Already set up?{" "}
           <a
-            href="/receptionist"
+            href="/dashboard"
             aria-disabled={profileDirty || saving || undefined}
             tabIndex={profileDirty || saving ? -1 : undefined}
             onClick={(event) => {
@@ -1142,7 +1142,7 @@ faqs: parseFaqsField(faqs),
               ? "font-medium text-white underline underline-offset-4 opacity-40 pointer-events-none"
               : "font-medium text-white underline underline-offset-4"}
           >
-            Open your receptionist dashboard
+            Open dashboard
           </a>
         </p>
       </section>
