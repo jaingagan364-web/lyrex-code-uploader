@@ -416,6 +416,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       userId?: string;
       signature?: string;
       customerEmail?: string;
+      code?: string;
       error?: string;
     };
 
@@ -424,8 +425,15 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       return;
     }
     if (identityResponse.status === 409) {
-      alert(identity.error || "Your account already has an active subscription. Open the Dashboard to manage it.");
-      window.location.assign("/setup");
+      if (identity.code === "subscription_already_exists") {
+        alert(identity.error || "Your account already has an active subscription. Open the Dashboard to manage it.");
+        window.location.assign("/setup");
+        return;
+      }
+
+      // Customer ownership conflicts and other billing-identity failures must
+      // stay on Pricing. Sending every 409 to Setup hides the actual reason.
+      alert(identity.error || "Checkout could not verify this billing identity. Please contact support.");
       return;
     }
     if (!identityResponse.ok || !identity.userId || !identity.signature || !identity.customerEmail) {
