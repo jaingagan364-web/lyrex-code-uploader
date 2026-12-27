@@ -27,7 +27,7 @@ type PaddleCheckoutOptions = {
   items: Array<{ priceId: string; quantity: number }>;
   customer: { email: string };
   customData: { user_id: string; user_id_signature: string };
-  settings: { successUrl: string };
+  settings: { successUrl: string; allowLogout: false };
 };
 
 type PaddleClient = {
@@ -447,6 +447,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       },
       settings: {
         successUrl: `${window.location.origin}/setup`,
+        allowLogout: false,
       },
     });
   } catch (error) {
