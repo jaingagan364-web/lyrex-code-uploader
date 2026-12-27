@@ -7,7 +7,7 @@ import { acceptCurrentLegalPolicies, getCurrentLegalAcceptance } from "@/lib/leg
 export const Route = createFileRoute("/account")({
   validateSearch: (search: Record<string, unknown>) => ({
     ...search,
-    mode: search.mode === "signin" ? "signin" : "signup",
+    mode: search.mode === "signin" ? ("signin" as const) : ("signup" as const),
   }),
   component: AccountPage,
 });
