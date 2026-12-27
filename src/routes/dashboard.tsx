@@ -623,7 +623,7 @@ function BusinessDashboardPage() {
                     >
                       Choose a plan
                     </a>
-                  ) : planState === "past_due" || planState === "paused" ? (
+                  ) : (planState === "past_due" || planState === "paused") && data.billingManagementAvailable ? (
                     <p className="mt-3 text-xs text-amber-100/75">
                       Use the Manage billing action at the top of this page.
                     </p>
