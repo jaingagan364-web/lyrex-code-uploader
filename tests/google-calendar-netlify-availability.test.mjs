@@ -9,6 +9,10 @@ const calendarsRoute = readFileSync(
   "utf8",
 );
 const setup = readFileSync(new URL("../src/routes/setup.tsx", import.meta.url), "utf8");
+const statusRoute = readFileSync(
+  new URL("../src/routes/api/calendar/google/status.ts", import.meta.url),
+  "utf8",
+);
 
 const validKey = Buffer.alloc(32).toString("base64");
 const completeNetlifyEnvironment = {
@@ -56,7 +60,10 @@ test("calendar list route returns a specific unavailable response before token d
 
 test("Setup distinguishes an unavailable deployment and suppresses connection mutation controls", () => {
   assert.ok(setup.includes('| "unavailable">("loading")'));
+  assert.ok(setup.includes("integrationAvailable?: boolean"));
   assert.ok(setup.includes("integrationUnavailable?: boolean"));
+  assert.ok(statusRoute.includes("integrationAvailable: isGoogleCalendarIntegrationAvailable()"));
+  assert.ok(setup.indexOf("if (status.integrationAvailable === false)") < setup.indexOf("if (!status.connected)"));
   assert.ok(setup.includes('setCalendarStatus("unavailable")'));
   assert.ok(setup.includes('"Unavailable on this deployment"'));
   assert.ok(setup.includes('{calendarStatus !== "unavailable" && ('));
