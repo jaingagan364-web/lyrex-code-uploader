@@ -125,6 +125,9 @@ test("only an existing subscription redirects checkout to Setup; ownership confl
   );
   assert.ok(conflictHandler.includes('identity.code === "subscription_already_exists"'));
   assert.equal((conflictHandler.match(/window\.location\.assign\("\/setup"\)/g) ?? []).length, 1);
-  assert.match(conflictHandler, /alert\(identity\.error/);
+  assert.match(conflictHandler, /setCheckoutError\(identity\.error/);
   assert.match(conflictHandler, /billing-identity failures must/);
+  assert.ok(landingPage.includes('role="alert"'));
+  assert.ok(landingPage.includes("Checkout paused for billing verification"));
+  assert.ok(landingPage.includes("mailto:febilysupport@gmail.com"));
 });
