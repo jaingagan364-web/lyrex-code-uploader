@@ -75,10 +75,11 @@ test("Paddle checkout returns customers to the real Setup flow after payment", (
   assert.ok(landingPage.includes('successUrl: `${window.location.origin}/setup`'));
 });
 
-test("account mode is applied after hydration without a server/client initial-state mismatch", () => {
-  assert.ok(accountRoute.includes('useState<"signup" | "signin" | "reset" | "update-password">("signup")'));
-  const effectStart = accountRoute.indexOf("useEffect(() => {");
-  const modeSync = accountRoute.indexOf("setMode(getRequestedAccountMode());", effectStart);
-  assert.ok(effectStart >= 0 && modeSync > effectStart);
-  assert.ok(accountRoute.includes('new URLSearchParams(window.location.search).get("mode")'));
+test("account mode comes from validated route search so SSR and hydration render the same mode", () => {
+  assert.ok(accountRoute.includes('validateSearch: (search: Record<string, unknown>) => ({'));
+  assert.ok(accountRoute.includes('mode: search.mode === "signin" ? "signin" : "signup"'));
+  assert.ok(accountRoute.includes("const requestedMode = Route.useSearch().mode;"));
+  assert.ok(accountRoute.includes('useState<"signup" | "signin" | "reset" | "update-password">(requestedMode)'));
+  assert.ok(accountRoute.includes("setMode(requestedMode);"));
+  assert.ok(!accountRoute.includes("getRequestedAccountMode"));
 });
