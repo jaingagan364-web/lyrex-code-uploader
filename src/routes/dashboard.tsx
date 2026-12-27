@@ -24,7 +24,7 @@ type DashboardData = {
     timezone: string | null;
   };
   subscription?: {
-    state: "missing" | "ambiguous" | "active" | "unrecognized_plan";
+    state: "missing" | "ambiguous" | "active" | "trialing" | "past_due" | "paused" | "unrecognized_plan";
     planName: string | null;
     periodEnd: string | null;
   };
@@ -313,12 +313,16 @@ function BusinessDashboardPage() {
     : 0;
   const planState = data?.subscription?.state;
   const planMessage = planState === "missing"
-    ? "No active Febily subscription was found for this business."
+    ? "No Febily subscription was found for this business."
     : planState === "ambiguous"
-      ? "More than one active subscription is linked to this business. Contact support before using the receptionist."
+      ? "More than one subscription is linked to this business. Contact support before using the receptionist."
       : planState === "unrecognized_plan"
-        ? "The active Paddle price is not mapped to a Febily plan. Contact support before using the receptionist."
-        : "";
+        ? "The Paddle price for this subscription is not mapped to a Febily plan. Contact support before using the receptionist."
+        : planState === "past_due"
+          ? "Your subscription payment is past due. Use Manage billing above to review your payment method."
+          : planState === "paused"
+            ? "Your subscription is paused. Use Manage billing above to review its status."
+            : "";
 
   return (
     <main className="min-h-screen bg-[#050509] px-4 py-8 text-white sm:px-6 sm:py-12">
@@ -491,8 +495,16 @@ function BusinessDashboardPage() {
                 <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-white/85">Subscription</p>
-                    <span className={planState === "active" ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
-                      {planState === "active" ? "Active" : "Needs attention"}
+                    <span className={planState === "active" || planState === "trialing" ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                      {planState === "active"
+                        ? "Active"
+                        : planState === "trialing"
+                          ? "Trial"
+                          : planState === "past_due"
+                            ? "Past due"
+                            : planState === "paused"
+                              ? "Paused"
+                              : "Needs attention"}
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-white/45">
@@ -609,6 +621,10 @@ function BusinessDashboardPage() {
                     >
                       Choose a plan
                     </a>
+                  ) : planState === "past_due" || planState === "paused" ? (
+                    <p className="mt-3 text-xs text-amber-100/75">
+                      Use the Manage billing action at the top of this page.
+                    </p>
                   ) : (
                     <a
                       href="mailto:febilysupport@gmail.com?subject=Febily%20subscription%20review"
