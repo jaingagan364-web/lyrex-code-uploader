@@ -16,6 +16,10 @@
 - **Migration-scope reconciliation:** PR #1 changes 36 SQL migration files relative to `main`. The candidate Production cutover list in `PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md` contains 30 ordered migrations. Six changed files are explicitly skipped/replaced: `20261030000000_paddle_webhook_events.sql` and `20261030000001_paddle_event_rpc.sql` because the ledger table/claim RPC already exist; `20261030000002_require_verified_subscription_owner.sql` because candidate 001 supersedes it; `20261211000000_vapi_call_usage_metering.sql` because its estimated one-month backfill is replaced by the no-estimate Production candidate; `20261213000200_atomic_paddle_billing_period.sql` because it is explicitly Preview/Staging-only and candidate 001 supersedes it; and `20261216000100_paddle_transaction_event_ordering.sql` because candidate 003 is the Production-safe replacement. The six must not be added to the 30-item sequence.
 - **Exact current-head CI — December 26:** PR #1 head `e174b299d78c3753f55eeabee18805e613fab739` passed all five PR workflows. The Production SQL compatibility workflow applied the reviewed 30-migration sequence to a fresh synthetic PostgreSQL baseline and passed all 16 rollback-only tests. Netlify reported 416/416 application tests, 3/3 scheduled-function safety tests and zero production dependency vulnerabilities. This does not establish current live Production compatibility or authorise database changes.
 
+## Current live Production preflight — December 27, 2026 (read-only; supersedes older dated counts below)
+
+The Production Supabase project `Febily` is `ACTIVE_HEALTHY`, PostgreSQL `17.6.1.166` in `us-east-1`. Exact current row counts are `businesses=1`, `subscriptions=1`, and `paddle_webhook_events=0`; the sole business has no duplicate owner group. The sole subscription remains an expired orphan with both `user_id` and `business_id` NULL, no Paddle event cursor, and no `current_period_start` column in the current schema. Do not assign, backfill, delete, cancel, or otherwise repair it without authoritative provider evidence and a separately reviewed, approved repair plan. Supabase reports no applied migrations, and neither migration-history table exists. The legacy seven-argument `apply_paddle_subscription_event` and three-argument claim RPC remain SECURITY DEFINER with `search_path=public, pg_temp`; the old ACLs and default grants remain in place. Installed extensions are `pgcrypto`, `pg_stat_statements`, `plpgsql`, `supabase_vault`, and `uuid-ossp`; `btree_gist` and `pg_cron` are available but not installed. The exact read-only queries and grant details are recorded in `docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md`. No Production SQL, data, grants, extension, secret, environment variable, deployment or provider setting was changed.
+
 ## 1. What has been rehearsed
 
 The owner created a Supabase local development stack and restored the December 18, 2026 Production backup into its local `postgres` database. The backup contained roles, schema, and data dumps with SHA-256 checksums. It was not uploaded to GitHub.
@@ -35,53 +39,63 @@ The two public schemas were dumped using the same `pg_dump` version/options and 
 
 The local rehearsal is meaningful evidence that the ordered changes can be applied to a database restored from the December 18 snapshot. It does **not** prove current Production compatibility, lock duration, live data correctness, provider behavior, or a complete disaster-recovery restore.
 
-## 2. Ordered application migration inventory
+## 2. Canonical Production migration sequence — 30 files
 
-The release branch contains these 23 application migrations in timestamp order as of December 22, 2026:
+**This section supersedes the December 22 inventory below.** The Production execution order is dependency-driven, is not a simple lexicographic glob of all migration filenames, and must match `docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md` exactly. The runbook is the operator's canonical sequence; this plan mirrors it to prevent an outdated shorter list being used during a cutover.
 
-1. `20261030000000_paddle_webhook_events.sql` — adds durable Paddle event ordering and webhook-event storage.
-2. `20261030000001_paddle_event_rpc.sql` — adds atomic Paddle event-claim and subscription RPCs.
-3. `20261030000002_require_verified_subscription_owner.sql` — hardens the Paddle subscription RPC to require verified ownership.
-4. `20261106000000_business_vapi_assistant.sql` — adds per-business Vapi assistant and provisioning fields.
-5. `20261111000000_vapi_provisioning_lease.sql` — adds provisioning lease/error fields and replaces the provisioning-state constraint.
-6. `20261112000000_business_google_calendar_connections.sql` — adds encrypted per-business Google Calendar connection and OAuth state tables.
-7. `20261116000000_business_calendar_booking_holds.sql` — adds server-only booking holds and the non-overlap constraint; requires `btree_gist`.
-8. `20261121000000_business_calendar_booking_customer_contact.sql` — adds customer contact fields to booking holds.
-9. `20261121000100_booking_contact_consent.sql` — requires explicit contact consent and removes the obsolete non-consent RPC signature.
-10. `20261211000000_vapi_call_usage_metering.sql` — adds the call-usage ledger and billing-period start field; includes a one-month estimate backfill for legacy subscription rows.
-11. `20261211000100_vapi_call_reservations.sql` — adds minute reservations.
-12. `20261211000200_vapi_call_reservation_release.sql` — adds safe browser-reservation release.
-13. `20261211000300_vapi_inbound_phone_metering.sql` — adds phone-number-to-business mapping and inbound reservation logic.
-14. `20261211000400_vapi_call_usage_atomic_settlement.sql` — adds atomic usage recording and reservation settlement.
-15. `20261211000500_vapi_duplicate_usage_integrity.sql` — rejects conflicting duplicate usage payloads.
-16. `20261213000100_vapi_inbound_reservation_release.sql` — adds safe release for unstarted inbound reservations.
-17. `20261213000200_atomic_paddle_billing_period.sql` — adds the eight-argument atomic Paddle subscription RPC overload.
-18. `20261213000300_require_current_billing_period_start.sql` — requires an already-started billing period for browser call reservations.
-19. `20261213000400_require_current_period_for_booking_holds.sql` — enforces current billing-period eligibility at the booking database boundary.
-20. `20261214000100_atomic_dashboard_usage_snapshot.sql` — adds a consistent usage/reservation snapshot RPC.
-21. `20261216000100_paddle_transaction_event_ordering.sql` — adds ordering for Paddle transaction-reference updates.
-22. `20261216000200_unique_business_calendar_resource_owner.sql` — adds canonical Google Calendar resource identity, validation and single-business ownership uniqueness.
-23. `20261222000100_legal_policy_acceptances.sql` — adds the server-only append-only Terms/Privacy version acceptance ledger, with PostgreSQL-generated acceptance timestamps and service-role SELECT/INSERT-only access.
+1. `20261106000000_business_vapi_assistant.sql`
+2. `20261111000000_vapi_provisioning_lease.sql`
+3. `20261112000000_business_google_calendar_connections.sql`
+4. `20261116000000_business_calendar_booking_holds.sql`
+5. `20261121000000_business_calendar_booking_customer_contact.sql`
+6. `20261121000100_booking_contact_consent.sql`
+7. `20261219000100_production_paddle_billing_period_compatibility.sql`
+8. `20261219000200_production_vapi_call_usage_no_estimated_backfill.sql`
+9. `20261211000100_vapi_call_reservations.sql`
+10. `20261211000200_vapi_call_reservation_release.sql`
+11. `20261211000300_vapi_inbound_phone_metering.sql`
+12. `20261211000400_vapi_call_usage_atomic_settlement.sql`
+13. `20261211000500_vapi_duplicate_usage_integrity.sql`
+14. `20261213000100_vapi_inbound_reservation_release.sql`
+15. `20261213000300_require_current_billing_period_start.sql`
+16. `20261213000400_require_current_period_for_booking_holds.sql`
+17. `20261214000100_atomic_dashboard_usage_snapshot.sql`
+18. `20261216000200_unique_business_calendar_resource_owner.sql`
+19. `20261219000300_production_paddle_transaction_event_ordering.sql`
+20. `20261219000400_vapi_dashboard_recent_call_history.sql`
+21. `20261222000100_legal_policy_acceptances.sql`
+22. `20261223000100_production_server_role_table_acl.sql`
+23. `20261223000200_security_definer_search_path.sql`
+24. `20261224063143_google_calendar_connection_generation_fencing.sql`
+25. `20261224070000_paddle_webhook_durable_queue.sql`
+26. `20261224110000_unique_business_owner.sql`
+27. `20261224130000_calendar_booking_uncertain_holds.sql`
+28. `20261224172604_calendar_booking_owner_resolution.sql`
+29. `20261225000100_unindexed_foreign_key_indexes.sql`
+30. `20261225125758_account_export_vapi_usage_rpc.sql`
 
-Only these application migrations belong in a migration review. Files under `supabase/tests/` are rollback-only test scripts and must never be included in the Production migration run.
+### Six original migrations excluded or replaced
+
+| Original migration | Production treatment |
+|---|---|
+| `20261030000000_paddle_webhook_events.sql` | Skip: the ledger, index, RLS and grants already exist in Production. |
+| `20261030000001_paddle_event_rpc.sql` | Skip: the claim RPC and legacy subscription RPC already exist; candidate 001 replaces/hardens the subscription RPC while preserving the claim RPC. |
+| `20261030000002_require_verified_subscription_owner.sql` | Superseded by candidate 001's strict legacy update-only overload and verified eight-argument RPC. |
+| `20261211000000_vapi_call_usage_metering.sql` | Replace with candidate 002; the original migration estimates missing period starts from one month before the end date. |
+| `20261213000200_atomic_paddle_billing_period.sql` | Superseded by candidate 001; its own header restricts it to Preview/Staging. |
+| `20261216000100_paddle_transaction_event_ordering.sql` | Replace with candidate 003, which preflights the existing transaction ID column before adding event-ordering metadata. |
+
+Do not apply an excluded original migration together with its Production replacement. Do not include `supabase/tests/*.sql`, seeds, fixtures, or Preview/Staging data in the Production migration package.
 
 ## 3. Production-specific blockers to resolve before applying
 
-### A. Explicit Staging-only Paddle migration
+### A. Production-safe Paddle billing compatibility — prepared, not applied
 
-Migration 17, `20261213000200_atomic_paddle_billing_period.sql`, explicitly says:
+The original `20261213000200_atomic_paddle_billing_period.sql` is explicitly Preview/Staging-only and remains excluded. Production instead uses the reviewed candidate `20261219000100_production_paddle_billing_period_compatibility.sql` at step 7 of the canonical 30-file sequence. It preflights the observed Production columns, adds nullable `current_period_start`, restricts the legacy seven-argument RPC to updates of already-linked subscriptions (no new unowned inserts and no orphan claiming), and creates the HMAC-owner-gated eight-argument RPC used by the release webhook. It does not backfill billing periods or mutate existing subscription rows. The candidate's companion rollback-only test verifies the two overloads, service-role-only grants, UUID-shaped identity spoofing rejection and preservation of the existing orphan. The disposable PostgreSQL 17 release rehearsal has passed; this is preparation evidence only. No Production function, schema or data was changed. Do not apply this candidate without a fresh release-day preflight and separate explicit owner approval.
 
-> Apply to Preview/staging only; do not apply to Production from this feature branch.
+### B. Production Vapi metering without estimated period backfill — prepared, not applied
 
-It creates an eight-argument overload of `apply_paddle_subscription_event`, while retaining the older seven-argument signature. That retention is deliberate to allow older application instances to finish in-flight requests during a deployment transition. The release-branch Paddle webhook calls the eight-argument function and supplies `p_current_period_start`.
-
-Therefore Production cannot simply receive the code deploy without a compatible eight-argument RPC already present. Before release, engineering must explicitly review and approve a Production-safe migration for this function, including its billing-period semantics, grants, search path, and deployment transition. Do not remove the seven-argument function during the same rollout without a separate compatibility decision.
-
-### B. Staging-scoped Vapi metering/backfill notes
-
-Migrations 10, 13, 14, and 15 carry Preview/Staging application notes. Migration 10 backfills `current_period_start` as `current_period_end - interval '1 month'` for rows where the start is null and the end is known. Before a Production application, inspect current Production subscription rows and verify the estimate is appropriate for each actual billing interval against authoritative Paddle data. Do not blindly use the one-month estimate for unknown/annual/custom billing periods.
-
-Migrations 18 and 19 also describe Staging sequencing/verification. Their Production applicability and dependency ordering must be explicitly signed off in the final SQL package. The local rehearsal passing does not override scope notes inside migration comments.
+The original `20261211000000_vapi_call_usage_metering.sql` is excluded from Production because it estimates a missing period start as `current_period_end - interval '1 month'`. The canonical sequence uses `20261219000200_production_vapi_call_usage_no_estimated_backfill.sql` at step 8 instead. It creates the usage ledger and usage-seconds RPC without estimating any historical start; missing/unknown period starts remain NULL and fail closed until an authoritative Paddle event supplies the exact value. The candidate's companion rollback-only test passed against the observed Production baseline in disposable PostgreSQL 17 CI. No Production billing period, usage row or subscription row has been backfilled or changed. Migrations 18 and 19 from the old timestamp list are not the governing order: follow the exact 30-file dependency order above and the mirrored runbook.
 
 ### C. Existing unlinked Production subscription — investigation required
 
@@ -198,7 +212,7 @@ Once the blockers are resolved and separate approval is recorded:
 
 1. Freeze the exact release commit and exact approved SQL package. No moving branch refs during the maintenance window.
 2. Capture a fresh pre-migration Production recovery point and verify checksums/restore evidence.
-3. Run only the approved application migrations in explicit timestamp order, one file at a time, with immediate error stop and captured output. Do not use a blind loop that closes the shell on error; do not rerun a partial batch automatically.
+3. Run only the approved application migrations in the exact 30-file dependency order in Section 2 and the canonical runbook, one file at a time, with immediate error stop and captured output. **Do not use a lexicographic migration glob or generic `supabase db push`.** Do not use a blind loop that closes the shell on error; do not rerun a partial batch automatically.
 4. Keep `supabase/tests/*.sql`, seed fixtures, Preview test data, and Staging-only migrations/data out of Production.
 5. If any migration fails, stop immediately. Record the exact file/error and inspect the transaction outcome before deciding whether to repair forward or restore. Never assume all files either committed or rolled back as a group.
 6. Run read-only post-migration checks for table/column/RPC/index/constraint presence, RPC execute grants, row invariants, calendar uniqueness, subscription period validity, and RLS/service-role boundaries.
