@@ -48,6 +48,7 @@ type DashboardData = {
     receptionistProvisioned: boolean;
     calendarStatus: string;
     calendarSelected: boolean;
+    calendarIntegrationAvailable: boolean;
   };
   calls?: Array<{
     startedAt: string;
@@ -485,9 +486,15 @@ function BusinessDashboardPage() {
                 <div className="rounded-xl border border-white/[0.08] bg-black/20 p-4">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-sm font-medium text-white/85">Google Calendar</p>
-                    <span className={data.readiness?.calendarSelected ? "text-xs text-emerald-200" : "text-xs text-amber-200"}>
+                    <span className={
+                      data.readiness?.calendarSelected && data.readiness.calendarIntegrationAvailable !== false
+                        ? "text-xs text-emerald-200"
+                        : "text-xs text-amber-200"
+                    }>
                       {data.readiness?.calendarSelected
-                        ? "Connected"
+                        ? data.readiness.calendarIntegrationAvailable === false
+                          ? "Saved · unavailable here"
+                          : "Connected"
                         : data.readiness?.calendarStatus === "reconnect_required" || data.readiness?.calendarStatus === "revoked"
                           ? "Reconnect"
                           : "Not connected"}
@@ -495,11 +502,13 @@ function BusinessDashboardPage() {
                   </div>
                   <p className="mt-1 text-xs text-white/45">
                     {data.readiness?.calendarSelected
-                      ? "A calendar is selected for appointment availability and booking."
+                      ? data.readiness.calendarIntegrationAvailable === false
+                        ? "A calendar connection is saved, but Google Calendar access is disabled on this deployment. Your saved connection is unchanged."
+                        : "A calendar is selected for appointment availability and booking."
                       : "Connect Google Calendar and select the calendar for this business."}
                   </p>
                   <a href="/setup" className="mt-3 inline-flex text-xs font-semibold text-emerald-200 transition hover:text-white">
-                    {data.readiness?.calendarSelected ? "Manage calendar" : "Connect calendar"} <ArrowRight className="ml-1 h-3.5 w-3.5" />
+                    {data.readiness?.calendarSelected ? "View calendar settings" : "Connect calendar"} <ArrowRight className="ml-1 h-3.5 w-3.5" />
                   </a>
                 </div>
 

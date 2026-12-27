@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import {
   createServerSupabase,
   getSingleOwnedBusiness,
+  isGoogleCalendarIntegrationAvailable,
   requireUser,
 } from "@/lib/google-calendar-server";
 
@@ -228,6 +229,7 @@ export const Route = createFileRoute("/api/business/dashboard")({
               calendarSelected:
                 calendarReadinessResult.data?.connection_status === "connected" &&
                 Boolean(calendarReadinessResult.data?.calendar_id),
+              calendarIntegrationAvailable: isGoogleCalendarIntegrationAvailable(),
             },
             phoneNumber: (phoneResult.data ?? []).length === 1
               ? phoneResult.data![0]

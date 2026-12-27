@@ -21,6 +21,7 @@ test("dashboard readiness reports selected calendar state without exposing OAuth
   assert.ok(dashboardApi.includes('.select("calendar_id,connection_status")'));
   assert.ok(dashboardApi.includes('.eq("business_id", business.id)'));
   assert.ok(dashboardApi.includes("calendarSelected:"));
+  assert.ok(dashboardApi.includes("calendarIntegrationAvailable: isGoogleCalendarIntegrationAvailable()"));
   assert.ok(dashboardApi.includes('connection_status === "connected"'));
   assert.ok(!dashboardApi.includes("refresh_token"));
   assert.ok(!dashboardApi.includes("refresh_token_encrypted"));
@@ -36,4 +37,12 @@ test("owner dashboard presents subscription, receptionist, calendar and phone ne
   assert.ok(dashboardPage.includes('href="/setup"'));
   assert.ok(dashboardPage.includes("Not created"));
   assert.ok(dashboardPage.includes("Reconnect"));
+});
+
+test("dashboard distinguishes a saved calendar connection from an integration unavailable on this deployment", () => {
+  assert.ok(dashboardPage.includes("calendarIntegrationAvailable: boolean"));
+  assert.ok(dashboardPage.includes('"Saved · unavailable here"'));
+  assert.ok(dashboardPage.includes("Google Calendar access is disabled on this deployment."));
+  assert.ok(dashboardPage.includes("Your saved connection is unchanged."));
+  assert.ok(dashboardPage.includes('"Connected"'));
 });
