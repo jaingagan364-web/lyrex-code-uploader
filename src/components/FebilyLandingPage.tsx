@@ -303,6 +303,8 @@ export default function FebilyLandingPage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [resumePlan, setResumePlan] = useState<"Starter" | "Growth" | "Premium" | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [checkoutInProgressPlan, setCheckoutInProgressPlan] = useState<keyof typeof paddlePriceIds | null>(null);
+  const checkoutInFlight = useRef(false);
 
   const handleMobileNavClick =
     (id: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
@@ -391,15 +393,20 @@ useEffect(() => {
 }, [paddleClientToken, paddleEnvironment]);
 
 const checkout = async (plan: keyof typeof paddlePriceIds) => {
+  // Prevent double-clicks from issuing parallel identity requests or opening
+  // multiple Paddle checkout overlays while the current request is pending.
+  if (checkoutInFlight.current) return;
+  checkoutInFlight.current = true;
+  setCheckoutInProgressPlan(plan);
   setCheckoutError(null);
-  const priceId = paddlePriceIds[plan];
-
-  if (!paddleClientToken || !priceId) {
-    setCheckoutError("Checkout is not configured for this environment yet.");
-    return;
-  }
 
   try {
+    const priceId = paddlePriceIds[plan];
+    if (!paddleClientToken || !priceId) {
+      setCheckoutError("Checkout is not configured for this environment yet.");
+      return;
+    }
+
     const { data: sessionData, error: sessionError } =
       await supabase.auth.getSession();
 
@@ -463,10 +470,12 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
   } catch (error) {
     console.error("Checkout sign-in verification failed:", error);
     setCheckoutError(error instanceof Error ? error.message : "Could not verify your sign-in. Please sign in again.");
+  } finally {
+    checkoutInFlight.current = false;
+    setCheckoutInProgressPlan(null);
   }
 };
 
-  
   const handleRequestDemo = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (formStatus === "submitting") return;
@@ -939,22 +948,26 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
                     ))}
                   </div>
                   <div className="mt-auto pt-6 max-md:pt-5">
-                    <button type="button"
-                     
-  onClick={() => {
-    if (plan.name === "Starter" || plan.name === "Growth" || plan.name === "Premium") {
-      void checkout(plan.name);
-    }
-  }}
-  className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-all duration-200 max-md:py-3.5 max-md:text-[15px] max-md:active:scale-[0.98] ${
-    plan.highlight
-      ? "bg-white text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] hover:scale-[1.01] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)]"
-      : "border border-white/[0.12] bg-white/[0.04] text-white shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] hover:border-white/20 hover:bg-white/[0.07] max-md:active:bg-white/[0.1]"
-  }`}
->
-  {resumePlan === plan.name ? "Continue to checkout" : plan.cta}
-  <ArrowRight className="h-4 w-4" />
-</button>
+                    <button
+                    type="button"
+                    disabled={checkoutInProgressPlan !== null}
+                    aria-busy={checkoutInProgressPlan === plan.name}
+                    onClick={() => {
+                      if (plan.name === "Starter" || plan.name === "Growth" || plan.name === "Premium") {
+                        void checkout(plan.name);
+                      }
+                    }}
+                    className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold transition-all duration-200 max-md:py-3.5 max-md:text-[15px] max-md:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 ${
+                      plan.highlight
+                        ? "bg-white text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] hover:scale-[1.01] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)]"
+                        : "border border-white/[0.12] bg-white/[0.04] text-white shadow-[0_0_0_1px_rgba(255,255,255,0.03)_inset] hover:border-white/20 hover:bg-white/[0.07] max-md:active:bg-white/[0.1]"
+                    }`}
+                  >
+                    {checkoutInProgressPlan
+                      ? checkoutInProgressPlan === plan.name ? "Verifying..." : "Please wait..."
+                      : resumePlan === plan.name ? "Continue to checkout" : plan.cta}
+                    {checkoutInProgressPlan === null && <ArrowRight className="h-4 w-4" />}
+                  </button>
                     
                   </div>
                 </Card>
