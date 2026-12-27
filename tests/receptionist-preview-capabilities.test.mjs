@@ -30,7 +30,7 @@ test("receptionist page loads its capabilities before enabling paid or provider-
   assert.match(receptionistPage, /setVoiceSessionEnabled\(capabilities\.voiceSessionEnabled === true\)/);
   assert.match(receptionistPage, /setCanSyncProfile\(capabilities\.receptionistProfileSyncEnabled === true\)/);
   assert.match(receptionistPage, /setReceptionistProvisioningEnabled\(capabilities\.receptionistProvisioningEnabled === true\)/);
-  assert.match(receptionistPage, /disabled=\{!voiceSessionEnabled \|\| isBusy \|\| phase === "signed-out"\}/);
+  assert.doesNotMatch(receptionistPage, /disabled=\{!voiceSessionEnabled/);
   assert.match(receptionistPage, /if \(!voiceSessionEnabled\)/);
   assert.match(receptionistPage, /if \(!canSyncProfile\)/);
 });
