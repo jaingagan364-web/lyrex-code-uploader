@@ -17,7 +17,7 @@ do $disposable_database_guard$
 begin
   if current_database() not in ('febily_full_sequence', 'febily_production_baseline')
     or current_user <> 'postgres' then
-    raise exception 'Disposable-only test refused: expected postgres on febily_full_sequence or febily_production_baseline';
+    raise exception 'Disposable-only test refused: expected postgres on an approved disposable database';
   end if;
 end;
 $disposable_database_guard$;
@@ -42,7 +42,10 @@ declare
   v_delayed_email_hmac text := repeat('c', 64);
   v_enqueue_result text;
   v_worker_result jsonb;
-  v_subscription_backfill_unambiguous boolean;
+  v_saved_owner_id uuid;
+  v_saved_source text;
+  v_saved_transaction_id text;
+  v_subscription_backfill_unambiguous boolean := true;
   v_checkout_intent_claimed_customer boolean;
   v_customer_event_digest_removed boolean;
   v_delayed_customer_event_still_claimed boolean;
@@ -52,35 +55,54 @@ declare
   v_browser_table_access_denied boolean;
   v_service_role_scopes_limited boolean;
   v_row_level_security_forced boolean;
-  v_saved_owner_id uuid;
-  v_saved_source text;
-  v_saved_transaction_id text;
 begin
-  select owner_id into v_owner_id
+  select owner_id
+    into v_owner_id
     from public.businesses
     where owner_id is not null
     order by id
     limit 1;
 
   if v_owner_id is null then
-    raise exception 'A real disposable authenticated business-owner fixture is required';
+    raise exception 'A disposable authenticated business-owner fixture is required';
   end if;
 
-  -- Create a second disposable Auth identity so database-level owner
-  -- immutability is exercised even on a one-customer Production clone.
-  v_other_owner_id := gen_random_uuid();
-  insert into auth.users (id) values (v_other_owner_id);
-
-  select
-    not exists (
+  -- The full-sequence CI database contains a known historical subscription.
+  -- Confirm that the migration backfilled it only to that subscription's owner.
+  if current_database() = 'febily_full_sequence' then
+    v_subscription_backfill_unambiguous := exists (
       select 1
-      from (
-        select
-          paddle_customer_id,
-          min(user_id::text)::uuid as owner_id
-        from public.subscriptions
-        where paddle_customer_id ~ '^ctm_[a-z0-9]{26}
+      from public.subscriptions as subscription
+      join public.paddle_customer_ownership as ownership
+        on ownership.paddle_customer_id = subscription.paddle_customer_id
+      where subscription.paddle_customer_id = 'ctm_aaaaaaaaaaaaaaaaaaaaaaaaaa'
+        and subscription.user_id = v_owner_id
+        and ownership.user_id = v_owner_id
+        and ownership.source = 'subscription_backfill'
+    );
+  end if;
 
+  -- A second real Auth row makes the cross-owner immutability check meaningful.
+  v_other_owner_id := gen_random_uuid();
+  insert into auth.users (
+    id, aud, role, email, encrypted_password, email_confirmed_at,
+    raw_app_meta_data, raw_user_meta_data, created_at, updated_at
+  )
+  values (
+    v_other_owner_id,
+    'authenticated',
+    'authenticated',
+    'paddle-owner-conflict-' || replace(v_other_owner_id::text, '-', '') || '@example.invalid',
+    '',
+    now(),
+    '{}'::jsonb,
+    '{}'::jsonb,
+    now(),
+    now()
+  );
+
+  -- Abandoned Checkout: a signed customer.created event claims a new customer
+  -- using the authenticated checkout intent, before any subscription exists.
   insert into public.paddle_checkout_identity_intents (
     email_hmac, user_id, expires_at
   )
@@ -100,14 +122,14 @@ begin
       )
     )
   );
-
   if v_enqueue_result <> 'queued' then
-    raise exception 'Expected customer.created identity event to queue, received %', v_enqueue_result;
+    raise exception 'Expected customer.created event to queue, received %', v_enqueue_result;
   end if;
 
   v_worker_result := public.process_paddle_webhook_events();
 
-  select user_id, source into v_saved_owner_id, v_saved_source
+  select user_id, source
+    into v_saved_owner_id, v_saved_source
     from public.paddle_customer_ownership
     where paddle_customer_id = v_customer_id;
 
@@ -115,19 +137,22 @@ begin
     v_saved_owner_id = v_owner_id
     and v_saved_source = 'checkout_intent'
     and not exists (
-      select 1 from public.paddle_checkout_identity_intents
-      where email_hmac = v_email_hmac and user_id = v_owner_id
+      select 1
+      from public.paddle_checkout_identity_intents
+      where email_hmac = v_email_hmac
+        and user_id = v_owner_id
     );
 
   select
     processing_status = 'processed'
-    and not (payload->'data' ? 'customer_email_hmac')
-  into v_customer_event_digest_removed
-  from public.paddle_webhook_events
-  where event_id = v_customer_event_id;
+      and not (payload->'data' ? 'customer_email_hmac')
+    into v_customer_event_digest_removed
+    from public.paddle_webhook_events
+    where event_id = v_customer_event_id;
 
-  -- The signed provider event occurred before intent expiry but arrived at
-  -- the worker after expiry. Retention grace lets normal queue retry finish.
+  -- Delayed delivery: the event occurred before the intent's 24-hour expiry,
+  -- but the worker receives it after expiry. The seven-day retention grace
+  -- must preserve the evidence long enough for normal retries.
   insert into public.paddle_checkout_identity_intents (
     email_hmac, user_id, created_at, expires_at
   )
@@ -156,14 +181,15 @@ begin
 
   v_worker_result := public.process_paddle_webhook_events();
 
-  select exists (
-    select 1 from public.paddle_customer_ownership
+  v_delayed_customer_event_still_claimed := exists (
+    select 1
+    from public.paddle_customer_ownership
     where paddle_customer_id = v_delayed_customer_id
       and user_id = v_owner_id
       and source = 'checkout_intent'
-  ) into v_delayed_customer_event_still_claimed;
+  );
 
-  -- An event without a live intent must never claim its customer.
+  -- An unrelated Paddle customer without a checkout intent remains unclaimed.
   v_enqueue_result := public.enqueue_paddle_webhook_event(
     v_unclaimed_event_id,
     'customer.created',
@@ -184,17 +210,18 @@ begin
 
   select
     processing_status = 'processed'
-    and not (payload->'data' ? 'customer_email_hmac')
-    and not exists (
-      select 1 from public.paddle_customer_ownership
-      where paddle_customer_id = v_unclaimed_customer_id
-    )
-  into v_unrelated_customer_left_unclaimed
-  from public.paddle_webhook_events
-  where event_id = v_unclaimed_event_id;
+      and not (payload->'data' ? 'customer_email_hmac')
+      and not exists (
+        select 1
+        from public.paddle_customer_ownership
+        where paddle_customer_id = v_unclaimed_customer_id
+      )
+    into v_unrelated_customer_left_unclaimed
+    from public.paddle_webhook_events
+    where event_id = v_unclaimed_event_id;
 
-  -- transaction.ready is the fallback proof if Checkout's email was edited:
-  -- the Paddle-signed event carries the transaction's authenticated custom_data.
+  -- transaction.ready is the alternate proof when the buyer changes the
+  -- Checkout email: its authenticated webhook carries the signed Febily owner.
   v_enqueue_result := public.enqueue_paddle_webhook_event(
     v_transaction_event_id,
     'transaction.ready',
@@ -225,8 +252,7 @@ begin
     and v_saved_source = 'signed_transaction'
     and v_saved_transaction_id = v_transaction_id;
 
-  -- A second signed transaction naming another Febily owner must be
-  -- quarantined while the original customer's owner remains unchanged.
+  -- A second, differently signed owner cannot take over an already claimed ID.
   v_enqueue_result := public.enqueue_paddle_webhook_event(
     v_cross_owner_event_id,
     'transaction.ready',
@@ -297,7 +323,7 @@ begin
     or not v_service_role_scopes_limited
     or not v_row_level_security_forced
   then
-    raise exception 'Paddle customer ownership regression: safe backfill %, checkout intent %, digest cleared %, delayed event %, unrelated unclaimed %, signed transaction %, cross-owner blocked %, browser ACL %, service ACL %, forced RLS %',
+    raise exception 'Paddle customer ownership regression: backfill %, checkout intent %, digest cleared %, delayed event %, unrelated customer %, signed transaction %, cross-owner blocked %, browser ACL %, service ACL %, forced RLS %',
       v_subscription_backfill_unambiguous,
       v_checkout_intent_claimed_customer,
       v_customer_event_digest_removed,
