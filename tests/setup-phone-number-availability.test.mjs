@@ -19,5 +19,8 @@ test("phone import, connect and repair are disabled when activation is unavailab
 });
 
 test("owner disconnect remains available even when activation is unavailable", () => {
-  assert.ok(setup.includes("onClick={() => void disconnectVapiPhoneNumber()}\n                    disabled={vapiPhoneBusy}"));
+  const disconnectIndex = setup.indexOf("onClick={() => void disconnectVapiPhoneNumber()}");
+  assert.ok(disconnectIndex >= 0);
+  assert.ok(setup.slice(disconnectIndex, disconnectIndex + 180).includes("disabled={vapiPhoneBusy}"));
+  assert.ok(!setup.slice(disconnectIndex, disconnectIndex + 180).includes("phoneNumberActivationAvailable"));
 });
