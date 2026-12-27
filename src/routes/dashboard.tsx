@@ -319,9 +319,13 @@ function BusinessDashboardPage() {
       : planState === "unrecognized_plan"
         ? "The Paddle price for this subscription is not mapped to a Febily plan. Contact support before using the receptionist."
         : planState === "past_due"
-          ? "Your subscription payment is past due. Use Manage billing above to review your payment method."
+          ? data?.billingManagementAvailable
+            ? "Your subscription payment is past due. Use Manage billing above to review your payment method."
+            : "Your subscription payment is past due. Contact Febily Support to review billing."
           : planState === "paused"
-            ? "Your subscription is paused. Use Manage billing above to review its status."
+            ? data?.billingManagementAvailable
+              ? "Your subscription is paused. Use Manage billing above to review its status."
+              : "Your subscription is paused. Contact Febily Support to review billing."
             : planState === "needs_attention"
               ? "The subscription billing period is missing or expired. Contact Febily Support before using the receptionist."
               : "";
