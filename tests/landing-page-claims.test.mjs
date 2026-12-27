@@ -154,3 +154,13 @@ test("Get Started CTAs scroll directly to the visible pricing heading", () => {
   assert.match(globalStyles, /html\s*\{\s*scroll-behavior:\s*smooth;/);
   assert.match(globalStyles, /@media \(prefers-reduced-motion:\s*reduce\)[\s\S]*?scroll-behavior:\s*auto;/);
 });
+
+
+test("existing customers can reach account sign-in from desktop and mobile navigation", () => {
+  const signInLinks = [
+    ...landingPage.matchAll(/<Link\\s+to="\\/account"[\\s\\S]*?>\\s*Sign in\\s*<\\/Link>/g),
+  ];
+  assert.equal(signInLinks.length, 2, "desktop and mobile navigation should each expose sign-in");
+  assert.match(signInLinks[0][0], /sm:inline-flex/, "desktop sign-in should appear from small screens upward");
+  assert.match(signInLinks[1][0], /setMobileMenuOpen\\(false\\)/, "mobile sign-in should close the menu");
+});
