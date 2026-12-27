@@ -124,7 +124,7 @@ test("only an existing subscription redirects checkout to Setup; ownership confl
     landingPage.indexOf("if (!identityResponse.ok"),
   );
   assert.ok(conflictHandler.includes('identity.code === "subscription_already_exists"'));
-  assert.equal((conflictHandler.match(/window\\.location\\.assign\\("\\/setup"\\)/g) ?? []).length, 1);
-  assert.match(conflictHandler, /alert\\(identity\\.error/);
+  assert.equal((conflictHandler.match(/window\.location\.assign\("\/setup"\)/g) ?? []).length, 1);
+  assert.match(conflictHandler, /alert\(identity\.error/);
   assert.match(conflictHandler, /billing-identity failures must/);
 });
