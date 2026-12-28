@@ -15,9 +15,9 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
     /\b(?:this|your|the)\s+(?:(?:callback|phone|test|contact|mobile)\s+){0,2}number\b/.test(normalized) ||
     /\btest\s+number\b/.test(normalized) ||
     /\b(?:this|your|the)\s+phone\b/.test(normalized) ||
-    /\b(?:call|contact|reach)\s+you\b|\breach\s+out\s+to\s+you\b/.test(normalized);
+    /\b(?:call(?:ed)?|contact(?:ed)?|reach(?:ed)?)\s+you\b|\breach\s+out\s+to\s+you\b/.test(normalized);
   const asksToStoreOrUse =
-    /\b(?:save|saved|saving|store|stored|storing|keep|kept|keeping|retain|retained|retaining|record|recorded|recording|note|noted|noting|write down|use|used|using|put|call|calling|contact|contacting|reach|reaching)\b/.test(normalized);
+    /\b(?:save|saved|saving|store|stored|storing|keep|kept|keeping|retain|retained|retaining|record|recorded|recording|note|noted|noting|write down|use|used|using|put|call|called|calling|contact|contacted|contacting|reach|reached|reaching)\b/.test(normalized);
   const hasBroadPurpose =
     /\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized);
   const addsAnotherQuestion =
