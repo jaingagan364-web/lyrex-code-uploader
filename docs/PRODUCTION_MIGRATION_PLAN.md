@@ -6,7 +6,7 @@
 
 **Release branch:** `fix/secure-paddle-subscription-linking`  
 **Historical application migration set as of December 22, 2026:** 23 ordered files under `supabase/migrations/` (the local 22-file full-stack rehearsal below is historical evidence from before the legal-acceptance ledger was added)  
-**Historical workflow verification recorded for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6`:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed. Later runbook/documentation-only commits are on the same Draft PR; the prior successful code-bearing Vercel Preview remains the Preview evidence, and no new deployment is claimed for these SQL/docs-only changes. PR #1 remains Draft, open, and unmerged.
+**Historical workflow verification recorded for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6` — superseded for current release evidence:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed on that historical commit. The reference to a Vercel Preview is historical only and is not the current Preview evidence; current private Netlify deployment, source/test heads, host-selection gate, and exact-head CI are recorded in `RELEASE_READINESS.md` and `PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md`. This document is a schema inventory/rehearsal record, not the executable host/deployment cutover procedure. PR #1 remains Draft, open, and unmerged.
 
 ## Current hosted baseline — December 26, 2026 (read-only)
 
