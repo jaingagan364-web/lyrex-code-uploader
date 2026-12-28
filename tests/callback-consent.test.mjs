@@ -793,6 +793,8 @@ test("accepts common natural-language ways callers volunteer scoped storage perm
     "I don't mind if you call me on this number for the appointment.",
     "I'm happy for you to call me on this number for the appointment.",
     "I agree to you using this number for appointment updates.",
+    "My cell is 415-555-1212. You can call me on it about my appointment.",
+    "My mobile is 415-555-1212. Feel free to contact me about the booking.",
   ]) {
     assert.equal(isClearAffirmativeConsent(wording), true, wording);
     assert.equal(
