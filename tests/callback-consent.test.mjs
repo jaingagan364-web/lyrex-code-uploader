@@ -29,6 +29,25 @@ test("accepts the standalone appointment-only callback consent question", () => 
   }
 });
 
+test("recognizes natural permission questions about calling or contacting the customer", () => {
+  for (const wording of [
+    "Would you mind if I called you about your appointment?",
+    "Would it be okay if I contact you about the booking?",
+    "Would you like me to reach out to you if anything changes with your appointment?",
+    "Should I call you if there is an update about your visit?",
+  ]) {
+    assert.equal(isCallbackConsentQuestion(wording), true, wording);
+  }
+
+  for (const wording of [
+    "Can I call you?",
+    "Would you like me to contact you about special offers?",
+    "May I call you about future promotions?",
+  ]) {
+    assert.equal(isCallbackConsentQuestion(wording), false, wording);
+  }
+});
+
 test("uses a separate staging-only test-number consent question without changing production wording", () => {
   const stagingQuestion =
     "May I save this test number only on the staging appointment record for verification?";
@@ -203,7 +222,7 @@ test("recognizes a naturally phrased permission question split across assistant 
   assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
 });
 
-test("accepts a natural yeah-I-don't-mind reply only to the permission question", () => {
+test("accepts natural no-mind answers only when the assistant asked whether the caller minds", () => {
   for (const reply of ["Yeah, I don't mind.", "Yes, I don't mind.", "Sure, I don't mind."]) {
     const artifact = transcript(validReadBack, validNumberReply, validPermissionQuestion, ["user", reply]);
     assert.equal(hasConfirmedCallbackStorageConsent(artifact), true, reply);
@@ -214,12 +233,25 @@ test("accepts a natural yeah-I-don't-mind reply only to the permission question"
     );
   }
 
-  for (const reply of [
-    "Yeah, I don't mind, but don't save my number.",
-    "Sure, I don't mind if you call, but do not keep the number.",
+  const mindQuestion = ["assistant", "Would you mind if I called you about this appointment?"];
+  for (const reply of ["No, I don't mind.", "No, not at all."]) {
+    const artifact = transcript(validReadBack, validNumberReply, mindQuestion, ["user", reply]);
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), true, reply);
+    assert.deepEqual(
+      verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails),
+      { ok: true },
+      reply,
+    );
+  }
+
+  for (const [question, reply] of [
+    [validPermissionQuestion, "No, I don't mind."],
+    [validPermissionQuestion, "No, not at all."],
+    [mindQuestion, "No, I don't mind, but don't save my number."],
+    [mindQuestion, "Sure, I don't mind if you call, but do not keep the number."],
   ]) {
     assert.equal(
-      hasConfirmedCallbackStorageConsent(transcript(validPermissionQuestion, ["user", reply])),
+      hasConfirmedCallbackStorageConsent(transcript(question, ["user", reply])),
       false,
       reply,
     );
