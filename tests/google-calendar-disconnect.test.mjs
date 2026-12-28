@@ -250,7 +250,7 @@ test("keeps Google disconnect retry available while provider cleanup is pending"
 
   assert.ok(loadBlock.includes('setCalendarDisconnectPending(status.connectionStatus === "revoked")'));
   assert.ok(disconnectBlock.includes("await loadCalendarConnection()"), "failed disconnect must refresh authoritative cleanup status");
-  assert.ok(connectButton.includes("disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === \"loading\" || !calendarConsentAcknowledged || profileDirty || calendarDisconnectPending}"), "reconnect stays disabled while cleanup is pending");
+  assert.ok(connectButton.includes("disabled={!businessId || legalAcceptanceRequired || calendarBusy || calendarStatus === \"loading\" || !calendarConsentAcknowledged || profileDirty || calendarDisconnectPending}"), "reconnect stays disabled while cleanup is pending");
   assert.ok(disconnectButton.includes("disabled={calendarBusy}"), "retry is disabled only during an active request");
   assert.ok(disconnectButton.includes('calendarDisconnectPending && !calendarEmail ? "Retry Google disconnect"'));
   assert.ok(retrySurface.includes("Retry Google disconnect before reconnecting."));
