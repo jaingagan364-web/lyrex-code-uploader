@@ -79,6 +79,26 @@ test("rejects combined questions and broader or unrelated consent purposes", () 
   );
 });
 
+test("does not infer storage permission from unrelated or compound questions", () => {
+  for (const wording of [
+    "Your callback number is 415-555-1212, correct? I will save it for this appointment.",
+    "May I save this number only for appointment-related contact? Also, what time works best?",
+    "May I save this number only for appointment-related contact, and could you confirm your email?",
+    "May I save this number for appointment contact? Do you also want promotional updates?",
+  ]) {
+    assert.equal(isCallbackConsentQuestion(wording), false, wording);
+  }
+
+  for (const wording of [
+    "May I save this number only for appointment-related contact?",
+    "Could we store the callback number only for appointment contact.",
+    "Would you mind if I kept this number to contact you about the booking?",
+    "Is it okay for us to use this number for appointment-related contact?",
+  ]) {
+    assert.equal(isCallbackConsentQuestion(wording), true, wording);
+  }
+});
+
 test("requires the exact callback digits and an explicit read-back confirmation question", () => {
   assert.equal(
     isCallbackReadBackQuestion("I have 415-555-1212. Is that correct?", "4155551212"),
