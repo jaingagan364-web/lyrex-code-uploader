@@ -50,6 +50,25 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
 });
 
+test("Production migration runbook does not preserve an automatic Vercel Production cutover assumption", () => {
+  assert.ok(runbook.includes("Current host / cutover authority — December 28, 2026"));
+  assert.ok(runbook.includes("no customer-facing Production host or target project is approved"));
+  assert.ok(runbook.includes("SSO-protected"));
+  assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
+  assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
+  assert.ok(runbook.includes("do not assume a Git merge automatically publishes to that host"));
+  assert.ok(runbook.includes("Exactly one reservation-reconciliation scheduler may be active"));
+  assert.ok(runbook.includes("verify the existing Vercel Production schedule is disabled"));
+  assert.ok(runbook.includes("If Netlify is selected for Production"));
+  assert.ok(runbook.includes("script's currently hard-coded endpoint"));
+  assert.ok(runbook.includes("update the script and its tests against the approved endpoint before cutover"));
+  assert.doesNotMatch(runbook, /Merging PR #1 is the Production code cutover/);
+  assert.doesNotMatch(runbook, /the repository's `main` branch is the Vercel Production branch/);
+  assert.doesNotMatch(runbook, /code-bearing Vercel Preview deployment ready/);
+  assert.doesNotMatch(runbook, /the new Vercel deployment is Ready/);
+  assert.doesNotMatch(runbook, /This starts the Vercel Production deployment/);
+});
+
 test("Production recovery plan matches the authoritative 33-migration and 18-test runbook contract", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
