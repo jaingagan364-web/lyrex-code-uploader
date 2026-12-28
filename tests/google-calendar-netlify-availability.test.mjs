@@ -63,7 +63,7 @@ test("Setup distinguishes an unavailable deployment and suppresses connection mu
   assert.ok(setup.includes("integrationAvailable?: boolean"));
   assert.ok(setup.includes("integrationUnavailable?: boolean"));
   assert.ok(statusRoute.includes("integrationAvailable: isGoogleCalendarIntegrationAvailable()"));
-  assert.ok(setup.indexOf("if (status.integrationAvailable === false)") < setup.indexOf("if (!status.connected)"));
+  assert.ok(setup.indexOf("if (status.integrationAvailable === false)") < setup.indexOf("if (!status.connected && !status.pendingSelection)"));
   assert.ok(setup.includes('setCalendarStatus("unavailable")'));
   assert.ok(setup.includes('"Unavailable on this deployment"'));
   assert.ok(setup.includes('{calendarStatus !== "unavailable" && ('));

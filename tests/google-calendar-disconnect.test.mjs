@@ -240,7 +240,7 @@ test("keeps Google disconnect retry available while provider cleanup is pending"
   const disconnectEnd = setupSource.indexOf("async function disconnectVapiPhoneNumber()", disconnectStart);
   const loadBlock = setupSource.slice(loadStart, disconnectStart);
   const disconnectBlock = setupSource.slice(disconnectStart, disconnectEnd);
-  const retrySurfaceStart = setupSource.indexOf("{(calendarEmail || calendarDisconnectPending) && (");
+  const retrySurfaceStart = setupSource.indexOf("{(calendarEmail || calendarDisconnectPending) && calendarStatus !== \"pending_selection\" && (");
   const retrySurfaceEnd = setupSource.indexOf("{profileDirty && (", retrySurfaceStart);
   const retrySurface = setupSource.slice(retrySurfaceStart, retrySurfaceEnd);
   const connectButtonStart = setupSource.indexOf("onClick={connectGoogleCalendar}");
@@ -262,7 +262,9 @@ test("Google Calendar status reports revocation state without selecting stored c
     "utf8",
   );
   assert.ok(statusRoute.includes('connectionStatus: data?.connection_status ?? "not_connected"'));
-  assert.ok(statusRoute.includes('connected: Boolean(data && data.connection_status === "connected")'));
+  assert.ok(statusRoute.includes('const connected = Boolean(data && data.connection_status === "connected")'));
+  assert.ok(statusRoute.includes("            connected,"));
+
   assert.ok(statusRoute.includes('select("account_email,calendar_id,connection_status,connected_at,last_verified_at,last_error_code")'));
   assert.ok(!statusRoute.includes("refresh_token_encrypted"));
   assert.ok(setupSource.includes('setCalendarDisconnectPending(status.connectionStatus === "revoked")'));
