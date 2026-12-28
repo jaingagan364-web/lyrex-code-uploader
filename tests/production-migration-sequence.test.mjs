@@ -111,7 +111,7 @@ test("Production migration runbook does not preserve an automatic Vercel Product
   assert.ok(runbook.includes("SSO-protected"));
   assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
   assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
-  assert.ok(runbook.includes("do not assume a Netlify deploy will suppress an independent Vercel deploy"));
+  assert.ok(runbook.includes("If Netlify is selected, also prove before merging that the existing Vercel Git integration cannot automatically publish this same"));
   assert.ok(runbook.includes("Exactly one reservation-reconciliation scheduler may be active"));
   assert.ok(runbook.includes("verify the existing Vercel Production schedule is disabled"));
   assert.ok(runbook.includes("If Netlify is selected for Production"));
