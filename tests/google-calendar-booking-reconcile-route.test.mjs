@@ -78,9 +78,9 @@ test("only an exact Calendar event 404 can release an uncertain hold after the s
   );
 
   const nonNotFoundPath = route.slice(nonNotFoundGuard, uncertainTimestamp);
-  assert.ok(nonNotFoundPath.includes("status: 503"));
+  assert.ok(nonNotFoundPath.includes("}, 503);"));
   const settlingPath = route.slice(settlingWindow, release);
-  assert.ok(settlingPath.includes("status: 409"));
+  assert.ok(settlingPath.includes("}, 409);"));
 });
 
 test("uncertain-hold release is scoped to the original booking and Calendar connection generation", () => {
