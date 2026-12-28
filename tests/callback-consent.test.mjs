@@ -809,6 +809,7 @@ test("does not treat appointment-contact permission as consent after the caller 
   for (const wording of [
     "You can call me about the appointment, but do not save my number.",
     "I'm fine with you keeping my number only if you don't store it.",
+    "I don't mind if you call me on this number, but don't save it.",
     "Feel free to contact me for marketing and promotions.",
   ]) {
     const artifact = transcript([
@@ -818,3 +819,39 @@ test("does not treat appointment-contact permission as consent after the caller 
     assert.equal(hasConfirmedCallbackStorageConsent(artifact), false, wording);
   }
 });
+
+test("a later request not to call, contact, or retain the number overrides earlier permission", () => {
+  const details = {
+    serviceName: "Test haircut",
+    date: "2026-12-29",
+    time: "10 AM",
+    customerName: "Jordan Miles",
+  };
+  const withdrawals = [
+    "Please don't call me on that number.",
+    "Don't contact me about this appointment.",
+    "No need to save or use my number.",
+    "Stop calling me.",
+    "I no longer want you to use this number.",
+  ];
+
+  for (const withdrawal of withdrawals) {
+    const artifact = transcript(
+      ["user", "My phone number is 415-555-1212. You can call me on this number about the appointment."],
+      [
+        "assistant",
+        "I have a Test haircut for Tuesday, December 29 at 10 AM with Jordan Miles, callback 415-555-1212. Is that correct?",
+      ],
+      ["user", "Yes, that's correct."],
+      ["user", withdrawal],
+    );
+
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), false, withdrawal);
+    assert.equal(
+      verifySpokenCallbackConsent(artifact, callbackNumber, details).ok,
+      false,
+      withdrawal,
+    );
+  }
+});
+
