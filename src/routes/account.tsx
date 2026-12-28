@@ -189,6 +189,21 @@ function AccountPage() {
       if (mode === "update-password") {
         const { error } = await supabase.auth.updateUser({ password });
         if (error) throw error;
+
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session) {
+          throw new Error("Your password was updated, but your reset session expired. Please sign in again.");
+        }
+
+        const accepted = await getCurrentLegalAcceptance(sessionData.session.access_token);
+        if (!accepted) {
+          setMode("signin");
+          setLegalAcceptancePending(true);
+          setAcceptedCurrentPolicies(false);
+          setMessage("Please review and accept the current Terms of Service and Privacy Policy to continue.");
+          return;
+        }
+
         window.location.assign(getPostAuthDestination());
         return;
       }

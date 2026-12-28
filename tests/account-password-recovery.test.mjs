@@ -39,3 +39,21 @@ test("password recovery does not bypass the existing post-auth legal acceptance 
   assert.ok(account.includes("acceptCurrentLegalPolicies("));
   assert.ok(account.includes("getCurrentLegalAcceptance("));
 });
+
+test("password recovery enforces the current legal acceptance gate before redirecting", () => {
+  const start = account.indexOf('if (mode === "update-password")');
+  const end = account.indexOf("if (legalAcceptancePending)", start);
+  assert.ok(start >= 0 && end > start, "password update branch should be present");
+  const recovery = account.slice(start, end);
+
+  assert.ok(recovery.includes("supabase.auth.updateUser({ password })"));
+  assert.ok(recovery.includes("await supabase.auth.getSession()"));
+  assert.ok(recovery.includes("getCurrentLegalAcceptance(sessionData.session.access_token)"));
+  assert.ok(recovery.includes("if (!accepted)"));
+  assert.ok(recovery.includes("setLegalAcceptancePending(true)"));
+  assert.ok(recovery.includes("setAcceptedCurrentPolicies(false)"));
+  assert.ok(
+    recovery.indexOf("if (!accepted)") < recovery.indexOf("window.location.assign(getPostAuthDestination())"),
+    "the current-policy check must happen before leaving the recovery page",
+  );
+});
