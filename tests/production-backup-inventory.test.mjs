@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -80,6 +80,29 @@ test("backup inventory reports Auth/Storage and public COPY metadata without exp
     assert.doesNotMatch(output, /PRIVATE_AUTH_SENTINEL/);
   } finally {
     rmSync(backup, { recursive: true, force: true });
+  }
+});
+
+test("backup inventory defaults to the Linux user's Desktop backup folder when BACKUP is unset", () => {
+  const home = mkdtempSync(join(tmpdir(), "febily-home-"));
+  const source = createBackupDirectory();
+  const backup = join(home, "Desktop", "Febily-Production-Backup-2026-12-18");
+  try {
+    cpSync(source, backup, { recursive: true });
+    const env = { ...process.env, HOME: home };
+    delete env.BACKUP;
+
+    const output = execFileSync("bash", [scriptPath], {
+      encoding: "utf8",
+      env,
+    });
+
+    assert.match(output, new RegExp(backup.replace(/[.*+?^${}()|[\]\\]/g, "\\test("backup inventory stops when any SQL dump checksum is invalid", () => {")));
+    assert.match(output, /CREATE TABLE definitions: 8/);
+    assert.doesNotMatch(output, /PRIVATE_AUTH_SENTINEL/);
+  } finally {
+    rmSync(home, { recursive: true, force: true });
+    rmSync(source, { recursive: true, force: true });
   }
 });
 
