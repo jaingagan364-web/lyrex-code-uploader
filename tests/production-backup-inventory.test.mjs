@@ -97,7 +97,7 @@ test("backup inventory defaults to the Linux user's Desktop backup folder when B
       env,
     });
 
-    assert.match(output, new RegExp(backup.replace(/[.*+?^${}()|[\]\\]/g, "\\test("backup inventory stops when any SQL dump checksum is invalid", () => {")));
+    assert.ok(output.includes(`Backup folder: ${backup}`));
     assert.match(output, /CREATE TABLE definitions: 8/);
     assert.doesNotMatch(output, /PRIVATE_AUTH_SENTINEL/);
   } finally {
