@@ -256,6 +256,55 @@ test("accepts the complete read-back and separate appointment-only permission se
   assert.deepEqual(verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails), { ok: true });
 });
 
+test("accepts natural ordinal dates in the exact booking recap", () => {
+  const details = {
+    serviceName: "Test haircut",
+    date: "2026-12-29",
+    time: "9:00 AM",
+    customerName: "Jordan Miles",
+  };
+  for (const recap of [
+    "I have a Test haircut appointment for Tuesday, December 29th at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Tuesday, December twenty ninth at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Tuesday the 29th at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for the twenty ninth of December at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
+  ]) {
+    assert.deepEqual(
+      verifySpokenCallbackConsent(
+        transcript(
+          ["assistant", recap],
+          validNumberReply,
+          validPermissionQuestion,
+          validPermissionReply,
+        ),
+        callbackNumber,
+        details,
+      ),
+      { ok: true },
+      recap,
+    );
+  }
+});
+
+test("still rejects an ordinal date for the wrong calendar day", () => {
+  const details = {
+    serviceName: "Test haircut",
+    date: "2026-12-29",
+    time: "9:00 AM",
+    customerName: "Jordan Miles",
+  };
+  const artifact = transcript(
+    [
+      "assistant",
+      "I have a Test haircut appointment for Tuesday, December 30th at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
+    ],
+    validNumberReply,
+    validPermissionQuestion,
+    validPermissionReply,
+  );
+  assert.equal(verifySpokenCallbackConsent(artifact, callbackNumber, details).ok, false);
+});
+
 test("accepts natural month abbreviations and spoken ampersand service names", () => {
   const details = {
     serviceName: "Wash & Blow-Dry",
