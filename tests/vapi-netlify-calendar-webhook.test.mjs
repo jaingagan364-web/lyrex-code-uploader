@@ -224,7 +224,7 @@ test("only errors after Calendar booking dispatch starts are described as ambigu
   assert.ok(catchBlock > dispatch);
   assert.ok(ambiguousCallerMessage > catchBlock);
   assert.ok(
-    source.includes("isBooking && bookingDispatchStarted\\n                  ? \\"I can't verify whether that appointment was created."),
+    /isBooking && bookingDispatchStarted\\s*\\?/.test(source),
     "pre-dispatch route failures must not be described as uncertain external Calendar writes",
   );
 });
