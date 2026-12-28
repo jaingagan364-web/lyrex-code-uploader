@@ -297,8 +297,8 @@ test("does not inject a timezone-dependent clock when the saved timezone is inva
 
 
 test("respects clear caller-volunteered callback consent before the recap without asking twice", () => {
-  const stagingPrompt = buildBusinessReceptionistPrompt(businessProfile, true);
-  const normalPrompt = buildBusinessReceptionistPrompt(businessProfile, false);
+  const stagingPrompt = buildBusinessReceptionistPrompt(businessProfile, true, true);
+  const normalPrompt = buildBusinessReceptionistPrompt(businessProfile, true, false);
   const calendarTools = readFileSync(
     new URL("../src/lib/vapi-calendar-tools.ts", import.meta.url),
     "utf8",
