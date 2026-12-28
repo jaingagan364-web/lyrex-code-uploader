@@ -36,6 +36,32 @@ test("signup and confirmation resend return to the active app origin through the
   assert.ok(accountRoute.includes("setSignupConfirmationPending(true)"));
 });
 
+test("email confirmation without an active session leaves a usable confirmation-resend path", () => {
+  const start = accountRoute.indexOf("if (error || !data.session) {");
+  const end = accountRoute.indexOf("\\n      }\\n      if (!emailConfirmationRequested", start);
+  assert.ok(start >= 0 && end > start, "confirmation callback no-session branch should be present");
+  const noSessionBranch = accountRoute.slice(start, end);
+
+  assert.ok(noSessionBranch.includes("if (emailConfirmationRequested)"));
+  assert.ok(noSessionBranch.includes('setMode("signin")'));
+  assert.ok(noSessionBranch.includes("setSignupConfirmationPending(true)"));
+  assert.ok(accountRoute.includes("{signupConfirmationPending && ("));
+  assert.ok(accountRoute.includes('onClick={() => void resendSignupConfirmation()}'));
+  assert.ok(accountRoute.includes("disabled={loading || resendingConfirmation || !email.trim()}"));
+});
+
+test("email confirmation with a session still runs the current legal gate before post-auth navigation", () => {
+  const confirmationStart = accountRoute.indexOf('const emailConfirmationRequested = searchParams.get("emailConfirmation") === "1";');
+  const navigationStart = accountRoute.indexOf("window.location.assign(getPostAuthDestination())", confirmationStart);
+  const legalCheckStart = accountRoute.indexOf("getCurrentLegalAcceptance(data.session.access_token)", confirmationStart);
+
+  assert.ok(confirmationStart >= 0 && legalCheckStart > confirmationStart);
+  assert.ok(navigationStart > legalCheckStart);
+  assert.ok(accountRoute.includes("!emailConfirmationRequested &&"));
+  assert.ok(accountRoute.includes("setLegalAcceptancePending(true)"));
+  assert.ok(accountRoute.includes('searchParams.get("emailConfirmation") === "1"'));
+});
+
 test("account access without a pending checkout plan resumes only an allowed protected page or setup", () => {
   assert.ok(accountRoute.includes("getRequestedReturnTo() ?? \"/setup\""));
 });
