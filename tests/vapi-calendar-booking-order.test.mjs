@@ -93,13 +93,15 @@ test("ambiguous external Calendar writes preserve the hold and end the booking a
     '"calendar_create_outcome_ambiguous"',
     "ambiguous Calendar-write marker",
   );
+  const markUncertain = booking.lastIndexOf("await markBookingUncertain(", ambiguous);
   const review = booking.indexOf(
     "Google Calendar may have accepted this appointment, but its response could not be verified.",
     ambiguous,
   );
-  const afterMarker = booking.slice(ambiguous, review > ambiguous ? review : undefined);
-  assert.ok(afterMarker.includes("markBookingUncertain("));
-  assert.ok(!afterMarker.includes('"release_business_calendar_booking"'));
+  const uncertainPath = booking.slice(markUncertain, review > markUncertain ? review : undefined);
+  assert.ok(markUncertain >= 0, "ambiguous write must explicitly retain an uncertain booking hold");
+  assert.ok(uncertainPath.includes('"calendar_create_outcome_ambiguous"'));
+  assert.ok(!uncertainPath.includes('"release_business_calendar_booking"'));
   assert.ok(review > ambiguous, "ambiguous outcomes must speak the fixed owner-review message");
   assert.ok(booking.includes("Do not create another appointment."));
 });
