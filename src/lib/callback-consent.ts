@@ -95,6 +95,10 @@ export function isClearAffirmativeConsent(text: string): boolean {
     return true;
   }
 
+  if (/^(?:i\s+)?(?:have )?no problem with (?:that|it)$/.test(normalized)) {
+    return true;
+  }
+
   if (
     /^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining|using|calling|contacting|reaching)\b.{0,150}$/.test(normalized) &&
     !hasConditionalOrRefusal(normalized)
