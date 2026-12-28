@@ -78,7 +78,7 @@ export function isClearAffirmativeConsent(text: string): boolean {
     return true;
   }
   if (/^(?:i\s+)?don't mind(?:\s+(?:at all|if you do|you doing that|you saving it|you storing it|you keeping it))?$/.test(normalized) ||
-      /^i\s+don't mind\s+(?:if you|you)\s+(?:save|store|keep|record|retain)\b.{0,120}$/.test(normalized)) {
+      /^i\s+don't mind\s+(?:if you|you)\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)\b.{0,120}$/.test(normalized)) {
     return true;
   }
   if (/^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,150}$/.test(normalized)) {
