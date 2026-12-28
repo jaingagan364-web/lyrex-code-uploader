@@ -87,10 +87,10 @@ export function isClearAffirmativeConsent(text: string): boolean {
     return true;
   }
 
-  const dontMind = /^(?:i\s+)?don't mind\b/.test(normalized);
+  const dontMind = /^(?:(?:yes|yeah|yep|yup|sure)[, ]+)?(?:i\s+)?don't mind\b/.test(normalized);
   if (
     dontMind &&
-    !hasConditionalOrRefusal(normalized.replace(/^(?:i\s+)?don't mind\b[\s,]*/, ""))
+    !hasConditionalOrRefusal(normalized.replace(/^(?:(?:yes|yeah|yep|yup|sure)[, ]+)?(?:i\s+)?don't mind\b[\s,]*/, ""))
   ) {
     return true;
   }
