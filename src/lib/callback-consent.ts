@@ -87,10 +87,10 @@ export function isClearAffirmativeConsent(text: string): boolean {
     return true;
   }
 
-  const dontMind = /^(?:(?:yes|yeah|yep|yup|sure)[, ]+)?(?:i\s+)?don't mind\b/.test(normalized);
+  const dontMind = /^(?:i\s+)?don't mind\b/.test(normalized);
   if (
     dontMind &&
-    !hasConditionalOrRefusal(normalized.replace(/^(?:(?:yes|yeah|yep|yup|sure)[, ]+)?(?:i\s+)?don't mind\b[\s,]*/, ""))
+    !hasConditionalOrRefusal(normalized.replace(/^(?:i\s+)?don't mind\b[\s,]*/, ""))
   ) {
     return true;
   }
@@ -129,6 +129,23 @@ export function isClearAffirmativeConsent(text: string): boolean {
   const affirmativePhrases =
     /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|certainly|of course|okay|ok|all right|alright|you bet|sure thing|no problem|no worries|perfect|great|fine|correct|right|exactly|agreed)(?:\s+(?:please|thanks|thank you|go ahead|do that|book it|save it|that's fine|that is fine|that's okay|that is okay|that's alright|that is alright|that works|sounds good|looks good|keep it with the booking|you may|you can|by me|with me))?|(?:that's|that is|it's|it is)\s+(?:fine|okay|ok|all right|alright|good|perfect)(?:\s+(?:with me|by me|to me))?|(?:sounds good(?: to me)?|looks good(?: to me)?|that works(?: for me)?|works for me|everything looks right|everything is right|fine by me|good by me|go ahead|please do|i agree|you may|you can|feel free|i am okay with that|i'm okay with that|i am comfortable with that|i'm comfortable with that|i am fine with that|i'm fine with that))$/.test(normalized);
   return affirmativePhrases;
+}
+
+
+function isClearConsentPermissionReply(text: string): boolean {
+  if (isClearAffirmativeConsent(text)) return true;
+
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[.,!?;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+  const prefixedDontMind = /^(?:yes|yeah|yep|yup|sure)[, ]+(?:i\s+)?don't mind\b/;
+  if (!prefixedDontMind.test(normalized)) return false;
+
+  const remainder = normalized.replace(prefixedDontMind, "").trim();
+  return !/\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(remainder);
 }
 
 
@@ -288,7 +305,7 @@ export function hasConfirmedCallbackStorageConsent(
   const firstConsentReply = turns[question.endIndex + 1];
   if (
     firstConsentReply?.role !== "user" ||
-    !isClearAffirmativeConsent(firstConsentReply.text)
+    !isClearConsentPermissionReply(firstConsentReply.text)
   ) {
     return false;
   }
@@ -659,7 +676,7 @@ export function verifySpokenCallbackConsent(
 
     if (
       firstConsentConfirmation?.role !== "user" ||
-      !isClearAffirmativeConsent(firstConsentConfirmation.text) ||
+      !isClearConsentPermissionReply(firstConsentConfirmation.text) ||
       laterConsentRetraction
     ) {
       return {
