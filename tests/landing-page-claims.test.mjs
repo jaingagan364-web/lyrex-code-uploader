@@ -209,17 +209,3 @@ test("legacy thank-you route no longer promises an unverified onboarding timelin
   assert.match(thankYouPage, /business profile and receptionist instructions/);
   assert.doesNotMatch(thankYouPage, /within 24 hours|Live in under 24 hours|Confirmation email on its way/i);
 });
-
-test("existing subscribers are routed to Dashboard from pricing checkout", () => {
-  const start = landingPage.indexOf("const checkout = async");
-  const end = landingPage.indexOf("const handleRequestDemo", start);
-  const checkout = landingPage.slice(start, end);
-  const existingSubscription = checkout.indexOf('if (identity.code === "subscription_already_exists")');
-
-  assert.notEqual(existingSubscription, -1);
-  const branchEnd = checkout.indexOf("return;", existingSubscription) + "return;".length;
-  const branch = checkout.slice(existingSubscription, branchEnd);
-  assert.match(branch, /Open the Dashboard to manage it/);
-  assert.ok(branch.includes('window.location.assign("/dashboard")'));
-  assert.ok(!branch.includes('window.location.assign("/setup")'));
-});
