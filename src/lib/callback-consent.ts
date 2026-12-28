@@ -74,7 +74,7 @@ export function isClearAffirmativeConsent(text: string): boolean {
 
   // Common spoken affirmative idioms are intentional exceptions to the
   // generic negative-word check ("no problem", "I don't mind").
-  if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:at all|thanks|thank you))?$/.test(normalized)) {
+  if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:at all|thanks|thank you|(?:you can|please|go ahead and)\s+(?:save|store|keep|record|retain|note)\b.{0,120}))?$/.test(normalized)) {
     return true;
   }
   if (/^(?:i\s+)?don't mind(?:\s+(?:at all|if you do|you doing that|you saving it|you storing it|you keeping it))?$/.test(normalized) ||
@@ -94,7 +94,7 @@ export function isClearAffirmativeConsent(text: string): boolean {
   }
 
   const explicitPermissionGrant =
-    /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)[, ]+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|(?:you\s+can|you\s+may|please|go ahead and|feel free to)\s+(?:save|store|keep|record|retain|note|use)\b.{0,180})$/.test(normalized);
+    /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)[, ]+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i\s+agree\s+to\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)\b.{0,180}|(?:it's|it is)\s+(?:okay|fine)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|(?:you\s+can|you\s+may|please|go ahead and|feel free to)\s+(?:save|store|keep|record|retain|note|use)\b.{0,180})$/.test(normalized);
   if (explicitPermissionGrant) return true;
 
   const affirmativePhrases =
