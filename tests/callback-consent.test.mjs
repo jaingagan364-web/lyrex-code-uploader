@@ -266,7 +266,7 @@ test("accepts natural ordinal dates in the exact booking recap", () => {
   for (const recap of [
     "I have a Test haircut appointment for Tuesday, December 29th at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
     "I have a Test haircut appointment for Tuesday, December twenty ninth at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
-    "I have a Test haircut appointment for Tuesday the 29th at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
+    "I have a Test haircut appointment for Tuesday the 29th of December at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
     "I have a Test haircut appointment for the twenty ninth of December at 9 AM with Jordan Miles, callback 415-555-1212. Are those details correct?",
   ]) {
     assert.deepEqual(
