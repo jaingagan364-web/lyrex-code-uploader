@@ -88,6 +88,9 @@ test("does not infer storage permission from unrelated or compound questions", (
     "May I save this number only for appointment contact; what time works best?",
     "May I save this number for appointment contact — and could you confirm your email?",
     "May I save this number for appointment contact? Do you also want promotional updates?",
+    "May I not save this number for appointment-related contact?",
+    "Would you mind if I didn't keep this number for the booking?",
+    "Can I avoid storing your callback number for this appointment?",
   ]) {
     assert.equal(isCallbackConsentQuestion(wording), false, wording);
   }
@@ -101,6 +104,15 @@ test("does not infer storage permission from unrelated or compound questions", (
     assert.equal(isCallbackConsentQuestion(wording), true, wording);
   }
 });
+
+test("a yes to a negative storage question is not treated as permission to retain the number", () => {
+  const artifact = transcript(
+    ["assistant", "May I not save this number for appointment-related contact?"],
+    ["user", "Yes."],
+  );
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), false);
+});
+
 
 test("requires the exact callback digits and an explicit read-back confirmation question", () => {
   assert.equal(
