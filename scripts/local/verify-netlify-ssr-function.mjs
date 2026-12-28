@@ -29,10 +29,8 @@ function collectJavaScriptFiles(directory) {
 collectJavaScriptFiles(serverOutputDirectory);
 collectJavaScriptFiles(functionDirectory);
 
-const serverBundleFiles = [...javascriptFiles].filter(
-  (filePath) =>
-    filePath === serverOutputDirectory ||
-    filePath.startsWith(serverOutputDirectory + sep),
+const serverBundleFiles = [...javascriptFiles].filter((filePath) =>
+  filePath.startsWith(serverOutputDirectory + sep),
 );
 
 assert.ok(
@@ -40,17 +38,18 @@ assert.ok(
   "No JavaScript files were found in dist/server; refusing to pass without inspecting the actual SSR bundle.",
 );
 
-// Scan the actual SSR output, not only Netlify's small handler shim. The
-// handler can import dist/server while containing none of the app's imports.
-const unresolvedSupabaseRuntimeImport =
-  /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["'](?:@supabase\/[^"']+|iceberg-js(?:\/[^"']*)?)["']/g;
+// The scoped @supabase packages are intentionally external function
+// dependencies. The missing-package incident was their transitive,
+// unscoped iceberg-js dependency, which must be embedded in the SSR bundle.
+const unresolvedBundledRuntimeImport =
+  /(?:\bfrom\s*|\bimport\s*(?:\(\s*)?)["'](?:iceberg-js(?:\/[^"']*)?|tslib(?:\/[^"']*)?)["']/g;
 
 const unresolvedImports = [];
 
 for (const filePath of javascriptFiles) {
   const source = readFileSync(filePath, "utf8");
 
-  for (const match of source.matchAll(unresolvedSupabaseRuntimeImport)) {
+  for (const match of source.matchAll(unresolvedBundledRuntimeImport)) {
     unresolvedImports.push(
       relative(process.cwd(), filePath) + ": " + match[0],
     );
@@ -61,13 +60,13 @@ assert.deepEqual(
   unresolvedImports,
   [],
   [
-    "The generated Netlify SSR output still contains externalized Supabase runtime imports:",
+    "The generated Netlify SSR output still has external imports that must be bundled:",
     ...unresolvedImports,
-    "Bundle @supabase packages, iceberg-js, and tslib into the Netlify SSR output.",
+    "Bundle iceberg-js and tslib into the Netlify SSR output.",
   ].join("\n"),
 );
 
 process.stdout.write(
   "Verified: inspected " + javascriptFiles.size +
-  " generated SSR/function JavaScript files; none contain unresolved @supabase or iceberg-js imports.\n",
+  " generated SSR/function JavaScript files; none contain external iceberg-js or tslib imports.\n",
 );
