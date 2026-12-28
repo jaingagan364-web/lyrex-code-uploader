@@ -10,7 +10,7 @@
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-BACKUP="${BACKUP:-/mnt/c/Users/gagan jain/Desktop/Febily-Production-Backup-2026-12-18}"
+BACKUP="${BACKUP:-$HOME/Desktop/Febily-Production-Backup-2026-12-18}"
 DB_URL="${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}"
 BASELINE_URL="${BASELINE_URL:-postgresql://postgres:postgres@127.0.0.1:54322/febily_production_baseline}"
 
