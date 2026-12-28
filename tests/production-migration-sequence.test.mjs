@@ -50,6 +50,29 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
 });
 
+test("Netlify Production merge cannot accidentally publish through the separate Vercel Git integration", () => {
+  const recoveryPlan = readFileSync(
+    join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
+    "utf8",
+  );
+
+  assert.ok(recoveryPlan.includes(
+    "prove that the existing Vercel Git integration cannot automatically publish the merge to Vercel Production",
+  ));
+  assert.ok(recoveryPlan.includes(
+    "If the Vercel Production auto-deploy cannot be proven inactive, keep PR #1 Draft and stop",
+  ));
+  assert.ok(runbook.includes(
+    "prove before merging that the existing Vercel Git integration cannot automatically publish this same",
+  ));
+  assert.ok(runbook.includes(
+    "If that control is not verified, keep PR #1 Draft and do not merge.",
+  ));
+  assert.ok(runbook.includes(
+    "first confirm the Vercel Production auto-deploy path is disabled/paused",
+  ));
+});
+
 test("Production migration runbook retains the full host-neutral Paddle backfill sequence", () => {
   assert.ok(runbook.includes(
     "After the Production database postconditions pass and the separately approved Production-host deployment is READY, while the same Paddle destination is still inactive",
