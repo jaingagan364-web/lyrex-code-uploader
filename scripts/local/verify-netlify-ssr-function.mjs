@@ -12,15 +12,15 @@ assert.ok(
 );
 
 const source = readFileSync(functionPath, "utf8");
-const unresolvedSupabaseImport =
-  /(?:from\s*|import\s*\()\s*["']@supabase\/[^"']+["']/;
+const unresolvedSupabaseRuntimeImport =
+  /(?:from\\s*|import\\s*\\()\\s*["'](?:@supabase\\/[^"']+|iceberg-js(?:\\/[^"']*)?)["']/;
 
 assert.doesNotMatch(
   source,
-  unresolvedSupabaseImport,
-  "The Netlify SSR function still has a bare @supabase import. Bundle the Supabase runtime dependency graph so it is present in the deployed function.",
+  unresolvedSupabaseRuntimeImport,
+  "The Netlify SSR function still has an externalized Supabase runtime dependency. Bundle @supabase packages and their iceberg-js storage dependency into the function.",
 );
 
 process.stdout.write(
-  "Verified: Netlify SSR function contains no unresolved @supabase runtime imports.\n",
+  "Verified: Netlify SSR function contains no unresolved Supabase or iceberg-js runtime imports.\\n",
 );
