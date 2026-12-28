@@ -294,3 +294,20 @@ test("does not inject a timezone-dependent clock when the saved timezone is inva
   assert.doesNotMatch(prompt, /CURRENT BUSINESS-LOCAL DATE AND TIME/);
   assert.match(prompt, /business IANA timezone is NOT CONFIGURED/i);
 });
+
+
+test("respects clear caller-volunteered callback consent before the recap without asking twice", () => {
+  const stagingPrompt = buildBusinessReceptionistPrompt(businessProfile, true);
+  const normalPrompt = buildBusinessReceptionistPrompt(businessProfile, false);
+  const calendarTools = readFileSync(
+    new URL("../src/lib/vapi-calendar-tools.ts", import.meta.url),
+    "utf8",
+  );
+
+  assert.match(stagingPrompt, /already clearly consented to saving the test details earlier in this call/i);
+  assert.match(stagingPrompt, /volunteered clear consent for the test details/i);
+  assert.match(normalPrompt, /already clearly consented to saving their number for this appointment/i);
+  assert.match(normalPrompt, /volunteered clear, scoped consent earlier in the call/i);
+  assert.match(stagingPrompt, /explicit, caller-volunteered statement of consent.*before the recap/i);
+  assert.match(calendarTools, /Consent may be volunteered earlier or given in response to one simple, separate permission question/i);
+});
