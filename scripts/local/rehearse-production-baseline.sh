@@ -182,7 +182,7 @@ migrations=(
   "20261225000100_unindexed_foreign_key_indexes.sql"
   "20261225125758_account_export_vapi_usage_rpc.sql"
   "20261227132936_paddle_customer_ownership_intents.sql"
-  "20261228000100_paddle_checkout_identity_upsert_permissions.sql"
+  "20261228065304_paddle_checkout_identity_upsert_permissions.sql"
 )
 
 run_test() {
