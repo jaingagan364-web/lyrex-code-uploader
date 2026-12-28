@@ -775,3 +775,23 @@ test("does not treat a booking request or an unscoped data-saving statement as c
   assert.equal(hasConfirmedCallbackStorageConsent(noConsent), false);
   assert.equal(hasConfirmedCallbackStorageConsent(unscoped), false);
 });
+
+
+test("accepts common natural-language ways callers volunteer scoped storage permission", () => {
+  for (const wording of [
+    "I agree to saving my phone number for this appointment.",
+    "I'm okay with you saving my phone number for this appointment.",
+    "I don't mind you saving this number for the booking.",
+    "No problem, you can save this number with the appointment.",
+    "It's okay to save my phone number for the appointment.",
+  ]) {
+    assert.equal(isClearAffirmativeConsent(wording), true, wording);
+    assert.equal(
+      hasConfirmedCallbackStorageConsent(
+        transcript(["user", "My phone number is 415-555-1212. " + wording]),
+      ),
+      true,
+      wording,
+    );
+  }
+});
