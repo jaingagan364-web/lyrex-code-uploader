@@ -13,10 +13,23 @@ const runbook = readFileSync(
   join(root, "docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md"),
   "utf8",
 );
+const backupInspector = readFileSync(
+  join(root, "scripts/local/inspect-production-backup.sh"),
+  "utf8",
+);
 const googleGenerationTest = readFileSync(
   join(root, "supabase/tests/20261224063143_google_calendar_connection_generation_fencing_test.sql"),
   "utf8",
 );
+
+test("local Production backup tools default to the Linux Desktop backup folder and preserve BACKUP overrides", () => {
+  const expected = 'BACKUP="${BACKUP:-$HOME/Desktop/Febily-Production-Backup-2026-12-18}"';
+
+  assert.ok(script.includes(expected));
+  assert.ok(backupInspector.includes(expected));
+  assert.ok(!script.includes("/mnt/c/Users/"));
+  assert.ok(!backupInspector.includes("/mnt/c/Users/"));
+});
 
 test("guarded local rehearsal applies the complete 33-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
