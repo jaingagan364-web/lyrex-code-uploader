@@ -420,6 +420,68 @@ function expectedDatePhrases(date: string) {
   const weekdayAbbreviation = new Intl.DateTimeFormat("en-US", { weekday: "short", timeZone: "UTC" }).format(parsed);
   const monthDay = monthName + " " + day;
   const abbreviatedMonthDay = monthAbbreviation + " " + day;
+  const ordinalSuffix = day % 100 >= 11 && day % 100 <= 13
+    ? "th"
+    : day % 10 === 1
+      ? "st"
+      : day % 10 === 2
+        ? "nd"
+        : day % 10 === 3
+          ? "rd"
+          : "th";
+  const ordinalDay = String(day) + ordinalSuffix;
+  const ordinalWords = [
+    "",
+    "first",
+    "second",
+    "third",
+    "fourth",
+    "fifth",
+    "sixth",
+    "seventh",
+    "eighth",
+    "ninth",
+    "tenth",
+    "eleventh",
+    "twelfth",
+    "thirteenth",
+    "fourteenth",
+    "fifteenth",
+    "sixteenth",
+    "seventeenth",
+    "eighteenth",
+    "nineteenth",
+    "twentieth",
+    "twenty first",
+    "twenty second",
+    "twenty third",
+    "twenty fourth",
+    "twenty fifth",
+    "twenty sixth",
+    "twenty seventh",
+    "twenty eighth",
+    "twenty ninth",
+    "thirtieth",
+    "thirty first",
+  ][day];
+  const ordinalDatePhrases = [
+    weekday + ", " + monthName + " " + ordinalDay,
+    weekdayAbbreviation + ", " + monthAbbreviation + " " + ordinalDay,
+    monthName + " " + ordinalDay,
+    monthAbbreviation + " " + ordinalDay,
+    monthName + " " + ordinalDay + ", " + year,
+    monthAbbreviation + " " + ordinalDay + ", " + year,
+    weekday + " the " + ordinalDay,
+    weekdayAbbreviation + " the " + ordinalDay,
+    weekday + " " + ordinalWords,
+    weekdayAbbreviation + " " + ordinalWords,
+    weekday + ", " + monthName + " " + ordinalWords,
+    weekdayAbbreviation + ", " + monthAbbreviation + " " + ordinalWords,
+    monthName + " " + ordinalWords,
+    monthAbbreviation + " " + ordinalWords,
+    weekday + " the " + ordinalWords + " of " + monthName,
+    "the " + ordinalWords + " of " + monthName,
+  ];
   return [
     weekday + ", " + monthDay,
     weekdayAbbreviation + ", " + abbreviatedMonthDay,
@@ -427,6 +489,7 @@ function expectedDatePhrases(date: string) {
     abbreviatedMonthDay,
     monthDay + ", " + year,
     abbreviatedMonthDay + ", " + year,
+    ...ordinalDatePhrases,
     month + "/" + day + "/" + year,
     year + "-" + String(month).padStart(2, "0") + "-" + String(day).padStart(2, "0"),
   ];
