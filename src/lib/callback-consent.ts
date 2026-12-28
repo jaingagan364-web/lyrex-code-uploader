@@ -143,23 +143,112 @@ function explicitlyWithdrawsCallbackConsent(text: string): boolean {
 }
 
 
+function isExplicitAdvanceCallbackStorageConsent(
+  text: string,
+  context: string,
+  stagingTestMode = false,
+): boolean {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+  const contextual = (context + " " + normalized)
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  // A caller may volunteer consent before the assistant asks. Look for a
+  // complete, explicit grant clause rather than requiring a memorized answer
+  // to one exact assistant question.
+  const grantStart = normalized.search(
+    /\b(?:i\s+consent\s+to|i\s+authorize(?:\s+you)?\s+to|i\s+(?:give|grant)\s+(?:you\s+)?permission\s+to|you\s+have\s+my\s+permission\s+to|you\s+can\s+(?:save|store|keep|record|retain|note)|you\s+may\s+(?:save|store|keep|record|retain|note)|please\s+(?:save|store|keep|record|retain|note)|feel\s+free\s+to\s+(?:save|store|keep|record|retain|note)|go\s+ahead\s+and\s+(?:save|store|keep|record|retain|note))\b/,
+  );
+  if (grantStart < 0) return false;
+
+  const grantClause = normalized.slice(grantStart);
+  if (!isClearAffirmativeConsent(grantClause)) return false;
+
+  const hasSaveAction = /\b(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)\b/.test(grantClause);
+  const hasCallbackReference =
+    /\b(?:callback|phone|telephone|mobile)\s+number\b/.test(contextual) ||
+    /\b(?:my|your|this|that|the|these)\s+(?:(?:test|contact|callback|phone|mobile)\s+)?(?:number|details|information)\b/.test(contextual) ||
+    /\btest\s+details\b/.test(contextual) ||
+    /\bcontact\s+details\b/.test(contextual);
+  const hasBroadPurpose =
+    /\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(grantClause);
+  if (!hasSaveAction || !hasCallbackReference || hasBroadPurpose) return false;
+
+  if (stagingTestMode) {
+    return /\b(?:staging|test|verification)\b/.test(contextual);
+  }
+
+  if (/\b(?:staging|test number|test appointment|test record|test details|verification)\b/.test(contextual)) {
+    return false;
+  }
+
+  return /\b(?:appointment|booking|book|reservation|visit)\b/.test(contextual) ||
+    /\bcontact\s+you\b.{0,50}\b(?:about|for)\b.{0,25}\b(?:appointment|booking|visit)\b/.test(contextual);
+}
+
+function findAdvanceCallbackConsentIndex(
+  turns: ConversationTurn[],
+  stagingTestMode = false,
+): number {
+  for (let index = 0; index < turns.length; index += 1) {
+    const turn = turns[index];
+    if (turn.role !== "user") continue;
+
+    // Permit a caller to give the number in one turn and consent in the next,
+    // without carrying consent across unrelated assistant-led exchanges.
+    const precedingUserContext = turns
+      .slice(Math.max(0, index - 4), index)
+      .filter((candidate) => candidate.role === "user")
+      .map((candidate) => candidate.text)
+      .join(" ");
+    if (isExplicitAdvanceCallbackStorageConsent(turn.text, precedingUserContext, stagingTestMode)) {
+      return index;
+    }
+  }
+  return -1;
+}
+
+function hasCallbackConsentBeenWithdrawn(turns: ConversationTurn[], consentIndex: number): boolean {
+  return turns
+    .slice(consentIndex + 1)
+    .filter((turn) => turn.role === "user")
+    .some((turn) =>
+      explicitlyWithdrawsCallbackConsent(turn.text) ||
+      explicitlyCorrectsCallbackNumber(turn.text)
+    );
+}
+
 /**
  * Cheap, fail-closed check used before availability or Calendar lookups.
- * The first reply to the first callback-storage permission question must be an
- * immediate affirmative, and no later user turn may withdraw or correct it.
- * Full booking-detail/read-back verification remains in
- * verifySpokenCallbackConsent.
+ * Accept either a clear caller-volunteered, purpose-limited consent statement
+ * or an immediate affirmative to the assistant's separate permission question.
+ * Full booking-detail/read-back verification remains in verifySpokenCallbackConsent.
  */
 export function hasConfirmedCallbackStorageConsent(
   artifact: unknown,
   stagingTestMode = false,
 ): boolean {
   const turns = conversationTurnsFromArtifact(artifact);
+  const advanceConsentIndex = findAdvanceCallbackConsentIndex(turns, stagingTestMode);
   const question = findAssistantIntent(
     turns,
     0,
     (text) => isCallbackConsentQuestion(text, stagingTestMode),
   );
+
+  if (
+    advanceConsentIndex >= 0 &&
+    (!question || advanceConsentIndex < question.startIndex)
+  ) {
+    return !hasCallbackConsentBeenWithdrawn(turns, advanceConsentIndex);
+  }
+
   if (!question) return false;
 
   const firstConsentReply = turns[question.endIndex + 1];
@@ -170,13 +259,7 @@ export function hasConfirmedCallbackStorageConsent(
     return false;
   }
 
-  return !turns
-    .slice(question.endIndex + 2)
-    .filter((turn) => turn.role === "user")
-    .some((turn) =>
-      explicitlyWithdrawsCallbackConsent(turn.text) ||
-      explicitlyCorrectsCallbackNumber(turn.text)
-    );
+  return !hasCallbackConsentBeenWithdrawn(turns, question.endIndex + 1);
 }
 
 function explicitlyCorrectsCallbackNumber(text: string): boolean {
@@ -394,21 +477,25 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  // The first qualifying permission question after the read-back owns the
-  // consent sequence. A repeated question later in the call cannot reset it.
+  // Consent may be volunteered earlier in the conversation. Only ask a
+  // separate question when no explicit, scoped caller grant already exists.
   const consentQuestion = findAssistantIntent(
     turns,
     readBackIndex + 1,
     (text) => isCallbackConsentQuestion(text, stagingTestMode),
   );
   const consentQuestionIndex = consentQuestion?.endIndex ?? -1;
+  const advanceConsentIndex = findAdvanceCallbackConsentIndex(turns, stagingTestMode);
+  const hasAdvanceConsent =
+    advanceConsentIndex >= 0 &&
+    (!consentQuestion || advanceConsentIndex < consentQuestion.startIndex);
 
-  if (consentQuestionIndex < 0) {
+  if (consentQuestionIndex < 0 && !hasAdvanceConsent) {
     return {
       ok: false,
       message: stagingTestMode
-        ? "Before booking this staging test, ask separately: 'May I save this test number only on the staging appointment record for verification?' Wait for the caller's clear yes."
-        : "Before booking, ask separately: 'May I save this number only for appointment-related contact?' Wait for the caller's clear yes. Do not combine this permission question with the booking recap.",
+        ? "The caller has not yet explicitly consented to saving the test details. Ask one simple, separate question in natural language and wait for a clear affirmative."
+        : "The caller has not yet explicitly consented to saving the callback number for this appointment. Ask one simple, separate question in natural language and wait for a clear affirmative.",
     };
   }
 
@@ -423,7 +510,7 @@ export function verifySpokenCallbackConsent(
   // Also require the last reply before the separate consent question to remain
   // affirmative, so a later correction or retraction cannot be ignored.
   const numberReplies = turns
-    .slice(readBackIndex + 1, consentQuestionIndex)
+    .slice(readBackIndex + 1, consentQuestionIndex >= 0 ? consentQuestionIndex : turns.length)
     .filter((turn) => turn.role === "user");
   const firstNumberConfirmation = numberReplies[0];
   const firstNumberConfirmationIndex = turns.findIndex(
@@ -460,46 +547,49 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  // The first reply after the permission question must be a clear yes.
-  // Later remarks are allowed unless they explicitly revoke permission or correct the number.ffirmative as well so an
-  // explicit later retraction fails closed.
-  const consentReplies = turns
-    .slice(consentQuestionIndex + 1)
-    .filter((turn) => turn.role === "user");
-  const firstConsentConfirmation = turns[consentQuestionIndex + 1];
-  const laterConsentRetraction = consentReplies
-    .slice(1)
-    .some((turn) =>
-      explicitlyWithdrawsCallbackConsent(turn.text) ||
-      explicitlyCorrectsCallbackNumber(turn.text)
-    );
+  if (!hasAdvanceConsent) {
+    // The first reply after the separate permission question must be a clear
+    // yes. Later remarks are allowed unless they explicitly revoke permission
+    // or correct the number.
+    const consentReplies = turns
+      .slice(consentQuestionIndex + 1)
+      .filter((turn) => turn.role === "user");
+    const firstConsentConfirmation = turns[consentQuestionIndex + 1];
+    const laterConsentRetraction = consentReplies
+      .slice(1)
+      .some((turn) =>
+        explicitlyWithdrawsCallbackConsent(turn.text) ||
+        explicitlyCorrectsCallbackNumber(turn.text)
+      );
 
-  // The first reply must explicitly grant permission. Later non-retraction
-  // remarks (for example, "You already said that" or "Now book") do not erase
-  // consent; an explicit later refusal still fails closed.
-  if (
-    firstConsentConfirmation?.role !== "user" ||
-    !isClearAffirmativeConsent(firstConsentConfirmation.text) ||
-    laterConsentRetraction
-  ) {
+    if (
+      firstConsentConfirmation?.role !== "user" ||
+      !isClearAffirmativeConsent(firstConsentConfirmation.text) ||
+      laterConsentRetraction
+    ) {
+      return {
+        ok: false,
+        message: stagingTestMode
+          ? "The live conversation does not show a clear affirmative reply after the staging test-number question. Do not create the staging appointment until the caller clearly agrees."
+          : "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
+      };
+    }
+
+    // After a newly asked permission question, do not let the model reopen the
+    // transaction with another question before the tool call.
+    const assistantReopenedConfirmation = turns
+      .slice(consentQuestionIndex + 2)
+      .some((turn) => turn.role === "assistant" && /\?/.test(turn.text));
+    if (assistantReopenedConfirmation) {
+      return {
+        ok: false,
+        message: "The assistant asked another question after the caller granted permission. Do not reopen confirmation or book from this conversation; end this booking attempt.",
+      };
+    }
+  } else if (hasCallbackConsentBeenWithdrawn(turns, advanceConsentIndex)) {
     return {
       ok: false,
-      message: stagingTestMode
-        ? "The live conversation does not show a clear affirmative reply after the staging test-number question. Do not create the staging appointment until the caller clearly agrees."
-        : "The live conversation does not show a clear affirmative reply after the callback-number permission question. Do not book or save the number. Wait for the caller to clearly agree.",
-    };
-  }
-
-  // Once consent is granted, the next assistant action should be the booking
-  // tool call. A new question/re-read-back can confuse the caller and create a
-  // second yes/no sequence; never allow the model to reopen the transaction.
-  const assistantReopenedConfirmation = turns
-    .slice(consentQuestionIndex + 2)
-    .some((turn) => turn.role === "assistant" && /\?/.test(turn.text));
-  if (assistantReopenedConfirmation) {
-    return {
-      ok: false,
-      message: "The assistant asked another question after the caller granted permission. Do not reopen confirmation or book from this conversation; end this booking attempt.",
+      message: "The caller withdrew or corrected the previously granted callback-storage consent. Do not book or save the number.",
     };
   }
 
