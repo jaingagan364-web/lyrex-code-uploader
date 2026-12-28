@@ -155,8 +155,8 @@ function explicitlyWithdrawsCallbackConsent(text: string): boolean {
     /\b(?:don't save|do not save|don't store|do not store|don't keep|do not keep|i withdraw consent|i revoke consent|i changed my mind)\b/.test(normalized) ||
     /\b(?:don't|do not|cannot|can't|won't|wouldn't|rather not|prefer not to)\s+(?:save|store|keep|retain|use|call|contact|reach|phone)\b.{0,100}/.test(normalized) ||
     /\b(?:no need to|you don't have to|you do not have to)\s+(?:save|store|keep|retain|use|call|contact|reach)\b.{0,100}/.test(normalized) ||
-    /\b(?:don't|do not|cannot|can't|won't|wouldn't)\s+(?:call|contact|reach|phone)\s+me\b/.test(normalized) ||
-    /\b(?:i don't want|i do not want|i'd rather you didn't|i would rather you did not)\s+(?:you\s+to\s+)?(?:save|store|keep|retain|use|call|contact|reach|phone)\b/.test(normalized)
+    /\b(?:don't|do not|cannot|can't|won't|wouldn't|stop|stop calling|stop contacting)\s+(?:call|contact|reach|phone|calling|contacting|using)\b.{0,100}/.test(normalized) ||
+    /\b(?:i don't want|i do not want|i'd rather you didn't|i would rather you did not|i no longer want)\s+(?:you\s+to\s+)?(?:save|store|keep|retain|use|call|contact|reach|phone)\b/.test(normalized)
   );
 }
 
