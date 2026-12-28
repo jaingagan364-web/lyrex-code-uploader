@@ -76,6 +76,7 @@ BASELINE_READY="$(psql -X -v ON_ERROR_STOP=1 -Atq "$BASELINE_URL" -c "
     and to_regclass('public.business_calendar_connections') is null
     and to_regclass('public.legal_policy_acceptances') is null
     and to_regclass('public.business_calendar_connection_generations') is null
+    and to_regclass('public.business_calendar_pending_connections') is null
     and to_regprocedure('public.get_vapi_recent_call_history(uuid,uuid,integer)') is null
     and (select count(*) from public.businesses) = 0
     and (select count(*) from public.subscriptions) = 0
@@ -223,7 +224,6 @@ run_test "20261224172604_calendar_booking_owner_resolution_test.sql"
 run_test "20261225000100_unindexed_foreign_key_indexes_test.sql"
 run_test "20261225125758_account_export_vapi_usage_rpc_test.sql"
 run_test "20261227132936_paddle_customer_ownership_test.sql"
-run_test "20261228100000_google_calendar_pending_selection_test.sql"
 run_test "20261228100000_google_calendar_pending_selection_test.sql"
 
 printf '\nFinal local-baseline row counts:\n'
