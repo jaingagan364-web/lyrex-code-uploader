@@ -256,7 +256,7 @@ test("tells the assistant to accept natural confirmation and consent without mag
   const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
   assert.match(prompt, /ordinary spoken affirmative answers by their meaning/i);
   assert.match(prompt, /do not ask the caller to repeat an unambiguous yes/i);
-  assert.match(prompt, /does not rely on a second model-generated consent boolean/i);
+  assert.match(prompt, /does not rely on a model-generated permission boolean/i);
 });
 
 test("does not include the staging callback fixture in normal business prompts", () => {
