@@ -23,14 +23,14 @@ test("successful signup or sign-in returns the customer to a validated selected 
 
 test("signup and confirmation resend return to the active app origin through the email-confirmation route", () => {
   const helperStart = accountRoute.indexOf("function getAccountConfirmationUrl()");
-  const helperEnd = accountRoute.indexOf("\\n}\\n\\nfunction AccountPage", helperStart);
+  const helperEnd = accountRoute.indexOf("\n}\n\nfunction AccountPage", helperStart);
   assert.ok(helperStart >= 0 && helperEnd > helperStart, "confirmation URL helper should be present");
 
   const confirmationHelper = accountRoute.slice(helperStart, helperEnd);
   assert.ok(confirmationHelper.includes('new URL("/account", window.location.origin)'));
   assert.ok(confirmationHelper.includes('confirmationUrl.searchParams.set("emailConfirmation", "1")'));
 
-  const confirmationRedirects = accountRoute.match(/emailRedirectTo:\\s*getAccountConfirmationUrl\\(\\)/g) ?? [];
+  const confirmationRedirects = accountRoute.match(/emailRedirectTo:\s*getAccountConfirmationUrl\(\)/g) ?? [];
   assert.equal(confirmationRedirects.length, 2, "signup and resend must use the same current-origin confirmation URL");
   assert.ok(accountRoute.includes('searchParams.get("emailConfirmation") === "1"'));
   assert.ok(accountRoute.includes("setSignupConfirmationPending(true)"));
