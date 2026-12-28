@@ -84,6 +84,9 @@ test("does not infer storage permission from unrelated or compound questions", (
     "Your callback number is 415-555-1212, correct? I will save it for this appointment.",
     "May I save this number only for appointment-related contact? Also, what time works best?",
     "May I save this number only for appointment-related contact, and could you confirm your email?",
+    "May I save this number only for appointment-related contact and could you confirm your email?",
+    "May I save this number only for appointment contact; what time works best?",
+    "May I save this number for appointment contact — and could you confirm your email?",
     "May I save this number for appointment contact? Do you also want promotional updates?",
   ]) {
     assert.equal(isCallbackConsentQuestion(wording), false, wording);
