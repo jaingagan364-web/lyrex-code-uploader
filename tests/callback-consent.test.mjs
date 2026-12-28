@@ -784,6 +784,8 @@ test("accepts common natural-language ways callers volunteer scoped storage perm
     "I don't mind you saving this number for the booking.",
     "No problem, you can save this number with the appointment.",
     "It's okay to save my phone number for the appointment.",
+    "I'm happy for you to save my phone number for the appointment.",
+    "I'm happy with you saving my number for the booking.",
   ]) {
     assert.equal(isClearAffirmativeConsent(wording), true, wording);
     assert.equal(
