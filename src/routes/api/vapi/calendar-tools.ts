@@ -128,6 +128,11 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
           return toolErrorResponse(calls, "Vapi call identity could not be verified.");
         }
 
+        // A route-level failure before dispatch cannot have created a Calendar event.
+        // Once booking dispatch starts, any thrown error may follow an external write
+        // and must retain the conservative owner-review instruction.
+        let bookingDispatchStarted = false;
+
         try {
           // Verify that this assistant still belongs to the configured Vapi
           // organization and carries a Febily business ownership marker.
@@ -182,6 +187,10 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                 error: "The tool call identifier or function name was missing.",
               });
               continue;
+            }
+
+            if (name === "calendar_set_appointment") {
+              bookingDispatchStarted = true;
             }
 
             const outcome = await dispatchCalendarTool(
@@ -239,7 +248,7 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                 getVapiToolCallId(toolCall),
                 getVapiToolCallName(toolCall),
                 "Febily could not safely complete this calendar request. Do not claim an appointment was booked.",
-                isBooking
+                isBooking && bookingDispatchStarted
                   ? "I can't verify whether that appointment was created. Please don't submit another booking. The business needs to check its calendar before confirming. Goodbye."
                   : undefined,
               );
