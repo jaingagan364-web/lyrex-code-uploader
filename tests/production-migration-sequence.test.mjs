@@ -42,7 +42,7 @@ test("guarded local rehearsal applies the complete 32-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
   assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
   assert.ok(scriptMigrations.includes("20261227132936_paddle_customer_ownership_intents.sql"));
-  assert.ok(scriptMigrations.includes("20261228000100_paddle_checkout_identity_upsert_permissions.sql"));
+  assert.ok(scriptMigrations.includes("20261228065304_paddle_checkout_identity_upsert_permissions.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
