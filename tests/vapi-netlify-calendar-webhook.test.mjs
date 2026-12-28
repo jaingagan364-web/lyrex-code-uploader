@@ -196,6 +196,39 @@ test("Vapi booking webhook validates the complete tool batch before dispatch", (
   );
 });
 
+test("only errors after Calendar booking dispatch starts are described as ambiguous external writes", () => {
+  const source = readFileSync(
+    new URL("../src/routes/api/vapi/calendar-tools.ts", import.meta.url),
+    "utf8",
+  );
+
+  const dispatchState = source.indexOf("let bookingDispatchStarted = false;");
+  const assistantVerification = source.indexOf("const { businessId } = await fetchVapiAssistant(assistantId);");
+  const preflightBusinessLookup = source.indexOf("const business = await getCalendarBusiness(");
+  const bookingDispatchMarker = source.indexOf(
+    'if (name === "calendar_set_appointment") {',
+    dispatchState,
+  );
+  const dispatch = source.indexOf("const outcome = await dispatchCalendarTool(", bookingDispatchMarker);
+  const catchBlock = source.indexOf('[vapi-calendar-tools] Tool request failed');
+  const ambiguousCallerMessage = source.indexOf(
+    "isBooking && bookingDispatchStarted",
+    catchBlock,
+  );
+
+  assert.ok(dispatchState >= 0);
+  assert.ok(dispatchState < assistantVerification);
+  assert.ok(assistantVerification < preflightBusinessLookup);
+  assert.ok(preflightBusinessLookup < bookingDispatchMarker);
+  assert.ok(bookingDispatchMarker < dispatch);
+  assert.ok(catchBlock > dispatch);
+  assert.ok(ambiguousCallerMessage > catchBlock);
+  assert.ok(
+    source.includes("isBooking && bookingDispatchStarted\\n                  ? \\"I can't verify whether that appointment was created."),
+    "pre-dispatch route failures must not be described as uncertain external Calendar writes",
+  );
+});
+
 test("early Vapi booking errors identify normalized nested and legacy function names", () => {
   const source = readFileSync(
     new URL("../src/routes/api/vapi/calendar-tools.ts", import.meta.url),
