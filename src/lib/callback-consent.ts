@@ -99,6 +99,17 @@ export function isClearAffirmativeConsent(text: string): boolean {
     return true;
   }
 
+  // A caller may state their number and immediately grant permission in the
+  // same turn ("My cell is ... You can call me on it about the appointment").
+  // The advance-consent verifier separately checks that the purpose is an
+  // appointment, and later refusals still override this statement.
+  if (
+    /^(?:my|your|this)\s+(?:cell|mobile|phone|callback number)\s+is\s+[\d+()\s.-]{7,}\s+(?:you can|you may|please|feel free to|go ahead and)\s+(?:use|call|contact|reach)\b.{0,180}$/.test(normalized) &&
+    !hasConditionalOrRefusal(normalized)
+  ) {
+    return true;
+  }
+
   if (
     /^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining|using|calling|contacting|reaching)\b.{0,150}$/.test(normalized) &&
     !hasConditionalOrRefusal(normalized)
