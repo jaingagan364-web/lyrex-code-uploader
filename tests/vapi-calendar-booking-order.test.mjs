@@ -103,5 +103,5 @@ test("ambiguous external Calendar writes preserve the hold and end the booking a
   assert.ok(uncertainPath.includes('"calendar_create_outcome_ambiguous"'));
   assert.ok(!uncertainPath.includes('"release_business_calendar_booking"'));
   assert.ok(review > ambiguous, "ambiguous outcomes must speak the fixed owner-review message");
-  assert.ok(booking.includes("Do not create another appointment."));
+  assert.ok(booking.includes("Do not create another appointment;"));
 });
