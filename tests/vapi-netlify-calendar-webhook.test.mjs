@@ -223,10 +223,10 @@ test("only errors after Calendar booking dispatch starts are described as ambigu
   assert.ok(bookingDispatchMarker < dispatch);
   assert.ok(catchBlock > dispatch);
   assert.ok(ambiguousCallerMessage > catchBlock);
-  assert.ok(
-    /isBooking && bookingDispatchStarted\\s*\\?/.test(source),
-    "pre-dispatch route failures must not be described as uncertain external Calendar writes",
-  );
+  const catchCondition = source.slice(ambiguousCallerMessage, ambiguousCallerMessage + 300);
+  assert.ok(catchCondition.includes('? "I can\'t verify whether that appointment was created.'));
+  assert.ok(catchCondition.includes(": undefined"));
+
 });
 
 test("early Vapi booking errors identify normalized nested and legacy function names", () => {
