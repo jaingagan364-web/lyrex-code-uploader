@@ -1004,3 +1004,52 @@ test("accepts a natural no-problem response to the separate appointment-contact 
   );
 });
 
+
+
+test("accepts natural 'no, that is fine' answers only when the assistant asked whether the caller minds", () => {
+  const mindQuestion = [
+    "assistant",
+    "Would you mind if I called you about this appointment?",
+  ];
+  for (const reply of ["No, that's fine.", "No, that is fine with me.", "No, it's okay."]) {
+    const artifact = transcript(validReadBack, validNumberReply, mindQuestion, ["user", reply]);
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), true, reply);
+    assert.deepEqual(
+      verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails),
+      { ok: true },
+      reply,
+    );
+  }
+
+  for (const reply of ["No, that's fine.", "No, that is fine with me.", "No, it's okay."]) {
+    const artifact = transcript(
+      validReadBack,
+      validNumberReply,
+      validPermissionQuestion,
+      ["user", reply],
+    );
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), false, reply);
+  }
+});
+
+test("does not accept broad-purpose replies to an appointment-only callback permission question", () => {
+  for (const reply of [
+    "Yes, you can use this number for marketing and appointment updates.",
+    "No problem, feel free to contact me about offers.",
+    "Sure, you may keep my number for future contact.",
+    "I agree to saving this number for the appointment and promotions.",
+  ]) {
+    const artifact = transcript(
+      validReadBack,
+      validNumberReply,
+      validPermissionQuestion,
+      ["user", reply],
+    );
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), false, reply);
+    assert.equal(
+      verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok,
+      false,
+      reply,
+    );
+  }
+});
