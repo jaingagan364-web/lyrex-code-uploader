@@ -1,5 +1,7 @@
 [build]
-  command = "npm run build"
+  # Make local/CLI deployments use the same official TanStack Start adapter
+  # path as Netlify-hosted builds and the release-candidate CI workflow.
+  command = "NETLIFY=true npm run build"
   publish = "dist/client"
 
 [functions]
