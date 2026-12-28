@@ -50,5 +50,8 @@ jobs:
           npm run build
           test -d dist/client
 
+      - name: Verify Supabase dependencies are bundled into the SSR function
+        run: node scripts/local/verify-netlify-ssr-function.mjs
+
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
