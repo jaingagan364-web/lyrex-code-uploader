@@ -50,6 +50,20 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
 });
 
+test("Production migration runbook retains the full host-neutral Paddle backfill sequence", () => {
+  assert.ok(runbook.includes(
+    "After the Production database postconditions pass and the separately approved Production-host deployment is READY, while the same Paddle destination is still inactive",
+  ));
+  assert.ok(runbook.includes("run `scripts/local/backfill-paddle-events.mjs` first without `--apply` for a dry-run"));
+  assert.ok(runbook.includes("rerun the same window with `--apply`"));
+  assert.ok(runbook.includes("Run a second overlapping catch-up sweep through the activation boundary"));
+  assert.ok(runbook.includes("selected Production host must serve that exact URL"));
+  assert.doesNotMatch(
+    runbook,
+    /^\s+After the Production database postconditions pass and the separately approved Production-host deployment is READY,\s*$/m,
+  );
+});
+
 test("Production migration runbook does not preserve an automatic Vercel Production cutover assumption", () => {
   assert.ok(runbook.includes("Current host / cutover authority — December 28, 2026"));
   assert.ok(runbook.includes("no customer-facing Production host or target project is approved"));
