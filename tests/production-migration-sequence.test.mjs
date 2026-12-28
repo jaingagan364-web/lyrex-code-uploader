@@ -42,6 +42,8 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
   assert.match(recoveryPlan, /do not make the existing review Preview public as a test/i);
   assert.ok(recoveryPlan.includes("all deployments require team SSO"));
+  assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
+  assert.ok(recoveryPlan.includes("Netlify Free host, Production target project, current credit balance/usage budget"));
   assert.ok(recoveryPlan.includes("public customer-facing Production ingress and private Deploy Preview access-control split"));
   assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
   assert.doesNotMatch(recoveryPlan, /Merging is the Production code cutover because `main` is the Vercel Production branch/);
