@@ -220,6 +220,6 @@ test("existing subscribers are routed to Dashboard from pricing checkout", () =>
   const branchEnd = checkout.indexOf("return;", existingSubscription) + "return;".length;
   const branch = checkout.slice(existingSubscription, branchEnd);
   assert.match(branch, /Open the Dashboard to manage it/);
-  assert.match(branch, /window\\.location\\.assign\\("\/dashboard"\)/);
-  assert.doesNotMatch(branch, /window\\.location\\.assign\\("\/setup"\)/);
+  assert.ok(branch.includes('window.location.assign("/dashboard")'));
+  assert.ok(!branch.includes('window.location.assign("/setup")'));
 });
