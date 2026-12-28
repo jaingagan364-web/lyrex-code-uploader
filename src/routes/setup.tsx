@@ -89,10 +89,10 @@ const [faqs, setFaqs] = useState("");
   const [legalAcceptanceRequired, setLegalAcceptanceRequired] = useState(false);
   const [message, setMessage] = useState("");
   const [messageTone, setMessageTone] = useState<"success" | "error">("success");
-  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "connected" | "reconnect_required" | "error" | "unavailable">("loading");
+  const [calendarStatus, setCalendarStatus] = useState<"loading" | "not_connected" | "pending_selection" | "connected" | "reconnect_required" | "error" | "unavailable">("loading");
   const [calendarEmail, setCalendarEmail] = useState("");
   const [calendarDisconnectPending, setCalendarDisconnectPending] = useState(false);
-  const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>>([]);
+  const [calendars, setCalendars] = useState<Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean; available?: boolean }>>([]);
   const [calendarBusy, setCalendarBusy] = useState(false);
   const [calendarMessage, setCalendarMessage] = useState("");
   const [calendarConsentAcknowledged, setCalendarConsentAcknowledged] = useState(false);
@@ -118,6 +118,7 @@ const [faqs, setFaqs] = useState("");
       const statusResponse = await fetch("/api/calendar/google/status", { headers });
       const status = await statusResponse.json().catch(() => ({})) as {
         connected?: boolean;
+        pendingSelection?: boolean;
         accountEmail?: string | null;
         connectionStatus?: string;
         integrationAvailable?: boolean;
@@ -132,7 +133,7 @@ const [faqs, setFaqs] = useState("");
         setCalendarMessage("Google Calendar is not enabled on this Netlify deployment. Your saved connection has not been changed.");
         return;
       }
-      if (!status.connected) {
+      if (!status.connected && !status.pendingSelection) {
         setCalendarStatus(
           status.connectionStatus === "reconnect_required" || status.connectionStatus === "revoked"
             ? "reconnect_required"
@@ -141,10 +142,10 @@ const [faqs, setFaqs] = useState("");
         setCalendars([]);
         return;
       }
-      setCalendarStatus("connected");
+      setCalendarStatus(status.pendingSelection ? "pending_selection" : "connected");
       const calendarsResponse = await fetch("/api/calendar/google/calendars", { headers });
       const calendarResult = await calendarsResponse.json().catch(() => ({})) as {
-        calendars?: Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean }>;
+        calendars?: Array<{ id: string; name: string; primary: boolean; timeZone: string | null; selected: boolean; available?: boolean }>;
         error?: string;
         reconnectRequired?: boolean;
         integrationUnavailable?: boolean;
@@ -164,7 +165,9 @@ const [faqs, setFaqs] = useState("");
         throw new Error(calendarResult.error || "Could not load calendars.");
       }
       setCalendars(calendarResult.calendars ?? []);
-      setCalendarMessage("");
+      setCalendarMessage(status.pendingSelection
+        ? "Choose a writable calendar for this business to finish connecting Google Calendar."
+        : "");
     } catch (error) {
       setCalendarMessage(error instanceof Error ? error.message : "Could not load Google Calendar.");
       // A failed status/list request is not proof that no connection exists.
@@ -249,7 +252,8 @@ const [faqs, setFaqs] = useState("");
       const result = await response.json().catch(() => ({})) as { error?: string };
       if (!response.ok) throw new Error(result.error || "Could not select this calendar.");
       setCalendars((current) => current.map((item) => ({ ...item, selected: item.id === calendarId })));
-      setCalendarMessage("Calendar selection saved for this business.");
+      setCalendarStatus("connected");
+      setCalendarMessage("Google Calendar connected and selected for this business.");
     } catch (error) {
       setCalendarMessage(error instanceof Error ? error.message : "Could not select this calendar.");
     } finally {
@@ -457,8 +461,10 @@ const [faqs, setFaqs] = useState("");
     const calendarParams = new URLSearchParams(window.location.search);
     const calendarParam = calendarParams.get("calendar");
     const calendarReason = calendarParams.get("calendar_reason");
-    const returnedCalendarMessage = calendarParam === "connected"
-      ? "Google Calendar connected. Choose which calendar this business should use."
+    const returnedCalendarMessage = calendarParam === "choose"
+      ? "Google authorization succeeded. Choose the separate calendar this business should use."
+      : calendarParam === "connected"
+        ? "Google Calendar connected. Choose which calendar this business should use."
       : calendarParam === "error" && calendarReason === "calendar_already_assigned"
         ? "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business."
         : calendarParam === "error" && calendarReason === "existing_google_account_must_be_disconnected"
@@ -935,7 +941,9 @@ faqs: parseFaqsField(faqs),
                     ? "Checking"
                     : calendarStatus === "connected"
                       ? "Connected"
-                      : calendarStatus === "reconnect_required"
+                      : calendarStatus === "pending_selection"
+                        ? "Choose calendar"
+                        : calendarStatus === "reconnect_required"
                         ? "Reconnect required"
                         : calendarStatus === "error"
                           ? "Connection error"
@@ -947,7 +955,7 @@ faqs: parseFaqsField(faqs),
               {calendarEmail && (
                 <p className="mt-3 text-sm text-emerald-300">{calendarEmail}</p>
               )}
-              {calendarStatus === "connected" && calendars.length > 0 && (
+              {(calendarStatus === "connected" || calendarStatus === "pending_selection") && calendars.length > 0 && (
                 <label className="mt-4 block text-sm">
                   Calendar used for this business
                   <select
@@ -956,9 +964,13 @@ faqs: parseFaqsField(faqs),
                     disabled={legalAcceptanceRequired || calendarBusy}
                     className="mt-2 w-full rounded-xl border border-white/15 bg-[#101014] px-4 py-3 outline-none focus:border-emerald-400 disabled:opacity-50"
                   >
+                    {calendarStatus === "pending_selection" && (
+                      <option value="" disabled>Choose a calendar for this business</option>
+                    )}
                     {calendars.map((calendar) => (
-                      <option key={calendar.id} value={calendar.id}>
+                      <option key={calendar.id} value={calendar.id} disabled={calendar.available === false}>
                         {calendar.name}{calendar.primary ? " (Primary)" : ""}
+                        {calendar.available === false ? " — Already assigned to another Febily business" : ""}
                         {calendar.timeZone ? ` — ${calendar.timeZone}` : ""}
                       </option>
                     ))}
@@ -1015,6 +1027,7 @@ faqs: parseFaqsField(faqs),
               </div>
               {calendarStatus !== "unavailable" && (
               <div className="mt-4 flex flex-wrap gap-3">
+                {calendarStatus !== "pending_selection" && (
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
@@ -1027,7 +1040,8 @@ faqs: parseFaqsField(faqs),
                       ? "Connect Google Calendar"
                       : "Reconnect Google Calendar"}
                 </button>
-                {(calendarEmail || calendarDisconnectPending) && (
+                )}
+                {(calendarEmail || calendarDisconnectPending) && calendarStatus !== "pending_selection" && (
                   <button
                     type="button"
                     onClick={() => void disconnectGoogleCalendar()}

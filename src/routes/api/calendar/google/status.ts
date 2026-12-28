@@ -22,9 +22,42 @@ export const Route = createFileRoute("/api/calendar/google/status")({
             .eq("business_id", business.id)
             .maybeSingle();
           if (error) throw error;
+          const connected = Boolean(data && data.connection_status === "connected");
+          let pendingSelection = false;
+          let pendingAccountEmail: string | null = null;
+          if (!connected && data?.connection_status !== "revoked" && data?.connection_status !== "reconnect_required") {
+            const { data: pending, error: pendingError } = await supabase
+              .from("business_calendar_pending_connections")
+              .select("owner_id,connection_generation,account_email,expires_at")
+              .eq("business_id", business.id)
+              .eq("owner_id", user.id)
+              .maybeSingle();
+            if (pendingError) throw pendingError;
+            if (pending) {
+              const { data: generation, error: generationError } = await supabase
+                .from("business_calendar_connection_generations")
+                .select("generation")
+                .eq("business_id", business.id)
+                .maybeSingle();
+              if (generationError) throw generationError;
+              if (new Date(pending.expires_at).getTime() > Date.now()
+                && generation?.generation === pending.connection_generation) {
+                pendingSelection = true;
+                pendingAccountEmail = pending.account_email;
+              } else {
+                const { error: cleanupError } = await supabase
+                  .from("business_calendar_pending_connections")
+                  .delete()
+                  .eq("business_id", business.id)
+                  .eq("owner_id", user.id);
+                if (cleanupError) throw cleanupError;
+              }
+            }
+          }
           return json({
-            connected: Boolean(data && data.connection_status === "connected"),
-            accountEmail: data?.account_email ?? null,
+            connected,
+            pendingSelection,
+            accountEmail: connected ? data?.account_email ?? null : pendingAccountEmail,
             calendarId: data?.calendar_id ?? null,
             connectionStatus: data?.connection_status ?? "not_connected",
             connectedAt: data?.connected_at ?? null,

@@ -175,3 +175,46 @@ test("uncertain Calendar confirmation is attempted only after exact private book
   assert.ok(calendarReconciliationRoute.includes("if (!exactMatch) {"));
 });
 
+
+ 
+test("first-time Google OAuth stages an encrypted pending grant instead of assuming the Primary calendar", () => {
+  const callback = googleCalendarCallback;
+  const pendingBranch = callback.indexOf("if (!existingConnection)");
+  const chooseRedirect = callback.indexOf('return appRedirect("choose")', pendingBranch);
+  const selectedCalendar = callback.indexOf("const selectedCalendarId", pendingBranch);
+  assert.ok(pendingBranch >= 0);
+  assert.ok(chooseRedirect > pendingBranch && selectedCalendar > chooseRedirect);
+  assert.ok(callback.includes('from("business_calendar_pending_connections")'));
+  assert.ok(callback.includes("refresh_token_encrypted: encryptedRefreshToken"));
+});
+
+test("pending Calendar selection is owner-scoped and exposes only writable unassigned calendars", () => {
+  const migration = read("../supabase/migrations/20261228100000_google_calendar_pending_selection.sql");
+  assert.ok(migration.includes("business_calendar_pending_connections"));
+  assert.ok(migration.includes("refresh_token_encrypted"));
+  assert.ok(migration.includes("expires_at"));
+  assert.ok(migration.includes("force row level security"));
+  assert.ok(migration.includes("grant select, insert, update, delete"));
+  assert.ok(calendarListRoute.includes('from("business_calendar_pending_connections")'));
+  assert.ok(calendarListRoute.includes("refreshGoogleAccessToken"));
+  assert.ok(calendarListRoute.includes("available: !assigned.has(resourceKey)"));
+  assert.ok(calendarSelectRoute.includes('from("business_calendar_pending_connections")'));
+  assert.ok(calendarSelectRoute.includes('"save_business_google_calendar_connection"'));
+  assert.ok(calendarSelectRoute.includes("pendingDeleteError"));
+  assert.ok(setupRoute.includes('status.pendingSelection ? "pending_selection" : "connected"'));
+  assert.ok(setupRoute.includes('calendarStatus === "pending_selection"'));
+  assert.ok(setupRoute.includes("Already assigned to another Febily business"));
+});
+
+test("pending Calendar credentials expire or are invalidated by disconnect-generation changes", () => {
+  const statusRoute = read("../src/routes/api/calendar/google/status.ts");
+  const calendarList = read("../src/routes/api/calendar/google/calendars.ts");
+  const calendarSelect = read("../src/routes/api/calendar/google/select.ts");
+  assert.ok(statusRoute.includes("pending.expires_at"));
+  assert.ok(statusRoute.includes("pending.connection_generation"));
+  assert.ok(statusRoute.includes('from("business_calendar_pending_connections")'));
+  assert.ok(calendarList.includes("pending.expires_at"));
+  assert.ok(calendarList.includes("pending.connection_generation"));
+  assert.ok(calendarSelect.includes("pending.expires_at"));
+  assert.ok(calendarSelect.includes("pending.connection_generation"));
+});

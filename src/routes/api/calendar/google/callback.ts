@@ -51,7 +51,7 @@ type CalendarErrorReason =
   | "unexpected_callback_error";
 
 function appRedirect(
-  status: "connected" | "cancelled" | "error",
+  status: "connected" | "choose" | "cancelled" | "error",
   reason?: CalendarErrorReason,
 ) {
   const base = process.env["APP_BASE_URL"];
@@ -236,10 +236,6 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             console.error("[google-calendar-callback] Google did not return an offline refresh token for this account");
             return appRedirect("error", "refresh_token_missing");
           }
-          const selectedCalendarId = sameGoogleAccount && existingConnection?.calendar_id
-            ? existingConnection.calendar_id
-            : "primary";
-
           let encryptedRefreshToken: string;
           try {
             encryptedRefreshToken = encryptRefreshToken(refreshToken);
@@ -248,6 +244,54 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             return appRedirect("error", "token_encryption_failed");
           }
 
+          // First-time connections stage the encrypted credential until the
+          // owner selects a writable Calendar. Never silently assume Primary.
+          if (!existingConnection) {
+            const { data: currentGeneration, error: generationError } = await supabase
+              .from("business_calendar_connection_generations")
+              .select("generation")
+              .eq("business_id", stateRecord.business_id)
+              .maybeSingle();
+            if (generationError || currentGeneration?.generation !== stateRecord.connection_generation) {
+              return appRedirect("error", "google_connection_attempt_superseded");
+            }
+
+            const { data: accountGrant, error: grantError } = await supabase
+              .from("google_calendar_account_grant_states")
+              .select("revocation_status,last_revocation_completed_at")
+              .eq("account_email_normalized", identity.email.trim().toLowerCase())
+              .maybeSingle();
+            if (grantError) return appRedirect("error", "connection_save_failed");
+            if (accountGrant?.revocation_status === "pending") {
+              return appRedirect("error", "google_account_grant_revocation_pending");
+            }
+            if (
+              accountGrant?.last_revocation_completed_at &&
+              new Date(accountGrant.last_revocation_completed_at).getTime() >= new Date(stateRecord.created_at).getTime()
+            ) {
+              return appRedirect("error", "google_account_grant_attempt_superseded");
+            }
+
+            const { error: pendingSaveError } = await supabase
+              .from("business_calendar_pending_connections")
+              .upsert({
+                business_id: stateRecord.business_id,
+                owner_id: stateRecord.owner_id,
+                connection_generation: stateRecord.connection_generation,
+                oauth_state_created_at: stateRecord.created_at,
+                account_email: identity.email,
+                refresh_token_encrypted: encryptedRefreshToken,
+                granted_scopes: grantedScopes,
+                expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+              }, { onConflict: "business_id" });
+            if (pendingSaveError) {
+              console.error("[google-calendar-callback] Pending Calendar selection could not be saved", pendingSaveError.code ?? "unknown");
+              return appRedirect("error", "connection_save_failed");
+            }
+            return appRedirect("choose");
+          }
+
+          const selectedCalendarId = existingConnection.calendar_id;
           const { data: saveResult, error: saveError } = await supabase.rpc(
             "save_business_google_calendar_connection",
             {

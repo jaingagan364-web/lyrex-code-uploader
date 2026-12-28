@@ -1,7 +1,9 @@
 import {
   createServerSupabase,
+  decryptRefreshToken,
   GOOGLE_CALENDAR_SELECT_FIELDS,
   getBusinessCalendarAccess,
+  refreshGoogleAccessToken,
   getSingleOwnedBusiness,
   listGoogleCalendarItems,
   requireOneActiveSubscription,
@@ -54,6 +56,85 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           if (!business) return json({ error: "A single business profile is required." }, 409);
           if (!(await requireOneActiveSubscription(supabase, user.id, business.id))) {
             return json({ error: "An active subscription linked to this business is required." }, 403);
+          }
+
+          const { data: pending, error: pendingError } = await supabase
+            .from("business_calendar_pending_connections")
+            .select("owner_id,connection_generation,oauth_state_created_at,account_email,refresh_token_encrypted,granted_scopes,expires_at")
+            .eq("business_id", business.id)
+            .eq("owner_id", user.id)
+            .maybeSingle();
+          if (pendingError) throw pendingError;
+
+          if (pending) {
+            const { data: generation, error: generationError } = await supabase
+              .from("business_calendar_connection_generations")
+              .select("generation")
+              .eq("business_id", business.id)
+              .maybeSingle();
+            if (generationError) throw generationError;
+            if (new Date(pending.expires_at).getTime() <= Date.now()
+              || generation?.generation !== pending.connection_generation) {
+              const { error: cleanupError } = await supabase
+                .from("business_calendar_pending_connections")
+                .delete()
+                .eq("business_id", business.id)
+                .eq("owner_id", user.id);
+              if (cleanupError) throw cleanupError;
+              return json({ error: "This Google Calendar selection expired. Connect Google Calendar again." }, 409);
+            }
+            const accessToken = await refreshGoogleAccessToken(decryptRefreshToken(pending.refresh_token_encrypted));
+            const calendarItems = await listGoogleCalendarItems<{
+              id: string; accessRole?: string; primary?: boolean;
+            }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
+            const chosen = calendarItems.find((item) =>
+              item.id === body.calendarId &&
+              (item.accessRole === "owner" || item.accessRole === "writer" || item.primary === true)
+            );
+            if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
+
+            const { data: saveResult, error: saveError } = await supabase.rpc(
+              "save_business_google_calendar_connection",
+              {
+                p_business_id: business.id,
+                p_owner_id: user.id,
+                p_expected_generation: pending.connection_generation,
+                p_oauth_state_created_at: pending.oauth_state_created_at,
+                p_calendar_id: chosen.id,
+                p_account_email: pending.account_email,
+                p_refresh_token_encrypted: pending.refresh_token_encrypted,
+                p_granted_scopes: pending.granted_scopes,
+              },
+            );
+            if (saveError) throw saveError;
+            const saveState = saveResult && typeof saveResult === "object" && !Array.isArray(saveResult)
+              ? (saveResult as Record<string, unknown>).result
+              : null;
+            if (saveState === "calendar_already_assigned") {
+              return json({ error: "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business." }, 409);
+            }
+            if (saveState === "google_account_grant_revocation_pending") {
+              return json({ error: "Google access is being disconnected by another business. Retry after that disconnect finishes." }, 409);
+            }
+            if (saveState === "google_account_grant_attempt_superseded") {
+              return json({ error: "This Google connection attempt expired when the account's previous access was revoked. Connect Google Calendar again." }, 409);
+            }
+            if (saveState === "existing_google_account_must_be_disconnected") {
+              return json({ error: "Disconnect the existing Google account from this business before switching accounts." }, 409);
+            }
+            if (saveState !== "saved") {
+              return json({ error: "The selected Google Calendar could not be saved safely. Connect again and retry." }, 409);
+            }
+            const { error: pendingDeleteError } = await supabase
+              .from("business_calendar_pending_connections")
+              .delete()
+              .eq("business_id", business.id)
+              .eq("owner_id", user.id)
+              .eq("oauth_state_created_at", pending.oauth_state_created_at);
+            if (pendingDeleteError) {
+              console.error("[google-calendar-select] Saved connection but pending credential cleanup failed", pendingDeleteError.code ?? "unknown");
+            }
+            return json({ success: true, calendarId: chosen.id, connected: true });
           }
 
           const calendarAccess = await getBusinessCalendarAccess(supabase, business.id);
