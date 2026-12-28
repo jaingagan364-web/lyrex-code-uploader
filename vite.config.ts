@@ -18,7 +18,7 @@ export default defineConfig({
           // Supabase is an SSR runtime dependency. Vite normally externalizes
           // Node dependencies, but Netlify's generated function must carry the
           // complete Supabase package graph in its function bundle.
-          ssr: { noExternal: [/^@supabase\\//, "tslib"] },
+          ssr: { noExternal: [/^@supabase\//, "tslib"] },
         },
       }
     : {}),
