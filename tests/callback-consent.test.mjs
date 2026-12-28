@@ -680,3 +680,98 @@ test("rejects missing or malformed transcript artifacts", () => {
   assert.equal(verifySpokenCallbackConsent(null, callbackNumber, bookingDetails).ok, false);
   assert.equal(verifySpokenCallbackConsent({ messages: [{ role: "user", message: "Yes" }] }, callbackNumber, bookingDetails).ok, false);
 });
+
+
+test("accepts explicit caller consent volunteered with the phone number before the booking recap", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-29",
+    time: "10 AM",
+    customerName: "Staging Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "user",
+      "My phone number is 202-555-0143. I consent to saving these test details. Please check availability and book the appointment if available.",
+    ],
+    ["assistant", "That time is available."],
+    [
+      "assistant",
+      "I'll book a haircut for Tuesday, December 29, 2026, at 10 AM, for Staging Test Customer.",
+    ],
+    ["assistant", "Is that correct?"],
+    ["user", "Yes."],
+    ["user", "Please book it."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact, true), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true),
+    { ok: true },
+  );
+});
+
+test("accepts a caller's natural upfront permission wording for an ordinary appointment", () => {
+  const details = {
+    serviceName: "Test haircut",
+    date: "2026-12-29",
+    time: "10 AM",
+    customerName: "Jordan Miles",
+  };
+  const artifact = transcript(
+    ["user", "My number is 415-555-1212. I authorize you to keep it for this appointment."],
+    [
+      "assistant",
+      "I have a Test haircut for Tuesday, December 29 at 10 AM with Jordan Miles, callback 415-555-1212. Is that correct?",
+    ],
+    ["user", "Yep, sounds good."],
+    ["user", "Please book it."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, callbackNumber, details),
+    { ok: true },
+  );
+});
+
+test("a later refusal or number correction overrides volunteered upfront consent", () => {
+  const stagingPhone = "+12025550143";
+  const stagingDetails = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2026-12-29",
+    time: "10 AM",
+    customerName: "Staging Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "user",
+      "My phone number is 202-555-0143. I consent to saving these test details.",
+    ],
+    [
+      "assistant",
+      "I'll book a haircut for Tuesday, December 29, 2026, at 10 AM, for Staging Test Customer. Is that correct?",
+    ],
+    ["user", "Yes."],
+    ["user", "Actually, don't save my details."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact, true), false);
+  assert.equal(
+    verifySpokenCallbackConsent(artifact, stagingPhone, stagingDetails, true).ok,
+    false,
+  );
+});
+
+test("does not treat a booking request or an unscoped data-saving statement as callback consent", () => {
+  const noConsent = transcript(
+    ["user", "My phone number is 415-555-1212. Please book me for Tuesday."],
+  );
+  const unscoped = transcript(
+    ["user", "I consent to saving these details."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(noConsent), false);
+  assert.equal(hasConfirmedCallbackStorageConsent(unscoped), false);
+});
