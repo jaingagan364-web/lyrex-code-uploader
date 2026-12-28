@@ -159,7 +159,7 @@ function isClearConsentPermissionReply(text: string, questionText: string): bool
   const yesDontMindReply = /^(?:yes|yeah|yep|yup|sure)[, ]+(?:i\s+)?don't mind\b/;
   const noMindReply = /^(?:no[, ]+)?(?:i\s+)?don't mind\b/;
   const noNotAtAllReply = /^(?:no[, ]+)?not at all$/;
-  const noFineReply = /^no[, ]+(?:(?:that's|that is|it's|it is)\\s+)?(?:fine|okay|ok|all right|alright)(?:\\s+(?:with me|by me))?$/;
+  const noFineReply = /^no[, ]+(?:(?:that's|that is|it's|it is)\s+)?(?:fine|okay|ok|all right|alright)(?:\s+(?:with me|by me))?$/;
 
   if (yesDontMindReply.test(normalized)) {
     const remainder = normalized.replace(yesDontMindReply, "").trim();
