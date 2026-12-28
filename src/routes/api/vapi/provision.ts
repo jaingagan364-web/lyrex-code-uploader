@@ -614,7 +614,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
                 : assistantName(business.business_name),
               message: calendarToolsEnabled
                 ? "Your dedicated receptionist was created with its business calendar tools."
-                : "Your dedicated receptionist was created. Live calendar booking remains disabled until the business calendar and Vapi tool credential are configured.",
+                : "Your dedicated receptionist was created. Connect this business's Google Calendar in Setup, then return here and sync saved business details to enable appointment booking.",
             });
           } catch (error) {
             const safeError = error instanceof Error ? error.message : "Unknown provisioning error";

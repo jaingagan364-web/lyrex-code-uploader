@@ -92,3 +92,12 @@ test("Receptionist guidance stays accurate after business setup and assistant pr
     /per-business calendar connections, and assistant provisioning\s+must be completed before customer production use/,
   );
 });
+
+
+test("successful receptionist provisioning tells owners how to enable Calendar tools when no business Calendar is connected", () => {
+  assert.match(
+    provisionRoute,
+    /Your dedicated receptionist was created\. Connect this business's Google Calendar in Setup, then return here and sync saved business details to enable appointment booking\./,
+  );
+  assert.doesNotMatch(provisionRoute, /Live calendar booking remains disabled until the business calendar and Vapi tool credential are configured/);
+});
