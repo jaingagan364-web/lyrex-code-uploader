@@ -9,14 +9,15 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
   // permission to save or use a phone number for this booking/appointment.
   const asksPermission =
     /\?/.test(normalized) ||
-    /\b(?:may|can|could|would|is it okay if|would it be okay if|would you mind if|do you mind if|do i have your permission to|can i get your permission to)\b/.test(normalized);
+    /\b(?:may|can|could|would|should\s+i|do\s+you\s+want\s+me\s+to|would\s+you\s+like\s+me\s+to|is it okay if|would it be okay if|would you mind if|do you mind if|do i have your permission to|can i get your permission to)\b/.test(normalized);
   const mentionsNumber =
     /\b(?:callback|phone|telephone|contact|mobile)\s+number\b/.test(normalized) ||
     /\b(?:this|your|the)\s+(?:(?:callback|phone|test|contact|mobile)\s+){0,2}number\b/.test(normalized) ||
     /\btest\s+number\b/.test(normalized) ||
-    /\b(?:this|your|the)\s+phone\b/.test(normalized);
+    /\b(?:this|your|the)\s+phone\b/.test(normalized) ||
+    /\b(?:call|contact|reach)\s+you\b|\breach\s+out\s+to\s+you\b/.test(normalized);
   const asksToStoreOrUse =
-    /\b(?:save|saved|saving|store|stored|storing|keep|kept|keeping|retain|retained|retaining|record|recorded|recording|note|noted|noting|write down|use|used|using|put)\b/.test(normalized);
+    /\b(?:save|saved|saving|store|stored|storing|keep|kept|keeping|retain|retained|retaining|record|recorded|recording|note|noted|noting|write down|use|used|using|put|call|calling|contact|contacting|reach|reaching)\b/.test(normalized);
   const hasBroadPurpose =
     /\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized);
   const addsAnotherQuestion =
@@ -132,7 +133,7 @@ export function isClearAffirmativeConsent(text: string): boolean {
 }
 
 
-function isClearConsentPermissionReply(text: string): boolean {
+function isClearConsentPermissionReply(text: string, questionText: string): boolean {
   if (isClearAffirmativeConsent(text)) return true;
 
   const normalized = text
@@ -141,10 +142,18 @@ function isClearConsentPermissionReply(text: string): boolean {
     .replace(/[.,!?;:]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
-  const prefixedDontMind = /^(?:yes|yeah|yep|yup|sure)[, ]+(?:i\s+)?don't mind\b/;
-  if (!prefixedDontMind.test(normalized)) return false;
+  const normalizedQuestion = questionText
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+  const asksWhetherTheCallerMinds = /\b(?:would|do)\s+you\s+mind\b/.test(normalizedQuestion);
+  const noMindReply = /^(?:no[, ]+)?(?:i\s+)?don't mind\b/;
+  const noNotAtAllReply = /^(?:no[, ]+)?not at all$/;
+  if (asksWhetherTheCallerMinds && noNotAtAllReply.test(normalized)) return true;
 
-  const remainder = normalized.replace(prefixedDontMind, "").trim();
+  if (!asksWhetherTheCallerMinds || !noMindReply.test(normalized)) return false;
+  const remainder = normalized.replace(noMindReply, "").trim();
   return !/\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(remainder);
 }
 
@@ -305,7 +314,7 @@ export function hasConfirmedCallbackStorageConsent(
   const firstConsentReply = turns[question.endIndex + 1];
   if (
     firstConsentReply?.role !== "user" ||
-    !isClearConsentPermissionReply(firstConsentReply.text)
+    !isClearConsentPermissionReply(firstConsentReply.text, question.text)
   ) {
     return false;
   }
@@ -676,7 +685,7 @@ export function verifySpokenCallbackConsent(
 
     if (
       firstConsentConfirmation?.role !== "user" ||
-      !isClearConsentPermissionReply(firstConsentConfirmation.text) ||
+      !isClearConsentPermissionReply(firstConsentConfirmation.text, consentQuestion?.text ?? "") ||
       laterConsentRetraction
     ) {
       return {
