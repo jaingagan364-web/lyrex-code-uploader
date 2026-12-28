@@ -795,6 +795,8 @@ test("accepts common natural-language ways callers volunteer scoped storage perm
     "I agree to you using this number for appointment updates.",
     "I authorize you to call me on this number about the appointment.",
     "I consent to you using this number to contact me about the booking.",
+    "I'm happy for you to use this number for the appointment.",
+    "I agree, you can use this number for appointment updates.",
     "My cell is 415-555-1212. You can call me on it about my appointment.",
     "My mobile is 415-555-1212. Feel free to contact me about the booking.",
   ]) {
