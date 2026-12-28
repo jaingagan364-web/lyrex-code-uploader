@@ -81,7 +81,9 @@ export function isClearAffirmativeConsent(text: string): boolean {
       /^i\s+don't mind\s+(?:if you|you)\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)\b.{0,120}$/.test(normalized)) {
     return true;
   }
-  if (/^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,150}$/.test(normalized)) {
+  if (/^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,150}$/.test(normalized) ||
+      /^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:using|calling|contacting|reaching)\b.{0,150}$/.test(normalized) ||
+      /^i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:call|calling|contact|contacting|reach|reaching)\b.{0,150}$/.test(normalized)) {
     return true;
   }
   if (/^(?:i\s+)?(?:have )?no problem with (?:that|it)$/.test(normalized)) {
@@ -94,7 +96,7 @@ export function isClearAffirmativeConsent(text: string): boolean {
   }
 
   const explicitPermissionGrant =
-    /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)[, ]+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+with\s+you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|i\s+agree\s+to\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)\b.{0,180}|(?:it's|it is)\s+(?:okay|fine)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|(?:you\s+can|you\s+may|please|go ahead and|feel free to)\s+(?:save|store|keep|record|retain|note|use)\b.{0,180})$/.test(normalized);
+    /^(?:(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)[, ]+)?(?:(?:i\s+(?:give|grant)\s+(?:you\s+)?permission|you\s+have\s+my\s+permission)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|i\s+consent\s+to\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|i\s+authorize\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)\b.{0,180}|i(?:'m| am)\s+happy\s+with\s+you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,180}|(?:that's|that is|it's|it is)\s+(?:fine|okay|ok)[, ]+(?:(?:you\s+can|you\s+may|please|go ahead and)\s+)?(?:use|call|contact|reach)\b.{0,180}|(?:you\s+can|you\s+may|please|feel free to|go ahead and)\s+(?:use|call|contact|reach)\b.{0,180}|i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:call|calling|contact|contacting|reach|reaching)\b.{0,180}|i\s+agree\s+to\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)\b.{0,180}|(?:it's|it is)\s+(?:okay|fine)\s+to\s+(?:save|store|keep|record|retain|note)\b.{0,180}|(?:you\s+can|you\s+may|please|go ahead and|feel free to)\s+(?:save|store|keep|record|retain|note|use)\b.{0,180})$/.test(normalized);
   if (explicitPermissionGrant) return true;
 
   const affirmativePhrases =
@@ -163,14 +165,14 @@ function isExplicitAdvanceCallbackStorageConsent(
   // complete, explicit grant clause rather than requiring a memorized answer
   // to one exact assistant question.
   const grantStart = normalized.search(
-    /\b(?:i\s+consent\s+to|i\s+authorize(?:\s+you)?\s+to|i\s+(?:give|grant)\s+(?:you\s+)?permission\s+to|you\s+have\s+my\s+permission\s+to|i\s+agree\s+to\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)|i(?:'m|\s+am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)|i(?:'m|\s+am)\s+happy\s+with\s+you\s+(?:saving|storing|keeping|recording|retaining)|i(?:'m|\s+am)\s+(?:okay|fine|comfortable)\s+with\s+you\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)|i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)|(?:it's|it\s+is)\s+(?:okay|fine)\s+to\s+(?:save|store|keep|record|retain|note)|no\s+problem\s+(?:you\s+can\s+)?(?:save|store|keep|record|retain|note)|you\s+can\s+(?:save|store|keep|record|retain|note)|you\s+may\s+(?:save|store|keep|record|retain|note)|please\s+(?:save|store|keep|record|retain|note)|feel\s+free\s+to\s+(?:save|store|keep|record|retain|note)|go\s+ahead\s+and\s+(?:save|store|keep|record|retain|note))\b/,
+    /\b(?:i\s+consent\s+to|i\s+authorize(?:\s+you)?\s+to|i\s+(?:give|grant)\s+(?:you\s+)?permission\s+to|you\s+have\s+my\s+permission\s+to|i\s+agree\s+to\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)|i(?:'m|\s+am)\s+happy\s+for\s+you\s+to\s+(?:save|store|keep|record|retain)|i(?:'m|\s+am)\s+happy\s+with\s+you\s+(?:saving|storing|keeping|recording|retaining)|(?:that's|that\s+is|it's|it\s+is)\s+(?:fine|okay|ok)[, ]+(?:(?:you\s+can|you\s+may|please|go\s+ahead\s+and)\s+)?(?:use|call|contact|reach)|(?:you\s+can|you\s+may|please|feel\s+free\s+to|go\s+ahead\s+and)\s+(?:use|call|contact|reach)|i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:call|calling|contact|contacting|reach|reaching)|i(?:'m|\s+am)\s+(?:okay|fine|comfortable)\s+with\s+you\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)|i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)|(?:it's|it\s+is)\s+(?:okay|fine)\s+to\s+(?:save|store|keep|record|retain|note)|no\s+problem\s+(?:you\s+can\s+)?(?:save|store|keep|record|retain|note)|you\s+can\s+(?:save|store|keep|record|retain|note)|you\s+may\s+(?:save|store|keep|record|retain|note)|please\s+(?:save|store|keep|record|retain|note)|feel\s+free\s+to\s+(?:save|store|keep|record|retain|note)|go\s+ahead\s+and\s+(?:save|store|keep|record|retain|note))\b/,
   );
   if (grantStart < 0) return false;
 
   const grantClause = normalized.slice(grantStart);
   if (!isClearAffirmativeConsent(grantClause)) return false;
 
-  const hasSaveAction = /\b(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)\b/.test(grantClause);
+  const hasSaveAction = /\b(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting|use|using|call|calling|contact|contacting|reach|reaching)\b/.test(grantClause);
   const hasCallbackReference =
     /\b(?:callback|phone|telephone|mobile)\s+number\b/.test(contextual) ||
     /\b(?:my|your|this|that|the|these)\s+(?:(?:test|contact|callback|phone|mobile)\s+)?(?:number|details|information)\b/.test(contextual) ||
