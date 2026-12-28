@@ -18,11 +18,11 @@ export default defineConfig({
           // Supabase is an SSR runtime dependency. Its storage adapter imports
           // the unscoped iceberg-js package, so both it and tslib must be bundled
           // with the @supabase packages in Netlify's generated function.
-          ssr: { noExternal: [/^@supabase\\//, "iceberg-js", "tslib"] },
+          ssr: { noExternal: [/^@supabase\//, "iceberg-js", "tslib"] },
         },
       }
     : {}),
-  tanstackStart: {
+  tanStackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
