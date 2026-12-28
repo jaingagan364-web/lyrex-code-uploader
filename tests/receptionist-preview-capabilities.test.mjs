@@ -50,3 +50,31 @@ test("Preview-disabled receptionist controls are neutral static status text and 
   assert.ok(receptionistPage.includes("Preview-only: browser voice sessions are turned off here."));
   assert.ok(receptionistPage.includes("Your conversation will appear here after the receptionist starts"));
 });
+
+
+test("server exposes an initial provisioning action only for one eligible paid business", () => {
+  const getHandler = provisionRoute.slice(
+    provisionRoute.indexOf("GET: async"),
+    provisionRoute.indexOf("POST: async"),
+  );
+  assert.match(getHandler, /from\("businesses"\)/);
+  assert.match(getHandler, /\.eq\("owner_id", authData\.user\.id\)/);
+  assert.match(getHandler, /\.limit\(2\)/);
+  assert.match(getHandler, /\.eq\("business_id", business\.id\)/);
+  assert.match(getHandler, /\.eq\("status", "active"\)/);
+  assert.match(getHandler, /\.not\("paddle_subscription_id", "is", null\)/);
+  assert.match(getHandler, /\.lte\("current_period_start", now\)/);
+  assert.match(getHandler, /\.gt\("current_period_end", now\)/);
+  assert.match(getHandler, /canProvisionReceptionist/);
+  assert.match(getHandler, /!assistantAlreadyLinked/);
+});
+
+test("Preview can create a receptionist without attempting to start a disabled voice session", () => {
+  assert.match(receptionistPage, /setCanProvision\(capabilities\.canProvisionReceptionist === true\)/);
+  const voiceDisabledBranch = receptionistPage.indexOf(") : !voiceSessionEnabled ? (");
+  const provisionButton = receptionistPage.indexOf("{canProvision && receptionistProvisioningEnabled");
+  assert.ok(voiceDisabledBranch >= 0);
+  assert.ok(provisionButton > voiceDisabledBranch);
+  assert.match(receptionistPage, /onClick=\{createReceptionist\}/);
+  assert.match(receptionistPage, /Voice sessions are disabled in this environment\./);
+});

@@ -46,6 +46,8 @@ type ReceptionistCapabilities = {
   voiceSessionEnabled?: boolean;
   receptionistProvisioningEnabled?: boolean;
   receptionistProfileSyncEnabled?: boolean;
+  canProvisionReceptionist?: boolean;
+  receptionistProvisioningStatus?: string | null;
   error?: string;
 };
 
@@ -112,6 +114,7 @@ function ReceptionistPage() {
         setVoiceSessionEnabled(capabilities.voiceSessionEnabled === true);
         setCanSyncProfile(capabilities.receptionistProfileSyncEnabled === true);
         setReceptionistProvisioningEnabled(capabilities.receptionistProvisioningEnabled === true);
+        setCanProvision(capabilities.canProvisionReceptionist === true);
         setPhase("idle");
       } catch {
         if (cancelled) return;

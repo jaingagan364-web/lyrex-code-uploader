@@ -276,15 +276,58 @@ export const Route = createFileRoute("/api/vapi/provision")({
           );
           const provisioningEnabled =
             process.env["VAPI_PROVISIONING_ENABLED"] === "true" &&
-            hasVapiCoreConfig;
+            hasVapiCoreConfig &&
+            /^[0-9a-f-]{36}$/i.test(process.env["VAPI_TEMPLATE_ASSISTANT_ID"] ?? "");
+
+          // Provisioning is a separate owner action from starting a voice
+          // session. Resolve its availability on page load so a Preview with
+          // voice deliberately disabled can still create the receptionist.
+          let canProvisionReceptionist = false;
+          let receptionistProvisioningStatus: string | null = null;
+          if (provisioningEnabled) {
+            const { data: businesses, error: businessError } = await supabase
+              .from("businesses")
+              .select("id,vapi_assistant_id,vapi_provisioning_status")
+              .eq("owner_id", authData.user.id)
+              .limit(2);
+            if (businessError) throw businessError;
+
+            if (businesses?.length === 1) {
+              const business = businesses[0];
+              receptionistProvisioningStatus =
+                typeof business.vapi_provisioning_status === "string"
+                  ? business.vapi_provisioning_status
+                  : "pending";
+              const now = new Date().toISOString();
+              const { data: subscriptions, error: subscriptionError } = await supabase
+                .from("subscriptions")
+                .select("id")
+                .eq("user_id", authData.user.id)
+                .eq("business_id", business.id)
+                .eq("status", "active")
+                .not("paddle_subscription_id", "is", null)
+                .lte("current_period_start", now)
+                .gt("current_period_end", now)
+                .limit(2);
+              if (subscriptionError) throw subscriptionError;
+
+              const assistantAlreadyLinked =
+                business.vapi_provisioning_status === "provisioned" &&
+                typeof business.vapi_assistant_id === "string" &&
+                Boolean(business.vapi_assistant_id.trim());
+              canProvisionReceptionist =
+                subscriptions?.length === 1 && !assistantAlreadyLinked;
+            }
+          }
+
           return json({
             voiceSessionEnabled:
               process.env["VAPI_LAUNCH_ENABLED"] === "true" &&
               hasVapiCoreConfig,
-            receptionistProvisioningEnabled:
-              provisioningEnabled &&
-              /^[0-9a-f-]{36}$/i.test(process.env["VAPI_TEMPLATE_ASSISTANT_ID"] ?? ""),
+            receptionistProvisioningEnabled: provisioningEnabled,
             receptionistProfileSyncEnabled: provisioningEnabled,
+            canProvisionReceptionist,
+            receptionistProvisioningStatus,
           });
         } catch (error) {
           console.error(
