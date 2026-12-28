@@ -50,6 +50,24 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
 });
 
+test("Vercel custom staging alias is not misrepresented as SSO-protected", () => {
+  const recoveryPlan = readFileSync(
+    join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
+    "utf8",
+  );
+
+  assert.ok(runbook.includes("calendar-staging.febily.com"));
+  assert.ok(runbook.includes("`all_except_custom_domains`"));
+  assert.ok(runbook.includes("the custom-domain alias is excluded from Vercel SSO"));
+  assert.ok(runbook.includes("Password Protection and Trusted IPs are disabled"));
+  assert.ok(runbook.includes("generated deployment-specific `*.vercel.app` URL is the SSO-protected Preview URL"));
+  assert.ok(runbook.includes("treat that alias as publicly reachable"));
+  assert.ok(runbook.includes("Removing/reassigning this alias or broadening project SSO protection is an owner-approved domain/access-control change"));
+  assert.ok(recoveryPlan.includes("Treat `calendar-staging.febily.com` as publicly reachable"));
+  assert.ok(recoveryPlan.includes("The generated `*.vercel.app` deployment URL is the SSO-protected path"));
+  assert.ok(recoveryPlan.includes("changing protection to `all` on this shared project could also block `www.febily.com`"));
+});
+
 test("Netlify Production merge cannot accidentally publish through the separate Vercel Git integration", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
