@@ -7,9 +7,19 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
 
   // Classify the intent, not a memorized sentence. The question must be about
   // permission to save or use a phone number for this booking/appointment.
+  // Require an actual permission construction. A question mark elsewhere in
+  // the same transcript fragment (for example, a phone-number read-back)
+  // must never turn a declarative storage statement into a consent prompt.
   const asksPermission =
-    /\?/.test(normalized) ||
-    /\b(?:may|can|could|would|should\s+i|do\s+you\s+want\s+me\s+to|would\s+you\s+like\s+me\s+to|is it okay if|would it be okay if|would you mind if|do you mind if|do i have your permission to|can i get your permission to)\b/.test(normalized);
+    /\b(?:may|can|could|should)\s+(?:i|we)\b/.test(normalized) ||
+    /\bwould\s+(?:you\s+mind|it\s+be\s+(?:okay|ok|fine|all\s+right|alright))\b/.test(normalized) ||
+    /\bdo\s+you\s+mind\s+if\b/.test(normalized) ||
+    /\bdo\s+you\s+want\s+me\s+to\b/.test(normalized) ||
+    /\bwould\s+you\s+like\s+me\s+to\b/.test(normalized) ||
+    /\bis\s+it\s+(?:okay|ok|fine)\s+(?:if|for)\s+(?:i|we|us)\b/.test(normalized) ||
+    /\bdo\s+i\s+have\s+your\s+permission\s+to\b/.test(normalized) ||
+    /\bcan\s+i\s+get\s+your\s+permission\s+to\b/.test(normalized) ||
+    /\bare\s+you\s+comfortable\s+with\s+(?:me|us)\b/.test(normalized);
   const mentionsNumber =
     /\b(?:callback|phone|telephone|contact|mobile)\s+number\b/.test(normalized) ||
     /\b(?:this|your|the)\s+(?:(?:callback|phone|test|contact|mobile)\s+){0,2}number\b/.test(normalized) ||
@@ -20,8 +30,11 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
     /\b(?:save|saved|saving|store|stored|storing|keep|kept|keeping|retain|retained|retaining|record|recorded|recording|note|noted|noting|write down|use|used|using|put|call|called|calling|contact|contacted|contacting|reach|reached|reaching)\b/.test(normalized);
   const hasBroadPurpose =
     /\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized);
+  const questionMarkCount = (normalized.match(/\?/g) ?? []).length;
   const addsAnotherQuestion =
-    /,\s*and\s+(?:what|when|where|which|who|how|can you|could you|would you|may i|do you)\b/.test(normalized);
+    questionMarkCount > 1 ||
+    /,\s*(?:and\s+)?(?:what|when|where|which|who|how|can|could|would|may|do|does|did|is|are|will|should)\b/.test(normalized) ||
+    /\?[\s\S]*\b(?:and\s+)?(?:what|when|where|which|who|how|can|could|would|may|do|does|did|is|are|will|should)\b/.test(normalized);
 
   if (
     !asksPermission ||
