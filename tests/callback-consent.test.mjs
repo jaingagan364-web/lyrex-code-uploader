@@ -106,11 +106,17 @@ test("does not infer storage permission from unrelated or compound questions", (
 });
 
 test("a yes to a negative storage question is not treated as permission to retain the number", () => {
-  const artifact = transcript(
+  const ordinaryArtifact = transcript(
     ["assistant", "May I not save this number for appointment-related contact?"],
     ["user", "Yes."],
   );
-  assert.equal(hasConfirmedCallbackStorageConsent(artifact), false);
+  const stagingArtifact = transcript(
+    ["assistant", "May I not save this test number only on the staging appointment record for verification?"],
+    ["user", "Yes."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(ordinaryArtifact), false);
+  assert.equal(hasConfirmedCallbackStorageConsent(stagingArtifact, true), false);
 });
 
 
