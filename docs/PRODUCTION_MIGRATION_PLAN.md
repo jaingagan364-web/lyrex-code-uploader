@@ -75,7 +75,7 @@ The local rehearsal is meaningful evidence that the ordered changes can be appli
 30. `20261225125758_account_export_vapi_usage_rpc.sql`
 31. `20261227132936_paddle_customer_ownership_intents.sql`
 32. `20261228065304_paddle_checkout_identity_upsert_permissions.sql`
-33. `20261228100000_google_calendar_pending_selection.sql`
+33. `20261228092816_google_calendar_pending_selection.sql`
 
 ### Six original migrations excluded or replaced
 

@@ -189,7 +189,7 @@ test("first-time Google OAuth stages an encrypted pending grant instead of assum
 });
 
 test("pending Calendar selection is owner-scoped and exposes only writable unassigned calendars", () => {
-  const migration = read("../supabase/migrations/20261228100000_google_calendar_pending_selection.sql");
+  const migration = read("../supabase/migrations/20261228092816_google_calendar_pending_selection.sql");
   assert.ok(migration.includes("business_calendar_pending_connections"));
   assert.ok(migration.includes("refresh_token_encrypted"));
   assert.ok(migration.includes("expires_at"));

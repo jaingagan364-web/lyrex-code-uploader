@@ -43,7 +43,7 @@ test("guarded local rehearsal applies the complete 33-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
   assert.ok(scriptMigrations.includes("20261227132936_paddle_customer_ownership_intents.sql"));
   assert.ok(scriptMigrations.includes("20261228065304_paddle_checkout_identity_upsert_permissions.sql"));
-  assert.ok(scriptMigrations.includes("20261228100000_google_calendar_pending_selection.sql"));
+  assert.ok(scriptMigrations.includes("20261228092816_google_calendar_pending_selection.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -88,7 +88,7 @@ test("guarded local rehearsal runs all eighteen documented rollback-only SQL reg
   assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
   assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
   assert.ok(scriptTests.includes("20261227132936_paddle_customer_ownership_test.sql"));
-  assert.ok(scriptTests.includes("20261228100000_google_calendar_pending_selection_test.sql"));
+  assert.ok(scriptTests.includes("20261228092816_google_calendar_pending_selection_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -364,11 +364,11 @@ test("owner booking reconciliation checks the selected writable Calendar before 
 
 test("pending Calendar OAuth credentials are encrypted, short-lived, and protected by service-role-only RLS", () => {
   const migration = readFileSync(
-    join(root, "supabase/migrations/20261228100000_google_calendar_pending_selection.sql"),
+    join(root, "supabase/migrations/20261228092816_google_calendar_pending_selection.sql"),
     "utf8",
   );
   const sqlTest = readFileSync(
-    join(root, "supabase/tests/20261228100000_google_calendar_pending_selection_test.sql"),
+    join(root, "supabase/tests/20261228092816_google_calendar_pending_selection_test.sql"),
     "utf8",
   );
   const callback = readFileSync(
