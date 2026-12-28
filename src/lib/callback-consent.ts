@@ -134,14 +134,21 @@ export function isClearAffirmativeConsent(text: string): boolean {
 
 
 function isClearConsentPermissionReply(text: string, questionText: string): boolean {
-  if (isClearAffirmativeConsent(text)) return true;
-
   const normalized = text
     .toLowerCase()
     .replace(/[’]/g, "'")
     .replace(/[.,!?;:]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
+
+  // The assistant's permission prompt is limited to appointment-related use.
+  // A reply that expands the purpose to marketing, promotions, or unrelated
+  // future contact must not be treated as consent to that narrower request.
+  if (/\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized)) {
+    return false;
+  }
+  if (isClearAffirmativeConsent(text)) return true;
+
   const normalizedQuestion = questionText
     .toLowerCase()
     .replace(/[’]/g, "'")
@@ -152,12 +159,18 @@ function isClearConsentPermissionReply(text: string, questionText: string): bool
   const yesDontMindReply = /^(?:yes|yeah|yep|yup|sure)[, ]+(?:i\s+)?don't mind\b/;
   const noMindReply = /^(?:no[, ]+)?(?:i\s+)?don't mind\b/;
   const noNotAtAllReply = /^(?:no[, ]+)?not at all$/;
+  const noFineReply = /^no[, ]+(?:(?:that's|that is|it's|it is)\\s+)?(?:fine|okay|ok|all right|alright)(?:\\s+(?:with me|by me))?$/;
 
   if (yesDontMindReply.test(normalized)) {
     const remainder = normalized.replace(yesDontMindReply, "").trim();
     return !conditionalOrRefusal.test(remainder);
   }
-  if (asksWhetherTheCallerMinds && noNotAtAllReply.test(normalized)) return true;
+  if (
+    asksWhetherTheCallerMinds &&
+    (noNotAtAllReply.test(normalized) || noFineReply.test(normalized))
+  ) {
+    return true;
+  }
   if (!asksWhetherTheCallerMinds || !noMindReply.test(normalized)) return false;
 
   const remainder = normalized.replace(noMindReply, "").trim();
