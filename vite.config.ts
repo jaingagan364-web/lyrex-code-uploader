@@ -10,7 +10,18 @@ import netlify from "@netlify/vite-plugin-tanstack-start";
 const isNetlifyBuild = process.env["NETLIFY"] === "true";
 
 export default defineConfig({
-  ...(isNetlifyBuild ? { nitro: false, vite: { plugins: [netlify()] } } : {}),
+  ...(isNetlifyBuild
+    ? {
+        nitro: false,
+        vite: {
+          plugins: [netlify()],
+          // Supabase is an SSR runtime dependency. Vite normally externalizes
+          // Node dependencies, but Netlify's generated function must carry the
+          // complete Supabase package graph in its function bundle.
+          ssr: { noExternal: [/^@supabase\\//, "tslib"] },
+        },
+      }
+    : {}),
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
