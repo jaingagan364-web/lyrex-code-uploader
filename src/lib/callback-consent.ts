@@ -191,7 +191,8 @@ function isExplicitAdvanceCallbackStorageConsent(
   const hasSaveAction = /\b(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting|use|using|call|calling|contact|contacting|reach|reaching)\b/.test(grantClause);
   const hasCallbackReference =
     /\b(?:callback|phone|telephone|mobile)\s+number\b/.test(contextual) ||
-    /\b(?:my|your|this|that|the|these)\s+(?:(?:test|contact|callback|phone|mobile)\s+)?(?:number|details|information)\b/.test(contextual) ||
+    /\b(?:my|your|this|that|the|these)\s+(?:(?:test|contact|callback|phone|mobile|cell)\s+)?(?:number|details|information|info)\b/.test(contextual) ||
+    /\b(?:my|your|this|that|the)\s+(?:phone|mobile|cell|callback)\b/.test(contextual) ||
     /\btest\s+details\b/.test(contextual) ||
     /\bcontact\s+details\b/.test(contextual);
   const hasBroadPurpose =
