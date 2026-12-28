@@ -148,13 +148,20 @@ function isClearConsentPermissionReply(text: string, questionText: string): bool
     .replace(/\s+/g, " ")
     .trim();
   const asksWhetherTheCallerMinds = /\b(?:would|do)\s+you\s+mind\b/.test(normalizedQuestion);
+  const conditionalOrRefusal = /\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/;
+  const yesDontMindReply = /^(?:yes|yeah|yep|yup|sure)[, ]+(?:i\s+)?don't mind\b/;
   const noMindReply = /^(?:no[, ]+)?(?:i\s+)?don't mind\b/;
   const noNotAtAllReply = /^(?:no[, ]+)?not at all$/;
-  if (asksWhetherTheCallerMinds && noNotAtAllReply.test(normalized)) return true;
 
+  if (yesDontMindReply.test(normalized)) {
+    const remainder = normalized.replace(yesDontMindReply, "").trim();
+    return !conditionalOrRefusal.test(remainder);
+  }
+  if (asksWhetherTheCallerMinds && noNotAtAllReply.test(normalized)) return true;
   if (!asksWhetherTheCallerMinds || !noMindReply.test(normalized)) return false;
+
   const remainder = normalized.replace(noMindReply, "").trim();
-  return !/\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(remainder);
+  return !conditionalOrRefusal.test(remainder);
 }
 
 
