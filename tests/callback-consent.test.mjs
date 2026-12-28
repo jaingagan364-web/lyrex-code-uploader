@@ -107,6 +107,7 @@ test("accepts ordinary natural-language affirmative replies without exact keywor
     "sure thing", "you bet", "sounds good", "looks good to me", "that's fine",
     "that works for me", "go ahead", "please do", "I don't mind", "I'm okay with that",
     "I'm comfortable with that", "yep, that's alright", "correct", "exactly",
+    "Yeah, I don't mind", "Yes, I don't mind", "Sure, I don't mind.",
     "Yes, you can save it for the appointment.",
     "Sure, keep it with the booking.",
   ]) {
@@ -137,7 +138,16 @@ test("rejects conditional or qualified natural-language permission grants", () =
 });
 
 test("rejects negative, hesitant, or qualified replies", () => {
-  for (const reply of ["no", "not really", "I don't think so", "okay, I guess", "yes, but don't save it", "sure, maybe"]) {
+  for (const reply of [
+    "no",
+    "not really",
+    "I don't think so",
+    "okay, I guess",
+    "yes, but don't save it",
+    "sure, maybe",
+    "Yeah, I don't mind, but don't save my number.",
+    "Yes, I don't mind if you call, but do not keep the number.",
+  ]) {
     assert.equal(isClearAffirmativeConsent(reply), false, reply);
   }
 });
