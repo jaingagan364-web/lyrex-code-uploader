@@ -72,21 +72,33 @@ export function isClearAffirmativeConsent(text: string): boolean {
 
   if (!normalized) return false;
 
-  // Common spoken affirmative idioms are intentional exceptions to the
-  // generic negative-word check ("no problem", "I don't mind").
-  if (/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)(?:\s+(?:at all|thanks|thank you|(?:you can|please|go ahead and)\s+(?:save|store|keep|record|retain|note)\b.{0,120}))?$/.test(normalized)) {
+  // Spoken idioms such as "no problem" and "I don't mind" are affirmative
+  // only when the rest of the same turn contains no refusal or condition.
+  // Strip the idiom itself before checking so its own "no"/"don't" does not
+  // accidentally override the affirmative meaning.
+  const hasConditionalOrRefusal = (value: string) =>
+    /\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|i guess|i suppose|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(value);
+
+  const noProblem = /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)\b/.test(normalized);
+  if (
+    noProblem &&
+    !hasConditionalOrRefusal(normalized.replace(/^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:no problem|no worries)\b[\s,]*/, ""))
+  ) {
     return true;
   }
-  if (/^(?:i\s+)?don't mind(?:\s+(?:at all|if you do|you doing that|you saving it|you storing it|you keeping it))?$/.test(normalized) ||
-      /^i\s+don't mind\s+(?:if you|you)\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)\b.{0,120}$/.test(normalized)) {
+
+  const dontMind = /^(?:i\s+)?don't mind\b/.test(normalized);
+  if (
+    dontMind &&
+    !hasConditionalOrRefusal(normalized.replace(/^(?:i\s+)?don't mind\b[\s,]*/, ""))
+  ) {
     return true;
   }
-  if (/^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining)\b.{0,150}$/.test(normalized) ||
-      /^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:using|calling|contacting|reaching)\b.{0,150}$/.test(normalized) ||
-      /^i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:call|calling|contact|contacting|reach|reaching)\b.{0,150}$/.test(normalized)) {
-    return true;
-  }
-  if (/^(?:i\s+)?(?:have )?no problem with (?:that|it)$/.test(normalized)) {
+
+  if (
+    /^(?:i'm|i am)\s+(?:okay|fine|comfortable)\s+with you\s+(?:saving|storing|keeping|recording|retaining|using|calling|contacting|reaching)\b.{0,150}$/.test(normalized) &&
+    !hasConditionalOrRefusal(normalized)
+  ) {
     return true;
   }
 
