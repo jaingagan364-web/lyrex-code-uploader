@@ -31,7 +31,8 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
   const hasBroadPurpose =
     /\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized);
   const negatesStorageAction =
-    /\b(?:not|never|don't|do not|didn't|did not|won't|wouldn't|can't|cannot|avoid|without)\s+(?:ever\s+)?(?:to\s+)?(?:save|saving|store|storing|keep|keeping|retain|retaining|record|recording|note|noting)\b/.test(normalized);
+    /\b(?:not|never|don't|do not|didn't|did not|won't|wouldn't|can't|cannot|avoid|without)\s+(?:ever\s+)?(?:to\s+)?(?:save|saving|store|storing|keep|keeping|retain|retaining|record|recording|note|noting)\b/.test(normalized) ||
+    /\b(?:skip|refrain\s+from|opt\s+out\s+of|decline\s+to)\s+(?:ever\s+)?(?:save|saving|store|storing|keep|keeping|retain|retaining|record|recording|note|noting)\b/.test(normalized);
   const questionMarkCount = (normalized.match(/\?/g) ?? []).length;
   const addsAnotherQuestion =
     questionMarkCount > 1 ||
