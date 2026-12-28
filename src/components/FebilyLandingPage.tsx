@@ -436,7 +436,7 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
     if (identityResponse.status === 409) {
       if (identity.code === "subscription_already_exists") {
         alert(identity.error || "Your account already has an active subscription. Open the Dashboard to manage it.");
-        window.location.assign("/setup");
+        window.location.assign("/dashboard");
         return;
       }
 
