@@ -792,15 +792,15 @@ function ReceptionistPage() {
               </p>
             )}
             <p>
-              This is the website voice-session layer. Phone-number activation,
-              per-business calendar connections, and assistant provisioning
-              must be completed before customer production use.
+              This is the website voice-session layer. Live voice sessions,
+              phone-number activation, and per-business Calendar booking must be
+              configured and verified before customer production use.
             </p>
           </div>
         </div>
 
         <p className="mt-5 text-center text-sm text-white/50">
-          Need to finish your business profile?{" "}
+          Need to review or update your business details?{" "}
           <a href="/setup" className="text-white underline underline-offset-4">
             Open business setup
           </a>

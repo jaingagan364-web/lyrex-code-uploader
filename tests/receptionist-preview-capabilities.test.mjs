@@ -78,3 +78,17 @@ test("Preview can create a receptionist without attempting to start a disabled v
   assert.match(receptionistPage, /onClick=\{createReceptionist\}/);
   assert.match(receptionistPage, /Voice sessions are disabled in this environment\./);
 });
+
+
+test("Receptionist guidance stays accurate after business setup and assistant provisioning", () => {
+  assert.match(receptionistPage, /Need to review or update your business details\?/);
+  assert.doesNotMatch(receptionistPage, /Need to finish your business profile\?/);
+  assert.match(
+    receptionistPage,
+    /Live voice sessions,[\s\S]{0,120}phone-number activation,[\s\S]{0,120}per-business Calendar booking must be[\s\S]{0,80}configured and verified before customer production use/,
+  );
+  assert.doesNotMatch(
+    receptionistPage,
+    /per-business calendar connections, and assistant provisioning\s+must be completed before customer production use/,
+  );
+});
