@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 31-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 32-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,7 +33,7 @@ test("guarded local rehearsal applies the complete 31-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 31);
+  assert.equal(scriptMigrations.length, 32);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -42,6 +42,7 @@ test("guarded local rehearsal applies the complete 31-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261225000100_unindexed_foreign_key_indexes.sql"));
   assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
   assert.ok(scriptMigrations.includes("20261227132936_paddle_customer_ownership_intents.sql"));
+  assert.ok(scriptMigrations.includes("20261228000100_paddle_checkout_identity_upsert_permissions.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
