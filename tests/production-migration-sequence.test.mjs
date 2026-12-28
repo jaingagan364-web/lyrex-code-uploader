@@ -31,6 +31,22 @@ test("local Production backup tools default to the Linux Desktop backup folder a
   assert.ok(!backupInspector.includes("/mnt/c/Users/"));
 });
 
+test("Production recovery plan matches the authoritative 33-migration and 18-test runbook contract", () => {
+  const recoveryPlan = readFileSync(
+    join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
+    "utf8",
+  );
+
+  assert.ok(recoveryPlan.includes("checksums for all 33 ordered Production SQL migration files"));
+  assert.ok(recoveryPlan.includes("Execute only the 33 files in the exact order listed in Section 3"));
+  assert.ok(recoveryPlan.includes("33 ordered Production migrations and eighteen rollback-only SQL tests"));
+  assert.ok(recoveryPlan.includes("passed all 33 migrations and 18 rollback-only tests"));
+  assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
+  assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
+  assert.doesNotMatch(recoveryPlan, /current 32-migration sequence/);
+  assert.doesNotMatch(recoveryPlan, /current guarded rehearsal and runbook define 32 ordered Production migrations/);
+});
+
 test("guarded local rehearsal applies the complete 33-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
