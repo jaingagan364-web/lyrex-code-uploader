@@ -5,7 +5,7 @@
 
 set -euo pipefail
 
-BACKUP="${BACKUP:-/mnt/c/Users/gagan jain/Desktop/Febily-Production-Backup-2026-12-18}"
+BACKUP="${BACKUP:-$HOME/Desktop/Febily-Production-Backup-2026-12-18}"
 
 fail() {
   printf '\nSTOP: %s\n' "$*" >&2
