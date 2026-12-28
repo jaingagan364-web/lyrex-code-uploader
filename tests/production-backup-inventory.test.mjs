@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
-import { cpSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -88,6 +88,7 @@ test("backup inventory defaults to the Linux user's Desktop backup folder when B
   const source = createBackupDirectory();
   const backup = join(home, "Desktop", "Febily-Production-Backup-2026-12-18");
   try {
+    mkdirSync(join(home, "Desktop"), { recursive: true });
     cpSync(source, backup, { recursive: true });
     const env = { ...process.env, HOME: home };
     delete env.BACKUP;
