@@ -857,3 +857,31 @@ test("a later request not to call, contact, or retain the number overrides earli
   }
 });
 
+test("accepts a natural no-problem response to the separate appointment-contact permission question", () => {
+  const details = {
+    serviceName: "Test haircut",
+    date: "2026-12-29",
+    time: "10 AM",
+    customerName: "Jordan Miles",
+  };
+  const artifact = transcript(
+    [
+      "assistant",
+      "I have a Test haircut for Tuesday, December 29 at 10 AM with Jordan Miles, callback 415-555-1212. Is that correct?",
+    ],
+    ["user", "Yes, that's correct."],
+    [
+      "assistant",
+      "May I keep this number only for appointment-related contact?",
+    ],
+    ["user", "I have no problem with that."],
+    ["assistant", "Thank you."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, callbackNumber, details),
+    { ok: true },
+  );
+});
+
