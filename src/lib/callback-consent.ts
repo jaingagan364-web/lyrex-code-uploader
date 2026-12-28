@@ -34,6 +34,8 @@ export function isCallbackConsentQuestion(text: string, stagingTestMode = false)
   const addsAnotherQuestion =
     questionMarkCount > 1 ||
     /,\s*(?:and\s+)?(?:what|when|where|which|who|how|can|could|would|may|do|does|did|is|are|will|should)\b/.test(normalized) ||
+    /\b(?:and|but|also)\s+(?:what|when|where|which|who|how|can|could|would|may|do|does|did|is|are|will|should)\b/.test(normalized) ||
+    /[;—–]\s*(?:and\s+)?(?:what|when|where|which|who|how|can|could|would|may|do|does|did|is|are|will|should)\b/.test(normalized) ||
     /\?[\s\S]*\b(?:and\s+)?(?:what|when|where|which|who|how|can|could|would|may|do|does|did|is|are|will|should)\b/.test(normalized);
 
   if (
