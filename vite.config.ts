@@ -15,10 +15,10 @@ export default defineConfig({
         nitro: false,
         vite: {
           plugins: [netlify()],
-          // Supabase is an SSR runtime dependency. Vite normally externalizes
-          // Node dependencies, but Netlify's generated function must carry the
-          // complete Supabase package graph in its function bundle.
-          ssr: { noExternal: [/^@supabase\//, "tslib"] },
+          // Supabase is an SSR runtime dependency. Its storage adapter imports
+          // the unscoped iceberg-js package, so both it and tslib must be bundled
+          // with the @supabase packages in Netlify's generated function.
+          ssr: { noExternal: [/^@supabase\\//, "iceberg-js", "tslib"] },
         },
       }
     : {}),
