@@ -16,6 +16,7 @@ test("the sign-in screen exposes a dedicated forgot-password action", () => {
 
 test("password reset emails return to the account page and preserve the requested destination", () => {
   assert.ok(account.includes("supabase.auth.resetPasswordForEmail(email.trim()"));
+  assert.ok(account.includes("redirectTo: recoveryUrl.toString()"));
   assert.ok(account.includes('new URL("/account", window.location.origin)'));
   assert.ok(account.includes('recoveryUrl.searchParams.set("recovery", "1")'));
   assert.ok(account.includes('recoveryUrl.searchParams.set("plan", requestedPlan)'));
