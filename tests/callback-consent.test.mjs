@@ -107,7 +107,6 @@ test("accepts ordinary natural-language affirmative replies without exact keywor
     "sure thing", "you bet", "sounds good", "looks good to me", "that's fine",
     "that works for me", "go ahead", "please do", "I don't mind", "I'm okay with that",
     "I'm comfortable with that", "yep, that's alright", "correct", "exactly",
-    "Yeah, I don't mind", "Yes, I don't mind", "Sure, I don't mind.",
     "Yes, you can save it for the appointment.",
     "Sure, keep it with the booking.",
   ]) {
@@ -202,6 +201,31 @@ test("recognizes a naturally phrased permission question split across assistant 
     ["user", "Sounds good to me."],
   );
   assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
+});
+
+test("accepts a natural yeah-I-don't-mind reply only to the permission question", () => {
+  for (const reply of ["Yeah, I don't mind.", "Yes, I don't mind.", "Sure, I don't mind."]) {
+    const artifact = transcript(validReadBack, validNumberReply, validPermissionQuestion, ["user", reply]);
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), true, reply);
+    assert.deepEqual(
+      verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails),
+      { ok: true },
+      reply,
+    );
+  }
+
+  for (const reply of [
+    "Yeah, I don't mind, but don't save my number.",
+    "Sure, I don't mind if you call, but do not keep the number.",
+  ]) {
+    assert.equal(
+      hasConfirmedCallbackStorageConsent(transcript(validPermissionQuestion, ["user", reply])),
+      false,
+      reply,
+    );
+  }
+
+  assert.equal(isClearBookingDetailConfirmation("Yeah, I don't mind."), false);
 });
 
 test("early callback-consent gate accepts only an immediate affirmative grant", () => {
