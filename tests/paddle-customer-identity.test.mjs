@@ -152,8 +152,8 @@ test("only an existing subscription redirects checkout to Dashboard; ownership c
     landingPage.indexOf("if (!identityResponse.ok"),
   );
   assert.ok(conflictHandler.includes('identity.code === "subscription_already_exists"'));
-  assert.equal((conflictHandler.match(/window\\.location\\.assign\\("\\/dashboard"\\)/g) ?? []).length, 1);
-  assert.equal((conflictHandler.match(/window\\.location\\.assign\\("\\/setup"\\)/g) ?? []).length, 0);
+  assert.equal(conflictHandler.split('window.location.assign("/dashboard")').length - 1, 1);
+  assert.equal(conflictHandler.split('window.location.assign("/setup")').length - 1, 0);
   assert.match(conflictHandler, /setCheckoutError\(identity\.error/);
   assert.match(conflictHandler, /billing-identity failures must/);
   assert.ok(landingPage.includes('role="alert"'));
