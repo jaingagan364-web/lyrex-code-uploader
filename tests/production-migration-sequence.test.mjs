@@ -31,6 +31,23 @@ test("local Production backup tools default to the Linux Desktop backup folder a
   assert.ok(!backupInspector.includes("/mnt/c/Users/"));
 });
 
+test("Production recovery plan does not assume the blocked Vercel Hobby path or promote the private Netlify Preview", () => {
+  const recoveryPlan = readFileSync(
+    join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
+    "utf8",
+  );
+
+  assert.ok(recoveryPlan.includes("Resolve and approve the Production host before any code cutover"));
+  assert.ok(recoveryPlan.includes("do not merge PR #1 to trigger Vercel Production"));
+  assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
+  assert.ok(recoveryPlan.includes("do not make the existing review Preview public as a test"));
+  assert.ok(recoveryPlan.includes("all deployments require team SSO"));
+  assert.ok(recoveryPlan.includes("public customer-facing Production ingress and private Deploy Preview access-control split"));
+  assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
+  assert.doesNotMatch(recoveryPlan, /Merging is the Production code cutover because `main` is the Vercel Production branch/);
+  assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
+});
+
 test("Production recovery plan matches the authoritative 33-migration and 18-test runbook contract", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
