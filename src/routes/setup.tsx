@@ -476,16 +476,6 @@ const [faqs, setFaqs] = useState("");
           : calendarParam === "cancelled"
             ? "Google Calendar connection was cancelled."
             : "";
-    if (returnedCalendarMessage) {
-      setCalendarMessage(returnedCalendarMessage);
-    }
-    void loadCalendarConnection().then(() => {
-      // Loading the existing connection may clear transient status messages;
-      // preserve the actionable OAuth conflict after the connection refresh.
-      if (returnedCalendarMessage) setCalendarMessage(returnedCalendarMessage);
-    });
-    void loadVapiPhoneNumber();
-
     async function loadBusiness() {
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -556,6 +546,24 @@ setFaqs(
     ? ""
     : JSON.stringify(business.faqs, null, 2)
 );
+
+          // Only check business-scoped integrations after the owner profile exists.
+          // A brand-new account should not see a false Calendar connection error.
+          void loadCalendarConnection().then(() => {
+            // Preserve an actionable OAuth return message after status refresh.
+            if (returnedCalendarMessage) setCalendarMessage(returnedCalendarMessage);
+          });
+          void loadVapiPhoneNumber();
+        } else {
+          setCalendarStatus("not_connected");
+          setCalendarEmail("");
+          setCalendars([]);
+          setCalendarMessage(
+            returnedCalendarMessage || "Save your business details first, then connect its Google Calendar.",
+          );
+          setConnectedVapiPhone(null);
+          setPhoneNumberActivationAvailable(false);
+          setVapiPhoneMessage("");
         }
       } catch (error) {
        if (!cancelled) {
@@ -651,7 +659,12 @@ faqs: parseFaqsField(faqs),
         throw new Error(result.error || "Could not save your business details.");
       }
 
-      if (result.businessId) setBusinessId(result.businessId);
+      if (result.businessId) {
+        setBusinessId(result.businessId);
+        // The profile now exists; load its integrations without forcing a page refresh.
+        void loadCalendarConnection();
+        void loadVapiPhoneNumber();
+      }
       setProfileDirty(false);
       setMessageTone("success");
       setMessage(result.message || "Business details saved.");
@@ -1005,7 +1018,7 @@ faqs: parseFaqsField(faqs),
                 <button
                   type="button"
                   onClick={connectGoogleCalendar}
-                  disabled={legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty || calendarDisconnectPending}
+                  disabled={!businessId || legalAcceptanceRequired || calendarBusy || calendarStatus === "loading" || !calendarConsentAcknowledged || profileDirty || calendarDisconnectPending}
                   className="rounded-xl border border-emerald-300/40 px-4 py-2.5 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:opacity-50"
                 >
                   {calendarBusy
@@ -1037,7 +1050,10 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
               {calendarMessage && (
-                <p role="status" className={`mt-3 text-sm leading-6 ${calendarStatus === "unavailable" ? "text-amber-200" : "text-emerald-300"}`}>
+                <p
+                  role={calendarStatus === "error" ? "alert" : "status"}
+                  className={`mt-3 text-sm leading-6 ${!businessId || calendarStatus === "unavailable" ? "text-amber-200" : calendarStatus === "error" ? "text-rose-300" : "text-emerald-300"}`}
+                >
                   {calendarMessage}
                 </p>
               )}
@@ -1055,13 +1071,15 @@ faqs: parseFaqsField(faqs),
                   </p>
                 </div>
                 <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/70">
-                  {connectedVapiPhone
-                    ? phoneNumberActivationAvailable
-                      ? "Connected"
-                      : "Saved · unavailable here"
-                    : phoneNumberActivationAvailable
-                      ? "Not connected"
-                      : "Activation unavailable here"}
+                  {!businessId
+                    ? "Setup required"
+                    : connectedVapiPhone
+                      ? phoneNumberActivationAvailable
+                        ? "Connected"
+                        : "Saved · unavailable here"
+                      : phoneNumberActivationAvailable
+                        ? "Not connected"
+                        : "Activation unavailable here"}
                 </span>
               </div>
 
@@ -1071,13 +1089,17 @@ faqs: parseFaqsField(faqs),
                 </p>
               )}
 
-              {!phoneNumberActivationAvailable && (
+              {!businessId ? (
+                <p role="status" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-100/85">
+                  Save your business details first. Phone-number connection options are checked after the business profile has been created.
+                </p>
+              ) : !phoneNumberActivationAvailable ? (
                 <p role="status" className="mt-3 rounded-xl border border-amber-300/20 bg-amber-300/[0.06] p-3 text-xs leading-5 text-amber-100/85">
                   {connectedVapiPhone
                     ? "This phone-number mapping is saved, but phone activation is unavailable on this deployment. Your existing Vapi number and saved mapping have not been changed. You can still disconnect the Febily mapping."
                     : "Phone-number activation is unavailable on this deployment. Importing or connecting a number is disabled here."}
                 </p>
-              )}
+              ) : null}
 
               {connectedVapiPhone ? (
                 <div className={phoneNumberActivationAvailable
