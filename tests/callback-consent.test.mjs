@@ -91,6 +91,10 @@ test("does not infer storage permission from unrelated or compound questions", (
     "May I not save this number for appointment-related contact?",
     "Would you mind if I didn't keep this number for the booking?",
     "Can I avoid storing your callback number for this appointment?",
+    "Can I skip saving your callback number for this appointment?",
+    "May I refrain from storing this number for the booking?",
+    "Could I opt out of retaining the callback number for appointment contact?",
+    "May I decline to keep this number for the appointment?",
   ]) {
     assert.equal(isCallbackConsentQuestion(wording), false, wording);
   }
