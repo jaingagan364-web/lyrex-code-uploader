@@ -281,7 +281,10 @@ begin
     and not has_table_privilege('service_role', 'public.paddle_customer_ownership', 'INSERT')
     and has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'email_hmac', 'INSERT')
     and has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'user_id', 'INSERT')
-    and has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'expires_at', 'UPDATE');
+    and has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'email_hmac', 'UPDATE')
+    and has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'user_id', 'UPDATE')
+    and has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'expires_at', 'UPDATE')
+    and not has_column_privilege('service_role', 'public.paddle_checkout_identity_intents', 'created_at', 'UPDATE');
 
   v_row_level_security_forced := exists (
     select 1
