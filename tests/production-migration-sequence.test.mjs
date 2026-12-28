@@ -18,7 +18,7 @@ const googleGenerationTest = readFileSync(
   "utf8",
 );
 
-test("guarded local rehearsal applies the complete 32-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 33-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -33,7 +33,7 @@ test("guarded local rehearsal applies the complete 32-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 32);
+  assert.equal(scriptMigrations.length, 33);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -43,6 +43,7 @@ test("guarded local rehearsal applies the complete 32-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261225125758_account_export_vapi_usage_rpc.sql"));
   assert.ok(scriptMigrations.includes("20261227132936_paddle_customer_ownership_intents.sql"));
   assert.ok(scriptMigrations.includes("20261228065304_paddle_checkout_identity_upsert_permissions.sql"));
+  assert.ok(scriptMigrations.includes("20261228100000_google_calendar_pending_selection.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -52,11 +53,11 @@ test("guarded local rehearsal applies the complete 32-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all seventeen documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all eighteen documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 17);
+  assert.equal(scriptTests.length, 18);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -87,6 +88,7 @@ test("guarded local rehearsal runs all seventeen documented rollback-only SQL re
   assert.ok(scriptTests.includes("20261225000100_unindexed_foreign_key_indexes_test.sql"));
   assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
   assert.ok(scriptTests.includes("20261227132936_paddle_customer_ownership_test.sql"));
+  assert.ok(scriptTests.includes("20261228100000_google_calendar_pending_selection_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -357,4 +359,43 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   assert.ok(regression.includes("v_expired_status is distinct from 'uncertain'"));
   assert.ok(regression.includes("v_wrong_owner_list_count <> 0"));
   assert.ok(regression.includes("v_wrong_key_result is not false"));
+});
+
+
+test("pending Calendar OAuth credentials are encrypted, short-lived, and protected by service-role-only RLS", () => {
+  const migration = readFileSync(
+    join(root, "supabase/migrations/20261228100000_google_calendar_pending_selection.sql"),
+    "utf8",
+  );
+  const sqlTest = readFileSync(
+    join(root, "supabase/tests/20261228100000_google_calendar_pending_selection_test.sql"),
+    "utf8",
+  );
+  const callback = readFileSync(
+    join(root, "src/routes/api/calendar/google/callback.ts"),
+    "utf8",
+  );
+  const listRoute = readFileSync(
+    join(root, "src/routes/api/calendar/google/calendars.ts"),
+    "utf8",
+  );
+  const selectRoute = readFileSync(
+    join(root, "src/routes/api/calendar/google/select.ts"),
+    "utf8",
+  );
+
+  assert.ok(migration.includes("refresh_token_encrypted text not null"));
+  assert.ok(migration.includes("expires_at timestamptz not null"));
+  assert.ok(migration.includes("enable row level security"));
+  assert.ok(migration.includes("force row level security"));
+  assert.ok(migration.includes("grant select, insert, update, delete"));
+  assert.ok(sqlTest.includes("v_browser_access_denied"));
+  assert.ok(sqlTest.includes("v_public_access_denied"));
+  assert.ok(sqlTest.includes("v_service_role_scope_limited"));
+  assert.ok(sqlTest.includes("rollback;"));
+  assert.ok(callback.includes("refresh_token_encrypted: encryptedRefreshToken"));
+  assert.ok(callback.includes("expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString()"));
+  assert.ok(listRoute.includes("decryptRefreshToken"));
+  assert.ok(listRoute.includes("available: !assigned.has(resourceKey)"));
+  assert.ok(selectRoute.includes('"save_business_google_calendar_connection"'));
 });

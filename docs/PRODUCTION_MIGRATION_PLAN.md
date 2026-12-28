@@ -39,7 +39,7 @@ The two public schemas were dumped using the same `pg_dump` version/options and 
 
 The local rehearsal is meaningful evidence that the ordered changes can be applied to a database restored from the December 18 snapshot. It does **not** prove current Production compatibility, lock duration, live data correctness, provider behavior, or a complete disaster-recovery restore.
 
-## 2. Canonical Production migration sequence — 30 files
+## 2. Canonical Production migration sequence — 33 files
 
 **This section supersedes the December 22 inventory below.** The Production execution order is dependency-driven, is not a simple lexicographic glob of all migration filenames, and must match `docs/PRODUCTION_MIGRATION_RUNBOOK_DRAFT.md` exactly. The runbook is the operator's canonical sequence; this plan mirrors it to prevent an outdated shorter list being used during a cutover.
 
@@ -73,6 +73,9 @@ The local rehearsal is meaningful evidence that the ordered changes can be appli
 28. `20261224172604_calendar_booking_owner_resolution.sql`
 29. `20261225000100_unindexed_foreign_key_indexes.sql`
 30. `20261225125758_account_export_vapi_usage_rpc.sql`
+31. `20261227132936_paddle_customer_ownership_intents.sql`
+32. `20261228065304_paddle_checkout_identity_upsert_permissions.sql`
+33. `20261228100000_google_calendar_pending_selection.sql`
 
 ### Six original migrations excluded or replaced
 
@@ -91,7 +94,7 @@ Do not apply an excluded original migration together with its Production replace
 
 ### A. Production-safe Paddle billing compatibility — prepared, not applied
 
-The original `20261213000200_atomic_paddle_billing_period.sql` is explicitly Preview/Staging-only and remains excluded. Production instead uses the reviewed candidate `20261219000100_production_paddle_billing_period_compatibility.sql` at step 7 of the canonical 30-file sequence. It preflights the observed Production columns, adds nullable `current_period_start`, restricts the legacy seven-argument RPC to updates of already-linked subscriptions (no new unowned inserts and no orphan claiming), and creates the HMAC-owner-gated eight-argument RPC used by the release webhook. It does not backfill billing periods or mutate existing subscription rows. The candidate's companion rollback-only test verifies the two overloads, service-role-only grants, UUID-shaped identity spoofing rejection and preservation of the existing orphan. The disposable PostgreSQL 17 release rehearsal has passed; this is preparation evidence only. No Production function, schema or data was changed. Do not apply this candidate without a fresh release-day preflight and separate explicit owner approval.
+The original `20261213000200_atomic_paddle_billing_period.sql` is explicitly Preview/Staging-only and remains excluded. Production instead uses the reviewed candidate `20261219000100_production_paddle_billing_period_compatibility.sql` at step 7 of the canonical 33-file sequence. It preflights the observed Production columns, adds nullable `current_period_start`, restricts the legacy seven-argument RPC to updates of already-linked subscriptions (no new unowned inserts and no orphan claiming), and creates the HMAC-owner-gated eight-argument RPC used by the release webhook. It does not backfill billing periods or mutate existing subscription rows. The candidate's companion rollback-only test verifies the two overloads, service-role-only grants, UUID-shaped identity spoofing rejection and preservation of the existing orphan. The disposable PostgreSQL 17 release rehearsal has passed; this is preparation evidence only. No Production function, schema or data was changed. Do not apply this candidate without a fresh release-day preflight and separate explicit owner approval.
 
 ### B. Production Vapi metering without estimated period backfill — prepared, not applied
 
