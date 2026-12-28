@@ -163,7 +163,7 @@ function isExplicitAdvanceCallbackStorageConsent(
   // complete, explicit grant clause rather than requiring a memorized answer
   // to one exact assistant question.
   const grantStart = normalized.search(
-    /\b(?:i\s+consent\s+to|i\s+authorize(?:\s+you)?\s+to|i\s+(?:give|grant)\s+(?:you\s+)?permission\s+to|you\s+have\s+my\s+permission\s+to|you\s+can\s+(?:save|store|keep|record|retain|note)|you\s+may\s+(?:save|store|keep|record|retain|note)|please\s+(?:save|store|keep|record|retain|note)|feel\s+free\s+to\s+(?:save|store|keep|record|retain|note)|go\s+ahead\s+and\s+(?:save|store|keep|record|retain|note))\b/,
+    /\b(?:i\s+consent\s+to|i\s+authorize(?:\s+you)?\s+to|i\s+(?:give|grant)\s+(?:you\s+)?permission\s+to|you\s+have\s+my\s+permission\s+to|i\s+agree\s+to\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining|note|noting)|i(?:'m|\s+am)\s+(?:okay|fine|comfortable)\s+with\s+you\s+(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)|i\s+don't\s+mind\s+(?:(?:if\s+)?you\s+)?(?:save|saving|store|storing|keep|keeping|record|recording|retain|retaining)|(?:it's|it\s+is)\s+(?:okay|fine)\s+to\s+(?:save|store|keep|record|retain|note)|no\s+problem\s+(?:you\s+can\s+)?(?:save|store|keep|record|retain|note)|you\s+can\s+(?:save|store|keep|record|retain|note)|you\s+may\s+(?:save|store|keep|record|retain|note)|please\s+(?:save|store|keep|record|retain|note)|feel\s+free\s+to\s+(?:save|store|keep|record|retain|note)|go\s+ahead\s+and\s+(?:save|store|keep|record|retain|note))\b/,
   );
   if (grantStart < 0) return false;
 
@@ -516,7 +516,7 @@ export function verifySpokenCallbackConsent(
   const firstNumberConfirmationIndex = turns.findIndex(
     (turn, index) =>
       index > readBackIndex &&
-      index < consentQuestionIndex &&
+      index < (consentQuestionIndex >= 0 ? consentQuestionIndex : turns.length) &&
       turn.role === "user",
   );
   const interleavingsStayOnTopic = firstNumberConfirmationIndex >= 0 &&
