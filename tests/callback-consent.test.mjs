@@ -786,6 +786,11 @@ test("accepts common natural-language ways callers volunteer scoped storage perm
     "It's okay to save my phone number for the appointment.",
     "I'm happy for you to save my phone number for the appointment.",
     "I'm happy with you saving my number for the booking.",
+    "You can call me on this number about the appointment.",
+    "Feel free to contact me at this number if anything changes with the booking.",
+    "I'm fine with you using my phone number for appointment updates.",
+    "That's fine, you can reach me on this number about my booking.",
+    "I don't mind if you call me on this number for the appointment.",
   ]) {
     assert.equal(isClearAffirmativeConsent(wording), true, wording);
     assert.equal(
@@ -795,5 +800,19 @@ test("accepts common natural-language ways callers volunteer scoped storage perm
       true,
       wording,
     );
+  }
+});
+
+test("does not treat appointment-contact permission as consent after the caller limits or refuses storage", () => {
+  for (const wording of [
+    "You can call me about the appointment, but do not save my number.",
+    "I'm fine with you keeping my number only if you don't store it.",
+    "Feel free to contact me for marketing and promotions.",
+  ]) {
+    const artifact = transcript([
+      "user",
+      "My phone number is 415-555-1212. " + wording,
+    ]);
+    assert.equal(hasConfirmedCallbackStorageConsent(artifact), false, wording);
   }
 });
