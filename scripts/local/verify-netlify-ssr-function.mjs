@@ -13,7 +13,7 @@ assert.ok(
 
 const source = readFileSync(functionPath, "utf8");
 const unresolvedSupabaseImport =
-  /(?:from\\s*|import\\s*\\()\\s*["']@supabase\\/[^"']+["']/;
+  /(?:from\s*|import\s*\()\s*["']@supabase\/[^"']+["']/;
 
 assert.doesNotMatch(
   source,
@@ -22,5 +22,5 @@ assert.doesNotMatch(
 );
 
 process.stdout.write(
-  "Verified: Netlify SSR function contains no unresolved @supabase runtime imports.\\n",
+  "Verified: Netlify SSR function contains no unresolved @supabase runtime imports.\n",
 );
