@@ -165,8 +165,8 @@ test("Production recovery plan matches the current 35-migration and 19-test cand
 
   assert.ok(recoveryPlan.includes("checksums for all 35 ordered Production SQL migration files"));
   assert.ok(recoveryPlan.includes("Execute only the 35 files in the exact order listed in Section 3"));
-  assert.ok(recoveryPlan.includes("The current candidate extends it to 35 migrations and 19 rollback-only SQL tests"));
-  assert.ok(recoveryPlan.includes("The exact-head PostgreSQL 17 run passed all 35 migrations and 19 rollback-only tests"));
+  assert.ok(recoveryPlan.includes("The current candidate adds migration 35"));
+  assert.ok(recoveryPlan.includes("expanded 35/19 PostgreSQL 17 rehearsal and its six required PR workflows are pending on the current branch"));
   assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
   assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
   assert.doesNotMatch(recoveryPlan, /current 32-migration sequence/);
