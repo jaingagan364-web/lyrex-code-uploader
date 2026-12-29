@@ -46,6 +46,9 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.ok(recoveryPlan.includes("selected Netlify host and reserved target exist; remaining requirements are a funded deployment path"));
   assert.ok(recoveryPlan.includes("public customer-facing ingress with private Deploy Preview separation"));
   assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
+  assert.ok(recoveryPlan.includes("Controlled domain/DNS cutover — separate owner approval required."));
+  assert.ok(recoveryPlan.includes("record the current apex and `www` DNS records, TTLs, and rollback values"));
+  assert.ok(recoveryPlan.includes("restore the captured pre-cutover apex/`www` records"));
   assert.doesNotMatch(recoveryPlan, /Merging is the Production code cutover because `main` is the Vercel Production branch/);
   assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
 });
