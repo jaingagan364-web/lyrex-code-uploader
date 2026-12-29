@@ -4,11 +4,11 @@ import { CheckCircle2, ArrowRight } from "lucide-react";
 export const Route = createFileRoute("/thank-you")({
   head: () => ({
     meta: [
-      { title: "Thank You — Febily" },
+      { title: "Continue with Febily" },
       {
         name: "description",
         content:
-          "Thanks for your order. Our team will contact you within 24 hours to set up your AI receptionist.",
+          "Continue to your Febily account and complete your business setup.",
       },
       { name: "robots", content: "noindex" },
     ],
@@ -29,22 +29,19 @@ function ThankYouPage() {
           <CheckCircle2 className="relative h-12 w-12 text-emerald-300" />
         </div>
 
-        <h1 className="mt-10 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">
-          Thank You!
-        </h1>
+        <h1 className="mt-10 text-4xl font-semibold tracking-[-0.03em] sm:text-5xl">Continue with Febily</h1>
 
         <p className="mt-5 max-w-xl text-[15px] leading-[1.7] text-white/65 sm:text-base sm:leading-7">
-          We've received your order.
-          <br />
-          Our team will contact you within 24 hours to set up your AI
-          receptionist.
+          Sign in or create your Febily account to continue to business setup.
+          If you have just completed checkout, your next step is to review and
+          save your business profile.
         </p>
 
         <div className="mt-10 grid w-full max-w-md gap-2.5 text-left text-sm text-white/75">
           {[
-            "Confirmation email on its way",
-            "Onboarding call within 24 hours",
-            "Live in under 24 hours after setup",
+            "Sign in or create your Febily account",
+            "Complete your business profile and receptionist instructions",
+            "Review available calendar and phone connections",
           ].map((item) => (
             <div
               key={item}
@@ -57,19 +54,20 @@ function ThankYouPage() {
         </div>
 
         <Link
-          to="/"
+          to="/account"
+          search={{ mode: "signup" }}
           className="mt-10 inline-flex items-center justify-center gap-2 rounded-full bg-white px-6 py-3.5 text-sm font-semibold text-black shadow-[0_2px_24px_-4px_rgba(255,255,255,0.3)] transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_4px_32px_-4px_rgba(255,255,255,0.4)]"
         >
-          Back to Home <ArrowRight className="h-4 w-4" />
+          Sign in or create account <ArrowRight className="h-4 w-4" />
         </Link>
 
         <p className="mt-8 text-xs text-white/40">
           Questions? Email{" "}
           <a
-            href="mailto:support@febily.com"
+            href="mailto:febilysupport@gmail.com"
             className="text-white/70 underline-offset-4 hover:underline"
           >
-            support@febily.com
+            febilysupport@gmail.com
           </a>
         </p>
       </main>

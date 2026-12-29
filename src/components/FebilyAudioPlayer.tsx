@@ -158,7 +158,7 @@ export default function FebilyAudioPlayer() {
       </div>
 
       <div className="mt-6 flex items-center gap-4 sm:gap-5">
-        <button
+        <button type="button"
           onClick={toggle}
           aria-label={isPlaying ? "Pause" : "Play"}
           className="group flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white text-black shadow-[0_10px_40px_rgba(255,255,255,0.15)] transition hover:scale-[1.04] sm:h-16 sm:w-16"

@@ -16,6 +16,9 @@ dist-ssr
 .nitro
 *.local
 
+# Netlify local link state
+.netlify/
+
 # Wrangler / Cloudflare
 .wrangler/
 .dev.vars

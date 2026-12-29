@@ -1,6 +1,11 @@
-import { createStart, createMiddleware } from "@tanstack/react-start";
+import {
+  createCsrfMiddleware,
+  createStart,
+  createMiddleware,
+} from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { getCallbackOnlyHostAccess } from "./lib/callback-only-host.ts";
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -17,6 +22,22 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
+// This app has a custom src/start.ts, so install Start's same-origin/CSRF
+// protection explicitly for browser-invoked server functions.
+const csrfMiddleware = createCsrfMiddleware({
+  filter: (ctx) => ctx.handlerType === "serverFn",
+});
+
+const callbackOnlyHostMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const access = getCallbackOnlyHostAccess(request, process.env["CALLBACK_ONLY_HOST"]);
+  if (access === "unrestricted" || access === "allowed") return next();
+  const status = access === "misconfigured" ? 503 : 404;
+  return Response.json(
+    { error: access === "misconfigured" ? "Callback host configuration is invalid." : "Not found." },
+    { status, headers: { "cache-control": "no-store", "x-robots-tag": "noindex, nofollow" } },
+  );
+});
+
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware, callbackOnlyHostMiddleware],
 }));

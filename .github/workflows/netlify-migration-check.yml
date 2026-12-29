@@ -1,0 +1,187 @@
+name: Netlify Free migration checks
+
+on:
+  push:
+    branches:
+      - deploy/netlify-free-migration
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: netlify-free-migration
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Lock dependencies and verify Netlify build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out migration branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: deploy/netlify-free-migration
+          # The write-capable token is needed only by the final lockfile push.
+          # Do not persist it in .git/config during dependency installation/build.
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Generate deterministic npm lockfile
+        run: npm install --package-lock-only --no-audit --no-fund
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      # archiver@8 consumes readdir-glob's default function/event API. This
+      # checks that the newer implementation remains a drop-in for that path.
+      - name: Verify readdir-glob v4 compatibility with archiver
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from "node:assert/strict";
+          import { mkdtemp, writeFile, rm } from "node:fs/promises";
+          import os from "node:os";
+          import path from "node:path";
+          import readdirGlob from "readdir-glob";
+
+          const root = await mkdtemp(path.join(os.tmpdir(), "febily-readdir-glob-"));
+          try {
+            await writeFile(path.join(root, "marker.txt"), "ok");
+            const matches = await new Promise((resolve, reject) => {
+              const found = [];
+              const globber = readdirGlob(root, { pattern: "*.txt" });
+              globber.on("match", (match) => found.push(match.relative));
+              globber.on("error", reject);
+              globber.on("end", () => resolve(found));
+            });
+            assert.deepEqual(matches, ["marker.txt"]);
+            assert.equal(typeof readdirGlob.ReaddirGlob, "function");
+            console.log("readdir-glob v4 default function, event API, and class export passed.");
+          } finally {
+            await rm(root, { recursive: true, force: true });
+          }
+          NODE
+
+      # zip-it-and-ship-it uses named minimatch exports and option matching.
+      # Verify the v11 override resolves from that package's own dependency tree.
+      - name: Verify minimatch v11 compatibility with Netlify packaging
+        run: |
+          node <<'NODE'
+          const assert = require("node:assert/strict");
+          const { createRequire } = require("node:module");
+          const packageRequire = createRequire(require.resolve("@netlify/zip-it-and-ship-it"));
+          const minimatch = packageRequire("minimatch");
+
+          assert.equal(typeof minimatch.minimatch, "function");
+          assert.equal(typeof minimatch.Minimatch, "function");
+          assert.equal(minimatch.minimatch("src/lib/example.ts", "src/**/*.ts"), true);
+          assert.equal(new minimatch.Minimatch("src/**/*.ts").match("src/lib/example.ts"), true);
+          const literal = "file[name].ts";
+          assert.equal(minimatch.minimatch(literal, minimatch.escape(literal)), true);
+          console.log("minimatch v11 named exports, matching, and escaping passed.");
+          NODE
+
+      # Report build-only advisories without hiding them or blocking the private
+      # Netlify build. The separate production-only audit below remains a gate.
+      - name: Report complete dependency audit findings (informational)
+        run: |
+          npm audit --json > "$RUNNER_TEMP/npm-audit.json" || true
+          AUDIT_JSON="$RUNNER_TEMP/npm-audit.json" node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+
+          let report;
+          try {
+            report = JSON.parse(readFileSync(process.env.AUDIT_JSON, "utf8"));
+          } catch {
+            console.log("Full dependency audit report unavailable; npm audit did not return JSON.");
+            process.exit(0);
+          }
+
+          const findings = Object.entries(report.vulnerabilities ?? {}).map(([name, item]) => ({
+            package: name,
+            severity: item.severity,
+            direct: item.isDirect,
+            range: item.range,
+            paths: item.nodes,
+            fixAvailable: item.fixAvailable,
+            advisories: (item.via ?? [])
+              .filter((entry) => typeof entry === "object")
+              .map((entry) => ({
+                title: entry.title,
+                url: entry.url,
+                range: entry.range,
+                cwe: entry.cwe,
+              })),
+          }));
+
+          console.log(JSON.stringify({
+            metadata: report.metadata?.vulnerabilities ?? {},
+            packageFindings: findings,
+          }, null, 2));
+          NODE
+
+      - name: Check Netlify scheduled function syntax
+        run: node --check netlify/functions/reconcile-vapi-reservations.mjs
+      - name: Test Netlify scheduled function safety gates
+        run: node --test tests/netlify-scheduled-function.test.mjs
+
+
+      - name: Run application regression tests
+        run: npm run test:webhooks
+
+      - name: Verify official Netlify TanStack Start build
+        env:
+          NETLIFY: "true"
+          APP_DEPLOYMENT_ENV: production
+        run: |
+          npm run build
+          test -d dist/client
+
+      - name: Typecheck and lint migration-sensitive files
+        run: |
+          npx tsc --noEmit
+          npx eslint \
+            src/lib/deployment-environment.ts \
+            src/lib/vapi-webhook-base-url.ts \
+            src/lib/vapi-calendar-tools.ts \
+            src/lib/vapi-calendar-tool-config.ts \
+            src/lib/google-calendar-server.ts \
+            src/lib/vapi-inbound-phone.ts \
+            src/lib/staging-test-phone.ts \
+            src/routes/api/vapi/phone-number.ts \
+            --rule 'prettier/prettier: off'
+
+      # The Netlify adapter is a build-only devDependency. Keep the production
+      # application dependency tree clean. Do not force tar 8 into
+      # @mapbox/node-pre-gyp@2.0.3: it expects a writable tar.extract() stream,
+      # while tar 8 changed extraction to an async options/input API. A CI
+      # compatibility trial reproduced that break. Retain 7.x until upstream
+      # updates the consumer; keep its remaining advisory visible.
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
+
+      - name: Commit the generated lockfile when changed
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if git diff --quiet -- package-lock.json; then
+            echo "package-lock.json is already synchronized."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add package-lock.json
+          git commit -m "Lock Netlify scheduled function dependency"
+          # Supply the write token only to this single push, not to build/test steps.
+          AUTH_HEADER="AUTHORIZATION: basic $(printf 'x-access-token:%s' "$GITHUB_TOKEN" | base64 | tr -d '\n')"
+          GIT_CONFIG_COUNT=1 \
+            GIT_CONFIG_KEY_0="http.https://github.com/.extraheader" \
+            GIT_CONFIG_VALUE_0="$AUTH_HEADER" \
+            git push origin HEAD:deploy/netlify-free-migration
+          unset AUTH_HEADER

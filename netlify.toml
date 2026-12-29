@@ -1,0 +1,19 @@
+[build]
+  # Make local/CLI deployments use the same official TanStack Start adapter
+  # path as Netlify-hosted builds and the release-candidate CI workflow.
+  command = "NETLIFY=true npm run build"
+  publish = "dist/client"
+
+[functions]
+  directory = "netlify/functions"
+
+# Static-response fallback for hosts/assets that do not pass through the
+# TanStack Start server middleware. Dynamic application responses also receive
+# these headers from src/server.ts.
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), geolocation=(), microphone=(self)"

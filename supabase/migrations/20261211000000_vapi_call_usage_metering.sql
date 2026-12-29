@@ -1,0 +1,65 @@
+-- Febily: meter completed Vapi calls against each customer's Paddle billing period.
+-- Apply to the Preview/staging Supabase project before enabling metered voice sessions.
+
+alter table public.subscriptions
+  add column if not exists current_period_start timestamptz;
+
+-- Existing monthly subscriptions have a known Paddle period end. Backfill a
+-- conservative one-month start for legacy rows; new Paddle events write the
+-- exact current_billing_period.starts_at value.
+update public.subscriptions
+set current_period_start = current_period_end - interval '1 month'
+where current_period_start is null
+  and current_period_end is not null;
+
+create table if not exists public.vapi_call_usage (
+  vapi_call_id text primary key,
+  business_id uuid not null references public.businesses(id) on delete cascade,
+  subscription_id uuid not null references public.subscriptions(id) on delete cascade,
+  billing_period_start timestamptz not null,
+  billing_period_end timestamptz not null,
+  started_at timestamptz not null,
+  ended_at timestamptz not null,
+  duration_seconds integer not null check (duration_seconds >= 0),
+  provider_cost_usd numeric(12, 6),
+  call_type text,
+  created_at timestamptz not null default now(),
+  constraint vapi_call_usage_period_valid check (billing_period_end > billing_period_start),
+  constraint vapi_call_usage_time_valid check (ended_at >= started_at)
+);
+
+create index if not exists vapi_call_usage_subscription_period_idx
+  on public.vapi_call_usage (subscription_id, billing_period_start);
+
+create index if not exists vapi_call_usage_business_started_idx
+  on public.vapi_call_usage (business_id, started_at desc);
+
+alter table public.vapi_call_usage enable row level security;
+revoke all on table public.vapi_call_usage from anon, authenticated;
+grant all on table public.vapi_call_usage to service_role;
+
+create or replace function public.get_vapi_subscription_usage_seconds(
+  p_subscription_id uuid,
+  p_billing_period_start timestamptz
+)
+returns bigint
+language sql
+stable
+security definer
+set search_path = pg_catalog, public
+as $$
+  select coalesce(sum(duration_seconds), 0)::bigint
+  from public.vapi_call_usage
+  where subscription_id = p_subscription_id
+    and billing_period_start = p_billing_period_start;
+$$;
+
+revoke all on function public.get_vapi_subscription_usage_seconds(uuid, timestamptz)
+  from public, anon, authenticated;
+grant execute on function public.get_vapi_subscription_usage_seconds(uuid, timestamptz)
+  to service_role;
+
+comment on table public.vapi_call_usage is
+  'Idempotent Vapi end-of-call usage ledger. Each Vapi call ID is charged once to the verified business subscription period; service-role only.';
+comment on column public.subscriptions.current_period_start is
+  'Paddle current billing period start used to reset included Febily AI minutes.';
