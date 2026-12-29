@@ -110,6 +110,11 @@ export const Route = createFileRoute("/api/calendar/google/select")({
             const saveState = saveResult && typeof saveResult === "object" && !Array.isArray(saveResult)
               ? (saveResult as Record<string, unknown>).result
               : null;
+            if (saveState === "booking_operation_in_progress") {
+              return json({
+                error: "A customer appointment is currently being created. Let that booking finish before changing Google Calendar. No connection change was made.",
+              }, 409);
+            }
             if (saveState === "calendar_already_assigned") {
               return json({ error: "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business." }, 409);
             }
@@ -163,6 +168,11 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           const selectionState = selectionResult && typeof selectionResult === "object"
             ? (selectionResult as Record<string, unknown>).result
             : null;
+          if (selectionState === "booking_operation_in_progress") {
+            return json({
+              error: "A customer appointment is currently being created. Let that booking finish before changing Google Calendar. No connection change was made.",
+            }, 409);
+          }
           if (selectionState === "calendar_already_assigned") {
             return json({
               error: "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business.",
