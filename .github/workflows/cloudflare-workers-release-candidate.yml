@@ -1,0 +1,50 @@
+name: Cloudflare Workers release candidate build
+
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cloudflare-workers-release-candidate-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Verify Cloudflare Workers build without deploying
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Check out the release candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Run the application regression suite
+        run: npm run test:webhooks
+
+      # Do not set NETLIFY=true here. The default Nitro target in the
+      # repository's Vite config is the Cloudflare Workers module preset.
+      - name: Build the Cloudflare-targeted application
+        run: npm run build
+
+      # This validates the generated Worker bundle/config locally in CI.
+      # --dry-run must not publish a Worker or change any live route/domain.
+      - name: Validate the Worker bundle with Wrangler
+        run: npx --yes wrangler deploy --dry-run
+
+      - name: Audit production dependencies
+        run: npm audit --omit=dev --audit-level=high
