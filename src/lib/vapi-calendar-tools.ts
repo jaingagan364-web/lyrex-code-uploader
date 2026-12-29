@@ -753,6 +753,7 @@ export async function dispatchCalendarTool(
           p_owner_id: business.owner_id,
           p_booking_id: existingHold.id,
           p_google_event_id: existingEvent.id,
+          p_expected_connection_generation: calendarAccess.connectionGeneration,
         },
       );
 
@@ -794,6 +795,7 @@ export async function dispatchCalendarTool(
       p_ends_at: end.toISOString(),
       p_google_calendar_id: calendarAccess.calendarId,
       p_google_calendar_account_email: calendarAccountEmail,
+      p_expected_connection_generation: calendarAccess.connectionGeneration,
       p_lease_seconds: 180,
     },
   );
@@ -1056,6 +1058,7 @@ export async function dispatchCalendarTool(
       p_owner_id: business.owner_id,
       p_booking_id: bookingId,
       p_google_event_id: createdEvent.id,
+      p_expected_connection_generation: calendarAccess.connectionGeneration,
     },
   );
 
