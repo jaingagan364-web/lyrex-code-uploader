@@ -157,23 +157,23 @@ test("Production migration runbook does not preserve an automatic Vercel Product
   assert.doesNotMatch(runbook, /This starts the Vercel Production deployment/);
 });
 
-test("Production recovery plan matches the current 34-migration and 19-test candidate contract", () => {
+test("Production recovery plan matches the current 35-migration and 19-test candidate contract", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("checksums for all 34 ordered Production SQL migration files"));
-  assert.ok(recoveryPlan.includes("Execute only the 34 files in the exact order listed in Section 3"));
-  assert.ok(recoveryPlan.includes("The current candidate extends it to 34 migrations and 19 rollback-only SQL tests"));
-  assert.ok(recoveryPlan.includes("The exact-head PostgreSQL 17 run passed all 34 migrations and 19 rollback-only tests"));
+  assert.ok(recoveryPlan.includes("checksums for all 35 ordered Production SQL migration files"));
+  assert.ok(recoveryPlan.includes("Execute only the 35 files in the exact order listed in Section 3"));
+  assert.ok(recoveryPlan.includes("The current candidate extends it to 35 migrations and 19 rollback-only SQL tests"));
+  assert.ok(recoveryPlan.includes("The exact-head PostgreSQL 17 run passed all 35 migrations and 19 rollback-only tests"));
   assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
   assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
   assert.doesNotMatch(recoveryPlan, /current 32-migration sequence/);
   assert.doesNotMatch(recoveryPlan, /current guarded rehearsal and runbook define 32 ordered Production migrations/);
 });
 
-test("guarded local rehearsal applies the complete 34-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 35-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -188,7 +188,7 @@ test("guarded local rehearsal applies the complete 34-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 34);
+  assert.equal(scriptMigrations.length, 35);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -200,6 +200,7 @@ test("guarded local rehearsal applies the complete 34-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261228065304_paddle_checkout_identity_upsert_permissions.sql"));
   assert.ok(scriptMigrations.includes("20261228092816_google_calendar_pending_selection.sql"));
   assert.ok(scriptMigrations.includes("20261229160000_calendar_booking_connection_generation_fencing.sql"));
+  assert.ok(scriptMigrations.includes("20261229170000_calendar_booking_live_write_lease_fencing.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
