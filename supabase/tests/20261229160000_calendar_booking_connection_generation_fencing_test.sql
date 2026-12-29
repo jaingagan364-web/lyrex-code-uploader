@@ -28,6 +28,8 @@ declare
   v_first jsonb;
   v_stale_reserve jsonb;
   v_fresh_reserve jsonb;
+  v_calendar_switch jsonb;
+  v_reauthorization jsonb;
   v_booking_id uuid;
   v_fresh_booking_id uuid;
   v_generation bigint := 0;
@@ -140,17 +142,58 @@ begin
   end if;
   v_booking_id := (v_first->>'bookingId')::uuid;
 
-  -- Simulate a connection replacement that retains the same Google account
-  -- and Calendar IDs but advances the fencing generation.
-  update public.business_calendar_connection_generations
-  set generation = generation + 1,
-      updated_at = clock_timestamp()
-  where business_id = v_business_id
-  returning generation into v_current_generation;
-
-  if v_current_generation <> v_generation + 1 then
-    raise exception 'Synthetic connection generation did not advance';
+  -- Exercise the real owner Calendar-selection RPC: switch away from the
+  -- original resource, then switch back to the same Calendar ID. The account
+  -- and resource identifiers return to their original values, but the
+  -- persistent generation must still advance twice.
+  v_calendar_switch := public.select_business_google_calendar_calendar(
+    v_business_id,
+    v_owner_id,
+    v_generation,
+    'generation-fenced-calendar-temporary'
+  );
+  if v_calendar_switch->>'result' is distinct from 'selected'
+    or (v_calendar_switch->>'generation')::bigint <> v_generation + 1 then
+    raise exception 'Calendar switch-away did not advance the generation: %', v_calendar_switch;
   end if;
+  v_current_generation := (v_calendar_switch->>'generation')::bigint;
+
+  v_calendar_switch := public.select_business_google_calendar_calendar(
+    v_business_id,
+    v_owner_id,
+    v_current_generation,
+    'generation-fenced-calendar'
+  );
+  if v_calendar_switch->>'result' is distinct from 'selected'
+    or (v_calendar_switch->>'generation')::bigint <> v_generation + 2 then
+    raise exception 'Calendar switch-back did not advance the generation: %', v_calendar_switch;
+  end if;
+  v_current_generation := (v_calendar_switch->>'generation')::bigint;
+
+  -- Exercise the real OAuth save RPC for same-account reauthorization. It
+  -- replaces the credentials while retaining the same account and selected
+  -- Calendar ID, and must advance the same persistent generation again.
+  v_reauthorization := public.save_business_google_calendar_connection(
+    v_business_id,
+    v_owner_id,
+    v_current_generation,
+    clock_timestamp(),
+    'generation-fenced-calendar',
+    'generation-owner@example.test',
+    'synthetic-encrypted-refresh-token-reauthorized',
+    array[
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+    ]
+  );
+  if v_reauthorization->>'result' is distinct from 'saved'
+    or (v_reauthorization->>'generation')::bigint <> v_current_generation + 1 then
+    raise exception 'Same-account OAuth reauthorization did not advance the generation: %',
+      v_reauthorization;
+  end if;
+  v_current_generation := (v_reauthorization->>'generation')::bigint;
 
   v_stale_reserve := public.reserve_business_calendar_booking(
     v_business_id,
@@ -214,13 +257,29 @@ begin
       v_fresh_completion, v_repeated_completion;
   end if;
 
-  -- A later generation change also fences a delayed repeated response from
-  -- the prior generation even though the hold is already confirmed.
-  update public.business_calendar_connection_generations
-  set generation = generation + 1,
-      updated_at = clock_timestamp()
-  where business_id = v_business_id
-  returning generation into v_current_generation;
+  -- A second real same-account OAuth save fences a delayed idempotent
+  -- response from the previous generation even though the hold is confirmed.
+  v_reauthorization := public.save_business_google_calendar_connection(
+    v_business_id,
+    v_owner_id,
+    v_current_generation,
+    clock_timestamp(),
+    'generation-fenced-calendar',
+    'generation-owner@example.test',
+    'synthetic-encrypted-refresh-token-reauthorized-again',
+    array[
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+    ]
+  );
+  if v_reauthorization->>'result' is distinct from 'saved'
+    or (v_reauthorization->>'generation')::bigint <> v_current_generation + 1 then
+    raise exception 'Repeated same-account OAuth save did not advance the generation: %',
+      v_reauthorization;
+  end if;
+  v_current_generation := (v_reauthorization->>'generation')::bigint;
 
   v_after_reconnect_completion := public.complete_business_calendar_booking(
     v_business_id,
@@ -262,11 +321,27 @@ begin
   end if;
 
   v_fresh_booking_id := (v_fresh_reserve->>'bookingId')::uuid;
-  update public.business_calendar_connection_generations
-  set generation = generation + 1,
-      updated_at = clock_timestamp()
-  where business_id = v_business_id
-  returning generation into v_generation;
+  v_reauthorization := public.save_business_google_calendar_connection(
+    v_business_id,
+    v_owner_id,
+    v_current_generation,
+    clock_timestamp(),
+    'generation-fenced-calendar',
+    'generation-owner@example.test',
+    'synthetic-encrypted-refresh-token-final',
+    array[
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+    ]
+  );
+  if v_reauthorization->>'result' is distinct from 'saved'
+    or (v_reauthorization->>'generation')::bigint <> v_current_generation + 1 then
+    raise exception 'Final same-account OAuth save did not advance the generation: %',
+      v_reauthorization;
+  end if;
+  v_generation := (v_reauthorization->>'generation')::bigint;
 
   if public.complete_business_calendar_booking(
     v_business_id,
