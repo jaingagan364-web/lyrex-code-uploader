@@ -109,7 +109,7 @@ These are not wording-only issues. The policies must not claim they are resolved
 7. **Refund/support operations:** assign a person to monitor the support inbox and own billing disputes, privacy requests, deletion requests, and incidents. Confirm who can actually approve and execute Paddle refunds.
 8. **Incident response:** define a monitored security contact, investigation/escalation owner, evidence preservation, provider notifications, and any legally required customer/regulator notifications.
 9. **Governing law and dispute forum:** choose wording based on the actual operator and target markets after legal assessment. Do not insert a US state or claim a US entity without factual support.
-10. **Effective dates and final publication:** set effective/update dates only when the content is approved and actually published. Preview pages and Draft PR content are not public legal approval.
+10. **Effective dates and final publication:** set effective/update dates only when the content is approved and actually published. Preview pages and a source-control merge are not public legal approval.
 
 ## 5. Current publication guardrails
 
@@ -117,4 +117,4 @@ These are not wording-only issues. The policies must not claim they are resolved
 - Do not mark the policies as legally reviewed or compliant.
 - Do not claim that third-party records are deleted just because a provider's visible history window expires.
 - Do not publish a governing-law clause until the operator, address, customer markets, and applicable law have been assessed.
-- Keep PR #1 Draft and unmerged. No Production deployment, production data migration, paid provider action, or phone launch is authorized by this worksheet.
+- PR #1 merged on December 29, 2026; that source merge does not authorize Production publication, deployment, data migration, paid provider action, or phone launch.
