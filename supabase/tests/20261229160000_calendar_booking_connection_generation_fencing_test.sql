@@ -393,6 +393,21 @@ begin
   end if;
 
   v_fresh_booking_id := (v_fresh_reserve->>'bookingId')::uuid;
+
+  -- Finish this external-write window before testing a later reauthorization.
+  -- The live creating hold must block the OAuth save above; a completed hold
+  -- releases that barrier while preserving the booking's durable confirmation.
+  v_fresh_completion := public.complete_business_calendar_booking(
+    v_business_id,
+    v_owner_id,
+    v_fresh_booking_id,
+    'febily-second-generation-event',
+    v_current_generation
+  );
+  if v_fresh_completion is not true then
+    raise exception 'Latest-generation reservation could not complete before reauthorization';
+  end if;
+
   v_reauthorization := public.save_business_google_calendar_connection(
     v_business_id,
     v_owner_id,
@@ -430,8 +445,8 @@ begin
   where id = v_fresh_booking_id
     and business_id = v_business_id;
 
-  if v_fresh_status is distinct from 'creating' then
-    raise exception 'Stale completion mutated the fresh reservation state: %', v_fresh_status;
+  if v_fresh_status is distinct from 'confirmed' then
+    raise exception 'Stale completion mutated the confirmed reservation state: %', v_fresh_status;
   end if;
 end;
 $calendar_booking_generation_test$;
