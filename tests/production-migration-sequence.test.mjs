@@ -104,7 +104,7 @@ test("Netlify Production merge cannot accidentally publish through the separate 
     "Before a Netlify Production cutover, independently verify that the Vercel Production auto-deploy path and its reservation schedule are disabled",
   ));
   assert.ok(runbook.includes(
-    "first confirm the Vercel Production auto-deploy path is disabled/paused",
+    "first verify the existing Vercel Production schedule is disabled",
   ));
 });
 
