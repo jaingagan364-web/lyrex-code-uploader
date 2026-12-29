@@ -220,7 +220,7 @@ Once the blockers are resolved and separate approval is recorded:
 
 1. Freeze the exact release commit and exact approved SQL package. No moving branch refs during the maintenance window.
 2. Capture a fresh pre-migration Production recovery point and verify checksums/restore evidence.
-3. Run only the approved application migrations in the exact 33-file dependency order in Section 2 and the canonical runbook, one file at a time, with immediate error stop and captured output. **Do not use a lexicographic migration glob or generic `supabase db push`.** Do not use a blind loop that closes the shell on error; do not rerun a partial batch automatically.
+3. Run only the approved application migrations in the exact 34-file dependency order in Section 2 and the canonical runbook, one file at a time, with immediate error stop and captured output. **Do not use a lexicographic migration glob or generic `supabase db push`.** Do not use a blind loop that closes the shell on error; do not rerun a partial batch automatically.
 4. Keep `supabase/tests/*.sql`, seed fixtures, Preview test data, and Staging-only migrations/data out of Production.
 5. If any migration fails, stop immediately. Record the exact file/error and inspect the transaction outcome before deciding whether to repair forward or restore. Never assume all files either committed or rolled back as a group.
 6. Run read-only post-migration checks for table/column/RPC/index/constraint presence, RPC execute grants, row invariants, calendar uniqueness, subscription period validity, and RLS/service-role boundaries.
