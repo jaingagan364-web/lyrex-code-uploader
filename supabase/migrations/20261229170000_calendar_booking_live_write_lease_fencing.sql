@@ -82,11 +82,11 @@ begin
     );
   end if;
 
-  update public.business_calendar_connection_generations g
-  set generation = g.generation + 1,
+  update public.business_calendar_connection_generations as generation_row
+  set generation = generation_row.generation + 1,
       updated_at = clock_timestamp()
-  where g.business_id = p_business_id
-  returning g.generation into v_generation;
+  where generation_row.business_id = p_business_id
+  returning generation_row.generation into v_generation;
 
   select c.account_email, c.refresh_token_encrypted
     into v_account_email, v_refresh_token_encrypted
