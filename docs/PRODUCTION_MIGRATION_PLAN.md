@@ -249,7 +249,7 @@ The rollback decision must be made per failure point:
 
 ## 6. Current authorization
 
-**No Production database operation is authorized by this document.** Do not run `supabase db push`, do not paste the migration folder into the Production SQL editor, do not enable Production launch flags, and do not merge PR #1 as a substitute for the final go-live approval.
+**No Production database operation is authorized by this document.** Do not run `supabase db push`, do not paste the migration folder into the Production SQL editor, or enable Production launch flags. PR #1 has already been merged; do not treat that source-control event as substitute for final go-live approval.
 
 Next Production decision is an engineering review of the explicit Staging-only Paddle billing migration and the subscription-period backfill. The Vapi phone-number capacity decision is separate from this database plan.
 
