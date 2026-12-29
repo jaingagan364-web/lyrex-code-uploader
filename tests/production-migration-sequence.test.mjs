@@ -155,23 +155,23 @@ test("Production migration runbook does not preserve an automatic Vercel Product
   assert.doesNotMatch(runbook, /This starts the Vercel Production deployment/);
 });
 
-test("Production recovery plan matches the authoritative 33-migration and 18-test runbook contract", () => {
+test("Production recovery plan matches the current 34-migration and 19-test candidate contract", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("checksums for all 33 ordered Production SQL migration files"));
-  assert.ok(recoveryPlan.includes("Execute only the 33 files in the exact order listed in Section 3"));
-  assert.ok(recoveryPlan.includes("33 ordered Production migrations and eighteen rollback-only SQL tests"));
-  assert.ok(recoveryPlan.includes("passed all 33 migrations and 18 rollback-only tests"));
+  assert.ok(recoveryPlan.includes("checksums for all 34 ordered Production SQL migration files"));
+  assert.ok(recoveryPlan.includes("Execute only the 34 files in the exact order listed in Section 3"));
+  assert.ok(recoveryPlan.includes("The current candidate extends it to 34 migrations and 19 rollback-only SQL tests"));
+  assert.ok(recoveryPlan.includes("the new exact-head PostgreSQL 17 run for 34 migrations/19 tests is pending"));
   assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
   assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
   assert.doesNotMatch(recoveryPlan, /current 32-migration sequence/);
   assert.doesNotMatch(recoveryPlan, /current guarded rehearsal and runbook define 32 ordered Production migrations/);
 });
 
-test("guarded local rehearsal applies the complete 33-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 34-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -186,7 +186,7 @@ test("guarded local rehearsal applies the complete 33-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 33);
+  assert.equal(scriptMigrations.length, 34);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -197,6 +197,7 @@ test("guarded local rehearsal applies the complete 33-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261227132936_paddle_customer_ownership_intents.sql"));
   assert.ok(scriptMigrations.includes("20261228065304_paddle_checkout_identity_upsert_permissions.sql"));
   assert.ok(scriptMigrations.includes("20261228092816_google_calendar_pending_selection.sql"));
+  assert.ok(scriptMigrations.includes("20261229160000_calendar_booking_connection_generation_fencing.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -206,11 +207,11 @@ test("guarded local rehearsal applies the complete 33-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all eighteen documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all nineteen documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 18);
+  assert.equal(scriptTests.length, 19);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -242,6 +243,7 @@ test("guarded local rehearsal runs all eighteen documented rollback-only SQL reg
   assert.ok(scriptTests.includes("20261225125758_account_export_vapi_usage_rpc_test.sql"));
   assert.ok(scriptTests.includes("20261227132936_paddle_customer_ownership_test.sql"));
   assert.ok(scriptTests.includes("20261228092816_google_calendar_pending_selection_test.sql"));
+  assert.ok(scriptTests.includes("20261229160000_calendar_booking_connection_generation_fencing_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
