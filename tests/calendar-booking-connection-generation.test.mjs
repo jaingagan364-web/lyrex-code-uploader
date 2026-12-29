@@ -27,7 +27,7 @@ test("booking reservation and completion RPCs require a persistent Calendar conn
   assert.ok(migration.includes("drop function public.complete_business_calendar_booking("));
   assert.ok(migration.includes("for share;"));
   assert.ok(migration.includes("business -> connection generation -> connection -> booking hold"));
-  assert.ok(migration.includes("service-role only"));
+  assert.ok(migration.toLowerCase().includes("service-role only"));
   assert.ok(bookingSqlTest.includes("Stale connection generation reserved or confirmed a booking"));
   assert.ok(bookingSqlTest.includes("An idempotent response from an older connection generation was accepted"));
 });
