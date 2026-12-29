@@ -6,7 +6,7 @@
 
 This is the active release checklist, not a chronological work log. Older dated checkpoints and their original evidence are preserved in [RELEASE_HISTORY.md](./RELEASE_HISTORY.md). Historical entries may show older commit hashes and intermediate statuses; use this file for the current release decision.
 
-**Current source-control state — December 29, 2026:** `main` is at `f80ce35d42985fc6d122be5c75ca3657c980b53f`. PR #1 is closed and merged; there are no open pull requests. The former release branches `fix/secure-paddle-subscription-linking` and `deploy/netlify-free-release-candidate` both remain at `8047122883e8fe49d66f8d990677f98b23509d1b`, 15 commits behind `main`. Do not use those older branch heads as the current frozen release candidate. The merge did not deploy Production or move customer traffic.
+**Current source-control state — December 29, 2026:** `main` is at `f80ce35d42985fc6d122be5c75ca3657c980b53f`. PR #1 is closed and merged; this supersedes older December 28 references to an open or draft PR. The former release branches `fix/secure-paddle-subscription-linking` and `deploy/netlify-free-release-candidate` both remain at `8047122883e8fe49d66f8d990677f98b23509d1b`, 15 commits behind `main`. Do not use those older branch heads as the current frozen release candidate. The merge did not deploy Production or move customer traffic.
 
 The draft-only [Production recovery and forward-repair plan](./PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md) accompanies the migration runbook. It does not authorize a Production migration, merge, deployment, webhook cutover, or launch.
 
