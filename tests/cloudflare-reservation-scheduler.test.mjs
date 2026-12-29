@@ -29,7 +29,11 @@ test("Cloudflare scheduler ignores unrelated Cron expressions", async () => {
   let calls = 0;
   const result = await runCloudflareReservationReconciliation(
     { ...controller, cron: "0 * * * *" },
-    { APP_DEPLOYMENT_ENV: "production", CRON_SECRET: "test-secret" },
+    {
+      APP_DEPLOYMENT_ENV: "production",
+      CLOUDFLARE_RESERVATION_CRON_ENABLED: "true",
+      CRON_SECRET: "test-secret",
+    },
     async () => {
       calls += 1;
       return Response.json(goodSummary);
@@ -40,12 +44,36 @@ test("Cloudflare scheduler ignores unrelated Cron expressions", async () => {
   assert.equal(calls, 0);
 });
 
-test("Cloudflare scheduler never reconciles Staging or Preview", async () => {
+test("Cloudflare scheduler is disabled by default, including in Production", async () => {
+  for (const enabled of [undefined, "false", "TRUE", "1", " true "]) {
+    let calls = 0;
+    const result = await runCloudflareReservationReconciliation(
+      controller,
+      {
+        APP_DEPLOYMENT_ENV: "production",
+        CLOUDFLARE_RESERVATION_CRON_ENABLED: enabled,
+      },
+      async () => {
+        calls += 1;
+        return Response.json(goodSummary);
+      },
+    );
+
+    assert.deepEqual(result, { status: "ignored", reason: "disabled" });
+    assert.equal(calls, 0);
+  }
+});
+
+test("Cloudflare scheduler never reconciles Staging or Preview, even when enabled", async () => {
   for (const deployment of ["preview", "development", undefined]) {
     let calls = 0;
     const result = await runCloudflareReservationReconciliation(
       controller,
-      { APP_DEPLOYMENT_ENV: deployment, CRON_SECRET: "test-secret" },
+      {
+        APP_DEPLOYMENT_ENV: deployment,
+        CLOUDFLARE_RESERVATION_CRON_ENABLED: "true",
+        CRON_SECRET: "test-secret",
+      },
       async () => {
         calls += 1;
         return Response.json(goodSummary);
@@ -57,22 +85,30 @@ test("Cloudflare scheduler never reconciles Staging or Preview", async () => {
   }
 });
 
-test("production scheduler requires CRON_SECRET", async () => {
+test("enabled Production scheduler requires CRON_SECRET", async () => {
   await assert.rejects(
     runCloudflareReservationReconciliation(
       controller,
-      { APP_DEPLOYMENT_ENV: "production", CRON_SECRET: "  " },
+      {
+        APP_DEPLOYMENT_ENV: "production",
+        CLOUDFLARE_RESERVATION_CRON_ENABLED: "true",
+        CRON_SECRET: "  ",
+      },
       async () => Response.json(goodSummary),
     ),
     /CRON_SECRET is missing/,
   );
 });
 
-test("production scheduler calls the protected reconciliation route with GET and Bearer auth", async () => {
+test("enabled Production scheduler calls the protected route with GET and Bearer auth", async () => {
   let receivedRequest;
   const result = await runCloudflareReservationReconciliation(
     controller,
-    { APP_DEPLOYMENT_ENV: "production", CRON_SECRET: "  cron-secret  " },
+    {
+      APP_DEPLOYMENT_ENV: "production",
+      CLOUDFLARE_RESERVATION_CRON_ENABLED: "true",
+      CRON_SECRET: "  cron-secret  ",
+    },
     async (request) => {
       receivedRequest = request;
       return Response.json(goodSummary);
@@ -86,19 +122,27 @@ test("production scheduler calls the protected reconciliation route with GET and
   assert.deepEqual(result, { status: "completed", summary: goodSummary });
 });
 
-test("production scheduler surfaces HTTP failures", async () => {
+test("enabled Production scheduler surfaces HTTP failures", async () => {
   await assert.rejects(
     runCloudflareReservationReconciliation(
       controller,
-      { APP_DEPLOYMENT_ENV: "production", CRON_SECRET: "cron-secret" },
+      {
+        APP_DEPLOYMENT_ENV: "production",
+        CLOUDFLARE_RESERVATION_CRON_ENABLED: "true",
+        CRON_SECRET: "cron-secret",
+      },
       async () => new Response("unavailable", { status: 503 }),
     ),
     /returned HTTP 503/,
   );
 });
 
-test("production scheduler rejects invalid summaries and partial reconciliation failures", async () => {
-  const env = { APP_DEPLOYMENT_ENV: "production", CRON_SECRET: "cron-secret" };
+test("enabled Production scheduler rejects invalid summaries and partial reconciliation failures", async () => {
+  const env = {
+    APP_DEPLOYMENT_ENV: "production",
+    CLOUDFLARE_RESERVATION_CRON_ENABLED: "true",
+    CRON_SECRET: "cron-secret",
+  };
 
   await assert.rejects(
     runCloudflareReservationReconciliation(controller, env, async () => Response.json({ failed: 0 })),
