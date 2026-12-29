@@ -70,7 +70,7 @@ test("merged source integration remains separate from Production deployment", ()
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
   assert.ok(readiness.includes("All six GitHub workflows passed on PR #33"));
   assert.ok(readiness.includes("The overlapping earlier draft PR #32 was closed unmerged as superseded"));
-  assert.ok(readiness.includes("PR #33's post-merge documentation reconciliation is integrated on `main` at `aae7a813e2764ad425e010cfee561d51097e557c`"));
+  assert.ok(readiness.includes("PR #33's post-merge documentation reconciliation established the baseline `aae7a813e2764ad425e010cfee561d51097e557c`"));
   assert.ok(!recoveryPlan.includes("Keep PR #1 Open and Draft"));
   assert.ok(!recoveryPlan.includes("keep PR #1 Draft and stop"));
 });
