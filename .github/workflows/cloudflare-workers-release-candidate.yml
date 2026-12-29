@@ -71,7 +71,7 @@ jobs:
             for (const name of readdirSync(directory)) {
               const path = join(directory, name);
               if (statSync(path).isDirectory()) walk(path);
-              else if (/\\.(mjs|js)$/.test(name)) files.push(path);
+              else if (/\.(mjs|js)$/.test(name)) files.push(path);
             }
           }
           walk(root);
