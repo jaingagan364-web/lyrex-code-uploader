@@ -1,11 +1,13 @@
 import { defineConfig } from "nitro";
 
 /**
- * Keep Cloudflare's Cron Trigger in generated Wrangler config.
- * The runtime handler is production-gated; Preview and Staging invocations
- * remain no-ops until APP_DEPLOYMENT_ENV is explicitly set to production.
+ * Nitro disables directory scanning by default. Scan the repository root so
+ * the production-gated Cloudflare runtime plugin in ./plugins is registered.
+ * This repository has no root api/, routes/, middleware/, or utils/ folders;
+ * TanStack Start owns the application's existing src/routes tree.
  */
 export default defineConfig({
+  serverDir: "./",
   cloudflare: {
     wrangler: {
       triggers: {
