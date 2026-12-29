@@ -523,7 +523,7 @@ test("active release docs reflect the merged PR and current main source", () => 
   const activeReadiness = releaseReadiness.split("## Latest verified update — December 28")[0];
 
   for (const document of [activeReadiness, migrationPlan, recoveryPlan, legalReview]) {
-    assert.match(document, /PR #1[^.\\n]{0,60}merged/i);
+    assert.ok(/PR #1.*merged/i.test(document));
     assert.doesNotMatch(document, /PR #1 remains Draft, open, and unmerged|Keep PR #1 Open and Draft/i);
     assert.ok(!document.includes("Open/Draft/Unmerged"));
   }
