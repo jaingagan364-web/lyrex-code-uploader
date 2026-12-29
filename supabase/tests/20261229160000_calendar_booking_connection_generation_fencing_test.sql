@@ -22,14 +22,13 @@ declare
   v_subscription_id uuid := gen_random_uuid();
   v_start timestamptz := date_trunc('minute', now() + interval '12 days') + interval '1 hour';
   v_end timestamptz;
-  v_first_key text := encode(gen_random_bytes(32), 'hex');
-  v_stale_key text := encode(gen_random_bytes(32), 'hex');
-  v_fresh_key text := encode(gen_random_bytes(32), 'hex');
+  v_first_key text := replace(gen_random_uuid()::text, '-', '');
+  v_stale_key text := replace(gen_random_uuid()::text, '-', '');
+  v_fresh_key text := replace(gen_random_uuid()::text, '-', '');
   v_first jsonb;
   v_stale_reserve jsonb;
   v_fresh_reserve jsonb;
   v_booking_id uuid;
-  v_stale_booking_id uuid;
   v_fresh_booking_id uuid;
   v_generation bigint := 0;
   v_current_generation bigint;
