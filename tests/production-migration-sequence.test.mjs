@@ -111,6 +111,9 @@ test("Netlify Production merge cannot accidentally publish through the separate 
 test("Production migration runbook does not repeat the already-completed PR #1 merge", () => {
   assert.ok(runbook.includes("PR #1 is already merged; do not repeat or attempt another merge."));
   assert.ok(runbook.includes("After the database post-apply checks pass, deploy the separately approved, frozen `main` SHA"));
+  assert.ok(runbook.includes("record the current apex/`www` DNS records, TTLs and rollback values"));
+  assert.ok(runbook.includes("apply only the separately owner-approved DNS/domain cutover"));
+  assert.ok(runbook.includes("restore the recorded DNS values and stop the cutover"));
   assert.ok(runbook.includes("Before any Netlify Production cutover, independently verify that Vercel's Production auto-deploy path and reservation schedule are disabled"));
   assert.doesNotMatch(runbook, /Merge PR #1 into `main` only after the database checks pass/);
   assert.doesNotMatch(runbook, /stop and keep the PR Draft/);
