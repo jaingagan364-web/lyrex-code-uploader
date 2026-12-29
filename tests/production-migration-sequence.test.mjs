@@ -37,14 +37,14 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("Resolve and approve the Production host before any code cutover"));
+  assert.ok(recoveryPlan.includes("Reconfirm the selected Production host and cutover configuration"));
   assert.ok(recoveryPlan.includes("do not treat the completed PR #1 merge as a Production deployment trigger"));
   assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
   assert.match(recoveryPlan, /do not make the existing review Preview public as a test/i);
   assert.ok(recoveryPlan.includes("all deployments require team SSO"));
   assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
-  assert.ok(recoveryPlan.includes("Netlify Free host, Production target project, current credit balance/usage budget"));
-  assert.ok(recoveryPlan.includes("public customer-facing Production ingress and private Deploy Preview access-control split"));
+  assert.ok(recoveryPlan.includes("selected Netlify host and reserved target exist; remaining requirements are a funded deployment path"));
+  assert.ok(recoveryPlan.includes("public customer-facing ingress with private Deploy Preview separation"));
   assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
   assert.doesNotMatch(recoveryPlan, /Merging is the Production code cutover because `main` is the Vercel Production branch/);
   assert.doesNotMatch(recoveryPlan, /Confirm the resulting Vercel Production deployment is READY and built from the merge commit/);
@@ -95,7 +95,7 @@ test("Netlify Production merge cannot accidentally publish through the separate 
   );
 
   assert.ok(recoveryPlan.includes(
-    "prove that the existing Vercel Git integration cannot automatically publish the merge to Vercel Production",
+    "Before the controlled Netlify cutover, independently verify that the Vercel Production auto-deploy path and its reservation schedule are disabled.",
   ));
   assert.ok(recoveryPlan.includes(
     "If the Vercel Production auto-deploy cannot be proven inactive, do not start the Netlify cutover.",
