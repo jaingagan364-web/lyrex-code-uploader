@@ -108,6 +108,14 @@ test("Netlify Production merge cannot accidentally publish through the separate 
   ));
 });
 
+test("Production migration runbook does not repeat the already-completed PR #1 merge", () => {
+  assert.ok(runbook.includes("PR #1 is already merged; do not repeat or attempt another merge."));
+  assert.ok(runbook.includes("After the database post-apply checks pass, deploy the separately approved, frozen `main` SHA"));
+  assert.ok(runbook.includes("Before any Netlify Production cutover, independently verify that Vercel's Production auto-deploy path and reservation schedule are disabled"));
+  assert.doesNotMatch(runbook, /Merge PR #1 into `main` only after the database checks pass/);
+  assert.doesNotMatch(runbook, /stop and keep the PR Draft/);
+});
+
 test("Production migration runbook retains the full host-neutral Paddle backfill sequence", () => {
   assert.ok(runbook.includes(
     "After the Production database postconditions pass and the separately approved Production-host deployment is READY, while the same Paddle destination is still inactive",
