@@ -40,15 +40,16 @@ declare
   v_uncertain_lease timestamptz;
   v_expired_status text;
   v_expired_lease timestamptz;
+  v_connection_generation bigint := 0;
   v_event_id text := 'febily-verified-calendar-event-' || gen_random_uuid()::text;
   v_mark_fn regprocedure := to_regprocedure(
     'public.mark_business_calendar_booking_uncertain(uuid,uuid)'
   );
   v_reserve_fn regprocedure := to_regprocedure(
-    'public.reserve_business_calendar_booking(uuid,uuid,text,timestamptz,timestamptz,text,text,integer)'
+    'public.reserve_business_calendar_booking(uuid,uuid,text,timestamptz,timestamptz,text,text,bigint,integer)'
   );
   v_complete_fn regprocedure := to_regprocedure(
-    'public.complete_business_calendar_booking(uuid,uuid,uuid,text)'
+    'public.complete_business_calendar_booking(uuid,uuid,uuid,text,bigint)'
   );
 begin
   if v_mark_fn is null or v_reserve_fn is null or v_complete_fn is null then
@@ -115,11 +116,11 @@ begin
 
   v_stale_calendar := public.reserve_business_calendar_booking(
     v_business_id, v_owner_id, v_key, v_start, v_end,
-    'different-calendar', 'owner-uncertain@example.test', 180
+    'different-calendar', 'owner-uncertain@example.test', v_connection_generation, 180
   );
   v_first := public.reserve_business_calendar_booking(
     v_business_id, v_owner_id, v_key, v_start, v_end,
-    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
+    'calendar-uncertain-test', 'owner-uncertain@example.test', v_connection_generation, 180
   );
   if v_stale_calendar->>'state' is distinct from 'calendar_connection_changed'
     or v_first->>'state' <> 'claimed' then
@@ -137,7 +138,7 @@ begin
 
   v_conflict := public.reserve_business_calendar_booking(
     v_business_id, v_owner_id, v_conflicting_key, v_start, v_end,
-    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
+    'calendar-uncertain-test', 'owner-uncertain@example.test', v_connection_generation, 180
   );
 
   if v_marked is not true
@@ -152,10 +153,10 @@ begin
 
   -- A verified exact Google event may reconcile the same uncertain hold.
   v_completed := public.complete_business_calendar_booking(
-    v_business_id, v_owner_id, v_booking_id, v_event_id
+    v_business_id, v_owner_id, v_booking_id, v_event_id, v_connection_generation
   );
   v_repeated_completion := public.complete_business_calendar_booking(
-    v_business_id, v_owner_id, v_booking_id, v_event_id
+    v_business_id, v_owner_id, v_booking_id, v_event_id, v_connection_generation
   );
 
   if v_completed is not true or v_repeated_completion is not true then
@@ -167,7 +168,7 @@ begin
   v_expired := public.reserve_business_calendar_booking(
     v_business_id, v_owner_id, v_expired_key,
     v_start + interval '2 hours', v_end + interval '2 hours',
-    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
+    'calendar-uncertain-test', 'owner-uncertain@example.test', v_connection_generation, 180
   );
   if v_expired->>'state' <> 'claimed' then
     raise exception 'Could not create expiring booking hold: %', v_expired;
@@ -181,7 +182,7 @@ begin
   v_expired := public.reserve_business_calendar_booking(
     v_business_id, v_owner_id, v_expired_key,
     v_start + interval '2 hours', v_end + interval '2 hours',
-    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
+    'calendar-uncertain-test', 'owner-uncertain@example.test', v_connection_generation, 180
   );
 
   select status, lease_expires_at
@@ -192,7 +193,7 @@ begin
   v_second_conflict := public.reserve_business_calendar_booking(
     v_business_id, v_owner_id, v_second_conflict_key,
     v_start + interval '2 hours', v_end + interval '2 hours',
-    'calendar-uncertain-test', 'owner-uncertain@example.test', 180
+    'calendar-uncertain-test', 'owner-uncertain@example.test', v_connection_generation, 180
   );
 
   if v_expired->>'state' is distinct from 'reconciliation_required'
