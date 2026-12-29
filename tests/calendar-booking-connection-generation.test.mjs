@@ -18,6 +18,26 @@ const bookingSqlTest = readFileSync(
   new URL("../supabase/tests/20261229160000_calendar_booking_connection_generation_fencing_test.sql", import.meta.url),
   "utf8",
 );
+const liveLeaseMigration = readFileSync(
+  new URL("../supabase/migrations/20261229170000_calendar_booking_live_write_lease_fencing.sql", import.meta.url),
+  "utf8",
+);
+const calendarSelectRoute = readFileSync(
+  new URL("../src/routes/api/calendar/google/select.ts", import.meta.url),
+  "utf8",
+);
+const calendarDisconnectRoute = readFileSync(
+  new URL("../src/routes/api/calendar/google/disconnect.ts", import.meta.url),
+  "utf8",
+);
+const googleCallbackRoute = readFileSync(
+  new URL("../src/routes/api/calendar/google/callback.ts", import.meta.url),
+  "utf8",
+);
+const setupRoute = readFileSync(
+  new URL("../src/routes/setup.tsx", import.meta.url),
+  "utf8",
+);
 
 test("booking reservation and completion RPCs require a persistent Calendar connection generation", () => {
   assert.ok(migration.includes("p_expected_connection_generation bigint"));
@@ -32,14 +52,33 @@ test("booking reservation and completion RPCs require a persistent Calendar conn
   assert.ok(bookingSqlTest.includes("An idempotent response from an older connection generation was accepted"));
   assert.equal(
     bookingSqlTest.split("public.select_business_google_calendar_calendar(").length - 1,
-    2,
+    3,
   );
   assert.equal(
     bookingSqlTest.split("public.save_business_google_calendar_connection(").length - 1,
-    3,
+    4,
   );
   assert.ok(bookingSqlTest.includes("generation-fenced-calendar-temporary"));
   assert.ok(bookingSqlTest.includes("synthetic-encrypted-refresh-token-reauthorized"));
+});
+
+test("a live creating booking lease fences Calendar switch, OAuth save, and disconnect", () => {
+  assert.ok(liveLeaseMigration.includes("h.status = 'creating'"));
+  assert.ok(liveLeaseMigration.includes("h.lease_expires_at is null or h.lease_expires_at > clock_timestamp()"));
+  assert.equal(
+    liveLeaseMigration.split("'result', 'booking_operation_in_progress'").length - 1,
+    3,
+  );
+  assert.ok(liveLeaseMigration.includes("for update;"));
+  assert.ok(liveLeaseMigration.includes("if p_reconnect_required and exists"));
+  assert.ok(bookingSqlTest.includes("A live booking lease did not fence connection mutations"));
+  assert.ok(bookingSqlTest.includes("v_refresh_failure_recorded is not false"));
+
+  assert.ok(calendarSelectRoute.includes('selectionState === "booking_operation_in_progress"'));
+  assert.ok(calendarSelectRoute.includes('saveState === "booking_operation_in_progress"'));
+  assert.ok(calendarDisconnectRoute.includes('result.result === "booking_operation_in_progress"'));
+  assert.ok(googleCallbackRoute.includes('saveStatus === "booking_operation_in_progress"'));
+  assert.ok(setupRoute.includes('calendarReason === "booking_operation_in_progress"'));
 });
 
 test("every Vapi Calendar booking reservation and completion uses the captured generation", () => {
