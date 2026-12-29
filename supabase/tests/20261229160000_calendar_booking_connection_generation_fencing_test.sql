@@ -30,6 +30,11 @@ declare
   v_fresh_reserve jsonb;
   v_calendar_switch jsonb;
   v_reauthorization jsonb;
+  v_disconnect_result jsonb;
+  v_refresh_failure_recorded boolean;
+  v_fixture_calendar_id text;
+  v_fixture_status text;
+  v_fixture_refresh_token text;
   v_booking_id uuid;
   v_fresh_booking_id uuid;
   v_generation bigint := 0;
@@ -142,6 +147,73 @@ begin
   end if;
   v_booking_id := (v_first->>'bookingId')::uuid;
 
+  -- The live creating lease must serialize connection mutation against the
+  -- actual provider POST. A calendar switch, same-account OAuth save,
+  -- disconnect, or reconnect-required refresh result must be refused while
+  -- this booking is still in its external-write window.
+  v_calendar_switch := public.select_business_google_calendar_calendar(
+    v_business_id,
+    v_owner_id,
+    v_generation,
+    'generation-fenced-calendar-temporary'
+  );
+  v_reauthorization := public.save_business_google_calendar_connection(
+    v_business_id,
+    v_owner_id,
+    v_generation,
+    clock_timestamp(),
+    'generation-fenced-calendar',
+    'generation-owner@example.test',
+    'synthetic-encrypted-refresh-token-must-not-be-saved',
+    array[
+      'openid',
+      'email',
+      'https://www.googleapis.com/auth/calendar.events',
+      'https://www.googleapis.com/auth/calendar.calendarlist.readonly'
+    ]
+  );
+  v_disconnect_result := public.begin_business_google_calendar_disconnect(
+    v_business_id,
+    v_owner_id
+  );
+  v_refresh_failure_recorded := public.record_business_google_calendar_refresh_result(
+    v_business_id,
+    v_generation,
+    true
+  );
+
+  select c.calendar_id, c.connection_status, c.refresh_token_encrypted
+    into v_fixture_calendar_id, v_fixture_status, v_fixture_refresh_token
+  from public.business_calendar_connections c
+  where c.business_id = v_business_id;
+
+  if v_calendar_switch->>'result' is distinct from 'booking_operation_in_progress'
+    or v_reauthorization->>'result' is distinct from 'booking_operation_in_progress'
+    or v_disconnect_result->>'result' is distinct from 'booking_operation_in_progress'
+    or v_refresh_failure_recorded is not false
+    or v_fixture_calendar_id is distinct from 'generation-fenced-calendar'
+    or v_fixture_status is distinct from 'connected'
+    or v_fixture_refresh_token is distinct from 'synthetic-encrypted-refresh-token' then
+    raise exception
+      'A live booking lease did not fence connection mutations: select %, save %, disconnect %, refresh %, calendar %, status %',
+      v_calendar_switch, v_reauthorization, v_disconnect_result,
+      v_refresh_failure_recorded, v_fixture_calendar_id, v_fixture_status;
+  end if;
+
+  -- Once the exact event is confirmed, the live lease is gone and owner
+  -- connection changes may proceed. Use the same event ID below to assert
+  -- current-generation completion remains idempotent.
+  v_fresh_completion := public.complete_business_calendar_booking(
+    v_business_id,
+    v_owner_id,
+    v_booking_id,
+    'febily-generation-fenced-event',
+    v_generation
+  );
+  if v_fresh_completion is not true then
+    raise exception 'A live-lease booking could not complete on its current generation';
+  end if;
+
   -- Exercise the real owner Calendar-selection RPC: switch away from the
   -- original resource, then switch back to the same Calendar ID. The account
   -- and resource identifiers return to their original values, but the
@@ -222,7 +294,7 @@ begin
 
   if v_stale_reserve->>'state' is distinct from 'calendar_connection_changed'
     or v_stale_completion is not false
-    or v_first_status is distinct from 'creating'
+    or v_first_status is distinct from 'confirmed'
     or exists (
       select 1 from public.business_calendar_booking_holds
       where business_id = v_business_id
