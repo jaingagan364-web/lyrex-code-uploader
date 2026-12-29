@@ -74,9 +74,8 @@ test("the merged source keeps Vercel auto-deploy gated for a later Netlify cutov
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes(
-    "prove that the existing Vercel Git integration cannot automatically publish the merge to Vercel Production",
-  ));
+  assert.ok(recoveryPlan.includes("The `main`-branch guard is integrated in current source"));
+  assert.ok(recoveryPlan.includes("the live Vercel Production deployment predates it"));
   assert.ok(recoveryPlan.includes("The `main`-branch guard is integrated in current source"));
   assert.ok(recoveryPlan.includes("the live Vercel Production deployment predates it"));
   assert.doesNotMatch(recoveryPlan, /keep PR #1 Draft|Keep PR #1 Open and Draft/i);
@@ -84,9 +83,7 @@ test("the merged source keeps Vercel auto-deploy gated for a later Netlify cutov
   assert.ok(runbook.includes("no merge step remains"));
   assert.ok(runbook.includes("verify the live Vercel project/deployment/scheduler state read-only at cutover"));
   assert.doesNotMatch(runbook, /keep PR #1 Draft|PR #1 is not approved to merge/i);
-  assert.ok(runbook.includes(
-    "first confirm the Vercel Production auto-deploy path is disabled/paused",
-  ));
+  assert.ok(runbook.includes("Verify the live Vercel auto-deploy/scheduler state immediately before the Netlify deployment"));
 });
 
 test("Production migration runbook retains the full host-neutral Paddle backfill sequence", () => {
@@ -518,4 +515,20 @@ test("pending Calendar OAuth credentials are encrypted, short-lived, and protect
   assert.ok(listRoute.includes("decryptRefreshToken"));
   assert.ok(listRoute.includes("available: !assigned.has(resourceKey)"));
   assert.ok(selectRoute.includes('"save_business_google_calendar_connection"'));
+});
+
+test("active release docs reflect the merged PR and current main source", () => {
+  const releaseReadiness = readFileSync(join(root, "docs/RELEASE_READINESS.md"), "utf8");
+  const migrationPlan = readFileSync(join(root, "docs/PRODUCTION_MIGRATION_PLAN.md"), "utf8");
+  const recoveryPlan = readFileSync(join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"), "utf8");
+  const legalReview = readFileSync(join(root, "docs/LEGAL_PRIVACY_OWNER_REVIEW.md"), "utf8");
+  const activeReadiness = releaseReadiness.split("## Latest verified update — December 28")[0];
+
+  for (const document of [activeReadiness, migrationPlan, recoveryPlan, legalReview]) {
+    assert.match(document, /PR #1 (?:is already )?merged|PR #1 was merged/i);
+    assert.doesNotMatch(document, /PR #1 remains Draft, open, and unmerged|Keep PR #1 Open and Draft|Open\\/Draft\\/Unmerged/i);
+  }
+  assert.ok(activeReadiness.includes("f80ce35d42985fc6d122be5c75ca3657c980b53f"));
+  assert.ok(recoveryPlan.includes("15 commits behind current `main`"));
+  assert.ok(legalReview.includes("no Production deployment or public-domain cutover followed the merge"));
 });
