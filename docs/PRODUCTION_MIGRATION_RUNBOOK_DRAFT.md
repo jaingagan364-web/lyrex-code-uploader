@@ -336,9 +336,9 @@ Google OAuth public verification and Vapi number-capacity confirmation must be c
 
 ### Stop conditions
 
-Stop the cutover and do not merge if the release-day backup/recovery plan, current live-schema preflight, explicit acceptance of the documented reserved-role/service-version differences, Live webhook identity, index/extension decisions, or owner approval is missing. The full native restore and 28-migration/14-test local clone rehearsal are completed evidence, but do not substitute for these live Production checks.
+Stop the Production cutover if the release-day backup/recovery plan, current live-schema preflight, explicit acceptance of the documented reserved-role/service-version differences, Live webhook identity, index/extension decisions, or owner approval is missing. PR #1 is already merged; source integration does not satisfy these gates. The full native restore and 28-migration/14-test local clone rehearsal are completed evidence, but do not substitute for these live Production checks.
 
-**Current approval state:** Draft only. PR #1 is not approved to merge; no Production SQL, Production deployment, webhook cutover, cron activation, or customer phone launch is authorized by this runbook.
+**Current approval state:** Draft only; PR #1 merged on December 29, 2026. No Production SQL, Production deployment, webhook cutover, cron activation, or customer phone launch is authorized by this runbook.
 
 
 ### Google Calendar OAuth disconnect fencing — December 24, 2026
