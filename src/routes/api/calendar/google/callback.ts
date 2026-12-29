@@ -48,6 +48,7 @@ type CalendarErrorReason =
   | "token_encryption_failed"
   | "connection_save_failed"
   | "calendar_already_assigned"
+  | "booking_operation_in_progress"
   | "unexpected_callback_error";
 
 function appRedirect(
