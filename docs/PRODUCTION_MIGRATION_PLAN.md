@@ -6,7 +6,17 @@
 
 **Release branch:** `fix/secure-paddle-subscription-linking`  
 **Historical application migration set as of December 22, 2026:** 23 ordered files under `supabase/migrations/` (the local 22-file full-stack rehearsal below is historical evidence from before the legal-acceptance ledger was added)  
-**Historical workflow verification recorded for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6` — superseded for current release evidence:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed on that historical commit. The reference to a Vercel Preview is historical only and is not the current Preview evidence; current private Netlify deployment, source/test heads, host-selection gate, and exact-head CI are recorded in `RELEASE_READINESS.md` and `PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md`. This document is a schema inventory/rehearsal record, not the executable host/deployment cutover procedure. PR #1 remains Draft, open, and unmerged.
+**Historical workflow verification recorded for SQL-hardening commit `b20157bd97df921fee84045eec6638ba1b2e0de6` — superseded for current release evidence:** Production Paddle SQL compatibility #106, Release Chain quality #371, and Quality checks #457 passed on that historical commit. The reference to a Vercel Preview is historical only and is not the current Preview evidence; current private Netlify deployment, source/test heads, host-selection gate, and exact-head CI are recorded in `RELEASE_READINESS.md` and `PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md`. This document is a schema inventory/rehearsal record, not the executable host/deployment cutover procedure. PR #1 merged on December 29, 2026; the merge did not authorize or perform Production database changes.
+
+## Current source and backup reconciliation — December 29, 2026 (read-only)
+
+- GitHub confirms PR #1 is closed/merged at `7be237277237c132a44bb06b5c2e582ec2751a46`. Current `main` is `f80ce35d42985fc6d122be5c75ca3657c980b53f`; the two former release branches remain at `8047122883e8fe49d66f8d990677f98b23509d1b`, 15 commits behind `main`. No pull request is currently open.
+- The December 29 Production backup folder passed SHA-256 verification for `roles.sql`, `schema.sql`, and `data.sql`. A read-only count comparison against live Production matched all eight inspected tables: `auth.users=2`, `auth.identities=2`, `auth.sessions=6`, `storage.buckets=0`, `storage.objects=0`, `public.businesses=1`, `public.subscriptions=1`, and `public.paddle_webhook_events=0`.
+- The CLI dump contains Auth/Storage data `COPY` blocks but no `CREATE TABLE` definitions for the managed `auth` and `storage` schemas. This is an expected managed-schema dump boundary, not evidence that the Auth data is absent; it is also not a standalone full-restore rehearsal. The previously completed native Supabase restore evidence remains the full-clone evidence; it was not repeated for this backup.
+- Production remains `ACTIVE_HEALTHY` on PostgreSQL `17.6.1.166` in `us-east-1`; no migration ledger/table exists. The single subscription remains ownerless (`user_id` and `business_id` NULL) and must not be assigned, backfilled, cancelled, or deleted without authoritative Paddle evidence and a separately approved repair. No Production SQL, data, grants, environment, provider setting, or deployment was changed.
+- Febily-Staging's current ledger contains ten versions through `20261228092816`; the 29 repository migration files without a Staging ledger row are not an apply queue. Do not mass-mark or replay them.
+
+
 
 ## Current hosted baseline — December 26, 2026 (read-only)
 
