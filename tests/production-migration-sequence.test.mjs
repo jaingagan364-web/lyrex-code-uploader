@@ -68,7 +68,9 @@ test("merged source integration remains separate from Production deployment", ()
   assert.ok(recoveryPlan.includes("merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
   assert.ok(readiness.includes("PR #1 is merged"));
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
-  assert.ok(readiness.includes("main` is now `f80ce35d42985fc6d122be5c75ca3657c980b53f"));
+  assert.ok(readiness.includes("main` is now `aae7a813e2764ad425e010cfee561d51097e557c"));
+  assert.ok(readiness.includes("PR #33, the post-merge release-readiness/runbook/recovery/legal-doc reconciliation"));
+  assert.ok(readiness.includes("All six PR workflows passed on its exact head"));
   assert.ok(!recoveryPlan.includes("Keep PR #1 Open and Draft"));
   assert.ok(!recoveryPlan.includes("keep PR #1 Draft and stop"));
 });
