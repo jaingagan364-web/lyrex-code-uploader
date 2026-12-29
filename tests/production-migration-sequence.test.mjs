@@ -82,7 +82,7 @@ test("Vercel custom staging alias is not misrepresented as SSO-protected", () =>
   assert.ok(runbook.includes("Password Protection and Trusted IPs are disabled"));
   assert.ok(runbook.includes("generated deployment-specific `*.vercel.app` URL is the SSO-protected Preview URL"));
   assert.ok(runbook.includes("treat that alias as publicly reachable"));
-  assert.ok(runbook.includes("Removing/reassigning this alias or broadening project SSO protection is an owner-approved domain/access-control change"));
+  assert.ok(runbook.includes("Do not alter the alias assignment or shared project SSO without explicit owner approval"));
   assert.ok(recoveryPlan.includes("Treat `calendar-staging.febily.com` as publicly reachable"));
   assert.ok(recoveryPlan.includes("The generated `*.vercel.app` deployment URL is the SSO-protected path"));
   assert.ok(recoveryPlan.includes("changing protection to `all` on this shared project could also block `www.febily.com`"));
