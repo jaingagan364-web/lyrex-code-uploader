@@ -4,7 +4,7 @@
 **Current decision:** **NO-GO for Production activation.**  
 **Canonical release:** [PR #1 — Secure Paddle subscription ownership and receptionist access](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/1).
 
-This is the active release checklist, not a chronological work log. Older dated checkpoints and their original evidence are preserved in [RELEASE_HISTORY.md](./RELEASE_HISTORY.md). Historical entries may show older commit hashes and intermediate statuses; use this file and the live PR for current decisions.
+This is the active release checklist, not a chronological work log. Older dated checkpoints and their original evidence are preserved in [RELEASE_HISTORY.md](./RELEASE_HISTORY.md). Historical entries may show older commit hashes and intermediate statuses; use this file and the current main-branch and provider state for current decisions.
 
 The draft-only [Production recovery and forward-repair plan](./PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md) accompanies the migration runbook. It does not authorize a Production migration, deployment, webhook cutover, or launch.
 
@@ -167,7 +167,7 @@ The December 24 browser voice smoke attempt is complete but did not create an ap
 - Do not spend Vapi credits repeating the completed Staging call, browser metering, assistant-request, or SQL lifecycle tests.
 - Do not purchase Vapi Core, a phone number, SIP trunk, paid provider plan, or other add-on as part of this release work without a separate explicit decision.
 - Keep the Netlify trial private/Preview-only. Do not use a Production deploy, DNS/domain change, callback enable switch, or Netlify scheduled reconciliation as a routine test.
-- Do not merge PR #1, change Production environment settings, apply Production SQL, run a Production migration, or activate inbound customer traffic until the release gates and separate go-live approval are complete.
+- PR #1 merged on December 29, 2026. Do not treat the source merge as permission to change Production environment settings, apply Production SQL, run a Production migration, or activate inbound customer traffic; the release gates and separate go-live approval still apply.
 - Treat a docs-only commit as docs-only: do not rerun unrelated application or database work merely to produce another progress update.
 
 ## Final go-live decision
