@@ -30,6 +30,16 @@ test("booking reservation and completion RPCs require a persistent Calendar conn
   assert.ok(migration.toLowerCase().includes("service-role only"));
   assert.ok(bookingSqlTest.includes("Stale connection generation reserved or confirmed a booking"));
   assert.ok(bookingSqlTest.includes("An idempotent response from an older connection generation was accepted"));
+  assert.equal(
+    bookingSqlTest.split("public.select_business_google_calendar_calendar(").length - 1,
+    2,
+  );
+  assert.equal(
+    bookingSqlTest.split("public.save_business_google_calendar_connection(").length - 1,
+    3,
+  );
+  assert.ok(bookingSqlTest.includes("generation-fenced-calendar-temporary"));
+  assert.ok(bookingSqlTest.includes("synthetic-encrypted-refresh-token-reauthorized"));
 });
 
 test("every Vapi Calendar booking reservation and completion uses the captured generation", () => {
