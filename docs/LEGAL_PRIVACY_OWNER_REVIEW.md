@@ -1,7 +1,7 @@
 # Febily legal and privacy owner-review checklist
 
 **Status:** Draft for internal review. This is not legal advice and is not approved customer-facing policy text.  
-**Release boundary:** Do not publish these drafts, mark Google's OAuth app ready for public use, or merge PR #1 until the owner has verified the facts below and obtained any legal/privacy review needed for the markets served.
+**Release boundary:** PR #1 is already merged into `main`, but that did not publish these policy drafts to customer-facing Production. Do not publish the drafts or mark Google's OAuth app ready for public use until the owner has verified the facts below and obtained any legal/privacy review needed for the markets served.
 
 ## Current documents in the release branch
 
@@ -9,7 +9,7 @@
 - Terms of Service: `src/routes/terms.tsx`
 - Refund Policy: `src/routes/refund.tsx`
 
-The current `main` branch still contains the older Privacy Policy. These release-branch drafts are not live merely because they exist in GitHub. The December 24 draft adds the Dashboard application-data export explanation; it remains subject to factual/legal review.
+The current `main` branch now contains these Privacy Policy, Terms and Refund Policy source drafts following PR #1's merge. They are not customer-facing Production content merely because they are present in GitHub: no Production deployment or public-domain cutover followed the merge. The December 24 Privacy Policy draft adds the Dashboard application-data export explanation; all three pages remain subject to factual/legal review.
 
 ## Owner decisions and factual checks
 
