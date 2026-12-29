@@ -217,6 +217,7 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
               p_owner_id: user.id,
               p_booking_id: hold.id,
               p_google_event_id: event.id,
+              p_expected_connection_generation: calendarAccess.connectionGeneration,
             },
           );
           if (completionError) throw completionError;
