@@ -66,7 +66,11 @@ test("merged source integration remains separate from Production deployment", ()
 
   assert.ok(recoveryPlan.includes("PR #1 has already merged to `main`."));
   assert.ok(recoveryPlan.includes("merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
+  assert.ok(recoveryPlan.includes("PR #36 — Calendar live-write lease fencing — then merged at `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
   assert.ok(readiness.includes("PR #1 is merged"));
+  assert.ok(readiness.includes("PR #35 — Calendar booking connection-generation fencing"));
+  assert.ok(readiness.includes("PR #36 — Calendar live-write lease fencing"));
+  assert.ok(readiness.includes("current `main` integration head is `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
   assert.ok(readiness.includes("All six GitHub workflows passed on PR #33"));
   assert.ok(readiness.includes("The overlapping earlier draft PR #32 was closed unmerged as superseded"));
@@ -166,7 +170,8 @@ test("Production recovery plan matches the current 35-migration and 19-test cand
   assert.ok(recoveryPlan.includes("checksums for all 35 ordered Production SQL migration files"));
   assert.ok(recoveryPlan.includes("Execute only the 35 files in the exact order listed in Section 3"));
   assert.ok(recoveryPlan.includes("The current candidate adds migration 35"));
-  assert.ok(recoveryPlan.includes("expanded 35/19 PostgreSQL 17 rehearsal and its six required PR workflows are pending on the current branch"));
+  assert.ok(recoveryPlan.includes("expanded 35/19 PostgreSQL 17 rehearsal passed on exact code/test head `ce43894a0993e782bcefe5f3d9bddd0dffb620bf`"));
+  assert.ok(recoveryPlan.includes("all six required PR workflows passed on that head"));
   assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
   assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
   assert.doesNotMatch(recoveryPlan, /current 32-migration sequence/);
