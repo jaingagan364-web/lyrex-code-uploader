@@ -37,13 +37,13 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("Resolve and approve the Production host before any code cutover"));
-  assert.ok(recoveryPlan.includes("do not merge PR #1 to trigger Vercel Production"));
+  assert.ok(recoveryPlan.includes("Production host is selected; activation remains gated"));
+  assert.ok(recoveryPlan.includes("PR #1 is already merged"));
   assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
   assert.match(recoveryPlan, /do not make the existing review Preview public as a test/i);
   assert.ok(recoveryPlan.includes("all deployments require team SSO"));
   assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
-  assert.ok(recoveryPlan.includes("Netlify Free host, Production target project, current credit balance/usage budget"));
+  assert.ok(recoveryPlan.includes("the team\u0027s deployment-credit allowance is exhausted"));
   assert.ok(recoveryPlan.includes("public customer-facing Production ingress and private Deploy Preview access-control split"));
   assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
   assert.doesNotMatch(recoveryPlan, /Merging is the Production code cutover because `main` is the Vercel Production branch/);
@@ -68,7 +68,7 @@ test("Vercel custom staging alias is not misrepresented as SSO-protected", () =>
   assert.ok(recoveryPlan.includes("changing protection to `all` on this shared project could also block `www.febily.com`"));
 });
 
-test("Netlify Production merge cannot accidentally publish through the separate Vercel Git integration", () => {
+test("the merged source keeps Vercel auto-deploy gated for a later Netlify cutover", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
     "utf8",
@@ -77,15 +77,13 @@ test("Netlify Production merge cannot accidentally publish through the separate 
   assert.ok(recoveryPlan.includes(
     "prove that the existing Vercel Git integration cannot automatically publish the merge to Vercel Production",
   ));
-  assert.ok(recoveryPlan.includes(
-    "If the Vercel Production auto-deploy cannot be proven inactive, keep PR #1 Draft and stop",
-  ));
-  assert.ok(runbook.includes(
-    "prove before merging that the existing Vercel Git integration cannot automatically publish this same",
-  ));
-  assert.ok(runbook.includes(
-    "if that control is not verified, keep PR #1 Draft and do not merge.",
-  ));
+  assert.ok(recoveryPlan.includes("The `main`-branch guard is integrated in current source"));
+  assert.ok(recoveryPlan.includes("the live Vercel Production deployment predates it"));
+  assert.doesNotMatch(recoveryPlan, /keep PR #1 Draft|Keep PR #1 Open and Draft/i);
+  assert.ok(runbook.includes("The source-control guard is integrated in the current `main`"));
+  assert.ok(runbook.includes("no merge step remains"));
+  assert.ok(runbook.includes("verify the live Vercel project/deployment/scheduler state read-only at cutover"));
+  assert.doesNotMatch(runbook, /keep PR #1 Draft|PR #1 is not approved to merge/i);
   assert.ok(runbook.includes(
     "first confirm the Vercel Production auto-deploy path is disabled/paused",
   ));
@@ -106,12 +104,12 @@ test("Production migration runbook retains the full host-neutral Paddle backfill
 });
 
 test("Production migration runbook does not preserve an automatic Vercel Production cutover assumption", () => {
-  assert.ok(runbook.includes("Current host / cutover authority — December 28, 2026"));
-  assert.ok(runbook.includes("no customer-facing Production host or target project is approved"));
+  assert.ok(runbook.includes("Current host / cutover authority — December 29, 2026"));
+  assert.ok(runbook.includes("The host-selection decision is complete, but Production activation is not."));
   assert.ok(runbook.includes("SSO-protected"));
   assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
-  assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
-  assert.ok(runbook.includes("If Netlify is selected, also prove before merging that the existing Vercel Git integration cannot automatically publish this same"));
+  assert.ok(runbook.includes("PR #1 is already merged; that source merge did not deploy the application"));
+  assert.ok(runbook.includes("The source-control guard is integrated in the current `main`"));
   assert.ok(runbook.includes("Exactly one reservation-reconciliation scheduler may be active"));
   assert.ok(runbook.includes("verify the existing Vercel Production schedule is disabled"));
   assert.ok(runbook.includes("If Netlify is selected for Production"));
