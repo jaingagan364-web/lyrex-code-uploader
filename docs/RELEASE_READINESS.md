@@ -2,7 +2,7 @@
 
 **Last evidence review:** December 29, 2026  
 **Current decision:** **NO-GO for Production activation.**  
-**Canonical release:** [PR #1 — Secure Paddle subscription ownership and receptionist access](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/1).
+**Source integration baseline:** [PR #1 — Secure Paddle subscription ownership and receptionist access](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/1) is merged. **Current engineering candidate:** [PR #35 — Calendar booking connection-generation fencing](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/35) remains open and Draft; it is not yet part of `main`.
 
 This is the active release checklist, not a chronological work log. Older dated checkpoints and their original evidence are preserved in [RELEASE_HISTORY.md](./RELEASE_HISTORY.md). Historical entries may show older commit hashes and intermediate statuses; use this file and the current main-branch and provider state for current decisions.
 
