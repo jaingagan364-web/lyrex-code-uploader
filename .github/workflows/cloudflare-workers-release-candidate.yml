@@ -56,6 +56,35 @@ jobs:
           console.log('Cloudflare reservation Cron trigger is present.');
           NODE
 
+      # Ensure Nitro auto-registered the Cloudflare runtime plugin in the
+      # generated server bundle, not just the Cron config.
+      - name: Verify the scheduled handler is bundled
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readdirSync, readFileSync, statSync } from 'node:fs';
+          import { join } from 'node:path';
+
+          const root = '.output/server';
+          const files = [];
+          function walk(directory) {
+            for (const name of readdirSync(directory)) {
+              const path = join(directory, name);
+              if (statSync(path).isDirectory()) walk(path);
+              else if (/\\.(mjs|js)$/.test(name)) files.push(path);
+            }
+          }
+          walk(root);
+          const bundled = files.filter((path) =>
+            readFileSync(path, 'utf8').includes('[cloudflare-reservation-reconcile] Run completed')
+          );
+          assert.ok(
+            bundled.length > 0,
+            'Cloudflare reservation scheduler Nitro plugin was not found in the generated server bundle'
+          );
+          console.log(`Cloudflare scheduler plugin bundled in: ${bundled.join(', ')}`);
+          NODE
+
       # This validates the generated Worker bundle/config locally in CI.
       # --dry-run must not publish a Worker or change any live route/domain.
       - name: Validate the Worker bundle with Wrangler
