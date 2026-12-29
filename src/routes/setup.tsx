@@ -465,6 +465,8 @@ const [faqs, setFaqs] = useState("");
       ? "Google authorization succeeded. Choose the separate calendar this business should use."
       : calendarParam === "connected"
         ? "Google Calendar connected. Choose which calendar this business should use."
+      : calendarParam === "error" && calendarReason === "booking_operation_in_progress"
+        ? "A customer appointment is currently being created. Let that booking finish, then connect Google Calendar again."
       : calendarParam === "error" && calendarReason === "calendar_already_assigned"
         ? "This Google Calendar is already assigned to another Febily business. Choose a different calendar for this business."
         : calendarParam === "error" && calendarReason === "existing_google_account_must_be_disconnected"

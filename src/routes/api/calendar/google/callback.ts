@@ -48,6 +48,7 @@ type CalendarErrorReason =
   | "token_encryption_failed"
   | "connection_save_failed"
   | "calendar_already_assigned"
+  | "booking_operation_in_progress"
   | "unexpected_callback_error";
 
 function appRedirect(
@@ -314,6 +315,10 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             ? (saveResult as Record<string, unknown>).result
             : null;
           if (saveStatus === "saved") return appRedirect("connected");
+          if (saveStatus === "booking_operation_in_progress") {
+            console.info("[google-calendar-callback] Reauthorization deferred while a booking write is in progress");
+            return appRedirect("error", "booking_operation_in_progress");
+          }
           if (saveStatus === "calendar_already_assigned") {
             console.error("[google-calendar-callback] This Google Calendar is already assigned to another Febily business");
             return appRedirect("error", "calendar_already_assigned");
