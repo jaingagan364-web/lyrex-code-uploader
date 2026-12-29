@@ -9,6 +9,7 @@ export type CloudflareCronController = {
 
 export type CloudflareCronEnvironment = {
   APP_DEPLOYMENT_ENV?: string;
+  CLOUDFLARE_RESERVATION_CRON_ENABLED?: string;
   CRON_SECRET?: string;
 };
 
@@ -27,7 +28,7 @@ export type ReservationReconciliationSummary = {
 };
 
 export type CloudflareCronResult =
-  | { status: "ignored"; reason: "different_schedule" | "non_production" }
+  | { status: "ignored"; reason: "different_schedule" | "disabled" | "non_production" }
   | { status: "completed"; summary: ReservationReconciliationSummary };
 
 /**
@@ -35,9 +36,10 @@ export type CloudflareCronResult =
  * Cloudflare Cron Trigger. The route remains the single implementation of
  * reservation claiming, Vapi inspection, settlement, and grant cleanup.
  *
- * Staging/Preview Workers deliberately do nothing, even when the trigger is
- * present in their generated Wrangler configuration. Production requires an
- * explicit deployment marker and CRON_SECRET.
+ * The Worker Cron is opt-in even in Production. Free-tier CPU is limited to
+ * 10 ms per Cron invocation, so keep this disabled until the actual workload
+ * has been measured and its runtime plan has been approved. Preview/Staging
+ * and unmarked environments always remain no-ops.
  */
 export async function runCloudflareReservationReconciliation(
   controller: CloudflareCronController,
@@ -48,6 +50,10 @@ export async function runCloudflareReservationReconciliation(
     return { status: "ignored", reason: "different_schedule" };
   }
 
+  if (env.CLOUDFLARE_RESERVATION_CRON_ENABLED !== "true") {
+    return { status: "ignored", reason: "disabled" };
+  }
+
   if (env.APP_DEPLOYMENT_ENV?.trim().toLowerCase() !== "production") {
     return { status: "ignored", reason: "non_production" };
   }
@@ -55,7 +61,7 @@ export async function runCloudflareReservationReconciliation(
   const cronSecret = env.CRON_SECRET?.trim();
   if (!cronSecret) {
     throw new Error(
-      "Cloudflare reservation reconciliation is marked production but CRON_SECRET is missing.",
+      "Cloudflare reservation reconciliation is enabled for Production but CRON_SECRET is missing.",
     );
   }
 
