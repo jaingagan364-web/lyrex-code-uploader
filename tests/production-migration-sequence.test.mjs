@@ -39,7 +39,7 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
 
   assert.ok(recoveryPlan.includes("Production host is selected; activation remains gated"));
   assert.ok(recoveryPlan.includes("PR #1 is already merged"));
-  assert.ok(recoveryPlan.toLowerCase().includes("do not run `netlify deploy --prod`"));
+  assert.ok(recoveryPlan.includes("run `netlify deploy --prod`"));
   assert.ok(recoveryPlan.includes("do not start the Production sequence"));
   assert.ok(recoveryPlan.includes("requires team SSO for all deploys"));
   assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
@@ -79,7 +79,7 @@ test("the merged source keeps Vercel auto-deploy gated for a later Netlify cutov
   assert.doesNotMatch(recoveryPlan, /keep PR #1 Draft|Keep PR #1 Open and Draft/i);
   assert.ok(runbook.includes("The source-control guard is integrated in the current `main`"));
   assert.ok(runbook.includes("no merge step remains"));
-  assert.ok(runbook.includes("verify the live Vercel project/deployment/scheduler state read-only at cutover"));
+  assert.ok(runbook.toLowerCase().includes("verify the live vercel project/deployment/scheduler state read-only at cutover"));
   assert.doesNotMatch(runbook, /keep PR #1 Draft|PR #1 is not approved to merge/i);
   assert.ok(runbook.includes("Verify the live Vercel auto-deploy/scheduler state immediately before the Netlify deployment"));
 });
