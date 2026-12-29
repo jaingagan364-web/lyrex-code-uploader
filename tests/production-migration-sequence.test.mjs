@@ -38,7 +38,7 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   );
 
   assert.ok(recoveryPlan.includes("Reconfirm the selected Production host and cutover configuration"));
-  assert.ok(recoveryPlan.includes("do not treat the completed PR #1 merge as a Production deployment trigger"));
+  assert.ok(recoveryPlan.includes("Do not treat the completed PR #1 merge as a Production deployment trigger"));
   assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
   assert.match(recoveryPlan, /do not make the existing review Preview public as a test/i);
   assert.ok(recoveryPlan.includes("all deployments require team SSO"));
