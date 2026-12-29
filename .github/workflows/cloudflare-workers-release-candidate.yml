@@ -41,6 +41,21 @@ jobs:
       - name: Build the Cloudflare-targeted application
         run: npm run build
 
+      # Nitro must emit the one production reservation-reconciliation Cron.
+      # Preview/Staging runtime code is production-gated and will no-op.
+      - name: Verify generated Cloudflare Cron configuration
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import { readFileSync } from 'node:fs';
+
+          const config = JSON.parse(
+            readFileSync('.output/server/wrangler.json', 'utf8')
+          );
+          assert.deepEqual(config.triggers?.crons, ['*/30 * * * *']);
+          console.log('Cloudflare reservation Cron trigger is present.');
+          NODE
+
       # This validates the generated Worker bundle/config locally in CI.
       # --dry-run must not publish a Worker or change any live route/domain.
       - name: Validate the Worker bundle with Wrangler
