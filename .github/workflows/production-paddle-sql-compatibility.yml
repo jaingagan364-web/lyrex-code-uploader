@@ -730,5 +730,5 @@ jobs:
             \$verify\$;
           "
 
-          echo "SUCCESS: full 30-migration order and all sixteen rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
+          echo "SUCCESS: full 34-migration order and all nineteen rollback-only tests passed on a fresh synthetic PostgreSQL baseline."
           echo "This is not a native Supabase restore or a Production compatibility approval."
