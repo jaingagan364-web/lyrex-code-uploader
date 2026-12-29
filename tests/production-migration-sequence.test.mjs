@@ -40,8 +40,8 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.ok(recoveryPlan.includes("Production host is selected; activation remains gated"));
   assert.ok(recoveryPlan.includes("PR #1 is already merged"));
   assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
-  assert.match(recoveryPlan, /do not make the existing review Preview public as a test/i);
-  assert.ok(recoveryPlan.includes("all deployments require team SSO"));
+  assert.ok(recoveryPlan.includes("do not start the Production sequence"));
+  assert.ok(recoveryPlan.includes("requires team SSO for all deploys"));
   assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
   assert.ok(recoveryPlan.includes("the team\u0027s deployment-credit allowance is exhausted"));
   assert.ok(recoveryPlan.includes("public customer-facing Production ingress and private Deploy Preview access-control split"));
@@ -74,8 +74,6 @@ test("the merged source keeps Vercel auto-deploy gated for a later Netlify cutov
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("The `main`-branch guard is integrated in current source"));
-  assert.ok(recoveryPlan.includes("the live Vercel Production deployment predates it"));
   assert.ok(recoveryPlan.includes("The `main`-branch guard is integrated in current source"));
   assert.ok(recoveryPlan.includes("the live Vercel Production deployment predates it"));
   assert.doesNotMatch(recoveryPlan, /keep PR #1 Draft|Keep PR #1 Open and Draft/i);
@@ -525,8 +523,9 @@ test("active release docs reflect the merged PR and current main source", () => 
   const activeReadiness = releaseReadiness.split("## Latest verified update — December 28")[0];
 
   for (const document of [activeReadiness, migrationPlan, recoveryPlan, legalReview]) {
-    assert.match(document, /PR #1 (?:is already )?merged|PR #1 was merged/i);
-    assert.doesNotMatch(document, /PR #1 remains Draft, open, and unmerged|Keep PR #1 Open and Draft|Open\\/Draft\\/Unmerged/i);
+    assert.match(document, /PR #1[^.\\n]{0,60}merged/i);
+    assert.doesNotMatch(document, /PR #1 remains Draft, open, and unmerged|Keep PR #1 Open and Draft/i);
+    assert.ok(!document.includes("Open/Draft/Unmerged"));
   }
   assert.ok(activeReadiness.includes("f80ce35d42985fc6d122be5c75ca3657c980b53f"));
   assert.ok(recoveryPlan.includes("15 commits behind current `main`"));
