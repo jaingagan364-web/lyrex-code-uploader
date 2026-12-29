@@ -42,6 +42,11 @@ export const Route = createFileRoute("/api/calendar/google/disconnect")({
           if (result.result === "business_ownership_check_failed") {
             return json({ error: "The business ownership changed. Refresh Setup and try again." }, 409);
           }
+          if (result.result === "booking_operation_in_progress") {
+            return json({
+              error: "A customer appointment is currently being created. Let that booking finish before disconnecting Google Calendar. No connection change was made.",
+            }, 409);
+          }
           if (result.result !== "disconnected") {
             throw new Error("Google disconnect fencing could not disable the connection.");
           }
