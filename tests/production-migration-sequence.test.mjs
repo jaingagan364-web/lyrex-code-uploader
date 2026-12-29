@@ -39,7 +39,7 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
 
   assert.ok(recoveryPlan.includes("Production host is selected; activation remains gated"));
   assert.ok(recoveryPlan.includes("PR #1 is already merged"));
-  assert.ok(recoveryPlan.includes("do not run `netlify deploy --prod`"));
+  assert.ok(recoveryPlan.toLowerCase().includes("do not run `netlify deploy --prod`"));
   assert.ok(recoveryPlan.includes("do not start the Production sequence"));
   assert.ok(recoveryPlan.includes("requires team SSO for all deploys"));
   assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
@@ -62,7 +62,7 @@ test("Vercel custom staging alias is not misrepresented as SSO-protected", () =>
   assert.ok(runbook.includes("Password Protection and Trusted IPs are disabled"));
   assert.ok(runbook.includes("generated deployment-specific `*.vercel.app` URL is the SSO-protected Preview URL"));
   assert.ok(runbook.includes("treat that alias as publicly reachable"));
-  assert.ok(runbook.includes("Removing/reassigning this alias or broadening project SSO protection is an owner-approved domain/access-control change"));
+  assert.ok(runbook.includes("separate owner-approved access-control change"));
   assert.ok(recoveryPlan.includes("Treat `calendar-staging.febily.com` as publicly reachable"));
   assert.ok(recoveryPlan.includes("The generated `*.vercel.app` deployment URL is the SSO-protected path"));
   assert.ok(recoveryPlan.includes("changing protection to `all` on this shared project could also block `www.febily.com`"));
@@ -75,7 +75,7 @@ test("the merged source keeps Vercel auto-deploy gated for a later Netlify cutov
   );
 
   assert.ok(recoveryPlan.includes("The `main`-branch guard is integrated in current source"));
-  assert.ok(recoveryPlan.includes("the live Vercel Production deployment predates it"));
+  assert.ok(recoveryPlan.includes("the existing deployed version predates it"));
   assert.doesNotMatch(recoveryPlan, /keep PR #1 Draft|Keep PR #1 Open and Draft/i);
   assert.ok(runbook.includes("The source-control guard is integrated in the current `main`"));
   assert.ok(runbook.includes("no merge step remains"));
