@@ -1,0 +1,72 @@
+name: Deploy Febily Cloudflare Staging
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: febily-cloudflare-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-staging:
+    name: Build and deploy the current main branch to the existing Staging Worker
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - name: Require Cloudflare deployment credentials before building
+        shell: bash
+        run: |
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret before dispatching this workflow."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "::error::Add the CLOUDFLARE_ACCOUNT_ID repository secret before dispatching this workflow."
+            exit 1
+          }
+
+      - name: Check out the selected main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the Cloudflare Workers application
+        run: npm run build
+
+      - name: Verify the generated Wrangler deployment config exists
+        shell: bash
+        run: test -s .output/server/wrangler.json
+
+      - name: Deploy to the existing Staging Worker
+        run: >-
+          npx --yes wrangler deploy
+          --config .output/server/wrangler.json
+          --name febily-staging-preview
+          --keep-vars
+          --var APP_DEPLOYMENT_ENV:staging
+          --var CLOUDFLARE_RESERVATION_CRON_ENABLED:false
+
+      - name: Smoke-check the Staging homepage
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            --output /dev/null \
+            --write-out 'Staging homepage returned HTTP %{http_code}\n' \
+            https://febily-staging-preview.hmmshut.workers.dev
