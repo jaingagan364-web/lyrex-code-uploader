@@ -14,7 +14,7 @@ on:
         required: true
         default: false
       production_worker_secrets_configured:
-        description: "Confirm all required Production Worker secrets were installed and reviewed in Cloudflare"
+        description: "Confirm Cloudflare Worker secrets are installed, including SUPABASE_SECRET_KEY, Paddle API/identity/webhook keys, required PADDLE_CUSTOMER_LOOKUP_API_KEY (customer.read), Google OAuth/encryption, Vapi, and CRON_SECRET"
         type: boolean
         required: true
         default: false
