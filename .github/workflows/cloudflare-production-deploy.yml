@@ -151,8 +151,6 @@ jobs:
 
       - name: Build the Production Cloudflare Worker bundle
         run: npm run build
-      - name: Configure Worker-first byte-range routing for the demo video
-        run: node scripts/configure-cloudflare-demo-video-range.mjs
 
       - name: Verify the generated Wrangler deployment config exists
         shell: bash
@@ -208,10 +206,10 @@ jobs:
             --dump-header "$headers_file" \
             --output "$body_file" \
             --write-out '%{http_code}' \
-            "$PRODUCTION_APP_BASE_URL/lv_0_20260915124828.mp4")"
+            "$PRODUCTION_APP_BASE_URL/api/demo-video")"
 
           if [[ "$status" != "206" ]]; then
-            echo "::error::Production demo-video Range request returned HTTP $status, expected 206."
+            echo "::error::Production demo-video API Range request returned HTTP $status, expected 206."
             cat "$headers_file"
             exit 1
           fi
