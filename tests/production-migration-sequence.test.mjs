@@ -88,7 +88,7 @@ test("Vercel custom staging alias is not misrepresented as SSO-protected", () =>
   assert.ok(runbook.includes("`all_except_custom_domains`"));
   assert.ok(runbook.includes("Treat that custom alias as publicly reachable, not SSO-protected."));
   assert.ok(runbook.includes("Password Protection and Trusted IPs are disabled"));
-  assert.ok(runbook.includes("The generated deployment-specific `*.vercel.app` Preview URL remains the SSO-protected Preview path"));
+  assert.ok(runbook.includes("For this legacy Vercel branch, the generated deployment-specific `*.vercel.app` URL is the SSO-protected Preview path"));
   assert.ok(runbook.includes("Do not use the custom alias as the new Production callback hostname"));
   assert.ok(recoveryPlan.includes("Treat `calendar-staging.febily.com` as publicly reachable"));
   assert.ok(recoveryPlan.includes("The generated `*.vercel.app` deployment URL is the SSO-protected path"));
