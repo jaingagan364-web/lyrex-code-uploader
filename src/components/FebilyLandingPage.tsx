@@ -429,6 +429,12 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       error?: string;
     };
 
+    if (identity.code === "paddle_live_checkout_disabled") {
+      setCheckoutError(
+        identity.error || "Live checkout is temporarily unavailable while payment processing is being finalized.",
+      );
+      return;
+    }
     if (identity.code === "checkout_origin_not_allowed") {
       setCheckoutError(
         identity.error || "Live checkout is available only on the official Febily website.",

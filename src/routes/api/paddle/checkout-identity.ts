@@ -1,6 +1,7 @@
 import { createHmac } from "crypto";
 import { PADDLE_SUBSCRIPTION_STATES_BLOCKING_NEW_CHECKOUT } from "@/lib/paddle-checkout-guard";
 import { isPaddleCheckoutOriginAllowed } from "@/lib/paddle-checkout-origin";
+import { isPaddleLiveCheckoutEnabled } from "@/lib/paddle-live-checkout";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
@@ -20,6 +21,17 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isPaddleLiveCheckoutEnabled(
+          process.env["APP_DEPLOYMENT_ENV"],
+          process.env["VITE_PADDLE_ENVIRONMENT"],
+          process.env["PADDLE_LIVE_CHECKOUT_ENABLED"],
+        )) {
+          return json({
+            error: "Live checkout is temporarily unavailable while payment processing is being finalized.",
+            code: "paddle_live_checkout_disabled",
+          }, 503);
+        }
+
         if (!isPaddleCheckoutOriginAllowed(
           request.headers.get("origin"),
           process.env["APP_BASE_URL"],

@@ -44,6 +44,7 @@ Set these on the Production Worker only after values and routing are confirmed:
 |---|---|
 | `APP_DEPLOYMENT_ENV` | `production` |
 | `APP_BASE_URL` | Canonical public origin, expected `https://www.febily.com` after the custom-domain cutover plan is approved |
+| `PADDLE_LIVE_CHECKOUT_ENABLED` | Keep `false` until the existing Paddle Live notification destination is active on the Cloudflare Worker, webhook signature verification and event processing are verified, and the controlled backfill is complete. Enable only after separate launch approval. |
 | `SUPABASE_URL` | Same exact Production Supabase project as `VITE_SUPABASE_URL` |
 | `VITE_PADDLE_ENVIRONMENT` | `production` |
 | `VITE_PADDLE_PRICE_STARTER`, `VITE_PADDLE_PRICE_GROWTH`, `VITE_PADDLE_PRICE_PREMIUM` | Same Live price IDs used in the browser build; server usage/webhook routes read these values |
@@ -107,7 +108,7 @@ Create these GitHub Environment **secrets**:
 
 The workflow is manual-dispatch only and must be run from `main`. Its default action is to install locked dependencies, build the Production bundle and run Wrangler `--dry-run`; `deploy_to_worker` defaults to `false`. A real Worker deployment additionally requires the operator to explicitly confirm all three gates: the 35 reviewed Production migrations and post-apply checks are complete for the selected release, Production Worker secrets have been installed/reviewed in Cloudflare, and the Paddle Live seller/API/price/destination configuration is verified. It then deploys only to the existing `febily-production` Worker using Wrangler `--keep-vars`, keeps Google Calendar, Vapi provisioning/launch/phone and Cloudflare Cron disabled, and performs one smoke request against the temporary `workers.dev` hostname. It does not create a Worker, attach custom domains, modify DNS, activate callbacks, or enable the scheduler.
 
-The Production Worker was created in Cloudflare on December 30 before a narrowly scoped Worker-specific API token was issued. The existing `CLOUDFLARE_API_TOKEN` remains Staging-only and cannot update Production. A separate `CLOUDFLARE_PRODUCTION_API_TOKEN` with Individual Workers Editor scope for `febily-production` is stored in the GitHub `production` Environment. The Worker currently has these encrypted secrets installed: `SUPABASE_SECRET_KEY`, `PADDLE_API_KEY`, `PADDLE_CUSTOMER_LOOKUP_API_KEY`, and `PADDLE_IDENTITY_SIGNING_SECRET`. `PADDLE_WEBHOOK_SECRET` remains outstanding until the Production Paddle Live notification destination is safely configured after the application Worker deployment. Google, Vapi and Cron secrets are deferred because their feature/launch flags remain disabled. The workflow intentionally does not read or transfer secret values.
+The Production Worker was created in Cloudflare on December 30 before a narrowly scoped Worker-specific API token was issued. The existing `CLOUDFLARE_API_TOKEN` remains Staging-only and cannot update Production. A separate `CLOUDFLARE_PRODUCTION_API_TOKEN` with Individual Workers Editor scope for `febily-production` is stored in the GitHub `production` Environment. The Worker has five encrypted web-and-billing secrets installed: `SUPABASE_SECRET_KEY`, `PADDLE_API_KEY`, `PADDLE_CUSTOMER_LOOKUP_API_KEY`, `PADDLE_IDENTITY_SIGNING_SECRET`, and the signing secret copied from the existing `www.febily.com` Paddle Live notification destination. That existing destination remains inactive. Google, Vapi and Cron secrets are deferred because their runtime flags remain disabled. The Production deploy workflow explicitly sets `PADDLE_LIVE_CHECKOUT_ENABLED=false`; the server-side checkout-identity endpoint fails closed until the webhook destination is activated and verified. The workflow intentionally does not read or transfer secret values.
 
 ## Host-specific deployment controls
 
@@ -115,6 +116,7 @@ The Production Worker was created in Cloudflare on December 30 before a narrowly
 - The Staging GitHub workflow is constrained to `main`, targets only `febily-staging-preview`, preserves existing Worker variables/secrets with `--keep-vars`, and hard-codes Staging Supabase + Paddle Sandbox validation.
 - The Staging-only Cloudflare API token is scoped to the single `febily-staging-preview` Worker. It cannot be used to create/update `febily-production`; create the Production Worker first and then issue a separate narrowly scoped token for that Worker.
 - Do not attach `febily.com` or `www.febily.com` until the Production Worker, environment, database and provider callbacks are ready and the DNS rollback values have been recorded.
+- Cloudflare's dashboard cannot add a Worker Custom Domain to `www.febily.com` while its existing Vercel CNAME remains. Before the approved cutover, record the Vercel target, keep `PADDLE_LIVE_CHECKOUT_ENABLED=false`, remove the old `www` CNAME, then attach `www.febily.com` under the existing Worker's Settings → Domains & Routes → Custom Domain. Do not attach the apex until the www host and apex-to-www redirect plan are verified.
 - Do not activate Cloudflare Cron until Vercel's existing Production schedule has been proven inactive. Never run both schedulers simultaneously.
 - The owner has not yet purchased Workers Paid. Free-tier Staging deploy and homepage smoke succeeded; decide on the minimum Paid plan only when the Production runtime requirements/limits make it necessary.
 
@@ -126,7 +128,7 @@ The Production Worker was created in Cloudflare on December 30 before a narrowly
 4. Apply only the reviewed 35-migration sequence during the explicitly approved Production window.
 5. Deploy the frozen, reviewed source to the Production Worker with all launch flags and scheduler disabled.
 6. Verify the Production Worker, then activate the approved public domain/callback path in the planned order; preserve Vercel as rollback until Cloudflare serves the canonical domains.
-7. Complete Paddle Live event delivery/backfill, Google OAuth and Vapi callback transitions, and exactly one reservation scheduler under the runbook.
+7. Attach the approved `www.febily.com` Custom Domain while Live checkout remains disabled; activate the existing Paddle Live notification destination only after the Worker webhook route is verified, complete controlled missed-event backfill, then enable Live checkout after end-to-end webhook verification. Complete Google OAuth and Vapi callback transitions, and exactly one reservation scheduler under the runbook.
 8. Keep Vapi calling and phone routing disabled until the outstanding end-to-end booking acceptance is completed with separate owner approval. No further Vapi credits or calls are authorized implicitly by this manifest.
 
 **This manifest is a preparation artifact, not a go-live declaration.**
