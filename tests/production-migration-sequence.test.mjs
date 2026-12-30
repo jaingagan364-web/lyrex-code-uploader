@@ -43,7 +43,7 @@ test("Production recovery plan selects Cloudflare and keeps cutover separate fro
   assert.ok(recoveryPlan.includes("The existing Worker febily-staging-preview"));
   assert.ok(recoveryPlan.includes("Before the controlled Cloudflare cutover"));
   assert.ok(recoveryPlan.includes("If the Vercel Production auto-deploy cannot be proven inactive, do not start the Cloudflare cutover."));
-  assert.ok(recoveryPlan.includes("public customer-facing ingress with private Deploy Preview separation"));
+  assert.ok(recoveryPlan.includes("The Staging Worker and its workers.dev hostname are not the Production target"));
   assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
   assert.ok(recoveryPlan.includes("Controlled domain/DNS cutover — separate owner approval required."));
   assert.ok(recoveryPlan.includes("record the current apex and `www` DNS records, TTLs, and rollback values"));
