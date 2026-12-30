@@ -3,6 +3,7 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const FEBILY_DEMO_VIDEO_PATH = "/lv_0_20260915124828.mp4";
+export const FEBILY_DEMO_VIDEO_SIZE = 19_771_340;
 const MAX_WORKERS_ASSET_BYTES = 25 * 1024 * 1024;
 
 /**
@@ -46,6 +47,11 @@ function configureGeneratedWranglerFile() {
     throw new Error(`The demo video is missing from the generated Workers assets directory: ${videoFile}`);
   }
   const videoSize = statSync(videoFile).size;
+  if (videoSize !== FEBILY_DEMO_VIDEO_SIZE) {
+    throw new Error(
+      `The demo video size changed from the range-handler contract (${FEBILY_DEMO_VIDEO_SIZE} bytes): ${videoSize} bytes.`,
+    );
+  }
   if (videoSize > MAX_WORKERS_ASSET_BYTES) {
     throw new Error(
       `The demo video exceeds Cloudflare Workers' 25 MiB per-file asset limit: ${videoSize} bytes.`,

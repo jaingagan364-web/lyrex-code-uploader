@@ -45,6 +45,43 @@ test("demo video range requests return a standards-compliant partial response", 
   assert.equal(assets.calls[0].headers.get("accept-encoding"), "identity");
 });
 
+test("range responses stream only the requested bytes without consuming the rest of the MP4", async () => {
+  let sourcePulls = 0;
+  const streamingAssets = {
+    async fetch() {
+      return new Response(
+        new ReadableStream({
+          pull(controller) {
+            sourcePulls += 1;
+            if (sourcePulls === 1) {
+              controller.enqueue(new TextEncoder().encode("0123"));
+              return;
+            }
+            controller.error(new Error("The range handler read beyond the requested bytes."));
+          },
+        }, { highWaterMark: 0 }),
+        {
+          headers: {
+            "content-type": "video/mp4",
+            "content-length": "10",
+            etag: '"febily-demo-v1"',
+          },
+        },
+      );
+    },
+  };
+
+  const response = await serveFebilyDemoVideoRequest(
+    new Request(videoUrl, { headers: { range: "bytes=0-3" } }),
+    streamingAssets,
+  );
+
+  assert.equal(response?.status, 206);
+  assert.equal(response?.headers.get("content-range"), "bytes 0-3/10");
+  assert.equal(await response?.text(), "0123");
+  assert.equal(sourcePulls, 1);
+});
+
 test("demo video supports open-ended and suffix byte ranges", async () => {
   for (const [range, expectedRange, expectedBody] of [
     ["bytes=7-", "bytes 7-9/10", "789"],

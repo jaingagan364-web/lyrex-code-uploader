@@ -5,7 +5,7 @@ export default function FebilyVideoPlayer() {
         className="aspect-video h-auto w-full object-contain"
         controls
         playsInline
-        preload="metadata"
+        preload="none"
         aria-label="Febily product demonstration video"
       >
         <source src="/lv_0_20260915124828.mp4" type="video/mp4" />
