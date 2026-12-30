@@ -56,7 +56,7 @@ test("Cloudflare Production manifest requires a separate read-only Paddle custom
     /`PADDLE_CUSTOMER_LOOKUP_API_KEY`[\s\S]*?Required for secure checkout identity[\s\S]*?`customer\.read`/,
   );
   assert.ok(productionManifest.includes("The current Vercel Production environment inventory did not contain this key"));
-  assert.ok(productionManifest.includes("create a separate Paddle Live API key"));
+  assert.ok(productionManifest.includes("Create a separate Paddle Live API key"));
   assert.ok(productionManifest.includes("returns HTTP 503 when it is missing"));
   assert.ok(!productionManifest.includes("if the ownership lookup feature is being activated"));
 });
