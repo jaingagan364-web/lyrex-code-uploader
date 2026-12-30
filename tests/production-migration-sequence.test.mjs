@@ -65,11 +65,11 @@ test("merged source integration remains separate from Production deployment", ()
 
   assert.ok(recoveryPlan.includes("PR #1 has already merged to `main`."));
   assert.ok(recoveryPlan.includes("merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
-  assert.ok(recoveryPlan.includes("PR #36 — Calendar live-write lease fencing — then merged at `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
+  assert.ok(recoveryPlan.includes("PR #36 — Calendar live-write lease fencing — previously merged at `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
   assert.ok(readiness.includes("PR #1 is merged"));
   assert.ok(readiness.includes("PR #35 — Calendar booking connection-generation fencing"));
   assert.ok(readiness.includes("PR #36 — Calendar live-write lease fencing"));
-  assert.ok(readiness.includes("current `main` integration head is `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
+  assert.ok(readiness.includes("The current `main` head is `92a7d66f56a6408075b826806eb571f9f062abd0`"));
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
   assert.ok(readiness.includes("All six GitHub workflows passed on PR #33"));
   assert.ok(readiness.includes("The overlapping earlier draft PR #32 was closed unmerged as superseded"));
@@ -147,7 +147,7 @@ test("Production migration runbook selects Cloudflare and keeps Vercel Productio
   assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
   assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
   assert.ok(runbook.includes("The source-merge safeguard is now in `main`"));
-  assert.ok(runbook.includes("Exactly one reservation-reconciliation scheduler may be active"));
+  assert.ok(runbook.includes("exactly one reservation-reconciliation scheduler may be active"));
   assert.ok(runbook.includes("verify the existing Vercel Production schedule is disabled"));
   assert.ok(runbook.includes("CLOUDFLARE_RESERVATION_CRON_ENABLED=true"));
   assert.ok(runbook.includes("script's currently hard-coded endpoint"));
