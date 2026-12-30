@@ -59,7 +59,7 @@ jobs:
           fi
 
       - name: Check out the selected main commit
-        uses: actions/checkout@3d3c42eec8d0ac9a9cd2c7b3b6b4d4f6d9c2e9a1 # v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -93,6 +93,7 @@ jobs:
             --var "VITE_SUPABASE_URL:$VITE_SUPABASE_URL" \
             --var "VITE_SUPABASE_PUBLISHABLE_KEY:$VITE_SUPABASE_PUBLISHABLE_KEY" \
             --var "VITE_PADDLE_ENVIRONMENT:sandbox" \
+            --var "VITE_PADDLE_CLIENT_TOKEN:$VITE_PADDLE_CLIENT_TOKEN" \
             --var "VITE_PADDLE_PRICE_STARTER:$VITE_PADDLE_PRICE_STARTER" \
             --var "VITE_PADDLE_PRICE_GROWTH:$VITE_PADDLE_PRICE_GROWTH" \
             --var "VITE_PADDLE_PRICE_PREMIUM:$VITE_PADDLE_PRICE_PREMIUM"
@@ -102,5 +103,5 @@ jobs:
         run: |
           curl --fail --silent --show-error --max-time 30 \
             --output /dev/null \
-            --write-out 'Staging homepage returned HTTP %{http_code}\\n' \
+            --write-out 'Staging homepage returned HTTP %{http_code}\n' \
             https://febily-staging-preview.hmmshut.workers.dev
