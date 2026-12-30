@@ -1,5 +1,7 @@
 # Netlify Free hosting migration — controlled trial
 
+**Superseded — December 30, 2026:** The owner has selected Cloudflare Workers as the intended Production host. This document is retained as historical evidence of the previous Netlify trial only. Do not use its old Netlify Production instructions, site IDs, credit-reset dates, environment manifest or cutover assumptions as the active launch plan.
+
 **Latest hosting checkpoint — December 29, 2026 (supersedes earlier status where it conflicts):**
 
 - **Selected host:** the owner has selected Netlify as Febily's intended customer-facing Production host. Vercel remains the existing live host temporarily; the public domains have not moved.
