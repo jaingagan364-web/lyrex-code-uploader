@@ -9,6 +9,10 @@ const workflow = readFileSync(
   join(root, ".github/workflows/cloudflare-production-deploy.yml"),
   "utf8",
 );
+const productionManifest = readFileSync(
+  join(root, "docs/CLOUDFLARE_PRODUCTION_ENVIRONMENT.md"),
+  "utf8",
+);
 
 test("Cloudflare Production deployment is manual and restricted to main", () => {
   assert.match(workflow, /workflow_dispatch:/);
@@ -43,6 +47,18 @@ test("Production deployment requires explicit database, Worker secret, and Paddl
   assert.ok(workflow.includes("CLOUDFLARE_PRODUCTION_API_TOKEN"));
   assert.ok(workflow.includes("CLOUDFLARE_ACCOUNT_ID"));
   assert.ok(workflow.includes("PRODUCTION_WORKER_URL"));
+  assert.ok(workflow.includes("PADDLE_CUSTOMER_LOOKUP_API_KEY"));
+});
+
+test("Cloudflare Production manifest requires a separate read-only Paddle customer lookup key", () => {
+  assert.match(
+    productionManifest,
+    /`PADDLE_CUSTOMER_LOOKUP_API_KEY`[\s\S]*?Required for secure checkout identity[\s\S]*?`customer\.read`/,
+  );
+  assert.ok(productionManifest.includes("The current Vercel Production environment inventory did not contain this key"));
+  assert.ok(productionManifest.includes("Create a separate Paddle Live API key"));
+  assert.ok(productionManifest.includes("returns HTTP 503 when it is missing"));
+  assert.ok(!productionManifest.includes("if the ownership lookup feature is being activated"));
 });
 
 test("Production Worker deploy uses keep-vars and never changes public DNS or custom domains", () => {

@@ -69,8 +69,8 @@ Use Cloudflare Worker Secrets (or GitHub Environment secrets injected through a 
 | Secret | Source / handling |
 |---|---|
 | `SUPABASE_SECRET_KEY` | Supabase Production secret/service key; server-side only |
-| `PADDLE_API_KEY` | Correct Paddle Live seller key, least privilege for customer-portal session creation |
-| `PADDLE_CUSTOMER_LOOKUP_API_KEY` | Separate Paddle Live key with only `customer.read`, if the ownership lookup feature is being activated |
+| `PADDLE_API_KEY` | Existing correct Paddle Live seller key; grant only `customer_portal_session.write` for customer portal sessions |
+| `PADDLE_CUSTOMER_LOOKUP_API_KEY` | **Required for secure checkout identity**: separate Paddle Live API key with only `customer.read`. The current Vercel Production environment inventory did not contain this key; create it in Paddle and add it to the Cloudflare Worker before enabling customer checkout. |
 | `PADDLE_IDENTITY_SIGNING_SECRET` | New/approved Production checkout-identity HMAC secret; do not reuse a Sandbox value |
 | `PADDLE_WEBHOOK_SECRET` | Signing secret for the exact active Paddle Live notification destination |
 | `GOOGLE_OAUTH_CLIENT_SECRET` | Production Google OAuth client secret |
@@ -79,7 +79,7 @@ Use Cloudflare Worker Secrets (or GitHub Environment secrets injected through a 
 | `VAPI_CALENDAR_TOOL_TOKEN` | Secret token configured identically in the Production Vapi Calendar tool |
 | `CRON_SECRET` | New/approved Production-only secret used by the authenticated reconciliation route |
 
-The browser build values above are public client configuration; do not misclassify them as server secrets. Conversely, `SUPABASE_SECRET_KEY`, Paddle private keys/signing secrets, Google client secret/encryption key, Vapi private/tool tokens and `CRON_SECRET` must never be placed in `VITE_*` variables.
+The browser build values above are public client configuration; do not misclassify them as server secrets. The current Vercel Production environment already has `PADDLE_API_KEY`, `PADDLE_IDENTITY_SIGNING_SECRET`, and `PADDLE_WEBHOOK_SECRET`, but it does **not** have `PADDLE_CUSTOMER_LOOKUP_API_KEY`. That additional read-only key is mandatory: `POST /api/paddle/checkout-identity` returns HTTP 503 when it is missing. Create a separate Paddle Live API key with only `customer.read` and store it as a Cloudflare Worker secret. The existing Paddle API key used for customer-portal sessions should have `customer_portal_session.write`. Conversely, `SUPABASE_SECRET_KEY`, all Paddle private keys/signing secrets, Google client secret/encryption key, Vapi private/tool tokens and `CRON_SECRET` must never be placed in `VITE_*` variables.
 
 ## GitHub Actions `production` Environment for the gated deploy workflow
 
@@ -130,3 +130,12 @@ The Worker must be created in Cloudflare before a narrowly scoped Worker-specifi
 8. Keep Vapi calling and phone routing disabled until the outstanding end-to-end booking acceptance is completed with separate owner approval. No further Vapi credits or calls are authorized implicitly by this manifest.
 
 **This manifest is a preparation artifact, not a go-live declaration.**
+
+
+## December 30 Production preflight and deployment preparation
+
+The first Cloudflare Production build + Wrangler dry-run completed successfully in GitHub Actions run [#52728579485](https://github.com/jaingagan364-web/lyrex-code-uploader/actions/runs/52728579485), against `main` SHA `7f48065a2793dc4d0c7c4d99f7faddb770e4e435`. Locked dependencies, the Nitro Cloudflare Worker build, generated Wrangler configuration check, and `wrangler deploy --dry-run` all passed. The run skipped actual Worker deployment and the production smoke step by design. Wrangler reported 3,251.72 KiB total upload / 711.01 KiB gzip; the dry-run exited without publishing. A non-fatal Vite warning noted `node:events` externalized from `@vapi-ai/web`; this did not fail the build. No Production Worker version was changed.
+
+A read-only Supabase Management/MCP preflight against the Production project on December 30 confirmed: project `vyvarpusnxzilmtgxwmz` is `ACTIVE_HEALTHY`, PostgreSQL 17.6, region `us-east-1`, connected SQL role `postgres`; `businesses=1`, `subscriptions=1`, `paddle_webhook_events=0`, `auth.users=2`; no `supabase_migrations.schema_migrations` or `public.schema_migrations` ledger exists; `pgcrypto` is installed, while `btree_gist` and `pg_cron` are not installed. This matches the documented Production baseline and the 35-step additive migration sequence; no Production SQL was changed. The 35-migration/19-test PostgreSQL 17 rehearsal remains accepted historical evidence and must not be rerun just to reconfirm it. A fresh release-day backup and the exact read-only pre-apply checks remain mandatory before Production migration execution.
+
+**Paddle secure-checkout key gap:** the existing Vercel Production environment inventory contains no `PADDLE_CUSTOMER_LOOKUP_API_KEY`. The current checkout-identity route requires this key and fails closed with HTTP 503 if it is missing. Create a separate Paddle Live key with only `customer.read` permission and add it as a Cloudflare Worker secret before enabling Live checkout. This does not replace the existing `PADDLE_API_KEY` used for customer-portal sessions.
