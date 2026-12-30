@@ -1,11 +1,17 @@
 # Cloudflare Workers Production environment manifest — draft
 
-**Status:** Preparation checklist only. This file does not authorize a Production Worker deployment, database mutation, provider callback change, scheduler activation, DNS change, or customer-traffic cutover.
+**Status:** Production application deployment verified on the temporary Worker hostname; permanent-domain and provider cutover remain in progress. This file records readiness and does not authorize a database mutation, provider callback change, scheduler activation, DNS change, or customer-traffic cutover by itself.
 
-**Selected Production host:** Cloudflare Workers.  
-**Existing public host:** Vercel continues to serve `https://www.febily.com` and `https://febily.com` until a separate, approved domain cutover.  
+**Selected Production host:** Cloudflare Workers Paid (subscription activated December 30, 2026).  
+**Existing public host:** Vercel continues to serve `https://www.febily.com` and `https://febily.com` until the separate custom-domain cutover is completed.  
 **Staging Worker:** `febily-staging-preview` at `https://febily-staging-preview.hmmshut.workers.dev`.  
-**Production Worker:** `febily-production` at `https://febily-production.hmmshut.workers.dev`, created in Cloudflare on December 30, 2026. The Worker currently contains the initial Cloudflare Hello World placeholder, not the Febily application bundle. Its existence and secrets do not mean the application has been deployed or customer traffic has moved.
+**Production Worker:** `febily-production` at `https://febily-production.hmmshut.workers.dev`. GitHub Actions Production deployment run [#52781053226](https://github.com/jaingagan364-web/lyrex-code-uploader/actions/runs/52781053226) successfully deployed the Febily application from `main` SHA `bef3a99d10dae0dbd2c800463698a11f3e0b46e5` and reported Worker version `e370fd14-8d1f-4dc8-a49f-402e82bf9ddf`. The temporary homepage smoke check returned HTTP 200. This is an application deployment, but it is not yet a public-domain cutover.
+
+**Workers Paid follow-up:** Run #4 was uploaded before the Workers Paid subscription was activated. Cloudflare assigns the Paid CPU default when a Worker version is uploaded, so a fresh Production deployment is still required after the upgrade to apply the Paid default (30 seconds per request; higher limits are available separately). The account currently has Workers and Durable Objects spending-block policies of `$0.01` each; these are usage controls, not a guaranteed total invoice cap. The Workers Paid subscription still shows renewal on January 30, 2027; cancellation of renewal is a separate billing action.
+
+**Cloudflare DNS:** The `febily.com` zone is active on Cloudflare after the Namecheap nameserver change. The imported apex A record, `www` CNAME, staging CNAMEs, five MX records and two TXT records have been preserved. The apex still points to Vercel at `216.198.79.1`, and `www` still points to the existing Vercel CNAME target. Both are DNS-only until the deliberate Worker custom-domain cutover.
+
+**Public traffic:** No Worker custom domain is attached yet. Vercel remains the rollback/current public host. Do not describe the public website as migrated until `www.febily.com` is attached to `febily-production` and verified.
 
 ## Staging deployment evidence
 
@@ -118,17 +124,17 @@ The Production Worker was created in Cloudflare on December 30 before a narrowly
 - Do not attach `febily.com` or `www.febily.com` until the Production Worker, environment, database and provider callbacks are ready and the DNS rollback values have been recorded.
 - Cloudflare's dashboard cannot add a Worker Custom Domain to `www.febily.com` while its existing Vercel CNAME remains. Before the approved cutover, record the Vercel target, keep `PADDLE_LIVE_CHECKOUT_ENABLED=false`, remove the old `www` CNAME, then attach `www.febily.com` under the existing Worker's Settings → Domains & Routes → Custom Domain. Do not attach the apex until the www host and apex-to-www redirect plan are verified.
 - Do not activate Cloudflare Cron until Vercel's existing Production schedule has been proven inactive. Never run both schedulers simultaneously.
-- The owner has not yet purchased Workers Paid. Free-tier Staging deploy and homepage smoke succeeded; decide on the minimum Paid plan only when the Production runtime requirements/limits make it necessary.
+- Workers Paid was purchased on December 30, 2026. The account Spend limits page confirms blocking enabled at `$0.01` for both Workers and Durable Objects. This does not guarantee a maximum total invoice: Cloudflare excludes the base Workers Paid subscription fee and charges for other products from the Workers cap; Durable Objects stored-data charges are excluded from its cap, and metering/in-flight usage can exceed configured thresholds. Keep Cloudflare products and bindings disabled unless required. A post-upgrade Worker deployment is mandatory to apply the Paid CPU default.
 
 ## Remaining gates before Production
 
-1. Create/verify the separate Production Worker and issue a separate least-privilege API token for it.
-2. Resolve every Production variable/secret from its authoritative provider; verify seller/project/organization IDs without exposing values.
-3. Complete the release-day Supabase backup and read-only Production baseline. The 35-migration/19-test rehearsal is accepted evidence; do not repeat it needlessly.
-4. Apply only the reviewed 35-migration sequence during the explicitly approved Production window.
-5. Deploy the frozen, reviewed source to the Production Worker with all launch flags and scheduler disabled.
-6. Verify the Production Worker, then activate the approved public domain/callback path in the planned order; preserve Vercel as rollback until Cloudflare serves the canonical domains.
-7. Attach the approved `www.febily.com` Custom Domain while Live checkout remains disabled; activate the existing Paddle Live notification destination only after the Worker webhook route is verified, complete controlled missed-event backfill, then enable Live checkout after end-to-end webhook verification. Complete Google OAuth and Vapi callback transitions, and exactly one reservation scheduler under the runbook.
+1. Complete/verify the separately approved 35-migration Production sequence and post-apply checks. The 35-migration/19-test PostgreSQL 17 rehearsal and fresh backup are accepted evidence; do not repeat them needlessly.
+2. Run a fresh manual Production Worker deployment from the current reviewed `main` SHA now that Workers Paid is active. Keep all launch flags and the scheduler disabled; this is a redeploy of the existing application, not a source rewrite.
+3. Verify the new Worker version and temporary-host smoke test, then record the existing Vercel `www` CNAME rollback target and apex A record.
+4. Remove only the existing `www` Vercel CNAME and attach `www.febily.com` as a Custom Domain to the existing `febily-production` Worker. Keep the Vercel apex A record intact for now; configure and verify an apex-to-www redirect separately. Preserve all MX/TXT records and both staging CNAMEs.
+5. Verify HTTPS, public pages, account registration/sign-in/recovery, legal acceptance, Contact Sales, business setup save/edit and dashboard against the canonical hostname.
+6. Keep Paddle Live checkout disabled. Once the canonical Worker webhook endpoint is verified, activate the existing Paddle Live notification destination without rotating its signing secret, verify signature acceptance and durable event enqueue, and run the controlled missed-event backfill.
+7. Enable Live checkout only after successful real-host checkout-identity and end-to-end webhook verification, with separate owner approval. Complete Google OAuth and Vapi callback transitions only after their Production client secret/encryption and Vapi credentials/flags are ready; retain Cron disabled until Vercel's Production schedule is proven inactive.
 8. Keep Vapi calling and phone routing disabled until the outstanding end-to-end booking acceptance is completed with separate owner approval. No further Vapi credits or calls are authorized implicitly by this manifest.
 
 **This manifest is a preparation artifact, not a go-live declaration.**
