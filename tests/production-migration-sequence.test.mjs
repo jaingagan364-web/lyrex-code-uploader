@@ -108,7 +108,7 @@ test("Cloudflare Production cutover cannot accidentally publish through the sepa
     "If the Vercel Production auto-deploy cannot be proven inactive, do not start the Cloudflare cutover.",
   ));
   assert.ok(runbook.includes(
-    "Before the controlled cutover, independently verify the Vercel Production auto-deploy path and its reservation schedule are disabled",
+    "Before the controlled Cloudflare cutover, independently verify the Vercel Production auto-deploy path and its reservation schedule are disabled",
   ));
   assert.ok(runbook.includes(
     "first verify the existing Vercel Production schedule is disabled",
