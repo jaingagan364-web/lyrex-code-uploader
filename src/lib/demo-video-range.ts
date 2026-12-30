@@ -10,7 +10,7 @@ type ByteRange =
   | { kind: "ignore" };
 
 function parseSingleByteRange(header: string, size: number): ByteRange {
-  const match = /^bytes=(\d*)-(\d*)$/i.exec(header.trim());
+  const match = /^bytes=(\\d*)-(\\d*)$/i.exec(header.trim());
   if (!match || (!match[1] && !match[2]) || size <= 0) {
     return { kind: "ignore" };
   }
@@ -111,16 +111,16 @@ export async function serveFebilyDemoVideoRequest(
   }
 
   if (request.method === "HEAD" || !requestedRange) {
-    return request.method === "HEAD"
-      ? new Response(null, {
-          status: assetResponse.status,
-          statusText: assetResponse.statusText,
-          headers: new Headers([
-            ...assetResponse.headers,
-            ["accept-ranges", "bytes"],
-          ]),
-        })
-      : withAcceptRanges(assetResponse);
+    if (request.method === "HEAD") {
+      const headers = new Headers(assetResponse.headers);
+      headers.set("accept-ranges", "bytes");
+      return new Response(null, {
+        status: assetResponse.status,
+        statusText: assetResponse.statusText,
+        headers,
+      });
+    }
+    return withAcceptRanges(assetResponse);
   }
 
   if (!ifRangeMatches(request.headers.get("if-range"), assetResponse.headers)) {
@@ -131,14 +131,13 @@ export async function serveFebilyDemoVideoRequest(
   const parsedRange = parseSingleByteRange(requestedRange, assetBody.byteLength);
 
   if (parsedRange.kind === "ignore") {
+    const headers = new Headers(assetResponse.headers);
+    headers.set("accept-ranges", "bytes");
+    headers.set("content-length", String(assetBody.byteLength));
     return new Response(assetBody, {
       status: assetResponse.status,
       statusText: assetResponse.statusText,
-      headers: new Headers([
-        ...assetResponse.headers,
-        ["accept-ranges", "bytes"],
-        ["content-length", String(assetBody.byteLength)],
-      ]),
+      headers,
     });
   }
 
