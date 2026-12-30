@@ -10,7 +10,7 @@ type ByteRange =
   | { kind: "ignore" };
 
 function parseSingleByteRange(header: string, size: number): ByteRange {
-  const match = /^bytes=(\\d*)-(\\d*)$/i.exec(header.trim());
+  const match = /^bytes=([0-9]*)-([0-9]*)$/i.exec(header.trim());
   if (!match || (!match[1] && !match[2]) || size <= 0) {
     return { kind: "ignore" };
   }
