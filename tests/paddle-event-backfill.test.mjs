@@ -6,6 +6,7 @@ import {
   BACKFILL_EVENT_TYPES,
   createPaddleSignature,
   listPaddleEvents,
+  requirePaddleEventsReadApiKey,
   runBackfill,
   validateBackfillWindow,
 } from "../scripts/local/backfill-paddle-events.mjs";
@@ -68,6 +69,21 @@ test("Paddle backfill signature uses the same timestamp-and-raw-body HMAC format
     .digest("hex");
 
   assert.equal(signature, "ts=" + timestamp + ";h1=" + expected);
+});
+
+test("backfill requires a dedicated Paddle Events API read key, not the portal-session key", () => {
+  assert.equal(
+    requirePaddleEventsReadApiKey({ PADDLE_EVENTS_READ_API_KEY: apiKey }),
+    apiKey,
+  );
+  assert.throws(
+    () => requirePaddleEventsReadApiKey({ PADDLE_API_KEY: apiKey }),
+    /PADDLE_EVENTS_READ_API_KEY.*notification\.read/,
+  );
+  assert.throws(
+    () => requirePaddleEventsReadApiKey({ PADDLE_EVENTS_READ_API_KEY: "   " }),
+    /PADDLE_EVENTS_READ_API_KEY.*notification\.read/,
+  );
 });
 
 test("Paddle event listing paginates, filters to supported event types, deduplicates, and sorts by occurred_at", async () => {

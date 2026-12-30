@@ -84,9 +84,17 @@ async function readJsonResponse(response, label) {
   }
 }
 
+export function requirePaddleEventsReadApiKey(environment = process.env) {
+  const apiKey = environment["PADDLE_EVENTS_READ_API_KEY"]?.trim();
+  if (!apiKey) {
+    throw new Error("PADDLE_EVENTS_READ_API_KEY is required and must have notification.read permission.");
+  }
+  return apiKey;
+}
+
 export async function listPaddleEvents({ apiKey, from, to, fetchImpl = fetch }) {
   if (typeof apiKey !== "string" || apiKey.trim().length === 0) {
-    throw new Error("PADDLE_API_KEY is required and must have notification.read permission.");
+    throw new Error("PADDLE_EVENTS_READ_API_KEY is required and must have notification.read permission.");
   }
 
   const firstUrl = new URL(PADDLE_API_BASE + "/events");
@@ -250,7 +258,7 @@ function printHelp() {
       "",
       "Dry-run is the default. --apply re-submits only Febily subscription/transaction events",
       "from the Paddle Events API to the canonical Production webhook, signed with the",
-      "configured Production webhook secret. Requires PADDLE_API_KEY with notification.read",
+      "configured Production webhook secret. Requires PADDLE_EVENTS_READ_API_KEY with notification.read",
       "and, for --apply, PADDLE_WEBHOOK_SECRET for the active Production destination.",
       "",
     ].join("\n"),
@@ -268,7 +276,7 @@ async function main() {
   }
 
   const summary = await runBackfill({
-    apiKey: process.env.PADDLE_API_KEY,
+    apiKey: requirePaddleEventsReadApiKey(),
     webhookSecret: process.env.PADDLE_WEBHOOK_SECRET,
     from: options.from,
     to: options.to,
