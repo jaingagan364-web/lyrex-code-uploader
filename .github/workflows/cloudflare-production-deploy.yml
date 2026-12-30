@@ -154,7 +154,6 @@ jobs:
       - name: Configure Worker-first byte-range routing for the demo video
         run: node scripts/configure-cloudflare-demo-video-range.mjs
 
-
       - name: Verify the generated Wrangler deployment config exists
         shell: bash
         run: test -s .output/server/wrangler.json
@@ -189,11 +188,44 @@ jobs:
             --var "VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED:false" \
             --var "CLOUDFLARE_RESERVATION_CRON_ENABLED:false"
 
-      - name: Smoke-check the temporary Production Worker hostname
+      - name: Smoke-check the Production homepage and canonical video byte range
         if: env.DEPLOY_TO_WORKER == 'true'
         shell: bash
         run: |
+          set -euo pipefail
+
           curl --fail --silent --show-error --max-time 30 \
             --output /dev/null \
-            --write-out 'Production Worker homepage returned HTTP %{http_code}\\n' \
-            "$PRODUCTION_WORKER_URL"
+            --write-out 'Production homepage: HTTP %{http_code}; TTFB %{time_starttransfer}s; total %{time_total}s\n' \
+            "$PRODUCTION_APP_BASE_URL"
+
+          headers_file="$(mktemp)"
+          body_file="$(mktemp)"
+          trap 'rm -f "$headers_file" "$body_file"' EXIT
+
+          status="$(curl --silent --show-error --max-time 30 \
+            --range 0-1023 \
+            --dump-header "$headers_file" \
+            --output "$body_file" \
+            --write-out '%{http_code}' \
+            "$PRODUCTION_APP_BASE_URL/lv_0_20260915124828.mp4")"
+
+          if [[ "$status" != "206" ]]; then
+            echo "::error::Production demo-video Range request returned HTTP $status, expected 206."
+            cat "$headers_file"
+            exit 1
+          fi
+
+          if ! grep -Eiq '^content-range: bytes 0-1023/[0-9]+' "$headers_file"; then
+            echo "::error::Production demo-video response did not include the expected Content-Range header."
+            cat "$headers_file"
+            exit 1
+          fi
+
+          body_bytes="$(wc -c < "$body_file" | tr -d ' ')"
+          if [[ "$body_bytes" != "1024" ]]; then
+            echo "::error::Production demo-video Range response returned $body_bytes bytes, expected 1024."
+            exit 1
+          fi
+
+          echo "Production demo-video Range request: HTTP 206, Content-Range verified, 1024 bytes received."
