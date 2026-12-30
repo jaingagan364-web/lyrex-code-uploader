@@ -59,7 +59,7 @@ test("range responses stream only the requested bytes without consuming the rest
             }
             controller.error(new Error("The range handler read beyond the requested bytes."));
           },
-        }),
+        }, { highWaterMark: 0 }),
         {
           headers: {
             "content-type": "video/mp4",
