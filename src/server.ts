@@ -1,5 +1,10 @@
 import "./lib/error-capture";
 
+// Provided by the Cloudflare Workers runtime. Nitro/TanStack's custom server
+// entry does not receive Worker bindings as its second fetch argument.
+ // @ts-expect-error cloudflare:workers is a Cloudflare runtime virtual module.
+import { env as cloudflareRuntimeEnv } from "cloudflare:workers";
+
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applySecurityHeaders } from "./lib/security-headers";
@@ -44,18 +49,27 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 }
 
 export default {
-  async fetch(request: Request, env: unknown, ctx: unknown) {
+  async fetch(request: Request, _runtimeArguments: unknown, ctx: unknown) {
     try {
-      // The demo video is exposed through /api/demo-video, a Worker-owned
-      // endpoint, then streamed from the static asset binding with byte ranges.
-      const assets = (env as CloudflareRuntimeEnvironment | undefined)?.ASSETS;
-      if (assets) {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/demo-video") {
+        // Use Cloudflare's documented per-runtime binding module. The
+        // TanStack custom server-entry arguments are not the Worker env.
+        const assets = (cloudflareRuntimeEnv as unknown as CloudflareRuntimeEnvironment).ASSETS;
+        if (!assets) {
+          console.error("[demo-video] Cloudflare ASSETS binding is unavailable");
+          return applySecurityHeaders(new Response("Demo video is temporarily unavailable.", {
+            status: 503,
+            headers: { "content-type": "text/plain; charset=utf-8", "cache-control": "no-store" },
+          }));
+        }
+
         const videoResponse = await serveFebilyDemoVideoRequest(request, assets);
         if (videoResponse) return applySecurityHeaders(videoResponse);
       }
 
       const handler = await getServerEntry();
-      const response = await handler.fetch(request, env, ctx);
+      const response = await handler.fetch(request, _runtimeArguments, ctx);
       return applySecurityHeaders(await normalizeCatastrophicSsrResponse(response));
     } catch (error) {
       console.error(error);
