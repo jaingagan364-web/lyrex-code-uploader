@@ -76,6 +76,61 @@ function withAcceptRanges(response: Response): Response {
 }
 
 /**
+ * Stream only the selected byte window from the asset response.
+ *
+ * Cloudflare's ASSETS binding returns the complete asset even when the
+ * incoming request has a Range header. Read and discard bytes before the
+ * requested offset, then stop as soon as the requested end is reached.
+ * This avoids buffering the entire MP4 before the browser receives its 206.
+ */
+function createByteRangeStream(
+  body: ReadableStream<Uint8Array>,
+  start: number,
+  end: number,
+): ReadableStream<Uint8Array> {
+  const reader = body.getReader();
+  const expectedLength = end - start + 1;
+  let sourceOffset = 0;
+  let emittedLength = 0;
+
+  return new ReadableStream<Uint8Array>({
+    async pull(controller) {
+      try {
+        while (emittedLength < expectedLength) {
+          const { done, value } = await reader.read();
+          if (done) {
+            controller.close();
+            return;
+          }
+
+          const chunkStart = sourceOffset;
+          sourceOffset += value.byteLength;
+
+          const sliceStart = Math.max(0, start - chunkStart);
+          const sliceEnd = Math.min(value.byteLength, end + 1 - chunkStart);
+          if (sliceStart < sliceEnd) {
+            const selectedBytes = value.subarray(sliceStart, sliceEnd);
+            controller.enqueue(selectedBytes);
+            emittedLength += selectedBytes.byteLength;
+          }
+
+          if (emittedLength >= expectedLength) {
+            await reader.cancel().catch(() => undefined);
+            controller.close();
+            return;
+          }
+        }
+      } catch (error) {
+        controller.error(error);
+      }
+    },
+    async cancel(reason) {
+      await reader.cancel(reason);
+    },
+  });
+}
+
+/**
  * Serve the public demo MP4 from Cloudflare's ASSETS binding and implement
  * single byte ranges for browsers that require 206/Content-Range for video.
  *
@@ -127,35 +182,41 @@ export async function serveFebilyDemoVideoRequest(
     return withAcceptRanges(assetResponse);
   }
 
-  const assetBody = await assetResponse.arrayBuffer();
-  const parsedRange = parseSingleByteRange(requestedRange, assetBody.byteLength);
+  // Static Assets responses include Content-Length. If it is unavailable,
+  // preserve the complete 200 response instead of guessing the entity size.
+  const sizeHeader = assetResponse.headers.get("content-length");
+  const size = sizeHeader === null ? Number.NaN : Number(sizeHeader);
+  if (!Number.isSafeInteger(size) || size <= 0) {
+    return withAcceptRanges(assetResponse);
+  }
 
+  const parsedRange = parseSingleByteRange(requestedRange, size);
   if (parsedRange.kind === "ignore") {
-    const headers = new Headers(assetResponse.headers);
-    headers.set("accept-ranges", "bytes");
-    headers.set("content-length", String(assetBody.byteLength));
-    return new Response(assetBody, {
-      status: assetResponse.status,
-      statusText: assetResponse.statusText,
-      headers,
-    });
+    return withAcceptRanges(assetResponse);
   }
 
   if (parsedRange.kind === "unsatisfiable") {
     const headers = new Headers(assetResponse.headers);
     headers.set("accept-ranges", "bytes");
-    headers.set("content-range", `bytes */${assetBody.byteLength}`);
+    headers.set("content-range", `bytes */${size}`);
     headers.set("content-length", "0");
     return new Response(null, { status: 416, headers });
+  }
+
+  if (!assetResponse.body) {
+    return new Response(null, {
+      status: 502,
+      headers: { "cache-control": "no-store" },
+    });
   }
 
   const { start, end } = parsedRange;
   const headers = new Headers(assetResponse.headers);
   headers.set("accept-ranges", "bytes");
-  headers.set("content-range", `bytes ${start}-${end}/${assetBody.byteLength}`);
+  headers.set("content-range", `bytes ${start}-${end}/${size}`);
   headers.set("content-length", String(end - start + 1));
 
-  return new Response(assetBody.slice(start, end + 1), {
+  return new Response(createByteRangeStream(assetResponse.body, start, end), {
     status: 206,
     statusText: "Partial Content",
     headers,
