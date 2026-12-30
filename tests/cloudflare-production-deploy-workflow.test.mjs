@@ -27,11 +27,11 @@ test("Production browser build cannot inherit the shared Staging variables", () 
     "PRODUCTION_VITE_PADDLE_PRICE_GROWTH",
     "PRODUCTION_VITE_PADDLE_PRICE_PREMIUM",
   ]) {
-    assert.ok(workflow.includes(`vars.${name}`));
+    assert.ok(workflow.includes("vars." + name));
   }
   assert.match(workflow, /https:\/\/vyvarpusnxzilmtgxwmz\.supabase\.co/);
-  assert.match(workflow, /VITE_PADDLE_ENVIRONMENT\" != \"production\"/);
-  assert.match(workflow, /VITE_PADDLE_CLIENT_TOKEN\" == test_\*/);
+  assert.ok(workflow.includes('if [[ "$VITE_PADDLE_ENVIRONMENT" != "production"'));
+  assert.ok(workflow.includes('|| "$VITE_PADDLE_CLIENT_TOKEN" == test_*'));
   assert.doesNotMatch(workflow, /vars\.VITE_SUPABASE_URL/);
   assert.doesNotMatch(workflow, /vars\.VITE_PADDLE_CLIENT_TOKEN/);
 });
