@@ -151,6 +151,9 @@ jobs:
 
       - name: Build the Production Cloudflare Worker bundle
         run: npm run build
+      - name: Configure Worker-first byte-range routing for the demo video
+        run: node scripts/configure-cloudflare-demo-video-range.mjs
+
 
       - name: Verify the generated Wrangler deployment config exists
         shell: bash
