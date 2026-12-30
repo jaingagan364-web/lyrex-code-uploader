@@ -75,8 +75,6 @@ jobs:
 
       - name: Build the Cloudflare Workers application with Staging browser configuration
         run: npm run build
-      - name: Configure Worker-first byte-range routing for the demo video
-        run: node scripts/configure-cloudflare-demo-video-range.mjs
 
 
       - name: Verify the generated Wrangler deployment config exists
