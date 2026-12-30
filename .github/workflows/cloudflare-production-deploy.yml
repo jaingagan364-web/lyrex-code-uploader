@@ -14,7 +14,7 @@ on:
         required: true
         default: false
       production_worker_secrets_configured:
-        description: "Confirm Cloudflare Worker secrets are installed, including SUPABASE_SECRET_KEY, Paddle API/identity/webhook keys, required PADDLE_CUSTOMER_LOOKUP_API_KEY (customer.read), Google OAuth/encryption, Vapi, and CRON_SECRET"
+        description: "Confirm the initial web-and-billing Worker secrets are installed: SUPABASE_SECRET_KEY, PADDLE_API_KEY (customer_portal_session.write), PADDLE_CUSTOMER_LOOKUP_API_KEY (customer.read), PADDLE_IDENTITY_SIGNING_SECRET, and PADDLE_WEBHOOK_SECRET. Google, Vapi, and Cron remain deferred while their launch flags are false."
         type: boolean
         required: true
         default: false
