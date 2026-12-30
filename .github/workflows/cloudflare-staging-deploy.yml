@@ -19,21 +19,47 @@ jobs:
     env:
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_PADDLE_CLIENT_TOKEN: ${{ vars.VITE_PADDLE_CLIENT_TOKEN }}
+      VITE_PADDLE_ENVIRONMENT: ${{ vars.VITE_PADDLE_ENVIRONMENT }}
+      VITE_PADDLE_PRICE_STARTER: ${{ vars.VITE_PADDLE_PRICE_STARTER }}
+      VITE_PADDLE_PRICE_GROWTH: ${{ vars.VITE_PADDLE_PRICE_GROWTH }}
+      VITE_PADDLE_PRICE_PREMIUM: ${{ vars.VITE_PADDLE_PRICE_PREMIUM }}
     steps:
-      - name: Require Cloudflare deployment credentials before building
+      - name: Require Cloudflare and Staging browser-build configuration
         shell: bash
         run: |
-          test -n "$CLOUDFLARE_API_TOKEN" || {
-            echo "::error::Add the CLOUDFLARE_API_TOKEN repository secret before dispatching this workflow."
+          required=(
+            CLOUDFLARE_API_TOKEN
+            CLOUDFLARE_ACCOUNT_ID
+            VITE_SUPABASE_URL
+            VITE_SUPABASE_PUBLISHABLE_KEY
+            VITE_PADDLE_CLIENT_TOKEN
+            VITE_PADDLE_ENVIRONMENT
+            VITE_PADDLE_PRICE_STARTER
+            VITE_PADDLE_PRICE_GROWTH
+            VITE_PADDLE_PRICE_PREMIUM
+          )
+          for name in "${required[@]}"; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required GitHub Actions secret/variable: $name"
+              exit 1
+            fi
+          done
+
+          if [[ "$VITE_SUPABASE_URL" != "https://qrffqubafezdiabydaep.supabase.co" ]]; then
+            echo "::error::VITE_SUPABASE_URL must point to the existing Febily Staging Supabase project."
             exit 1
-          }
-          test -n "$CLOUDFLARE_ACCOUNT_ID" || {
-            echo "::error::Add the CLOUDFLARE_ACCOUNT_ID repository secret before dispatching this workflow."
+          fi
+
+          if [[ "$VITE_PADDLE_ENVIRONMENT" != "sandbox" || "$VITE_PADDLE_CLIENT_TOKEN" != test_* ]]; then
+            echo "::error::The Staging Worker build must use Paddle Sandbox, never a Live token."
             exit 1
-          }
+          fi
 
       - name: Check out the selected main commit
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        uses: actions/checkout@3d3c42eec8d0ac9a9cd2c7b3b6b4d4f6d9c2e9a1 # v7.0.1
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
@@ -47,7 +73,7 @@ jobs:
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
 
-      - name: Build the Cloudflare Workers application
+      - name: Build the Cloudflare Workers application with Staging browser configuration
         run: npm run build
 
       - name: Verify the generated Wrangler deployment config exists
@@ -55,18 +81,26 @@ jobs:
         run: test -s .output/server/wrangler.json
 
       - name: Deploy to the existing Staging Worker
-        run: >-
-          npx --yes wrangler deploy
-          --config .output/server/wrangler.json
-          --name febily-staging-preview
-          --keep-vars
-          --var APP_DEPLOYMENT_ENV:staging
-          --var CLOUDFLARE_RESERVATION_CRON_ENABLED:false
+        shell: bash
+        run: |
+          npx --yes wrangler deploy \
+            --config .output/server/wrangler.json \
+            --name febily-staging-preview \
+            --keep-vars \
+            --var "APP_DEPLOYMENT_ENV:staging" \
+            --var "APP_BASE_URL:https://febily-staging-preview.hmmshut.workers.dev" \
+            --var "CLOUDFLARE_RESERVATION_CRON_ENABLED:false" \
+            --var "VITE_SUPABASE_URL:$VITE_SUPABASE_URL" \
+            --var "VITE_SUPABASE_PUBLISHABLE_KEY:$VITE_SUPABASE_PUBLISHABLE_KEY" \
+            --var "VITE_PADDLE_ENVIRONMENT:sandbox" \
+            --var "VITE_PADDLE_PRICE_STARTER:$VITE_PADDLE_PRICE_STARTER" \
+            --var "VITE_PADDLE_PRICE_GROWTH:$VITE_PADDLE_PRICE_GROWTH" \
+            --var "VITE_PADDLE_PRICE_PREMIUM:$VITE_PADDLE_PRICE_PREMIUM"
 
       - name: Smoke-check the Staging homepage
         shell: bash
         run: |
           curl --fail --silent --show-error --max-time 30 \
             --output /dev/null \
-            --write-out 'Staging homepage returned HTTP %{http_code}\n' \
+            --write-out 'Staging homepage returned HTTP %{http_code}\\n' \
             https://febily-staging-preview.hmmshut.workers.dev
