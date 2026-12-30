@@ -10,6 +10,11 @@ export default defineConfig({
   serverDir: "./",
   cloudflare: {
     wrangler: {
+      preview_urls: false,
+      observability: {
+        enabled: true,
+        logs: { enabled: true },
+      },
       triggers: {
         crons: ["*/30 * * * *"],
       },
