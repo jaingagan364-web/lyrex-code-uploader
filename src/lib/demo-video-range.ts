@@ -1,4 +1,5 @@
 export const FEBILY_DEMO_VIDEO_PATH = "/lv_0_20260915124828.mp4";
+export const FEBILY_DEMO_VIDEO_SIZE = 19_771_340;
 
 export type StaticAssetBinding = {
   fetch(request: Request): Promise<Response>;
@@ -182,13 +183,14 @@ export async function serveFebilyDemoVideoRequest(
     return withAcceptRanges(assetResponse);
   }
 
-  // Static Assets responses include Content-Length. If it is unavailable,
-  // preserve the complete 200 response instead of guessing the entity size.
+  // Use the static asset's authoritative length when supplied. Keep a
+  // checked-in fallback because the build script pins this exact MP4 size.
   const sizeHeader = assetResponse.headers.get("content-length");
-  const size = sizeHeader === null ? Number.NaN : Number(sizeHeader);
-  if (!Number.isSafeInteger(size) || size <= 0) {
-    return withAcceptRanges(assetResponse);
-  }
+  const headerSize = sizeHeader === null ? Number.NaN : Number(sizeHeader);
+  const size =
+    Number.isSafeInteger(headerSize) && headerSize > 0
+      ? headerSize
+      : FEBILY_DEMO_VIDEO_SIZE;
 
   const parsedRange = parseSingleByteRange(requestedRange, size);
   if (parsedRange.kind === "ignore") {
