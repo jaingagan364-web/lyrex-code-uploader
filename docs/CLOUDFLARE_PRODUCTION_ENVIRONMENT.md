@@ -81,6 +81,34 @@ Use Cloudflare Worker Secrets (or GitHub Environment secrets injected through a 
 
 The browser build values above are public client configuration; do not misclassify them as server secrets. Conversely, `SUPABASE_SECRET_KEY`, Paddle private keys/signing secrets, Google client secret/encryption key, Vapi private/tool tokens and `CRON_SECRET` must never be placed in `VITE_*` variables.
 
+## GitHub Actions `production` Environment for the gated deploy workflow
+
+The manual workflow `.github/workflows/cloudflare-production-deploy.yml` references a distinct GitHub Environment named `production`. Do not reuse the Staging repository variables: all Production browser-build variables are deliberately prefixed `PRODUCTION_` so a missing Production value cannot fall back to the shared Staging `VITE_*` repository variables.
+
+Create these GitHub Environment **variables** only after resolving them from the correct Production provider accounts:
+
+- `PRODUCTION_VITE_SUPABASE_URL`
+- `PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY`
+- `PRODUCTION_VITE_PADDLE_CLIENT_TOKEN`
+- `PRODUCTION_VITE_PADDLE_ENVIRONMENT` (exactly `production`)
+- `PRODUCTION_VITE_PADDLE_PRICE_STARTER`
+- `PRODUCTION_VITE_PADDLE_PRICE_GROWTH`
+- `PRODUCTION_VITE_PADDLE_PRICE_PREMIUM`
+- `PRODUCTION_SUPABASE_URL`
+- `PRODUCTION_APP_BASE_URL` (exactly `https://www.febily.com`)
+- `PRODUCTION_GOOGLE_OAUTH_CLIENT_ID`
+- `PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI` (must equal `PRODUCTION_APP_BASE_URL/api/calendar/google/callback`)
+- `PRODUCTION_WORKER_URL` (the temporary `https://febily-production.<account-subdomain>.workers.dev` hostname; required only for an actual Worker deployment)
+
+Create these GitHub Environment **secrets**:
+
+- `CLOUDFLARE_PRODUCTION_API_TOKEN` — separate token scoped to Individual Workers Editor for `febily-production` only.
+- `CLOUDFLARE_ACCOUNT_ID` may use the existing repository secret because Staging and Production belong to the same Cloudflare account; do not create a second copy unless the account differs.
+
+The workflow is manual-dispatch only and must be run from `main`. Its default action is to install locked dependencies, build the Production bundle and run Wrangler `--dry-run`; `deploy_to_worker` defaults to `false`. A real Worker deployment additionally requires the operator to explicitly confirm all three gates: the 35 reviewed Production migrations and post-apply checks are complete for the selected release, Production Worker secrets have been installed/reviewed in Cloudflare, and the Paddle Live seller/API/price/destination configuration is verified. It then deploys only to the existing `febily-production` Worker using Wrangler `--keep-vars`, keeps Google Calendar, Vapi provisioning/launch/phone and Cloudflare Cron disabled, and performs one smoke request against the temporary `workers.dev` hostname. It does not create a Worker, attach custom domains, modify DNS, activate callbacks, or enable the scheduler.
+
+The Worker must be created in Cloudflare before a narrowly scoped Worker-specific API token can be issued. The existing `CLOUDFLARE_API_TOKEN` remains Staging-only and cannot update Production. Configure the Production server secrets directly on the Production Worker; the workflow intentionally does not read or transfer secret values.
+
 ## Host-specific deployment controls
 
 - Staging and Production must use separate Workers, environment variables, browser bundles, provider accounts/credentials and scheduler state.
