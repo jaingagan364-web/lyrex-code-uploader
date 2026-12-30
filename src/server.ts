@@ -3,14 +3,9 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applySecurityHeaders } from "./lib/security-headers";
-import { serveFebilyDemoVideoRequest, type StaticAssetBinding } from "./lib/demo-video-range";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
-};
-
-type CloudflareRuntimeEnvironment = {
-  ASSETS?: StaticAssetBinding;
 };
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
@@ -46,14 +41,6 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      // The demo video is exposed through /api/demo-video, a Worker-owned
-      // endpoint, then streamed from the static asset binding with byte ranges.
-      const assets = (env as CloudflareRuntimeEnvironment | undefined)?.ASSETS;
-      if (assets) {
-        const videoResponse = await serveFebilyDemoVideoRequest(request, assets);
-        if (videoResponse) return applySecurityHeaders(videoResponse);
-      }
-
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       return applySecurityHeaders(await normalizeCatastrophicSsrResponse(response));
