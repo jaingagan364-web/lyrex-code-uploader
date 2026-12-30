@@ -86,9 +86,9 @@ test("Vercel custom staging alias is not misrepresented as SSO-protected", () =>
 
   assert.ok(runbook.includes("calendar-staging.febily.com"));
   assert.ok(runbook.includes("`all_except_custom_domains`"));
-  assert.ok(runbook.includes("the custom alias as publicly reachable, not SSO-protected"));
+  assert.ok(runbook.includes("Treat that custom alias as publicly reachable, not SSO-protected."));
   assert.ok(runbook.includes("Password Protection and Trusted IPs are disabled"));
-  assert.ok(runbook.includes("generated deployment-specific `*.vercel.app` Preview URL remains the SSO-protected Preview path"));
+  assert.ok(runbook.includes("The generated deployment-specific `*.vercel.app` Preview URL remains the SSO-protected Preview path"));
   assert.ok(runbook.includes("Do not use the custom alias as the new Production callback hostname"));
   assert.ok(recoveryPlan.includes("Treat `calendar-staging.febily.com` as publicly reachable"));
   assert.ok(recoveryPlan.includes("The generated `*.vercel.app` deployment URL is the SSO-protected path"));
@@ -118,8 +118,8 @@ test("Cloudflare Production cutover cannot accidentally publish through the sepa
 test("Production migration runbook does not repeat the already-completed PR #1 merge", () => {
   assert.ok(runbook.includes("PR #1 is already merged; do not repeat or attempt another merge."));
   assert.ok(runbook.includes("After the database post-apply checks pass, deploy the separately approved, frozen `main` SHA"));
-  assert.ok(runbook.includes("record the current apex/`www` DNS records, TTLs and rollback values"));
-  assert.ok(runbook.includes("apply only the separately owner-approved DNS/domain cutover"));
+  assert.ok(runbook.includes("Record the current apex/`www` DNS records, TTLs and rollback values"));
+  assert.ok(runbook.includes("Apply only the separately owner-approved DNS/domain cutover"));
   assert.ok(runbook.includes("restore the recorded DNS values and stop the cutover"));
   assert.ok(runbook.includes("Before the controlled Cloudflare cutover, independently verify the Vercel Production auto-deploy path and its reservation schedule are disabled"));
   assert.doesNotMatch(runbook, /Merge PR #1 into `main` only after the database checks pass/);
