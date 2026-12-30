@@ -8,8 +8,8 @@ on:
         type: boolean
         required: true
         default: false
-      production_database_migrations_verified:
-        description: "Confirm the reviewed 35 Production migrations and post-apply checks have completed for this release SHA"
+      production_schema_postconditions_verified:
+        description: "Confirm the read-only Production schema audit verified the expected schema, RLS, constraints, indexes, critical RPC and ACL postconditions for this no-SQL video release. Migration history is absent; do not replay migrations or invent ledger entries."
         type: boolean
         required: true
         default: false
@@ -35,7 +35,7 @@ jobs:
     environment: production
     env:
       DEPLOY_TO_WORKER: ${{ inputs.deploy_to_worker }}
-      PRODUCTION_DATABASE_MIGRATIONS_VERIFIED: ${{ inputs.production_database_migrations_verified }}
+      PRODUCTION_SCHEMA_POSTCONDITIONS_VERIFIED: ${{ inputs.production_schema_postconditions_verified }}
       PRODUCTION_WORKER_SECRETS_CONFIGURED: ${{ inputs.production_worker_secrets_configured }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -109,7 +109,7 @@ jobs:
         run: |
           set -euo pipefail
           for gate in \
-            PRODUCTION_DATABASE_MIGRATIONS_VERIFIED \
+            PRODUCTION_SCHEMA_POSTCONDITIONS_VERIFIED \
             PRODUCTION_WORKER_SECRETS_CONFIGURED; do
             if [[ "${!gate}" != "true" ]]; then
               echo "::error::Production deployment is blocked because $gate was not explicitly confirmed."
