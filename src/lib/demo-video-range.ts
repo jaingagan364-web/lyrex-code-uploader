@@ -1,4 +1,5 @@
-export const FEBILY_DEMO_VIDEO_PATH = "/lv_0_20260915124828.mp4";
+export const FEBILY_DEMO_VIDEO_PATH = "/api/demo-video";
+export const FEBILY_DEMO_VIDEO_ASSET_PATH = "/lv_0_20260915124828.mp4";
 export const FEBILY_DEMO_VIDEO_SIZE = 19_771_340;
 
 export type StaticAssetBinding = {
@@ -150,7 +151,15 @@ export async function serveFebilyDemoVideoRequest(
   }
 
   const requestedRange = request.method === "GET" ? request.headers.get("range") : null;
-  const assetRequest = new Request(request);
+  // This endpoint is not a static asset, so Cloudflare invokes this Worker
+  // without relying on assets.run_worker_first. Fetch the actual MP4 through
+  // the static-assets binding using its private public-asset path.
+  const assetUrl = new URL(request.url);
+  assetUrl.pathname = FEBILY_DEMO_VIDEO_ASSET_PATH;
+  const assetRequest = new Request(assetUrl, {
+    method: request.method,
+    headers: new Headers(request.headers),
+  });
   assetRequest.headers.delete("range");
   assetRequest.headers.delete("if-range");
   if (requestedRange) assetRequest.headers.set("accept-encoding", "identity");

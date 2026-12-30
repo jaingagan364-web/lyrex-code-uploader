@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  FEBILY_DEMO_VIDEO_ASSET_PATH,
   FEBILY_DEMO_VIDEO_PATH,
   serveFebilyDemoVideoRequest,
 } from "../src/lib/demo-video-range.ts";
@@ -41,6 +42,7 @@ test("demo video range requests return a standards-compliant partial response", 
   assert.equal(response?.headers.get("accept-ranges"), "bytes");
   assert.equal(await response?.text(), "2345");
   assert.equal(assets.calls.length, 1);
+  assert.equal(new URL(assets.calls[0].url).pathname, FEBILY_DEMO_VIDEO_ASSET_PATH);
   assert.equal(assets.calls[0].headers.has("range"), false);
   assert.equal(assets.calls[0].headers.get("accept-encoding"), "identity");
 });

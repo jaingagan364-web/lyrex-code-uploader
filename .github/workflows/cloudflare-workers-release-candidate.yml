@@ -40,8 +40,6 @@ jobs:
       # repository's Vite config is the Cloudflare Workers module preset.
       - name: Build the Cloudflare-targeted application
         run: npm run build
-      - name: Configure Worker-first byte-range routing for the demo video
-        run: node scripts/configure-cloudflare-demo-video-range.mjs
 
 
       # Nitro must emit the one production reservation-reconciliation Cron.

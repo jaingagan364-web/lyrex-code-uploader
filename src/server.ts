@@ -46,9 +46,8 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      // Cloudflare Static Assets currently ignores Range for direct asset hits.
-      // Route only the demo MP4 through the ASSETS binding so this entry can
-      // return proper 206 Partial Content responses without slowing other assets.
+      // The demo video is exposed through /api/demo-video, a Worker-owned
+      // endpoint, then streamed from the static asset binding with byte ranges.
       const assets = (env as CloudflareRuntimeEnvironment | undefined)?.ASSETS;
       if (assets) {
         const videoResponse = await serveFebilyDemoVideoRequest(request, assets);
