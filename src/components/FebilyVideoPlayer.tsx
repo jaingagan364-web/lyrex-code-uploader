@@ -8,7 +8,7 @@ export default function FebilyVideoPlayer() {
         preload="none"
         aria-label="Febily product demonstration video"
       >
-        <source src="/lv_0_20260915124828.mp4" type="video/mp4" />
+        <source src="/api/demo-video" type="video/mp4" />
         Your browser does not support video playback.
       </video>
     </div>
