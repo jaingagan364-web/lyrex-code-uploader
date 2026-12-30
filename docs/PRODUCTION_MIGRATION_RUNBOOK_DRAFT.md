@@ -308,7 +308,7 @@ PR #1 and the subsequent Calendar-safety work are already merged. PR #1 is alrea
 
 The source-merge safeguard is now in `main`: `vercel.json` sets `git.deploymentEnabled.main=false`, and its regression test keeps release Preview branches enabled while blocking automatic Git Production deployments from `main`. This does not prove that the live Vercel control-plane auto-deploy or schedule is disabled; verify both before Cloudflare cutover.
 
-The existing Vercel custom alias `calendar-staging.febily.com` is a legacy Staging route, not the Cloudflare Worker. It remains outside Vercel's `all_except_custom_domains` SSO scope; Password Protection and Trusted IPs are disabled. Treat that custom alias as publicly reachable, not SSO-protected. Do not use it as the new Production callback hostname or alter its assignment/protection without reviewing existing Staging dependencies. The former Netlify release Preview was SSO-protected but is historical only; it is not a Cloudflare Production or Staging deployment.
+The existing Vercel custom alias `calendar-staging.febily.com` is a legacy Staging route, not the Cloudflare Worker. It remains outside Vercel's `all_except_custom_domains` SSO scope; Password Protection and Trusted IPs are disabled. Treat that custom alias as publicly reachable, not SSO-protected. For this legacy Vercel branch, the generated deployment-specific `*.vercel.app` URL is the SSO-protected Preview path. Do not use the custom alias as the new Production callback hostname or alter its assignment/protection without reviewing existing Staging dependencies. The former Netlify release Preview was SSO-protected but is historical only; it is not a Cloudflare Production or Staging deployment.
 
 ### Pre-deployment gate
 
