@@ -11,6 +11,11 @@ export default defineConfig({
   cloudflare: {
     wrangler: {
       preview_urls: false,
+      assets: {
+        // Only the demo MP4 needs Worker-first routing for byte-range support.
+        // Other static assets continue to be served directly from Cloudflare's edge.
+        run_worker_first: ["/lv_0_20260915124828.mp4"],
+      },
       observability: {
         enabled: true,
         logs: { enabled: true },
