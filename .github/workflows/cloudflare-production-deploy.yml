@@ -1,0 +1,202 @@
+name: Deploy Febily Cloudflare Production
+
+on:
+  workflow_dispatch:
+    inputs:
+      deploy_to_worker:
+        description: "Deploy the frozen main build to the existing febily-production Worker (otherwise build + Wrangler dry-run only)"
+        type: boolean
+        required: true
+        default: false
+      production_database_migrations_verified:
+        description: "Confirm the reviewed 35 Production migrations and post-apply checks have completed for this release SHA"
+        type: boolean
+        required: true
+        default: false
+      production_worker_secrets_configured:
+        description: "Confirm all required Production Worker secrets were installed and reviewed in Cloudflare"
+        type: boolean
+        required: true
+        default: false
+      production_paddle_live_configuration_verified:
+        description: "Confirm the intended Paddle Live seller, API keys, plan prices and notification destination configuration"
+        type: boolean
+        required: true
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: febily-cloudflare-production-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy-production:
+    name: Build and optionally deploy the frozen Production Worker
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    environment: production
+    env:
+      DEPLOY_TO_WORKER: ${{ inputs.deploy_to_worker }}
+      PRODUCTION_DATABASE_MIGRATIONS_VERIFIED: ${{ inputs.production_database_migrations_verified }}
+      PRODUCTION_WORKER_SECRETS_CONFIGURED: ${{ inputs.production_worker_secrets_configured }}
+      PRODUCTION_PADDLE_LIVE_CONFIGURATION_VERIFIED: ${{ inputs.production_paddle_live_configuration_verified }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.PRODUCTION_VITE_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_PADDLE_CLIENT_TOKEN: ${{ vars.PRODUCTION_VITE_PADDLE_CLIENT_TOKEN }}
+      VITE_PADDLE_ENVIRONMENT: ${{ vars.PRODUCTION_VITE_PADDLE_ENVIRONMENT }}
+      VITE_PADDLE_PRICE_STARTER: ${{ vars.PRODUCTION_VITE_PADDLE_PRICE_STARTER }}
+      VITE_PADDLE_PRICE_GROWTH: ${{ vars.PRODUCTION_VITE_PADDLE_PRICE_GROWTH }}
+      VITE_PADDLE_PRICE_PREMIUM: ${{ vars.PRODUCTION_VITE_PADDLE_PRICE_PREMIUM }}
+      PRODUCTION_SUPABASE_URL: ${{ vars.PRODUCTION_SUPABASE_URL }}
+      PRODUCTION_APP_BASE_URL: ${{ vars.PRODUCTION_APP_BASE_URL }}
+      PRODUCTION_GOOGLE_OAUTH_CLIENT_ID: ${{ vars.PRODUCTION_GOOGLE_OAUTH_CLIENT_ID }}
+      PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI: ${{ vars.PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI }}
+      PRODUCTION_WORKER_URL: ${{ vars.PRODUCTION_WORKER_URL }}
+    steps:
+      - name: Require isolated Production build configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          required=(
+            VITE_SUPABASE_URL
+            VITE_SUPABASE_PUBLISHABLE_KEY
+            VITE_PADDLE_CLIENT_TOKEN
+            VITE_PADDLE_ENVIRONMENT
+            VITE_PADDLE_PRICE_STARTER
+            VITE_PADDLE_PRICE_GROWTH
+            VITE_PADDLE_PRICE_PREMIUM
+            PRODUCTION_SUPABASE_URL
+            PRODUCTION_APP_BASE_URL
+            PRODUCTION_GOOGLE_OAUTH_CLIENT_ID
+            PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI
+          )
+          for name in "${required[@]}"; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing Production GitHub Environment variable: $name"
+              exit 1
+            fi
+          done
+
+          if [[ "$VITE_SUPABASE_URL" != "https://vyvarpusnxzilmtgxwmz.supabase.co" || "$PRODUCTION_SUPABASE_URL" != "$VITE_SUPABASE_URL" ]]; then
+            echo "::error::Production browser and server Supabase URLs must both target the verified Febily Production project."
+            exit 1
+          fi
+
+          if [[ "$VITE_PADDLE_ENVIRONMENT" != "production" || "$VITE_PADDLE_CLIENT_TOKEN" == test_* ]]; then
+            echo "::error::The Production build must use Paddle Live, never a Sandbox token."
+            exit 1
+          fi
+
+          for name in VITE_PADDLE_PRICE_STARTER VITE_PADDLE_PRICE_GROWTH VITE_PADDLE_PRICE_PREMIUM; do
+            if [[ "${!name}" != pri_* ]]; then
+              echo "::error::$name must be a Paddle Live price identifier."
+              exit 1
+            fi
+          done
+
+          if [[ "$PRODUCTION_APP_BASE_URL" != "https://www.febily.com" ]]; then
+            echo "::error::Production APP_BASE_URL must be the approved canonical origin https://www.febily.com."
+            exit 1
+          fi
+
+          if [[ "$PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI" != "$PRODUCTION_APP_BASE_URL/api/calendar/google/callback" ]]; then
+            echo "::error::The Production Google OAuth redirect URI must match the canonical APP_BASE_URL."
+            exit 1
+          fi
+
+      - name: Require explicit Production gates before a Worker deployment
+        if: env.DEPLOY_TO_WORKER == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          for gate in \
+            PRODUCTION_DATABASE_MIGRATIONS_VERIFIED \
+            PRODUCTION_WORKER_SECRETS_CONFIGURED \
+            PRODUCTION_PADDLE_LIVE_CONFIGURATION_VERIFIED; do
+            if [[ "${!gate}" != "true" ]]; then
+              echo "::error::Production deployment is blocked because $gate was not explicitly confirmed."
+              exit 1
+            fi
+          done
+
+          test -n "$CLOUDFLARE_API_TOKEN" || {
+            echo "::error::Add the CLOUDFLARE_PRODUCTION_API_TOKEN GitHub Environment secret."
+            exit 1
+          }
+          test -n "$CLOUDFLARE_ACCOUNT_ID" || {
+            echo "::error::Add the CLOUDFLARE_ACCOUNT_ID GitHub repository secret."
+            exit 1
+          }
+          test -n "$PRODUCTION_WORKER_URL" || {
+            echo "::error::Add PRODUCTION_WORKER_URL after creating the febily-production Worker."
+            exit 1
+          }
+          if [[ "$PRODUCTION_WORKER_URL" != https://febily-production.*.workers.dev ]]; then
+            echo "::error::PRODUCTION_WORKER_URL must be the febily-production workers.dev hostname, not Staging or a custom domain."
+            exit 1
+          fi
+
+      - name: Check out the selected main commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Build the Production Cloudflare Worker bundle
+        run: npm run build
+
+      - name: Verify the generated Wrangler deployment config exists
+        shell: bash
+        run: test -s .output/server/wrangler.json
+
+      - name: Verify Wrangler deployment bundle without publishing
+        run: npx --yes wrangler deploy --dry-run --config .output/server/wrangler.json --name febily-production
+
+      - name: Deploy the frozen source to the existing Production Worker
+        if: env.DEPLOY_TO_WORKER == 'true'
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx --yes wrangler deploy \
+            --config .output/server/wrangler.json \
+            --name febily-production \
+            --keep-vars \
+            --var "APP_DEPLOYMENT_ENV:production" \
+            --var "APP_BASE_URL:$PRODUCTION_APP_BASE_URL" \
+            --var "SUPABASE_URL:$PRODUCTION_SUPABASE_URL" \
+            --var "GOOGLE_OAUTH_CLIENT_ID:$PRODUCTION_GOOGLE_OAUTH_CLIENT_ID" \
+            --var "GOOGLE_OAUTH_REDIRECT_URI:$PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI" \
+            --var "VITE_PADDLE_ENVIRONMENT:production" \
+            --var "VITE_PADDLE_PRICE_STARTER:$VITE_PADDLE_PRICE_STARTER" \
+            --var "VITE_PADDLE_PRICE_GROWTH:$VITE_PADDLE_PRICE_GROWTH" \
+            --var "VITE_PADDLE_PRICE_PREMIUM:$VITE_PADDLE_PRICE_PREMIUM" \
+            --var "GOOGLE_CALENDAR_CONNECT_ENABLED:false" \
+            --var "VAPI_CALENDAR_TOOLS_ENABLED:false" \
+            --var "VAPI_PROVISIONING_ENABLED:false" \
+            --var "VAPI_LAUNCH_ENABLED:false" \
+            --var "VAPI_PHONE_LAUNCH_ENABLED:false" \
+            --var "VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED:false" \
+            --var "CLOUDFLARE_RESERVATION_CRON_ENABLED:false"
+
+      - name: Smoke-check the temporary Production Worker hostname
+        if: env.DEPLOY_TO_WORKER == 'true'
+        shell: bash
+        run: |
+          curl --fail --silent --show-error --max-time 30 \
+            --output /dev/null \
+            --write-out 'Production Worker homepage returned HTTP %{http_code}\\n' \
+            "$PRODUCTION_WORKER_URL"
