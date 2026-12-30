@@ -43,7 +43,7 @@ test("Production recovery plan does not assume the blocked Vercel Hobby path or 
   assert.match(recoveryPlan, /do not make the existing review Preview public as a test/i);
   assert.ok(recoveryPlan.includes("all deployments require team SSO"));
   assert.ok(recoveryPlan.includes("The READY private Netlify Preview is Staging/Sandbox-only and SSO-protected; it is not a Production deployment."));
-  assert.ok(recoveryPlan.includes("selected Netlify host and reserved target exist; remaining requirements are a funded deployment path"));
+  assert.ok(recoveryPlan.includes("Cloudflare Workers is the owner's selected intended Production host"));
   assert.ok(recoveryPlan.includes("public customer-facing ingress with private Deploy Preview separation"));
   assert.ok(recoveryPlan.includes("verify the existing Vercel Production schedule is disabled"));
   assert.ok(recoveryPlan.includes("Controlled domain/DNS cutover — separate owner approval required."));
@@ -97,20 +97,20 @@ test("Vercel custom staging alias is not misrepresented as SSO-protected", () =>
   assert.ok(recoveryPlan.includes("changing protection to `all` on this shared project could also block `www.febily.com`"));
 });
 
-test("Netlify Production merge cannot accidentally publish through the separate Vercel Git integration", () => {
+test("Cloudflare Production cutover cannot accidentally publish through the separate Vercel Git integration", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
     "utf8",
   );
 
   assert.ok(recoveryPlan.includes(
-    "Before the controlled Netlify cutover, independently verify that the Vercel Production auto-deploy path and its reservation schedule are disabled.",
+    "Before the controlled Cloudflare cutover, independently verify that the Vercel Production auto-deploy path and its reservation schedule are disabled.",
   ));
   assert.ok(recoveryPlan.includes(
-    "If the Vercel Production auto-deploy cannot be proven inactive, do not start the Netlify cutover.",
+    "If the Vercel Production auto-deploy cannot be proven inactive, do not start the Cloudflare cutover.",
   ));
   assert.ok(runbook.includes(
-    "Before a Netlify Production cutover, independently verify that the Vercel Production auto-deploy path and its reservation schedule are disabled",
+    "Before the controlled cutover, independently verify the Vercel Production auto-deploy path and its reservation schedule are disabled",
   ));
   assert.ok(runbook.includes(
     "first verify the existing Vercel Production schedule is disabled",
@@ -123,7 +123,7 @@ test("Production migration runbook does not repeat the already-completed PR #1 m
   assert.ok(runbook.includes("record the current apex/`www` DNS records, TTLs and rollback values"));
   assert.ok(runbook.includes("apply only the separately owner-approved DNS/domain cutover"));
   assert.ok(runbook.includes("restore the recorded DNS values and stop the cutover"));
-  assert.ok(runbook.includes("Before any Netlify Production cutover, independently verify that Vercel's Production auto-deploy path and reservation schedule are disabled"));
+  assert.ok(runbook.includes("Before the controlled Cloudflare cutover, independently verify that the Vercel Production auto-deploy path and reservation schedule are disabled"));
   assert.doesNotMatch(runbook, /Merge PR #1 into `main` only after the database checks pass/);
   assert.doesNotMatch(runbook, /stop and keep the PR Draft/);
 });
@@ -143,15 +143,15 @@ test("Production migration runbook retains the full host-neutral Paddle backfill
 });
 
 test("Production migration runbook does not preserve an automatic Vercel Production cutover assumption", () => {
-  assert.ok(runbook.includes("Current host / cutover authority — December 29, 2026"));
-  assert.ok(runbook.includes("Netlify is the owner's selected intended Production host"));
+  assert.ok(runbook.includes("Current host / cutover authority — December 30, 2026"));
+  assert.ok(runbook.includes("Cloudflare Workers is the owner's selected intended Production host"));
   assert.ok(runbook.includes("SSO-protected"));
   assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
   assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
   assert.ok(runbook.includes("The source-merge safeguard is now in `main`"));
   assert.ok(runbook.includes("Exactly one reservation-reconciliation scheduler may be active"));
   assert.ok(runbook.includes("verify the existing Vercel Production schedule is disabled"));
-  assert.ok(runbook.includes("If Netlify is selected for Production"));
+  assert.ok(runbook.includes("CLOUDFLARE_RESERVATION_CRON_ENABLED=true"));
   assert.ok(runbook.includes("script's currently hard-coded endpoint"));
   assert.ok(runbook.includes("update the script and its tests against the approved endpoint before cutover"));
   assert.doesNotMatch(runbook, /Merging PR #1 is the Production code cutover/);
