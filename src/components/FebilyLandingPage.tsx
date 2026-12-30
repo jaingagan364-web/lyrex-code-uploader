@@ -429,6 +429,12 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
       error?: string;
     };
 
+    if (identity.code === "checkout_origin_not_allowed") {
+      setCheckoutError(
+        identity.error || "Live checkout is available only on the official Febily website.",
+      );
+      return;
+    }
     if (identityResponse.status === 403) {
       window.location.assign(`/account?plan=${encodeURIComponent(plan)}`);
       return;

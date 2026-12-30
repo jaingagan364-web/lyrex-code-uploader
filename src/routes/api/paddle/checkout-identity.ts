@@ -1,5 +1,6 @@
 import { createHmac } from "crypto";
 import { PADDLE_SUBSCRIPTION_STATES_BLOCKING_NEW_CHECKOUT } from "@/lib/paddle-checkout-guard";
+import { isPaddleCheckoutOriginAllowed } from "@/lib/paddle-checkout-origin";
 import { createClient } from "@supabase/supabase-js";
 import { createFileRoute } from "@tanstack/react-router";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
@@ -19,6 +20,17 @@ export const Route = createFileRoute("/api/paddle/checkout-identity")({
   server: {
     handlers: {
       POST: async ({ request }) => {
+        if (!isPaddleCheckoutOriginAllowed(
+          request.headers.get("origin"),
+          process.env["APP_BASE_URL"],
+          process.env["VITE_PADDLE_ENVIRONMENT"],
+        )) {
+          return json({
+            error: "Live checkout is available only on the official Febily website.",
+            code: "checkout_origin_not_allowed",
+          }, 403);
+        }
+
         const authorization = request.headers.get("authorization");
         const match = authorization?.match(/^Bearer\s+(\S+)$/i);
         const accessToken = match?.[1];
