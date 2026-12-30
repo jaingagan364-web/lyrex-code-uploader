@@ -40,14 +40,16 @@ test("Production browser build cannot inherit the shared Staging variables", () 
   assert.doesNotMatch(workflow, /vars\.VITE_PADDLE_CLIENT_TOKEN/);
 });
 
-test("Production deployment requires explicit database, Worker secret, and Paddle gates", () => {
+test("Production Worker deployment requires database and Worker-secret confirmations only", () => {
   assert.ok(workflow.includes("production_database_migrations_verified"));
   assert.ok(workflow.includes("production_worker_secrets_configured"));
-  assert.ok(workflow.includes("production_paddle_live_configuration_verified"));
+  assert.doesNotMatch(workflow, /production_paddle_live_configuration_verified/);
   assert.ok(workflow.includes("CLOUDFLARE_PRODUCTION_API_TOKEN"));
   assert.ok(workflow.includes("CLOUDFLARE_ACCOUNT_ID"));
   assert.ok(workflow.includes("PRODUCTION_WORKER_URL"));
   assert.ok(workflow.includes("PADDLE_CUSTOMER_LOOKUP_API_KEY"));
+  assert.ok(workflow.includes('PADDLE_LIVE_CHECKOUT_ENABLED:false'));
+  assert.doesNotMatch(workflow, /PRODUCTION_PADDLE_LIVE_CONFIGURATION_VERIFIED/);
 });
 
 test("Cloudflare Production manifest requires a separate read-only Paddle customer lookup key", () => {
