@@ -125,3 +125,8 @@ test("account mode comes from validated route search so SSR and hydration render
   assert.ok(accountRoute.includes("setMode(requestedMode);"));
   assert.ok(!accountRoute.includes("getRequestedAccountMode"));
 });
+
+test("Production checkout origin blocks show a clear error instead of redirecting to sign-in", () => {
+  assert.ok(landingPage.includes('identity.code === "checkout_origin_not_allowed"'));
+  assert.ok(landingPage.includes("Live checkout is available only on the official Febily website."));
+});
