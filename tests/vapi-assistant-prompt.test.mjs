@@ -260,6 +260,8 @@ test("tells the assistant to accept natural confirmation and consent without mag
   assert.match(prompt, /direct affirmative such as 'Yes, book it' remains an affirmative answer to that permission question/i);
   assert.match(prompt, /Is it okay if we keep this number only to contact you about this appointment/);
   assert.match(prompt, /Accept any unambiguous natural affirmative by its meaning/);
+  assert.match(prompt, /A phrase list is illustrative, never exhaustive/);
+  assert.match(prompt, /filler-prefixed replies, contractions, ASR variants/);
   assert.match(prompt, /If the caller says their callback number is international, ask for the complete number with an explicit \+country calling code/i);
   assert.match(prompt, /accepts international E\.164 numbers only when an explicit \+country calling code was provided/i);
 
