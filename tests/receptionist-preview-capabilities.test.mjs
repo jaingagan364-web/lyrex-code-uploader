@@ -55,7 +55,7 @@ test("existing provisioned assistants can migrate only through the explicitly en
   assert.match(provisionRoute, /savedAssistant\.orgId !== orgId/);
   assert.match(provisionRoute, /savedMetadata\["febilyBusinessId"\] !== business\.id/);
   assert.match(provisionRoute, /vapi_assistant_id: assistant\.id/);
-  assert.match(provisionRoute, /The previous assistant was left untouched/);
+  assert.match(provisionRoute, /the previous assistant was left untouched/i);
   assert.match(receptionistPage, /Migrate receptionist to new Vapi organization/);
   assert.match(receptionistPage, /JSON\.stringify\(\{ migration: true \}\)/);
 });
