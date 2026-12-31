@@ -314,7 +314,7 @@ test("respects clear caller-volunteered callback consent before the recap withou
   assert.match(stagingPrompt, /you can call me on this number about the test appointment/i);
   assert.match(normalPrompt, /already clearly agreed that Febily may keep or use their number to contact them about this appointment/i);
   assert.match(normalPrompt, /Is it okay if we keep this number only to contact you about this appointment/i);
-  assert.match(normalPrompt, /do not require the words 'consent' or 'save'/i);
+  assert.match(normalPrompt, /do not require a fixed word or exact phrase/i);
   assert.match(calendarTools, /Permission may be volunteered naturally earlier/i);
   assert.match(calendarTools, /you can call me on this number about the appointment/i);
 });
