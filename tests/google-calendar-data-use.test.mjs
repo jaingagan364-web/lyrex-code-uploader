@@ -12,6 +12,7 @@ const calendarSelectRoute = read("../src/routes/api/calendar/google/select.ts");
 const setupRoute = read("../src/routes/setup.tsx");
 const privacyPolicy = read("../src/routes/privacy.tsx");
 const googleCalendarCallback = read("../src/routes/api/calendar/google/callback.ts");
+const calendarConnectionMigration = read("../supabase/migrations/20261231170000_google_calendar_app_created_appointments_calendar.sql");
 
 test("Google account switching cannot overwrite an undisconnected stored refresh token", () => {
   const helper = read("../src/lib/google-calendar-disconnect.ts");
@@ -37,6 +38,9 @@ test("Google Calendar availability uses free/busy only and writes exact booking 
   assert.ok(googleCalendarServer.includes("findOrCreateFebilyAppointmentsCalendar"));
   assert.ok(googleCalendarServer.includes('description: marker'));
   assert.ok(googleCalendarServer.includes("appointments_calendar_id"));
+  assert.ok(calendarConnectionMigration.includes("appointments_calendar_id text"));
+  assert.ok(calendarConnectionMigration.includes("save_business_google_calendar_connection_with_appointments_calendar"));
+  assert.ok(calendarConnectionMigration.includes("to service_role"));
 });
 
 test("Google Calendar list requests are limited to metadata used by setup", () => {
@@ -90,11 +94,11 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("verified connected Google account email"));
   assert.ok(privacyPolicy.includes("<code>calendar.events.freebusy</code>"));
   assert.ok(privacyPolicy.includes("<code>calendar.app.created</code>"));
+  assert.ok(privacyPolicy.includes("exact Febily-created appointment identified by its deterministic booking key"));
+  assert.ok(privacyPolicy.includes("It does not retrieve event resources, titles, descriptions, attendees, or locations"));
   assert.ok(privacyPolicy.includes("separate secondary calendar created by"));
   assert.ok(privacyPolicy.includes("Febily Appointments"));
   assert.ok(privacyPolicy.includes("free/busy time ranges from the"));
-  assert.ok(privacyPolicy.includes("retrieves only Febily's private booking markers for the matching event"));
-  assert.ok(privacyPolicy.includes("does not request the event title, description, attendees, or location"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
   assert.ok(privacyPolicy.includes("Disconnecting stops Febily from using that"));
