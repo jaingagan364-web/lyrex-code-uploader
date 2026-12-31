@@ -109,7 +109,7 @@ export const Route = createFileRoute("/api/calendar/google/connect")({
           authorization.searchParams.set("scope", GOOGLE_CALENDAR_SCOPES.join(" "));
           authorization.searchParams.set("access_type", "offline");
           authorization.searchParams.set("prompt", "consent");
-          authorization.searchParams.set("include_granted_scopes", "true");
+          authorization.searchParams.set("include_granted_scopes", "false");
           authorization.searchParams.set("state", state);
 
           return json({ authorizationUrl: authorization.toString() });
