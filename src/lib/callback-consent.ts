@@ -69,10 +69,13 @@ export function isCallbackReadBackQuestion(
   text: string,
   expectedPhoneDigits: string,
 ): boolean {
-  const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
-  const includesNumber = new RegExp(
-    "(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)",
-  ).test(text);
+  const expectedDigits = expectedPhoneDigits.replace(/\D/g, "");
+  const isNanpNumber = expectedDigits.length === 11 && expectedDigits.startsWith("1");
+  const nationalDigits = isNanpNumber ? expectedDigits.slice(1) : expectedDigits;
+  const phonePattern = nationalDigits.split("").join("[\\s().-]*");
+  const includesNumber = isNanpNumber
+    ? new RegExp("(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)").test(text)
+    : new RegExp("(?<!\\d)(?:\\+|plus\\s*)?" + expectedDigits.split("").join("[\\s().-]*") + "(?!\\d)", "i").test(text);
   const includesExtension = new RegExp(
     phonePattern + "\\s*(?:ext\\.?|x)\\s*\\d",
     "i",
@@ -152,6 +155,15 @@ export function isClearAffirmativeConsent(text: string): boolean {
 }
 
 
+function isAffirmativeBookingInstruction(normalized: string): boolean {
+  // A caller may answer a direct, standalone permission question with
+  // "Yes, book it, dude." The leading yes answers the permission question;
+  // the booking instruction and conversational address must not invalidate it.
+  // This helper is used only after an explicit permission question or booking
+  // detail read-back has already been identified in the transcript.
+  return /^(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)\s+(?:(?:please|go ahead and)\s+)?(?:book|reserve|schedule)(?:\s+(?:it|that|this appointment))?(?:\s+(?:dude|bro|mate|man|sir|ma'am))?$/.test(normalized);
+}
+
 function isClearConsentPermissionReply(text: string, questionText: string): boolean {
   const normalized = text
     .toLowerCase()
@@ -166,7 +178,7 @@ function isClearConsentPermissionReply(text: string, questionText: string): bool
   if (/\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized)) {
     return false;
   }
-  if (isClearAffirmativeConsent(text)) return true;
+  if (isClearAffirmativeConsent(text) || isAffirmativeBookingInstruction(normalized)) return true;
 
   const normalizedQuestion = questionText
     .toLowerCase()
@@ -208,7 +220,7 @@ export function isClearBookingDetailConfirmation(text: string): boolean {
   if (/^(?:no|not|don't|do not|cannot|can't|rather not|instead)\b/.test(normalized)) {
     return false;
   }
-  if (isClearAffirmativeConsent(text)) return true;
+  if (isClearAffirmativeConsent(text) || isAffirmativeBookingInstruction(normalized)) return true;
 
   return /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:that's|that is)\s+)?(?:correct|right|exactly|the one)$/.test(normalized) ||
     /^(?:that matches|you got it|you've got it|you got that right|that's the one|all correct|everything is correct|everything looks good|everything looks right|everything is right|all good|looks good to me|sounds good to me)$/.test(normalized);
@@ -614,7 +626,9 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
+  // Preserve the complete country code so international read-backs cannot
+  // pass by matching only the last ten digits.
+  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "");
 
 
   // Use the first complete-number read-back in this call, not the most recent

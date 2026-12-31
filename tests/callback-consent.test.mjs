@@ -357,6 +357,81 @@ test("early callback-consent gate recognizes the isolated staging permission que
   );
 });
 
+test("accepts a natural affirmative with a booking instruction after the separate callback permission question", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    ["assistant", "May I have your permission to keep your phone number on file just for appointment-related contact?"],
+    ["user", "Yes, book it, dude."],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails),
+    { ok: true },
+  );
+});
+
+test("does not treat a booking instruction with a refusal as callback-storage consent", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    ["user", "Yes, book it, dude, but don't save my number."],
+  );
+
+  assert.equal(
+    verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok,
+    false,
+  );
+});
+
+test("accepts ordinary booking confirmations with polite wording or a conversational address", () => {
+  assert.equal(isClearBookingDetailConfirmation("Yes, please book it."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yes, book it, dude."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yes, book it, but the number is wrong."), false);
+});
+
+test("requires the full international country code in the spoken callback-number read-back", () => {
+  const internationalPhone = "+919340286449";
+  const internationalDetails = {
+    serviceName: "Test haircut",
+    date: "2026-12-18",
+    time: "9:00 AM",
+    customerName: "Jordan Miles",
+  };
+  const completeReadBack = [
+    "assistant",
+    "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is +91 93402 86449. Are those details correct?",
+  ];
+  const missingCountryCode = [
+    "assistant",
+    "I have a Test haircut appointment for Friday, December 18 at 9 AM with Jordan Miles, and the callback number is 93402 86449. Are those details correct?",
+  ];
+
+  assert.equal(isCallbackReadBackQuestion(completeReadBack[1], "919340286449"), true);
+  assert.equal(
+    isCallbackReadBackQuestion(
+      "The callback number is plus 91 93402 86449. Is that correct?",
+      "919340286449",
+    ),
+    true,
+  );
+  assert.equal(isCallbackReadBackQuestion(missingCountryCode[1], "919340286449"), false);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(
+      transcript(
+        completeReadBack,
+        ["user", "Yes, that's correct."],
+        ["assistant", "May I save this number only for appointment-related contact?"],
+        ["user", "Yes"],
+      ),
+      internationalPhone,
+      internationalDetails,
+    ),
+    { ok: true },
+  );
+});
+
 test("accepts the complete read-back and separate appointment-only permission sequence", () => {
   const artifact = transcript(
     validReadBack,

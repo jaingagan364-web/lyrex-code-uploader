@@ -3,6 +3,7 @@ import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import { fetchVapiAssistant } from "./vapi-assistant-runtime.ts";
 export { fetchVapiAssistant };
 import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
+import { normalizeCustomerPhone } from "./customer-callback-phone.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
@@ -12,7 +13,6 @@ import {
 import { hasConfirmedCallbackStorageConsent, verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import {
   getEffectiveBookingCustomerName,
-  isDesignatedStagingTestCallbackPhone,
   isFebilyStagingVerificationBusiness,
 } from "@/lib/staging-test-phone";
 import {
@@ -107,55 +107,6 @@ async function markBookingUncertain(
  * This checks numbering-plan structure and known reserved fictional ranges, not
  * whether a subscriber has actually been assigned the number.
  */
-function normalizeCustomerPhone(
-  value: unknown,
-  allowDesignatedStagingTestPhone = false,
-): { ok: true; phone: string } | { ok: false; reason: "invalid" | "reserved_example" } {
-  const raw = typeof value === "string"
-    ? value.trim()
-    : typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-      ? String(value)
-      : "";
-  if (!raw || raw.length > 40) return { ok: false, reason: "invalid" };
-
-  const compact = raw.replace(/[().\s-]/g, "");
-  if (!/^\+?\d+$/.test(compact)) return { ok: false, reason: "invalid" };
-
-  let nationalNumber: string;
-  if (compact.startsWith("+")) {
-    if (!compact.startsWith("+1")) return { ok: false, reason: "invalid" };
-    nationalNumber = compact.slice(2);
-  } else if (compact.length === 11 && compact.startsWith("1")) {
-    nationalNumber = compact.slice(1);
-  } else {
-    nationalNumber = compact;
-  }
-
-  if (nationalNumber.length !== 10) return { ok: false, reason: "invalid" };
-
-  const areaCode = nationalNumber.slice(0, 3);
-  const exchangeCode = nationalNumber.slice(3, 6);
-  const lineNumber = nationalNumber.slice(6);
-  const isValidNanpCode = (code: string) => /^[2-9](?!11)\d{2}$/.test(code);
-
-  if (!isValidNanpCode(areaCode) || !isValidNanpCode(exchangeCode) || areaCode === "555") {
-    return { ok: false, reason: "invalid" };
-  }
-
-  // NANPA reserves 555-0100 through 555-0199 as non-working fictional numbers.
-  if (exchangeCode === "555" && lineNumber >= "0100" && lineNumber <= "0199") {
-    if (
-      allowDesignatedStagingTestPhone &&
-      nationalNumber === "2025550143" &&
-      isDesignatedStagingTestCallbackPhone(value)
-    ) {
-      return { ok: true, phone: "+1" + nationalNumber };
-    }
-    return { ok: false, reason: "reserved_example" };
-  }
-
-  return { ok: true, phone: "+1" + nationalNumber };
-}
 
 type BusyPeriod = { start: Date; end: Date };
 
@@ -258,7 +209,7 @@ export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false
         name: "calendar_set_appointment",
         description: stagingTestPhoneEnabled
           ? "Book a confirmed appointment in the isolated Staging verification calendar. Only use the synthetic customer name Staging Test Customer and the fictional, non-routable callback fixture 202-555-0143. Read back the exact service, date, time, and synthetic name, then ask the caller to confirm. If the caller has not already clearly permitted Febily to keep or use these test details to contact them about this test appointment, ask one simple, separate question in natural language. A statement such as 'you can call me on this number about the test appointment' counts; do not require a particular phrase or make the caller repeat permission. The server verifies the booking read-back, caller confirmation, explicit Staging-only permission (volunteered earlier or given after the separate question), and Preview test-business marker before creating the event. The live transcript is authoritative; do not generate a permission boolean. This fixture cannot receive calls and must never be used outside this Staging test."
-          : "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, and clear permission for Febily to keep or use it for appointment-related contact is present in the live conversation. Permission may be volunteered naturally earlier (for example, 'you can call me on this number about the appointment' or 'feel free to contact me here if anything changes') or given in response to one simple, separate permission question. If the caller already clearly permitted this use, do not ask them to repeat it. Do not require the words 'consent' or 'save'. The server independently verifies the transcript, including read-back confirmation and scoped permission, and never trusts a model-generated permission boolean. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix; the server normalizes it to E.164. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
+          : "Book a confirmed appointment in the business's selected Google Calendar. Only call after the caller has confirmed the service, date, time, name, and a complete read-back of the callback number, and clear permission for Febily to keep or use it for appointment-related contact is present in the live conversation. Permission may be volunteered naturally earlier (for example, 'you can call me on this number about the appointment' or 'feel free to contact me here if anything changes') or given in response to one simple, separate permission question. If the caller already clearly permitted this use, do not ask them to repeat it. Do not require the words 'consent' or 'save'. The server independently verifies the transcript, including read-back confirmation and scoped permission, and never trusts a model-generated permission boolean. Accept a US 10-digit phone number with common punctuation or an optional +1 prefix, or a complete international E.164 number with an explicit +country calling code; the server never infers an international country from unprefixed digits. Use an exact configured service name. The function rechecks availability and may refuse a time that has just been taken.",
         parameters: {
           type: "object",
           additionalProperties: false,
@@ -592,7 +543,7 @@ export async function dispatchCalendarTool(
     return jsonError(
       phoneValidation.reason === "reserved_example"
         ? "That is a reserved fictional example number and cannot receive calls. Kindly ask the caller for a real 10-digit US callback number they control. Do not ask for +1 or dictate digits one at a time."
-        : "I may have misheard the callback number. Kindly ask the caller to repeat their 10-digit US number once in their usual way. Do not ask for +1 or dictate digits one at a time. If it is still invalid, stop and offer human assistance.",
+        : "I may have misheard the callback number. Kindly ask the caller to repeat the complete number once in their usual way. For an international number, require its explicit +country calling code; for a US number, use 10 digits. Do not dictate digits one at a time. If it is still invalid, stop and offer human assistance.",
     );
   }
   const customerPhone = phoneValidation.phone;

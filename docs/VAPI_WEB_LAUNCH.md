@@ -542,3 +542,10 @@ The existing Apex Staging assistant has already been synced after the final priv
 
 
 Webhook retry policy: transient 5xx/network failures use exponential backoff; 400, 401, 403, 404 and 409 are excluded because they indicate invalid payloads or terminal identity/billing conflicts.
+
+## December 31, 2026 — callback consent, international callback numbers, and browser startup diagnostics
+
+- The callback consent verifier accepts a natural affirmative plus a short booking instruction (for example, “Yes, book it”) only when it is the immediate answer to the standalone callback-storage permission question or the booking-detail read-back. A booking instruction without a leading affirmative is not consent. A refusal, condition, or broader-purpose request still fails closed.
+- A caller may use a US/NANP number (10 digits, optional `+1`) or a complete international E.164 number with an explicit `+` country calling code. Unprefixed 10-digit numbers remain US/NANP by default for US-serving businesses; the assistant must never infer an international country from accent, location, or other context. International numbers are syntax/length checked but not proven active or assigned.
+- Browser receptionist startup now refuses to begin when its tab is already hidden, displays a foreground-tab reminder, and records whether the tab was backgrounded before Vapi confirmed connection. Vapi error events are surfaced as sanitized diagnostics; credentials and authorization values are redacted.
+- These changes are code-only. They do not enable or alter Production voice, phone routing, provisioning, Calendar dispatch, or Cron. Do not perform another paid browser session solely to repeat the same flow; use the next owner-approved Staging attempt only after the PR is merged and deployed.

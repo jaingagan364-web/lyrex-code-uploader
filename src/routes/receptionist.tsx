@@ -65,6 +65,36 @@ type TranscriptLine = {
   text: string;
 };
 
+function getSafeVapiErrorSummary(value: unknown): string | null {
+  const record = typeof value === "object" && value !== null
+    ? value as Record<string, unknown>
+    : null;
+  const nestedError = typeof record?.error === "object" && record.error !== null
+    ? record.error as Record<string, unknown>
+    : null;
+  const raw = value instanceof Error
+    ? value.message
+    : typeof value === "string"
+      ? value
+      : typeof record?.message === "string"
+        ? record.message
+        : typeof record?.error === "string"
+          ? record.error
+          : typeof nestedError?.message === "string"
+            ? nestedError.message
+            : null;
+  if (!raw?.trim()) return null;
+
+  return raw
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted token]")
+    .replace(/([?&](?:token|authorization|api[_-]?key)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 180) || null;
+}
+
 export const Route = createFileRoute("/receptionist")({
   component: ReceptionistPage,
 });
@@ -142,6 +172,10 @@ function ReceptionistPage() {
   }, []);
 
   async function startCall() {
+    if (typeof document !== "undefined" && document.visibilityState !== "visible") {
+      setMessage("Return to this tab before starting the receptionist. No voice session or minute reservation was started.");
+      return;
+    }
     if (!voiceSessionEnabled) {
       setMessage("Voice sessions are disabled in this environment. No call will start and no AI minutes will be reserved.");
       return;
@@ -165,6 +199,16 @@ function ReceptionistPage() {
     let authenticatedAccessToken: string | null = null;
     let callHasStarted = false;
     let stopRequestedByError = false;
+    let tabWasHiddenBeforeConnection = false;
+    const trackStartupVisibility = () => {
+      if (!callHasStarted && document.visibilityState === "hidden") {
+        tabWasHiddenBeforeConnection = true;
+      }
+    };
+    document.addEventListener("visibilitychange", trackStartupVisibility);
+    const removeStartupVisibilityListener = () => {
+      document.removeEventListener("visibilitychange", trackStartupVisibility);
+    };
 
     const releaseUnusedReservation = async () => {
       if (!reservedReservationId || !authenticatedAccessToken || callHasStarted) return;
@@ -190,6 +234,7 @@ function ReceptionistPage() {
         await supabase.auth.getSession();
 
       if (sessionError || !sessionData.session?.access_token) {
+        removeStartupVisibilityListener();
         if (isMountedRef.current) setPhase("signed-out");
         return;
       }
@@ -259,6 +304,7 @@ function ReceptionistPage() {
       // never the private Vapi API key.
       const { default: Vapi } = await import("@vapi-ai/web");
       if (!isMountedRef.current) {
+        removeStartupVisibilityListener();
         await releaseUnusedReservation();
         return;
       }
@@ -276,26 +322,15 @@ function ReceptionistPage() {
         const errorValue = event?.error as unknown;
         const errorRecord =
           typeof errorValue === "object" && errorValue !== null
-            ? (errorValue as Record<string, unknown>)
+            ? errorValue as Record<string, unknown>
             : null;
-        const errorMessage =
-          typeof errorValue === "string"
-            ? errorValue.trim()
-            : typeof errorRecord?.message === "string"
-              ? errorRecord.message.trim()
-              : typeof errorRecord?.error === "string"
-                ? errorRecord.error.trim()
-                : "";
-
+        const errorSummary = getSafeVapiErrorSummary(errorValue);
         const stackFirstLine =
           typeof event?.errorStack === "string"
-            ? event.errorStack.split(/\r?\n/).find((line) => line.trim())?.trim() ?? ""
+            ? event.errorStack.split(/\\r?\\n/).find((line) => line.trim())?.trim() ?? ""
             : "";
-        const stackMessage = stackFirstLine.replace(/^(?:Error|TypeError|ApiError):\s*/, "");
-        const reason =
-          (errorMessage || stackMessage || "Vapi could not complete the browser call setup.")
-            .replace(/[\r\n]+/g, " ")
-            .slice(0, 240);
+        const stackMessage = getSafeVapiErrorSummary(stackFirstLine);
+        const reason = errorSummary || stackMessage || "Vapi could not complete the browser call setup.";
 
         callStartFailureRef.current = `Vapi failed during ${stage}: ${reason}`;
         console.error("[febily-vapi] Browser call setup failed", {
@@ -310,12 +345,14 @@ function ReceptionistPage() {
 
       client.on("call-start", () => {
         callHasStarted = true;
+        removeStartupVisibilityListener();
         if (!isMountedRef.current) return;
         setPhase("in-call");
         setMessage("Connected. You can speak with your Febily receptionist.");
       });
 
       client.on("call-end", () => {
+        removeStartupVisibilityListener();
         // If the provider ends before assistant.started, release the unused
         // reservation. The helper is a no-op once the call has been activated.
         void releaseUnusedReservation();
@@ -352,9 +389,15 @@ function ReceptionistPage() {
         );
       });
 
-      client.on("error", () => {
+      client.on("error", (event) => {
+        // Preserve the provider's actual, sanitized startup error so owners
+        // can diagnose failures without exposing tokens or authorization data.
+        const providerError = getSafeVapiErrorSummary(event);
+        if (providerError && !callStartFailureRef.current) {
+          callStartFailureRef.current = "Vapi browser error: " + providerError;
+        }
+
         // Do not clear the client reference until the provider confirms stop.
-        // If stop fails, the owner remains on this page with a retry action.
         if (stopRequestedByError) return;
         stopRequestedByError = true;
         if (isMountedRef.current) {
@@ -368,12 +411,22 @@ function ReceptionistPage() {
             if (vapiRef.current === client) {
               client.removeAllListeners();
               vapiRef.current = null;
+              removeStartupVisibilityListener();
               await releaseUnusedReservation();
               if (isMountedRef.current) {
                 setMuted(false);
                 setCanSyncProfile(true);
                 setPhase("error");
-                setMessage("The voice connection failed and was stopped. You can safely try again.");
+                const diagnostics = [
+                  callStartFailureRef.current,
+                  tabWasHiddenBeforeConnection
+                    ? "The tab was switched away before the receptionist connected; keep this tab in front until you hear the greeting."
+                    : null,
+                ].filter(Boolean);
+                setMessage([
+                  "The voice connection failed and was stopped.",
+                  ...diagnostics,
+                ].join(" "));
               }
             }
           } catch {
@@ -415,6 +468,7 @@ function ReceptionistPage() {
         );
       }
     } catch (error) {
+      removeStartupVisibilityListener();
       await releaseUnusedReservation();
       const client = vapiRef.current;
       vapiRef.current = null;
@@ -732,6 +786,11 @@ function ReceptionistPage() {
                       ? "Creating receptionist..."
                       : "Start voice session"}
               </button>
+            )}
+            {voiceSessionEnabled && !isInCall && (
+              <p className="w-full text-xs leading-5 text-white/50">
+                Keep this tab in the foreground until you hear the receptionist say hello. Switching tabs during connection can interrupt microphone or audio startup.
+              </p>
             )}
             {canProvision && receptionistProvisioningEnabled && phase !== "signed-out" && !isInCall && (
               <button
