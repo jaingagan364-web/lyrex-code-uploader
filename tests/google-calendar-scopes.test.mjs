@@ -13,9 +13,10 @@ const callbackSource = readFileSync(
   "utf8",
 );
 
-test("requests only the Calendar scopes used by the current events-based integration", () => {
+test("requests only non-sensitive Calendar scopes used by the split availability/appointments design", () => {
   assert.deepEqual(GOOGLE_CALENDAR_REQUIRED_SCOPES, [
-    "https://www.googleapis.com/auth/calendar.events",
+    "https://www.googleapis.com/auth/calendar.events.freebusy",
+    "https://www.googleapis.com/auth/calendar.app.created",
     "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   ]);
   assert.deepEqual(GOOGLE_CALENDAR_SCOPES, [
@@ -24,7 +25,11 @@ test("requests only the Calendar scopes used by the current events-based integra
     ...GOOGLE_CALENDAR_REQUIRED_SCOPES,
   ]);
   assert.equal(
-    GOOGLE_CALENDAR_SCOPES.includes("https://www.googleapis.com/auth/calendar.events.freebusy"),
+    GOOGLE_CALENDAR_SCOPES.includes("https://www.googleapis.com/auth/calendar.events"),
+    false,
+  );
+  assert.equal(
+    callbackSource.includes('include_granted_scopes", "true"'),
     false,
   );
 });
