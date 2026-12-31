@@ -13,7 +13,7 @@ export const Route = createFileRoute("/privacy")({
 
 function PrivacyPage() {
   return (
-    <LegalLayout title="Privacy Policy" updated="December 24, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 31, 2026">
       <p>
         Febily ("Febily," "we," "us," or "our") is the brand name under which an AI receptionist
         service is offered to salons and barber shops. Use of the Febily name identifies the
