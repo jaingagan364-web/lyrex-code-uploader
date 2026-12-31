@@ -357,6 +357,40 @@ test("early callback-consent gate recognizes the isolated staging permission que
   );
 });
 
+test("accepts a natural affirmative with a booking instruction after the separate callback permission question", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    ["assistant", "May I have your permission to keep your phone number on file just for appointment-related contact?"],
+    ["user", "Yes, book it, dude."],
+  );
+
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails),
+    { ok: true },
+  );
+});
+
+test("does not treat a booking instruction with a refusal as callback-storage consent", () => {
+  const artifact = transcript(
+    validReadBack,
+    validNumberReply,
+    validPermissionQuestion,
+    ["user", "Yes, book it, dude, but don't save my number."],
+  );
+
+  assert.equal(
+    verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok,
+    false,
+  );
+});
+
+test("accepts ordinary booking confirmations with polite wording or a conversational address", () => {
+  assert.equal(isClearBookingDetailConfirmation("Yes, please book it."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yes, book it, dude."), true);
+  assert.equal(isClearBookingDetailConfirmation("Yes, book it, but the number is wrong."), false);
+});
+
 test("accepts the complete read-back and separate appointment-only permission sequence", () => {
   const artifact = transcript(
     validReadBack,
