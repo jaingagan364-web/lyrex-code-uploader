@@ -2,7 +2,7 @@
 
 **Last evidence review:** December 31, 2026  
 **Current decision:** **NO-GO for Production activation.**  
-**Source integration baseline:** PR #1, [PR #35 — Calendar booking connection-generation fencing](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/35), [PR #36 — Calendar live-write lease fencing](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/36), [PR #37 — Calendar release-readiness reconciliation](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/37), and [PR #38 — Cloudflare Staging deployment preparation](https://github.com/jaingagan364-web/lyrex-code-uploader/pull/38) are merged to `main`. The merged source includes the validated 35-migration/19-test Calendar booking candidate and the manual Cloudflare Staging deployment path; Production activation remains NO-GO.
+**Source integration baseline:** PR #1 and subsequent source PRs through #65 are merged to `main`; current `main` is `7fb122320214e03f58087dbe91df9087213eb684`. It includes the 36th additive Calendar migration for a separate Febily-created Appointments calendar. The earlier 35-migration/19-test candidate remains historical preparation evidence; the new 36/20 rehearsal is required and pending this branch's CI. Production activation remains NO-GO.
 
 This is the active release checklist, not a chronological work log. Older dated checkpoints and their original evidence are preserved in [RELEASE_HISTORY.md](./RELEASE_HISTORY.md). Historical entries may show older commit hashes and intermediate statuses; use this file and the current main-branch and provider state for current decisions.
 
@@ -20,7 +20,7 @@ The draft-only [Production recovery and forward-repair plan](./PRODUCTION_RELEAS
 - **Deferred media issue:** the demo video initializes only after manual Play and about five seconds' delay; automatic loading remains a separate post-launch performance task. Do not repeat website visual checks or spend Vapi credits for it.
 
 
-## Hosting, database and public cutover checkpoint — December 30, 2026
+## Hosting, database and public cutover checkpoint — December 30, 2026 (historical; superseded by the December 31 checkpoint above)
 
 **Selected Production host:** Cloudflare Workers Paid. The owner purchased the $5/month Workers Paid plan on December 30, 2026 and chose to leave it active through its displayed January 30, 2027 renewal date. The account Spend limits page shows Worker and Durable Objects blocking enabled at `$0.01` each with current recorded usage `$0.00`. These limits reduce usage-overage risk but are not a guaranteed total invoice cap; metering delay, in-flight usage, the base subscription, and other Cloudflare products can still affect the invoice.
 
