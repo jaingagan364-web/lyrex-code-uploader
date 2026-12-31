@@ -94,7 +94,7 @@ export const Route = createFileRoute("/api/calendar/google/select")({
               item.id === body.calendarId &&
               (!isFebilyAppointmentsCalendar(item.description) && (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true))
             );
-            if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
+            if (!chosen) return json({ error: "That calendar cannot be used for availability checks by the connected Google account." }, 403);
 
             const appointmentsCalendarId = await findOrCreateFebilyAppointmentsCalendar(
               accessToken,
@@ -158,12 +158,13 @@ export const Route = createFileRoute("/api/calendar/google/select")({
             id: string;
             accessRole?: string;
             primary?: boolean;
+            description?: string;
           }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
           const chosen = calendarItems.find((item) =>
             item.id === body.calendarId &&
             (!isFebilyAppointmentsCalendar(item.description) && (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true))
           );
-          if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
+          if (!chosen) return json({ error: "That calendar cannot be used for availability checks by the connected Google account." }, 403);
 
           const { data: selectionResult, error: selectionError } = await supabase.rpc(
             "select_business_google_calendar_calendar",
