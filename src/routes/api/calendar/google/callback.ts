@@ -196,7 +196,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
 
           const { data: existingConnection, error: existingError } = await supabase
             .from("business_calendar_connections")
-            .select("refresh_token_encrypted,calendar_id,appointments_calendar_id,account_email,connection_status")
+            .select("refresh_token_encrypted,calendar_id,appointments_calendar_id,account_email,connection_status,granted_scopes")
             .eq("business_id", stateRecord.business_id)
             .maybeSingle();
           if (existingError) {
@@ -210,6 +210,12 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
 
           const hasStoredRefreshToken = typeof existingConnection?.refresh_token_encrypted === "string" &&
             existingConnection.refresh_token_encrypted.length > 0;
+          const storedGrantScopes = Array.isArray(existingConnection?.granted_scopes)
+            ? existingConnection.granted_scopes.filter((scope): scope is string => typeof scope === "string")
+            : [];
+          const storedGrantHasRequiredScopes = GOOGLE_CALENDAR_REQUIRED_SCOPES.every(
+            (scope) => storedGrantScopes.includes(scope),
+          );
           if (requiresGoogleAccountDisconnectBeforeSwitch(
             existingConnection?.account_email,
             identity.email,
@@ -225,7 +231,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             existingConnection?.connection_status,
             sameGoogleAccount,
             hasStoredRefreshToken,
-          ) && existingConnection?.refresh_token_encrypted) {
+          ) && storedGrantHasRequiredScopes && existingConnection?.refresh_token_encrypted) {
             try {
               const helper = await import("@/lib/google-calendar-server");
               refreshToken = helper.decryptRefreshToken(existingConnection.refresh_token_encrypted);
