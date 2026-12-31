@@ -187,7 +187,7 @@ migrations=(
   "20261228092816_google_calendar_pending_selection.sql"
   "20261229160000_calendar_booking_connection_generation_fencing.sql"
   "20261229170000_calendar_booking_live_write_lease_fencing.sql"
-  "20261231170000_google_calendar_app_created_appointments_calendar.sql"
+  "20261231175449_google_calendar_app_created_appointments_calendar.sql"
 )
 
 run_test() {
