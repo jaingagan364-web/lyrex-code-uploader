@@ -10,8 +10,14 @@ function safeString(value: unknown, maxLength = 200): string | null {
   return trimmed.length > 0 && trimmed.length <= maxLength ? trimmed : null;
 }
 
-export function getVapiCalendarToolConfiguration(env: CalendarToolEnvironment) {
-  if (env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true") return null;
+export function getVapiCalendarToolConfiguration(
+  env: CalendarToolEnvironment,
+  allowDisabledForStagingMigration = false,
+) {
+  if (
+    env["VAPI_CALENDAR_TOOLS_ENABLED"] !== "true" &&
+    !(allowDisabledForStagingMigration && env["APP_DEPLOYMENT_ENV"] === "staging")
+  ) return null;
   const credentialId = safeString(env["VAPI_CALENDAR_TOOL_CREDENTIAL_ID"], 200);
   const token = safeString(env["VAPI_CALENDAR_TOOL_TOKEN"], 500);
   if (!credentialId || !token) return null;
