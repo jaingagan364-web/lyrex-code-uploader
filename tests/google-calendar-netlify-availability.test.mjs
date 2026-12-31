@@ -52,7 +52,7 @@ test("Netlify calendar access requires both opt-ins, the original encryption key
 
 test("calendar list route returns a specific unavailable response before token decryption", () => {
   const guard = calendarsRoute.indexOf("if (!isGoogleCalendarIntegrationAvailable())");
-  const tokenAccess = calendarsRoute.indexOf("getBusinessCalendarAccess(supabase, business.id)");
+  const tokenAccess = calendarsRoute.indexOf("getBusinessCalendarSelectionAccess(supabase, business.id)");
   assert.ok(guard >= 0 && tokenAccess > guard);
   assert.ok(calendarsRoute.includes("integrationUnavailable: true"));
   assert.ok(calendarsRoute.includes("Your saved connection has not been changed."));

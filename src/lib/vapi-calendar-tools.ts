@@ -5,8 +5,6 @@ export { fetchVapiAssistant };
 import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
-  GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS,
-  GOOGLE_CALENDAR_EVENTS_FIELDS,
   getBusinessCalendarAccess,
   googleCalendarRequest,
   type ServerSupabase,
@@ -43,11 +41,6 @@ type BusinessCalendarProfile = {
   receptionist_instructions: string | null;
   vapi_assistant_id: string | null;
   vapi_provisioning_status: string | null;
-};
-
-type CalendarEventsResponse = {
-  items?: CalendarEvent[];
-  nextPageToken?: string;
 };
 
 type CalendarFunctionCall = {
@@ -164,84 +157,59 @@ function normalizeCustomerPhone(
   return { ok: true, phone: "+1" + nationalNumber };
 }
 
-async function listEvents(
+type BusyPeriod = { start: Date; end: Date };
+
+type GoogleFreeBusyResponse = {
+  calendars?: Record<string, {
+    busy?: Array<{ start?: string; end?: string }>;
+    errors?: Array<{ reason?: string }>;
+  }>;
+};
+
+/**
+ * Availability uses Google's free/busy endpoint only. It never reads event
+ * resources, titles, descriptions, attendees, locations or private metadata.
+ */
+async function listBusyPeriods(
   accessToken: string,
-  calendarId: string,
+  calendarIds: string[],
   timeMin: Date,
   timeMax: Date,
-  extraParams: Record<string, string> = {},
-) {
-  const events: CalendarEvent[] = [];
-  let pageToken: string | undefined;
-  let pageCount = 0;
-
-  do {
-    pageCount += 1;
-    if (pageCount > 20) {
-      // Never treat a partially listed day as free. A heavily booked calendar
-      // must fail closed rather than silently omit later pages.
-      throw new Error("Google Calendar returned too many pages for this date.");
+): Promise<BusyPeriod[]> {
+  const response = await googleCalendarRequest<GoogleFreeBusyResponse>(
+    "/freeBusy",
+    accessToken,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        timeMin: timeMin.toISOString(),
+        timeMax: timeMax.toISOString(),
+        items: calendarIds.map((id) => ({ id })),
+      }),
+    },
+  );
+  const busy = calendarIds.flatMap((calendarId) => {
+    const calendar = response.calendars?.[calendarId];
+    if (!calendar || (calendar.errors?.length ?? 0) > 0) {
+      throw new Error("Google Calendar free/busy response was incomplete.");
     }
-
-    const params = new URLSearchParams({
-      timeMin: timeMin.toISOString(),
-      timeMax: timeMax.toISOString(),
-      singleEvents: "true",
-      orderBy: "startTime",
-      maxResults: "250",
-      ...extraParams,
-      // Availability checks never request event titles/private metadata. Only
-      // the exact Febily booking-key reconciliation lookup needs those fields.
-      fields: extraParams.privateExtendedProperty
-        ? GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS
-        : GOOGLE_CALENDAR_EVENTS_FIELDS,
-    });
-    if (pageToken) params.set("pageToken", pageToken);
-
-    const response = await googleCalendarRequest<CalendarEventsResponse>(
-      GOOGLE_EVENTS_BASE + encodeURIComponent(calendarId) + "/events?" + params.toString(),
-      accessToken,
-    );
-    events.push(...(response.items ?? []));
-    pageToken = response.nextPageToken;
-  } while (pageToken);
-
-  return events.filter((event) => event.status !== "cancelled");
-}
-
-function eventRange(event: CalendarEvent, timeZone: string) {
-  // Cancelled events no longer occupy the calendar. Google also represents
-  // explicitly free events with transparency="transparent"; they must not
-  // hide appointment slots from Febily availability checks.
-  if (event.status === "cancelled" || event.transparency === "transparent") {
-    return null;
-  }
-
-  if (event.start?.dateTime && event.end?.dateTime) {
-    const start = new Date(event.start.dateTime);
-    const end = new Date(event.end.dateTime);
-    if (Number.isFinite(start.getTime()) && Number.isFinite(end.getTime())) {
-      return { start, end };
-    }
-  }
-  if (event.start?.date && event.end?.date) {
-    const start = resolveLocalDateTime(event.start.date, "00:00", timeZone).instant;
-    const end = resolveLocalDateTime(event.end.date, "00:00", timeZone).instant;
-    if (start && end) return { start, end };
-  }
-  return null;
-}
-
-function hasOverlap(
-  events: CalendarEvent[],
-  start: Date,
-  end: Date,
-  timeZone: string,
-) {
-  return events.some((event) => {
-    const range = eventRange(event, timeZone);
-    return Boolean(range && range.start < end && range.end > start);
+    return (calendar.busy ?? []).map((period) => ({
+      start: new Date(period.start ?? ""),
+      end: new Date(period.end ?? ""),
+    }));
   });
+  if (busy.some((period) =>
+    !Number.isFinite(period.start.getTime()) ||
+    !Number.isFinite(period.end.getTime()) ||
+    period.end <= period.start
+  )) {
+    throw new Error("Google Calendar returned an invalid busy interval.");
+  }
+  return busy;
+}
+
+function hasOverlap(busy: BusyPeriod[], start: Date, end: Date) {
+  return busy.some((period) => period.start < end && period.end > start);
 }
 
 export function calendarToolConfiguration() {
@@ -533,9 +501,9 @@ export async function dispatchCalendarTool(
       return jsonError("Appointments can only be checked up to 120 days ahead.");
     }
 
-    let events: CalendarEvent[];
+    let events: BusyPeriod[];
     try {
-      events = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end);
+      events = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end);
     } catch {
       return jsonError("Google Calendar could not be checked right now. Please try again.");
     }
@@ -550,7 +518,7 @@ export async function dispatchCalendarTool(
       const resolved = resolveLocalDateTime(date, time, business.timezone as string);
       if (!resolved.instant || !isWithinBookingHorizon(resolved.instant, now)) continue;
       const end = new Date(resolved.instant.getTime() + service.durationMinutes * 60_000);
-      if (!hasOverlap(events, resolved.instant, end, business.timezone as string)) {
+      if (!hasOverlap(events, resolved.instant, end)) {
         slots.push({ time, label: formatLocalTime(resolved.instant, business.timezone as string) });
       }
     }
@@ -586,8 +554,8 @@ export async function dispatchCalendarTool(
 
   if (name === "calendar_availability") {
     try {
-      const events = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end);
-      const available = !hasOverlap(events, start, end, business.timezone as string);
+      const events = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end);
+      const available = !hasOverlap(events, start, end);
       return {
         ok: true as const,
         message: available
@@ -664,14 +632,20 @@ export async function dispatchCalendarTool(
     return jsonError("This booking request is missing a stable tool-call identity. No appointment was created.");
   }
 
+  let existingEvent: CalendarEvent | null = null;
   try {
-    const dayEvents = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end, {
-      privateExtendedProperty: "febilyBookingKey=" + idempotencyKey,
-    });
-    const existingEvent = dayEvents.find(
-      (event) => event.extendedProperties?.private?.["febilyBookingKey"] === idempotencyKey,
+    existingEvent = await googleCalendarRequest<CalendarEvent>(
+      GOOGLE_EVENTS_BASE + encodeURIComponent(calendarAccess.appointmentsCalendarId) + "/events/" + encodeURIComponent(idempotencyKey) + "?fields=id,status,start,end,extendedProperties(private)",
+      calendarAccess.accessToken,
     );
-    if (existingEvent) {
+  } catch (error) {
+    const status = isRecord(error) ? Number(error["status"]) : 0;
+    if (status !== 404) {
+      return jsonError("Google Calendar could not be checked before booking. No appointment was created.");
+    }
+  }
+  if (existingEvent) {
+
       const privateProperties = existingEvent.extendedProperties?.private;
       const existingBookingId = privateProperties?.["febilyBookingId"];
       const existingStart = existingEvent.start?.dateTime
@@ -774,14 +748,11 @@ export async function dispatchCalendarTool(
           durationMinutes: service.durationMinutes,
         },
       };
-    }
-  } catch {
-    return jsonError("Google Calendar could not be checked before booking. No appointment was created.");
   }
 
-  const initialEvents = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end).catch(() => null);
-  if (!initialEvents) return jsonError("Google Calendar could not be checked before booking. No appointment was created.");
-  if (hasOverlap(initialEvents, start, end, business.timezone as string)) {
+  const initialBusy = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end).catch(() => null);
+  if (!initialBusy) return jsonError("Google Calendar could not be checked before booking. No appointment was created.");
+  if (hasOverlap(initialBusy, start, end)) {
     return jsonError("That time has just become unavailable. Please offer another time.");
   }
 
@@ -872,15 +843,15 @@ export async function dispatchCalendarTool(
 
   // Re-read Google Calendar after the database hold is secured. This narrows
   // the race with appointments created outside Febily.
-  const latestEvents = await listEvents(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end).catch(() => null);
-  if (!latestEvents) {
+  const latestBusy = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end).catch(() => null);
+  if (!latestBusy) {
     await supabase.rpc("release_business_calendar_booking", {
       p_business_id: business.id,
       p_booking_id: bookingId,
     });
     return jsonError("Google Calendar could not be rechecked. No appointment was created.");
   }
-  if (hasOverlap(latestEvents, start, end, business.timezone as string)) {
+  if (hasOverlap(latestBusy, start, end)) {
     await supabase.rpc("release_business_calendar_booking", {
       p_business_id: business.id,
       p_booking_id: bookingId,
@@ -914,7 +885,7 @@ export async function dispatchCalendarTool(
   let createdEvent: CalendarEvent;
   try {
     createdEvent = await googleCalendarRequest<CalendarEvent>(
-      GOOGLE_EVENTS_BASE + encodeURIComponent(calendarAccess.calendarId) + "/events",
+      GOOGLE_EVENTS_BASE + encodeURIComponent(calendarAccess.appointmentsCalendarId) + "/events",
       calendarAccess.accessToken,
       { method: "POST", body: JSON.stringify(event) },
     );

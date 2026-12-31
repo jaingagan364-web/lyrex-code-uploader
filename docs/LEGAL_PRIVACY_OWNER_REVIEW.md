@@ -1,3 +1,13 @@
+# Legal and privacy owner review
+
+## Superseding Calendar privacy update — 2026-12-31
+
+The earlier broader-scope design below is superseded by feature branch `feat/google-calendar-narrow-scopes`. That branch requests `calendar.events.freebusy`, `calendar.app.created`, and `calendar.calendarlist.readonly` rather than the broad `calendar.events` scope. It checks busy periods on both the salon-selected calendar and a separate Febily-created Appointments calendar, while writing and reconciling events only in the Febily-created calendar.
+
+The updated setup disclosure and Privacy Policy source explain this split. The Privacy Policy acceptance identifier is now `2026-12-31-v1`, requiring existing users to accept the revised notice. Google Cloud currently shows both replacement scopes as non-sensitive; the old broad scope remains in the console until the new Staging code is deployed and passes its OAuth/booking acceptance.
+
+**Not yet accepted as a release:** the feature branch is not deployed; its additive Staging migration and one approved controlled booking test are still pending. Do not treat source changes or the Console scope listing alone as functional acceptance. Production remains unchanged.
+
 # Febily legal and privacy owner-review checklist
 
 **Status:** Draft for internal review. This is not legal advice and is not approved customer-facing policy text.  

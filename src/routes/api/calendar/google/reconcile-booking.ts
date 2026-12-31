@@ -117,35 +117,13 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
             }, 409);
           }
 
-          // A 404 is meaningful only for the same account/calendar identity
-          // captured atomically when this booking hold was created.
-          let selectedCalendar: { id?: string; accessRole?: string };
-          try {
-            selectedCalendar = await googleCalendarRequest(
-              `/users/me/calendarList/${encodeURIComponent(hold.google_calendar_id)}?fields=id,accessRole`,
-              calendarAccess.accessToken,
-            );
-          } catch {
-            return json({
-              error: "Google Calendar access could not be verified. No booking hold was changed.",
-            }, 503);
-          }
-          if (
-            selectedCalendar.id !== calendarAccess.calendarId ||
-            !["owner", "writer"].includes(selectedCalendar.accessRole ?? "")
-          ) {
-            return json({
-              error: "The selected Google Calendar is no longer writable. No booking hold was changed.",
-            }, 409);
-          }
-
           const eventQuery = new URLSearchParams({
             fields: "id,status,start,end,extendedProperties(private)",
           });
           let event: CalendarEvent;
           try {
             event = await googleCalendarRequest<CalendarEvent>(
-              `/calendars/${encodeURIComponent(hold.google_calendar_id)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`,
+              `/calendars/${encodeURIComponent(calendarAccess.appointmentsCalendarId)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`,
               calendarAccess.accessToken,
             );
           } catch (error) {

@@ -1,6 +1,7 @@
 import {
   createServerSupabase,
   encryptRefreshToken,
+  findOrCreateFebilyAppointmentsCalendar,
   googleOAuthConfig,
   GOOGLE_CALENDAR_REQUIRED_SCOPES,
   resolveGoogleGrantedScopes,
@@ -125,7 +126,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
           // storing any refresh token.
           const { data: ownedBusiness, error: ownershipError } = await supabase
             .from("businesses")
-            .select("id")
+            .select("id,business_name,timezone")
             .eq("id", stateRecord.business_id)
             .eq("owner_id", stateRecord.owner_id)
             .maybeSingle();
@@ -195,7 +196,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
 
           const { data: existingConnection, error: existingError } = await supabase
             .from("business_calendar_connections")
-            .select("refresh_token_encrypted,calendar_id,account_email,connection_status")
+            .select("refresh_token_encrypted,calendar_id,appointments_calendar_id,account_email,connection_status,granted_scopes")
             .eq("business_id", stateRecord.business_id)
             .maybeSingle();
           if (existingError) {
@@ -209,6 +210,12 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
 
           const hasStoredRefreshToken = typeof existingConnection?.refresh_token_encrypted === "string" &&
             existingConnection.refresh_token_encrypted.length > 0;
+          const storedGrantScopes = Array.isArray(existingConnection?.granted_scopes)
+            ? existingConnection.granted_scopes.filter((scope): scope is string => typeof scope === "string")
+            : [];
+          const storedGrantHasRequiredScopes = GOOGLE_CALENDAR_REQUIRED_SCOPES.every(
+            (scope) => storedGrantScopes.includes(scope),
+          );
           if (requiresGoogleAccountDisconnectBeforeSwitch(
             existingConnection?.account_email,
             identity.email,
@@ -224,7 +231,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             existingConnection?.connection_status,
             sameGoogleAccount,
             hasStoredRefreshToken,
-          ) && existingConnection?.refresh_token_encrypted) {
+          ) && storedGrantHasRequiredScopes && existingConnection?.refresh_token_encrypted) {
             try {
               const helper = await import("@/lib/google-calendar-server");
               refreshToken = helper.decryptRefreshToken(existingConnection.refresh_token_encrypted);
@@ -293,14 +300,29 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
           }
 
           const selectedCalendarId = existingConnection.calendar_id;
+          let appointmentsCalendarId = existingConnection.appointments_calendar_id;
+          if (!appointmentsCalendarId) {
+            try {
+              appointmentsCalendarId = await findOrCreateFebilyAppointmentsCalendar(
+                tokens.access_token,
+                stateRecord.business_id,
+                ownedBusiness.business_name,
+                ownedBusiness.timezone ?? "UTC",
+              );
+            } catch (error) {
+              console.error("[google-calendar-callback] Febily appointments calendar could not be created", error instanceof Error ? error.message : "unknown");
+              return appRedirect("error", "connection_save_failed");
+            }
+          }
           const { data: saveResult, error: saveError } = await supabase.rpc(
-            "save_business_google_calendar_connection",
+            "save_business_google_calendar_connection_with_appointments_calendar",
             {
               p_business_id: stateRecord.business_id,
               p_owner_id: stateRecord.owner_id,
               p_expected_generation: stateRecord.connection_generation,
               p_oauth_state_created_at: stateRecord.created_at,
               p_calendar_id: selectedCalendarId,
+              p_appointments_calendar_id: appointmentsCalendarId,
               p_account_email: identity.email,
               p_refresh_token_encrypted: encryptedRefreshToken,
               p_granted_scopes: grantedScopes,

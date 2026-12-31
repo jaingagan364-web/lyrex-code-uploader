@@ -1,114 +1,74 @@
-# Google OAuth verification package — internal draft
+# Google Calendar OAuth scope-minimisation record
 
-**Status:** Preparation only; not approved for submission.  
+**Updated:** December 31, 2026  
 **Project:** `Febily Calendar Production`  
-**Current app status:** External audience, Testing. Keep Testing until the public-launch prerequisites below are approved.
+**OAuth publishing status:** In production  
+**Branding:** Google confirmed the Febily branding is verified and displayed to users.  
+**Sensitive-scope status:** The old `calendar.events` scope is still present in Cloud Console and must not be removed until the replacement Staging implementation is deployed and tested.
 
-This draft was checked against the release-branch implementation and Google's official OAuth guidance on December 20, 2026. It is not evidence of Google approval.
+## 1. Replacement scope set
 
-## 1. Current requested scopes
+The Staging feature branch `feat/google-calendar-narrow-scopes` requests these scopes, plus `openid` and `email`:
 
-The release branch requests exactly four scopes:
-
-| Scope | Actual use in Febily |
+| Scope | Purpose |
 |---|---|
-| `openid` | Establish the Google account identity associated with the connected Calendar account. |
-| `email` | Read the verified Google email address and save which account the business connected. |
-| `https://www.googleapis.com/auth/calendar.calendarlist.readonly` | List calendars available to the connected account so the owner can select the correct calendar for that business. |
-| `https://www.googleapis.com/auth/calendar.events` | Read events from the selected calendar to check availability, and create appointment events after the caller confirms a booking. |
+| `https://www.googleapis.com/auth/calendar.calendarlist.readonly` | Show calendar-list metadata so the salon owner can choose the salon's availability calendar. |
+| `https://www.googleapis.com/auth/calendar.events.freebusy` | Read only busy time ranges from the salon-selected calendar and Febily Appointments calendar. |
+| `https://www.googleapis.com/auth/calendar.app.created` | Create a secondary calendar owned by Febily and manage appointment events only inside calendars created by this app. |
 
-The separate `calendar.events.freebusy` scope was removed from the Google Cloud declaration and application request. A regression test locks down the four-scope set.
+The owner screenshot showed both replacement Calendar scopes listed under **Non-sensitive scopes** in Google Auth Platform Data access. The old `calendar.events` scope remained under **Sensitive scopes** at that point. Do not claim the warning has been removed until:
+1. The code change is deployed to Staging.
+2. The old scope is removed from Data access and the scope list is saved.
+3. The Staging account completes a fresh OAuth authorization using only the replacement scopes.
+4. The actual Google interstitial and consent screens are checked for warnings, and the granted-scope response is confirmed.
 
-### Scope minimisation decision still required
+The Staging OAuth request explicitly sets `include_granted_scopes=false` so Google's incremental authorization does not automatically re-add previously granted broad scopes. The callback also refuses to reuse a stored refresh token unless its recorded grant contains every newly required scope.
 
-Google also lists `calendar.events.owned`, which is narrower because it is limited to calendars the user owns. The current Febily calendar picker accepts `owner` or `writer` access roles. Before submission, the owner must decide whether support for shared calendars with writer access is a real product requirement:
+## 2. Data flow and product trade-off
 
-- If shared writer calendars are required, retain `calendar.events` and explain that use clearly.
-- If not, consider restricting selection to owner-only calendars and testing whether `calendar.events.owned` supports the product.
+A business owner selects the calendar used by their salon. Febily requests only free/busy time ranges from that calendar; it does not read the salon calendar's event resources, titles, descriptions, attendees, or locations.
 
-Do not change the scope without changing and testing the application, updating the Cloud Console declaration, and revising this package. Google requires developers to request the narrowest scopes necessary. The current Cloud Console screenshot classified `calendar.events` as sensitive; the other declared scopes were listed as non-sensitive.
+Febily creates a separate secondary calendar named `<Business name> — Febily Appointments`. Confirmed bookings are written there. Febily reads the exact event by its deterministic booking key only in that Febily-created calendar when checking an uncertain retry or preventing duplicate appointments.
 
-## 2. Draft scope justifications
+Every availability check checks both calendars:
+- the salon-selected calendar, so appointments made outside Febily still block the time; and
+- the Febily Appointments calendar, so appointments already created by Febily also block the time.
 
-Use only after the owner confirms the shared-calendar decision and legal/privacy review approves the actual data flow.
+The product trade-off is that new Febily bookings appear in the separate Febily Appointments calendar, not directly in the salon's existing calendar. The owner must be told this clearly during setup.
 
-### `calendar.events`
+## 3. Implementation status — not yet deployed
 
-Febily is an AI receptionist for salons and barber shops. A business owner connects a Google account and selects the calendar used for that business. When a caller requests an appointment, Febily reads events in the requested time range from that selected calendar to identify occupied times. After the caller confirms the service, date, time and required contact details, Febily creates an appointment event on that same calendar. Febily does not use this permission as a general-purpose calendar viewer.
+The feature branch includes:
+- the three-scope request and explicit non-incremental OAuth configuration;
+- creation/reuse of one app-managed secondary calendar per Febily business;
+- a new `appointments_calendar_id` column and service-role-only atomic connection-save RPC;
+- free/busy calls to both calendars and appointment writes/reconciliation only in the Febily-created calendar;
+- a revised in-context setup disclosure and Privacy Policy;
+- a new Privacy Policy version so existing users must accept the revised disclosure;
+- regression tests for scope minimisation, both-calendar availability, app-calendar event handling, and the connection migration.
 
-**Permission breadth and decision still required:** Google defines `calendar.events` as allowing an app to view and edit events on all calendars the connected account can access. The current Febily workflow sends event-list and event-write requests only for the single calendar selected for the business; other calendars are listed only to display their basic metadata as choices. The permission is therefore broader than the event data the current workflow uses. Before public OAuth verification, the owner must confirm whether writer-access shared calendars are a genuine product requirement. If they are not, evaluate `calendar.events.owned` and adjust the picker/feature behavior to reject calendars the account does not own.
+**Staging gate:** apply the additive migration to the Staging Supabase project, deploy this feature branch to the Staging Worker, reconnect the Staging Google test account with the new scope set, select the salon calendar, confirm the Febily Appointments calendar was created, and run the single approved controlled booking test. Production code, database and OAuth connection must remain unchanged until Staging passes and a separate Production rollout is approved.
 
-**Why required:** the implemented appointment workflow reads calendar events for availability and creates confirmed appointment events. Confirm whether writer-access shared calendars are a necessary product feature; otherwise evaluate the narrower owned-calendar option before submission.
+## 4. OAuth safety and evidence
 
-### `calendar.calendarlist.readonly`
-
-Febily uses this permission to display the connected Google account's available calendars in business setup. The owner selects the calendar that belongs to the salon or barber shop. Febily reads the list and basic calendar metadata only; it does not add, remove, or share calendars.
-
-### `openid` and `email`
-
-Febily uses these identity scopes to verify which Google account the owner connected. The callback verifies Google's email response and associates the connected account with the owner's specific Febily business. The email is used to identify the connected Calendar account and support reconnection/disconnection; Febily does not use these scopes to access Gmail content.
-
-## 3. Implementation evidence
-
-These points are supported by the current release-branch code and must be reconfirmed against the exact commit submitted:
-
-- The OAuth start route requires a signed-in Febily owner, exactly one owned business, and an active subscription for that business.
 - OAuth state is random, hashed before storage, associated with the owner and business, and expires after ten minutes.
-- The callback validates and consumes the state, re-checks the owner/business relationship and active subscription, verifies the Google account email, and confirms that the required Calendar scopes were granted.
-- The callback requests offline access so the server can refresh Calendar access when needed.
-- The Google refresh token is encrypted server-side with AES-256-GCM using the server-only `GOOGLE_TOKEN_ENCRYPTION_KEY`; the encrypted token is stored against the business connection, not exposed to browser code.
-- Calendar selection uses the Google Calendar List API and allows calendars reported as owner or writer (or the primary calendar).
-- Availability reads events from the selected calendar's Events API endpoint. Confirmed bookings are created on that same selected calendar.
-- Calendar connections and booking operations are scoped to the selected Febily business.
-- Google Calendar API partial-response field masks limit availability reads to event ID/start/end/status/transparency and Febily's private booking marker; calendar-list reads are limited to fields required to display/select calendars.
-- The Setup page presents an in-context Google data-use disclosure immediately before the OAuth action and requires affirmative checkbox acknowledgement. The notice explains what account/calendar data is accessed, how availability is checked, what appointment details are written, and the limited availability results transferred to Vapi for the receptionist feature.
-- The first spoken phone greeting identifies the assistant as the salon's AI receptionist and states that caller voice is processed in real time by AI service providers. This is spoken after the call connects to the voice service; it is not a pre-connection notice and does not establish compliance with a particular call-disclosure or consent law.
-- The Privacy Policy includes the Google User Data Policy Limited Use statement and expressly prohibits sale, advertising, credit/lending use, and use of Google data to develop/train generalized non-personalized AI/ML models.
-- `tests/google-calendar-scopes.test.mjs` locks down the exact four-scope set. A separate regression test checks the in-context notice, affirmative-consent gate, Limited Use disclosure, and API field masks.
+- The callback re-checks the owner/business relationship and active subscription before saving a credential.
+- Google identity email is verified in the callback.
+- Refresh tokens are encrypted server-side with AES-256-GCM using `GOOGLE_TOKEN_ENCRYPTION_KEY`; browser code does not receive the token.
+- Calendar connections and booking operations remain scoped to the selected Febily business.
+- The in-context setup disclosure requires affirmative acknowledgement.
+- The Privacy Policy includes Google's User Data Policy Limited Use commitment and describes the new free/busy plus app-created-calendar model.
+- Existing account users must accept the revised Privacy Policy version before continuing to use gated setup/booking features.
 
-**Disconnect implementation reviewed; end-to-end test still outstanding:** the release branch includes an authenticated `DELETE /api/calendar/google/disconnect` route and a setup control with an explicit confirmation that existing Google Calendar events are not deleted. The route first disables Febily access, preserves the Google grant while another connected Febily business uses the same Google account, and otherwise attempts Google token revocation before deleting the stored connection. Failed revocation leaves access disabled and exposes a retry state rather than reporting false success. Unit tests cover the token-revocation protocol, already-revoked response, network/error handling, and shared-account decision in `tests/google-calendar-disconnect.test.mjs`. However, no authenticated end-to-end disconnect/reconnect test has been performed against a real test Google account in Preview; do not claim that the user-facing flow has passed until that is tested.
+## 5. If Google still requires verification
 
-## 4. Reviewer video outline
+The replacement scopes were displayed as non-sensitive in the owner's Cloud Console screenshot, but the real authorization flow must confirm that no unverified-app warning appears once the old scope is removed and the code/configuration match. If Google still shows a warning or requests verification, stop and inspect the exact requested/granted scopes before asking salons to authorize. Do not hide the warning, ask customers to bypass it, or claim Google approval that has not been granted.
 
-Prepare an English-language video using a clean staging business and test Google account. Use synthetic caller details and test calendar events. Never expose passwords, OAuth client secrets, refresh tokens, real customer appointments, or private calendar contents.
+If Google requests a demo video or further review, record the exact Staging implementation after it passes. Use synthetic business and caller data. Show:
+1. The Febily owner setup page and Google authorization request.
+2. The selected salon calendar and the separate Febily Appointments calendar.
+3. Availability checks that use free/busy data only.
+4. One confirmed test booking created in the Febily Appointments calendar.
+5. The setup disclosure, Privacy Policy, and how the owner can disconnect the connection.
 
-1. Open `https://www.febily.com` and show the Febily name and public explanation of the service.
-2. Sign in to the owner dashboard and open business setup.
-3. Select **Connect Google Calendar**. Show the OAuth consent screen, app name, and exact requested scopes.
-4. Approve access with the test account, return to Febily, and show the connected account/calendar state.
-5. Show the calendar picker and select the test business calendar. Explain that the owner chooses which calendar is used for that business.
-6. Demonstrate an availability lookup with synthetic/test calendar events and show that occupied times are not offered.
-7. Complete one explicitly confirmed synthetic appointment using the staging booking flow, then show its event on the selected test calendar.
-8. Explain what data Febily reads and writes, why each requested scope is needed, and how the owner can contact support.
-
-Keep narration factual. Do not say Google has verified the app, that no provider data is retained, or that Febily has zero access outside the selected calendar unless the implementation and provider controls prove that statement.
-
-## 5. Submission prerequisites
-
-- [ ] Owner confirms whether shared calendars with writer access are required; unnecessary scopes are removed if the feature can safely be narrowed.
-- [ ] Privacy Policy and Terms receive legal review for the actual operator, customer markets, caller data, AI/voice processing, minors, subprocessors, retention, deletion, and governing law.
-- [ ] Final Privacy Policy and Terms are published on the owned `febily.com` domain. Google links must reach approved public pages, not Preview pages or unapproved drafts.
-- [ ] Home page, policy pages, authorized domains, JavaScript origins, and OAuth redirect URI all use domains the owner can verify.
-- [ ] App name, support email, and developer contact details are accurate and monitored. The Google Auth Platform Branding page was last reported as using `febily-support@googlegroups.com` for user support. On December 20, 2026, an external email to that Groups alias arrived in the selected `febilysupport@gmail.com` inbox, and a reply sent from that Gmail inbox arrived in the external sender's Gmail. The actual outbound From address for replies to the Groups alias has not been checked. The website and current policy drafts use `febilysupport@gmail.com` as the public support and privacy contact. Before submission, re-check the live Google Auth Platform support and developer contact fields, confirm that each is accurate and monitored, and align the public support address with the owned inbox. Do not store a personal developer-contact address in this repository's public verification package; verify any required developer contact directly in the provider console and keep provider records accurate. Assign a primary/backup inbox owner and a process for account verification, billing, and privacy requests.
-- [ ] The submitted app build, OAuth client, redirect URI, and declared scopes exactly match the implementation being reviewed.
-- [ ] The video shows the real OAuth flow and functionality enabled by each sensitive scope.
-- [ ] Data-use disclosures and policy representations match actual provider settings and contracts.
-
-The updated legal pages are still on PR #1's Draft feature branch; Production public pages have not been replaced. Legal approval is outstanding, so the verification workflow is not ready to start.
-
-## 6. Google's current process notes
-
-Google says development, testing, and staging projects can remain in Testing; verification is not required while the integration is still being developed. External apps in Testing are limited to up to 100 test users, and authorizations (including offline refresh-token authorizations) expire after seven days.
-
-For public use, Google's guidance requires moving the app to In production before preparing a sensitive-scope verification submission. Preparation includes accurate branding and contact details, owned-domain verification, scope declarations/justifications, and a demonstration video. Google says sensitive-scope review can take up to ten days; allow time for reviewer follow-up.
-
-Official references:
-- [Google OAuth sensitive-scope verification](https://developers.google.com/identity/protocols/oauth2/production-readiness/sensitive-scope-verification)
-- [Google OAuth production policy compliance](https://developers.google.com/identity/protocols/oauth2/production-readiness/policy-compliance)
-- [Google OAuth app audience and Testing limits](https://support.google.com/cloud/answer/15549945)
-- [Google Calendar API scope catalogue](https://developers.google.com/identity/protocols/oauth2/scopes)
-- [Calendar API authorization and scope selection](https://developers.google.com/workspace/calendar/api/auth)
-
-## 7. Release boundary
-
-This package is preparation only. It does not authorize publishing the app, submitting OAuth verification, merging PR #1, deploying Production, enabling Calendar/phone launch flags, applying Production SQL, or processing Live customer traffic. Those actions require the separate legal, database, operational, and owner go-live gates in `docs/RELEASE_READINESS.md`.
+Never expose passwords, OAuth client secrets, refresh tokens, real customer appointments, or private calendar contents. Do not state Google has verified the app unless the Console status confirms it.

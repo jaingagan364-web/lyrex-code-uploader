@@ -97,10 +97,12 @@ test("pricing cards list the same core features and differ only by monthly AI-mi
 test("Google Calendar connection has an in-context disclosure and separate affirmative consent", () => {
   const normalizedSetupPage = setupPage.replace(/\s+/g, " ");
   assert.ok(normalizedSetupPage.includes("Google Calendar access"));
-  assert.ok(normalizedSetupPage.includes("<code>calendar.events</code>"));
-  assert.ok(normalizedSetupPage.includes("across all"));
+  assert.ok(normalizedSetupPage.includes("<code>calendar.events.freebusy</code>"));
+  assert.ok(normalizedSetupPage.includes("<code>calendar.app.created</code>"));
+  assert.ok(!normalizedSetupPage.includes("<code>calendar.events</code> permission can view and edit events across all"));
+  assert.ok(!normalizedSetupPage.includes("across all calendars"));
   assert.ok(normalizedSetupPage.includes("Vapi and its configured voice service"));
-  assert.ok(normalizedSetupPage.includes("encrypt the refresh token"));
+  assert.ok(normalizedSetupPage.includes("encrypted refresh token"));
   assert.ok(normalizedSetupPage.includes("not used for advertising, sale, credit or lending decisions"));
   assert.ok(normalizedSetupPage.includes("checked={calendarConsentAcknowledged}"));
   assert.ok(normalizedSetupPage.includes("!calendarConsentAcknowledged"));

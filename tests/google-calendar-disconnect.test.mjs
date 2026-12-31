@@ -89,7 +89,7 @@ test("blocks new OAuth while revoked Google connection cleanup is pending", () =
   assert.ok(connectSource.includes("cleanupPending: true"));
   assert.ok(callbackSource.includes('existingConnection?.connection_status === "revoked"'));
   assert.ok(callbackSource.includes('"google_disconnect_cleanup_pending"'));
-  assert.ok(callbackSource.includes('select("refresh_token_encrypted,calendar_id,account_email,connection_status")'));
+  assert.ok(callbackSource.includes('select("refresh_token_encrypted,calendar_id,appointments_calendar_id,account_email,connection_status,granted_scopes")'));
 });
 
 test("treats only Google's explicit invalid_token response as already revoked", () => {
@@ -165,7 +165,7 @@ test("fences an in-flight OAuth callback against disconnect, including when no c
   assert.ok(connectSource.includes("connection_generation: generationRecord.generation"));
   assert.ok(callbackSource.includes('.select("business_id,owner_id,connection_generation,created_at")'));
   assert.ok(callbackSource.includes("p_oauth_state_created_at: stateRecord.created_at"));
-  assert.ok(callbackSource.includes('rpc(\n            "save_business_google_calendar_connection"'));
+  assert.ok(callbackSource.includes('rpc(\n            "save_business_google_calendar_connection_with_appointments_calendar"'));
   assert.ok(callbackSource.includes("p_expected_generation: stateRecord.connection_generation"));
   assert.ok(!callbackSource.includes('.from("business_calendar_connections")\n            .upsert({'));
   assert.ok(disconnectSource.includes('rpc(\n            "begin_business_google_calendar_disconnect"'));

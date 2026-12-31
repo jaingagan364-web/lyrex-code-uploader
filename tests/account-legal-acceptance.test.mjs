@@ -48,8 +48,8 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.ok(accountRoute.includes("function getAccountConfirmationUrl()"));
   assert.ok(accountRoute.includes("emailRedirectTo: getAccountConfirmationUrl()"));
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-24-v4");
-  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-24-v3");
-  assert.ok(privacyPolicy.includes('updated="December 24, 2026"'));
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-31-v1");
+  assert.ok(privacyPolicy.includes('updated="December 31, 2026"'));
   assert.ok(termsPage.includes('updated="December 24, 2026"'));
   assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
 });
@@ -72,16 +72,16 @@ test("existing accounts missing the current policy versions must accept before c
 
 test("server acceptance records validate both policy versions and a database timestamp", () => {
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-24-v4");
-  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-24-v3");
+  assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-31-v1");
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-24-v4",
-    privacy_version: "2026-12-24-v3",
+    privacy_version: "2026-12-31-v1",
     accepted_at: "2026-12-23T00:00:00.000Z",
   }), true);
   // Terms v3 is superseded by the December 24 support-routing clarification.
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-22-v3",
-    privacy_version: "2026-12-24-v3",
+    privacy_version: "2026-12-31-v1",
     accepted_at: "2026-12-24T06:09:23.000Z",
   }), false);
 });
@@ -126,7 +126,7 @@ test("legal acceptance validation fails closed for missing, stale, malformed, or
     privacy_version: "2026-12-22",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
-  // The previous Privacy v2 must not satisfy the current v3 requirement.
+  // The previous Privacy v3 must not satisfy the current v1 requirement.
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-24-v4",
     privacy_version: "2026-12-23-v2",
@@ -169,7 +169,7 @@ test("Google OAuth callback rechecks the server-side policy acceptance before sa
   assert.ok(googleCallbackApi.includes('"legal_acceptance_required"'));
   const acceptanceIndex = googleCallbackApi.indexOf("userHasCurrentLegalAcceptance(supabase, stateRecord.owner_id)");
   const exchangeIndex = googleCallbackApi.indexOf('fetch("https://oauth2.googleapis.com/token"');
-  const saveIndex = googleCallbackApi.indexOf('rpc(\n            "save_business_google_calendar_connection"', exchangeIndex);
+  const saveIndex = googleCallbackApi.indexOf('rpc(\n            "save_business_google_calendar_connection_with_appointments_calendar"', exchangeIndex);
   assert.ok(acceptanceIndex >= 0 && exchangeIndex > acceptanceIndex && saveIndex > exchangeIndex);
 });
 

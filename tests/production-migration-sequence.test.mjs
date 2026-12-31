@@ -467,8 +467,8 @@ test("owner booking reconciliation checks the selected writable Calendar before 
   );
 
   assert.ok(route.includes("getSingleOwnedBusiness(supabase, user.id)"));
-  assert.ok(route.includes("/users/me/calendarList/"));
-  assert.ok(route.includes('["owner", "writer"]'));
+  assert.ok(route.includes("calendarAccess.appointmentsCalendarId"));
+  assert.ok(calendarServer.includes("canUseCalendarForFreeBusy"));
   assert.ok(route.includes("googleStatus(error) !== 404"));
   assert.ok(route.includes("uncertainSince + 120_000"));
   assert.ok(route.includes("hold.google_calendar_id !== calendarAccess.calendarId"));
@@ -558,5 +558,5 @@ test("pending Calendar OAuth credentials are encrypted, short-lived, and protect
   assert.ok(callback.includes("expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString()"));
   assert.ok(listRoute.includes("decryptRefreshToken"));
   assert.ok(listRoute.includes("available: !assigned.has(resourceKey)"));
-  assert.ok(selectRoute.includes('"save_business_google_calendar_connection"'));
+  assert.ok(selectRoute.includes('"save_business_google_calendar_connection_with_appointments_calendar"'));
 });
