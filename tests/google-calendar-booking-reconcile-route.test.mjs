@@ -49,7 +49,7 @@ test("first owner review promotes expired creating leases before selecting uncer
 
 test("only an exact Calendar event 404 can release an uncertain hold after the settling window", () => {
   const eventLookup = indexOf(
-    "`/calendars/${encodeURIComponent(hold.google_calendar_id)}/events/${encodeURIComponent(hold.idempotency_key)}?",
+    "`/calendars/${encodeURIComponent(calendarAccess.appointmentsCalendarId)}/events/${encodeURIComponent(hold.idempotency_key)}?",
     "exact deterministic Calendar event lookup",
   );
   const nonNotFoundGuard = indexOf(
