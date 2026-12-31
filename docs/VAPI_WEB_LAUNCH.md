@@ -360,6 +360,17 @@ The `calendar_set_appointment` webhook does not trust the model-generated `custo
 3. A later caller transcript message is an explicit affirmative response to that permission question.
 
 If the transcript is missing, the number was not read back, the permission question was not asked, or the caller did not clearly agree afterward, the booking fails closed before any side effect. The transcript is inspected in memory for that webhook request and is not written to Supabase by Febily. Vapi's artifact plan and retention settings still govern Vapi-side artifact handling; review those settings and disclose transcript processing in the applicable privacy notice before Production.
+### Cloudflare Staging Vapi assistant migration configuration
+
+The current Staging host is the Cloudflare Worker `febily-staging-preview` with `APP_DEPLOYMENT_ENV=staging` and `APP_BASE_URL=https://febily-staging-preview.hmmshut.workers.dev`. The deployment environment resolver recognizes `staging` as a first-class non-Production environment. Vapi Calendar and usage webhook generation accepts only that exact Staging Worker hostname when in Staging; arbitrary `workers.dev` hosts are rejected.
+
+For the guarded migration only, set these on the **Staging Worker**:
+- `VAPI_ORG_ID` and `VAPI_TEMPLATE_ASSISTANT_ID` for the same new Vapi organization.
+- `VAPI_ASSISTANT_MIGRATION_ENABLED=true`.
+- `VAPI_CALENDAR_TOOL_CREDENTIAL_ID` and secret `VAPI_CALENDAR_TOOL_TOKEN` for the matching Vapi Bearer custom credential.
+- Keep `VAPI_CALENDAR_TOOLS_ENABLED=false`, `VAPI_PROVISIONING_ENABLED=false`, `VAPI_LAUNCH_ENABLED=false`, phone-launch flags false, and reservation Cron false. The migration may include Calendar tools in the new assistant payload without enabling live tool dispatch in the Worker.
+- Staging browser token origins are limited to the fixed `https://febily-staging-preview.hmmshut.workers.dev` origin. Staging Paddle portal requests use Paddle Sandbox.
+
 ### Required Vapi webhook credential (one-time dashboard action)
 
 In the Vapi staging organization:

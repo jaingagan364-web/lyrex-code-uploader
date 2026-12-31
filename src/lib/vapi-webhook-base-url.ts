@@ -1,8 +1,9 @@
 const PRODUCTION_HOSTS = new Set(["febily.com", "www.febily.com"]);
+const STAGING_HOST = "febily-staging-preview.hmmshut.workers.dev";
 
 export function isAllowedVapiWebhookBaseUrl(
   value: string,
-  deploymentEnvironment: "production" | "preview" | "development" | undefined,
+  deploymentEnvironment: "production" | "preview" | "development" | "staging" | undefined,
 ): boolean {
   try {
     const url = new URL(value);
@@ -18,6 +19,7 @@ export function isAllowedVapiWebhookBaseUrl(
 
     const hostname = url.hostname.toLowerCase();
     if (deploymentEnvironment === "production") return PRODUCTION_HOSTS.has(hostname);
+    if (deploymentEnvironment === "staging") return hostname === STAGING_HOST;
     if (deploymentEnvironment === "preview" || deploymentEnvironment === "development") {
       return hostname.endsWith(".vercel.app") ||
         hostname.endsWith(".netlify.app") ||

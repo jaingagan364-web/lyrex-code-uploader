@@ -22,7 +22,11 @@ export function getPaddleApiBaseUrl(
   if (deploymentEnvironment === "production") {
     return paddleEnvironment === "production" ? "https://api.paddle.com" : null;
   }
-  if (deploymentEnvironment === "preview" || deploymentEnvironment === "development") {
+  if (
+    deploymentEnvironment === "preview" ||
+    deploymentEnvironment === "development" ||
+    deploymentEnvironment === "staging"
+  ) {
     return paddleEnvironment === "sandbox" ? "https://sandbox-api.paddle.com" : null;
   }
   return null;

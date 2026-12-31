@@ -18,6 +18,15 @@ test("production only includes canonical Febily production origins", () => {
   );
 });
 
+test("Cloudflare Staging allows only the fixed Staging Worker origin", () => {
+  const origins = getAllowedVapiTokenOrigins({ ...base, appDeploymentEnvironment: "staging", appBaseUrl: "https://attacker.example" });
+  assert.deepEqual(origins, [
+    "https://www.febily.com",
+    "https://febily.com",
+    "https://febily-staging-preview.hmmshut.workers.dev",
+  ]);
+});
+
 test("Netlify Preview adds only the configured canonical Netlify origin", () => {
   const origins = getAllowedVapiTokenOrigins({
     ...base,
