@@ -10,6 +10,7 @@ test("Vapi browser SDK resolves EventEmitter to the explicit browser polyfill", 
   assert.equal(packageJson.dependencies.events, "3.3.0");
   assert.equal(packageLock.packages[""].dependencies.events, "3.3.0");
   assert.equal(packageLock.packages["node_modules/events"].version, "3.3.0");
-  assert.match(viteConfig, /find:\s*\/\^events\$\//);
+  assert.match(viteConfig, /find:\s*\/\^\(\?:node:\)\?events\$\//);
   assert.match(viteConfig, /replacement:\s*"events\/"/);
+  assert.match(viteConfig, /Alias both to the browser-safe/);
 });
