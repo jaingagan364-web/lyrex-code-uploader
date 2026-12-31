@@ -15,9 +15,9 @@ export const GOOGLE_CALENDAR_EVENTS_FIELDS =
 export const GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS =
   "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";
 export const GOOGLE_CALENDAR_LIST_FIELDS =
-  "items(id,summary,primary,timeZone,accessRole),nextPageToken";
+  "items(id,summary,description,primary,timeZone,accessRole),nextPageToken";
 export const GOOGLE_CALENDAR_SELECT_FIELDS =
-  "items(id,accessRole,primary),nextPageToken";
+  "items(id,description,accessRole,primary),nextPageToken";
 
 export function createServerSupabase(): ServerSupabase {
   const url = process.env["SUPABASE_URL"];
@@ -317,6 +317,11 @@ export function canUseCalendarForFreeBusy(accessRole: unknown): boolean {
   return ["freeBusyReader", "reader", "writer", "owner"].includes(
     typeof accessRole === "string" ? accessRole : "",
   );
+}
+
+export function isFebilyAppointmentsCalendar(description: unknown): boolean {
+  return typeof description === "string"
+    && description.startsWith("febily:appointments-calendar:");
 }
 
 export async function getBusinessCalendarAccess(
