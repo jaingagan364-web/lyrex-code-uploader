@@ -32,6 +32,7 @@ type BusinessForProvisioning = {
   faqs: unknown;
   vapi_assistant_id: string | null;
   vapi_provisioning_status: string | null;
+  vapi_provisioning_started_at?: string | null;
 };
 
 type VapiAssistant = {
@@ -80,6 +81,7 @@ function createAssistantPayload(
   business: BusinessForProvisioning,
   calendarTools: JsonRecord[] | null,
   stagingTestPhoneEnabled = false,
+  allowDisabledForStagingMigration = false,
 ) {
   const templateModel = isRecord(template.model) ? template.model : {};
   if (
@@ -89,7 +91,7 @@ function createAssistantPayload(
     throw new Error("The Vapi template is missing its model provider or model name.");
   }
 
-  const usageServer = getVapiUsageWebhookConfiguration();
+  const usageServer = getVapiUsageWebhookConfiguration(allowDisabledForStagingMigration);
   if (!usageServer) {
     throw new Error("Vapi usage reporting is not configured. Configure the existing Vapi calendar webhook credential and Preview URL before provisioning.");
   }
@@ -274,20 +276,28 @@ export const Route = createFileRoute("/api/vapi/provision")({
           const hasVapiCoreConfig = Boolean(
             process.env["VAPI_PRIVATE_KEY"] && process.env["VAPI_ORG_ID"],
           );
+          const templateAssistantConfigured =
+            /^[0-9a-f-]{36}$/i.test(process.env["VAPI_TEMPLATE_ASSISTANT_ID"] ?? "");
           const provisioningEnabled =
             process.env["VAPI_PROVISIONING_ENABLED"] === "true" &&
             hasVapiCoreConfig &&
-            /^[0-9a-f-]{36}$/i.test(process.env["VAPI_TEMPLATE_ASSISTANT_ID"] ?? "");
+            templateAssistantConfigured;
+          const assistantMigrationEnabled =
+            process.env["APP_DEPLOYMENT_ENV"] === "staging" &&
+            process.env["VAPI_ASSISTANT_MIGRATION_ENABLED"] === "true" &&
+            hasVapiCoreConfig &&
+            templateAssistantConfigured;
 
           // Provisioning is a separate owner action from starting a voice
           // session. Resolve its availability on page load so a Preview with
           // voice deliberately disabled can still create the receptionist.
           let canProvisionReceptionist = false;
+          let canMigrateAssistant = false;
           let receptionistProvisioningStatus: string | null = null;
           if (provisioningEnabled) {
             const { data: businesses, error: businessError } = await supabase
               .from("businesses")
-              .select("id,vapi_assistant_id,vapi_provisioning_status")
+              .select("id,vapi_assistant_id,vapi_provisioning_status,vapi_provisioning_started_at")
               .eq("owner_id", authData.user.id)
               .limit(2);
             if (businessError) throw businessError;
@@ -317,6 +327,11 @@ export const Route = createFileRoute("/api/vapi/provision")({
                 Boolean(business.vapi_assistant_id.trim());
               canProvisionReceptionist =
                 subscriptions?.length === 1 && !assistantAlreadyLinked;
+              canMigrateAssistant =
+                assistantMigrationEnabled &&
+                subscriptions?.length === 1 &&
+                assistantAlreadyLinked &&
+                business.vapi_provisioning_status === "provisioned";
             }
           }
 
@@ -327,6 +342,8 @@ export const Route = createFileRoute("/api/vapi/provision")({
             receptionistProvisioningEnabled: provisioningEnabled,
             receptionistProfileSyncEnabled: provisioningEnabled,
             canProvisionReceptionist,
+            assistantMigrationEnabled,
+            canMigrateAssistant,
             receptionistProvisioningStatus,
           });
         } catch (error) {
@@ -342,7 +359,18 @@ export const Route = createFileRoute("/api/vapi/provision")({
         const bearer = authorization?.match(/^Bearer\s+(\S+)$/i)?.[1];
         if (!bearer) return json({ error: "A signed-in session is required." }, 401);
 
-        if (process.env["VAPI_PROVISIONING_ENABLED"] !== "true") {
+        const requestBody = await request.json().catch(() => ({}));
+        const isAssistantMigration =
+          isRecord(requestBody) && requestBody["migration"] === true;
+
+        if (isAssistantMigration) {
+          if (
+            process.env["APP_DEPLOYMENT_ENV"] !== "staging" ||
+            process.env["VAPI_ASSISTANT_MIGRATION_ENABLED"] !== "true"
+          ) {
+            return json({ error: "Assistant migration is restricted to the explicitly enabled Staging Worker." }, 403);
+          }
+        } else if (process.env["VAPI_PROVISIONING_ENABLED"] !== "true") {
           return json({ error: "Assistant provisioning is not enabled for this Preview yet." }, 503);
         }
 
@@ -382,7 +410,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
           const { data: businesses, error: businessError } = await supabase
             .from("businesses")
             .select(
-              "id,owner_id,business_name,business_type,phone,email,address,timezone,receptionist_instructions,opening_hours,services,staff,faqs,vapi_assistant_id,vapi_provisioning_status",
+              "id,owner_id,business_name,business_type,phone,email,address,timezone,receptionist_instructions,opening_hours,services,staff,faqs,vapi_assistant_id,vapi_provisioning_status,vapi_provisioning_started_at",
             )
             .eq("owner_id", userId)
             .limit(2);
@@ -416,24 +444,81 @@ export const Route = createFileRoute("/api/vapi/provision")({
             return json({ error: "Exactly one verified, unexpired subscription is required." }, 409);
           }
 
-          const { data: claim, error: claimError } = await supabase.rpc(
-            "claim_vapi_assistant_provisioning",
-            { p_business_id: business.id, p_owner_id: userId },
-          );
-          if (claimError) {
-            console.error("[vapi-provision] Provisioning lock failed", claimError.message);
-            return json({ error: "Assistant provisioning is not ready. Apply the Vapi provisioning migration first." }, 503);
-          }
+          let migrationOldAssistantId: string | null = null;
+          let migrationClaimStartedAt: string | null = null;
 
-          const state = isRecord(claim) ? claim["state"] : null;
-          if (state === "already_provisioned") {
-            return json({ success: true, provisioningStatus: "provisioned", message: "Your business already has its own receptionist." });
-          }
-          if (state === "in_progress") {
-            return json({ success: true, provisioningStatus: "provisioning", message: "Your receptionist is already being created." }, 202);
-          }
-          if (state !== "claimed") {
-            return json({ error: "Could not reserve assistant provisioning for this business." }, 409);
+          if (isAssistantMigration) {
+            if (
+              typeof business.vapi_assistant_id !== "string" ||
+              !business.vapi_assistant_id.trim()
+            ) {
+              return json({ error: "This business does not have an existing receptionist to migrate." }, 409);
+            }
+            if (
+              business.vapi_provisioning_status !== "provisioned" &&
+              business.vapi_provisioning_status !== "provisioning"
+            ) {
+              return json({ error: "The existing receptionist is not in a migratable state." }, 409);
+            }
+
+            migrationOldAssistantId = business.vapi_assistant_id;
+            migrationClaimStartedAt = new Date().toISOString();
+            const claimPayload = {
+              vapi_provisioning_status: "provisioning",
+              vapi_provisioning_started_at: migrationClaimStartedAt,
+              vapi_provisioning_error: null,
+              updated_at: migrationClaimStartedAt,
+            };
+
+            let claimQuery = supabase
+              .from("businesses")
+              .update(claimPayload)
+              .eq("id", business.id)
+              .eq("owner_id", userId)
+              .eq("vapi_assistant_id", migrationOldAssistantId);
+
+            if (business.vapi_provisioning_status === "provisioned") {
+              claimQuery = claimQuery.eq("vapi_provisioning_status", "provisioned");
+            } else {
+              const staleBefore = new Date(Date.now() - 15 * 60 * 1000).toISOString();
+              if (
+                !business.vapi_provisioning_started_at ||
+                Date.parse(business.vapi_provisioning_started_at) >= Date.parse(staleBefore)
+              ) {
+                return json({ error: "An assistant migration is already in progress. Do not start another one." }, 409);
+              }
+              claimQuery = claimQuery
+                .eq("vapi_provisioning_status", "provisioning")
+                .lt("vapi_provisioning_started_at", staleBefore);
+            }
+
+            const { data: migrationClaim, error: migrationClaimError } = await claimQuery
+              .select("id")
+              .limit(1);
+            if (migrationClaimError) throw migrationClaimError;
+            if (!migrationClaim?.length) {
+              return json({ error: "The receptionist changed while migration was starting. Refresh and review its status before retrying." }, 409);
+            }
+          } else {
+            const { data: claim, error: claimError } = await supabase.rpc(
+              "claim_vapi_assistant_provisioning",
+              { p_business_id: business.id, p_owner_id: userId },
+            );
+            if (claimError) {
+              console.error("[vapi-provision] Provisioning lock failed", claimError.message);
+              return json({ error: "Assistant provisioning is not ready. Apply the Vapi provisioning migration first." }, 503);
+            }
+
+            const state = isRecord(claim) ? claim["state"] : null;
+            if (state === "already_provisioned") {
+              return json({ success: true, provisioningStatus: "provisioned", message: "Your business already has its own receptionist." });
+            }
+            if (state === "in_progress") {
+              return json({ success: true, provisioningStatus: "provisioning", message: "Your receptionist is already being created." }, 202);
+            }
+            if (state !== "claimed") {
+              return json({ error: "Could not reserve assistant provisioning for this business." }, 409);
+            }
           }
 
           try {
@@ -452,16 +537,26 @@ export const Route = createFileRoute("/api/vapi/provision")({
               throw new Error("The Vapi template belongs to a different organization.");
             }
 
-            let calendarTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
+            let calendarTools = buildCalendarFunctionTools(
+              stagingTestPhoneEnabled,
+              isAssistantMigration,
+            );
             if (calendarTools) {
               try {
                 // Confirm the encrypted refresh token can actually be
                 // decrypted and refreshed before telling the assistant that
                 // live booking is available.
                 await getBusinessCalendarAccess(supabase, business.id);
-              } catch {
+              } catch (calendarAccessError) {
+                if (isAssistantMigration) {
+                  throw new Error("The saved Staging Google Calendar connection could not be verified. The old assistant mapping was preserved.");
+                }
                 calendarTools = null;
               }
+            }
+
+            if (isAssistantMigration && !calendarTools?.length) {
+              throw new Error("Staging Calendar tool credentials or webhook configuration are incomplete. The old assistant mapping was preserved.");
             }
 
             calendarToolsEnabled = Boolean(calendarTools?.length);
@@ -470,6 +565,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
               business,
               calendarTools,
               stagingTestPhoneEnabled,
+              isAssistantMigration,
             );
 
             if (!assistant) {
@@ -506,6 +602,14 @@ export const Route = createFileRoute("/api/vapi/provision")({
             const expectedModel = isRecord(payload["model"]) ? payload["model"] : null;
             const savedModel = isRecord(savedAssistant.model) ? savedAssistant.model : null;
             const savedMetadata = isRecord(savedAssistant.metadata) ? savedAssistant.metadata : null;
+            if (
+              savedAssistant.id !== assistant.id ||
+              savedAssistant.orgId !== orgId ||
+              !savedMetadata ||
+              savedMetadata["febilyBusinessId"] !== business.id
+            ) {
+              throw new Error("The new Vapi assistant failed its organization or business-ownership verification. The previous assistant mapping was preserved.");
+            }
             const savedServer = isRecord(savedAssistant.server) ? savedAssistant.server : null;
             const expectedModelMessages = Array.isArray(expectedModel?.["messages"])
               ? expectedModel["messages"]
@@ -592,18 +696,44 @@ export const Route = createFileRoute("/api/vapi/provision")({
               );
             }
 
-            const { data: completion, error: completionError } = await supabase.rpc(
-              "complete_vapi_assistant_provisioning",
-              {
-                p_business_id: business.id,
-                p_owner_id: userId,
-                p_assistant_id: assistant.id,
-              },
-            );
+            if (isAssistantMigration) {
+              const completionTime = new Date().toISOString();
+              const { data: completedRows, error: completionError } = await supabase
+                .from("businesses")
+                .update({
+                  vapi_assistant_id: assistant.id,
+                  vapi_provisioning_status: "provisioned",
+                  vapi_provisioned_at: completionTime,
+                  vapi_provisioning_started_at: null,
+                  vapi_provisioning_error: null,
+                  updated_at: completionTime,
+                })
+                .eq("id", business.id)
+                .eq("owner_id", userId)
+                .eq("vapi_provisioning_status", "provisioning")
+                .eq("vapi_assistant_id", migrationOldAssistantId)
+                .eq("vapi_provisioning_started_at", migrationClaimStartedAt)
+                .select("id")
+                .limit(1);
 
-            if (completionError || !isRecord(completion) || completion["accepted"] !== true) {
-              console.error("[vapi-provision] Assistant created but database completion failed", completionError?.message ?? "RPC rejected completion");
-              throw new Error("The assistant was created but could not be linked to the business. Retry safely or contact support.");
+              if (completionError || !completedRows?.length) {
+                console.error("[vapi-provision] Verified new assistant could not be atomically linked", completionError?.message ?? "Conditional update matched no row");
+                throw new Error("The new assistant was verified but the business mapping changed before it could be linked. The old mapping was not overwritten.");
+              }
+            } else {
+              const { data: completion, error: completionError } = await supabase.rpc(
+                "complete_vapi_assistant_provisioning",
+                {
+                  p_business_id: business.id,
+                  p_owner_id: userId,
+                  p_assistant_id: assistant.id,
+                },
+              );
+
+              if (completionError || !isRecord(completion) || completion["accepted"] !== true) {
+                console.error("[vapi-provision] Assistant created but database completion failed", completionError?.message ?? "RPC rejected completion");
+                throw new Error("The assistant was created but could not be linked to the business. Retry safely or contact support.");
+              }
             }
 
             return json({
@@ -612,23 +742,48 @@ export const Route = createFileRoute("/api/vapi/provision")({
               assistantName: typeof savedAssistant.name === "string" && savedAssistant.name.trim()
                 ? savedAssistant.name
                 : assistantName(business.business_name),
-              message: calendarToolsEnabled
-                ? "Your dedicated receptionist was created with its business calendar tools."
-                : "Your dedicated receptionist was created. Connect this business's Google Calendar in Setup, then return here and sync saved business details to enable appointment booking.",
+              message: isAssistantMigration
+                ? "Your receptionist was migrated to the new Vapi organization. The new assistant was verified before the business mapping changed; the previous assistant was left untouched."
+                : calendarToolsEnabled
+                  ? "Your dedicated receptionist was created with its business calendar tools."
+                  : "Your dedicated receptionist was created. Connect this business's Google Calendar in Setup, then return here and sync saved business details to enable appointment booking.",
             });
           } catch (error) {
             const safeError = error instanceof Error ? error.message : "Unknown provisioning error";
-            await supabase
-              .from("businesses")
-              .update({
-                vapi_provisioning_status: "failed",
-                vapi_provisioning_error: safeError.slice(0, 500),
-                vapi_provisioning_started_at: null,
-                updated_at: new Date().toISOString(),
-              })
-              .eq("id", business.id)
-              .eq("owner_id", userId)
-              .eq("vapi_provisioning_status", "provisioning");
+            if (
+              isAssistantMigration &&
+              migrationOldAssistantId &&
+              migrationClaimStartedAt
+            ) {
+              const { error: restoreError } = await supabase
+                .from("businesses")
+                .update({
+                  vapi_provisioning_status: "provisioned",
+                  vapi_provisioning_error: safeError.slice(0, 500),
+                  vapi_provisioning_started_at: null,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", business.id)
+                .eq("owner_id", userId)
+                .eq("vapi_provisioning_status", "provisioning")
+                .eq("vapi_assistant_id", migrationOldAssistantId)
+                .eq("vapi_provisioning_started_at", migrationClaimStartedAt);
+              if (restoreError) {
+                console.error("[vapi-provision] Could not release failed migration lease", restoreError.message);
+              }
+            } else {
+              await supabase
+                .from("businesses")
+                .update({
+                  vapi_provisioning_status: "failed",
+                  vapi_provisioning_error: safeError.slice(0, 500),
+                  vapi_provisioning_started_at: null,
+                  updated_at: new Date().toISOString(),
+                })
+                .eq("id", business.id)
+                .eq("owner_id", userId)
+                .eq("vapi_provisioning_status", "provisioning");
+            }
 
             throw error;
           }
