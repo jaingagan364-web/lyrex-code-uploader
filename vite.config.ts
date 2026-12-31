@@ -4,24 +4,41 @@
 //     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { createRequire } from "node:module";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
 import netlify from "@netlify/vite-plugin-tanstack-start";
 
 const isNetlifyBuild = process.env["NETLIFY"] === "true";
+const require = createRequire(import.meta.url);
+const browserEventsModule = require.resolve("events/");
+
+const browserEventsPolyfill = {
+  name: "febily-browser-events-polyfill",
+  enforce: "pre" as const,
+  resolveId(source: string) {
+    if (source === "node:events" || source === "events") {
+      return browserEventsModule;
+    }
+    return null;
+  },
+};
 
 export default defineConfig({
   ...(isNetlifyBuild ? { nitro: false } : {}),
   vite: {
-    // The published @vapi-ai/web bundle imports "node:events" (some dependency
-    // versions use the bare "events" spelling). Alias both to the browser-safe
-    // npm polyfill; otherwise Vite externalizes node:events to an empty object
-    // and the SDK fails while extending EventEmitter in the browser.
+    // Resolve Node's EventEmitter import before Vite/Rolldown can externalize
+    // the node:events builtin into an empty object in browser bundles.
+    plugins: [
+      browserEventsPolyfill,
+      ...(isNetlifyBuild ? [netlify()] : []),
+    ],
     resolve: {
-      alias: [{ find: /^(?:node:)?events$/, replacement: "events/" }],
+      alias: [
+        { find: /^(?:node:)?events$/, replacement: browserEventsModule },
+      ],
     },
     ...(isNetlifyBuild
       ? {
-          plugins: [netlify()],
           // Netlify's function dependency tracer leaves this transitive
           // Supabase Storage dependency external; bundle it with tslib.
           // Supabase's scoped packages remain regular function dependencies.
