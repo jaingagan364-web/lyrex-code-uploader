@@ -33,7 +33,12 @@ test("requests only non-sensitive Calendar scopes used by the split availability
     false,
   );
   assert.ok(connectSource.includes('authorization.searchParams.set("include_granted_scopes", "false")'));
+  assert.ok(connectSource.includes('authorization.searchParams.set("include_granted_scopes", "false")'));
+  assert.ok(connectSource.includes('authorization.searchParams.set("prompt", "consent")'));
+  assert.ok(connectSource.includes('authorization.searchParams.set("access_type", "offline")'));
   assert.ok(!connectSource.includes('authorization.searchParams.set("include_granted_scopes", "true")'));
+  assert.ok(callbackSource.includes("storedGrantHasRequiredScopes"));
+  assert.ok(callbackSource.includes("&& storedGrantHasRequiredScopes && existingConnection?.refresh_token_encrypted"));
 });
 
 test("uses the exact requested scopes when OAuth omits the optional scope response", () => {
