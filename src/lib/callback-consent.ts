@@ -69,10 +69,13 @@ export function isCallbackReadBackQuestion(
   text: string,
   expectedPhoneDigits: string,
 ): boolean {
-  const phonePattern = expectedPhoneDigits.split("").join("[\\s().-]*");
-  const includesNumber = new RegExp(
-    "(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)",
-  ).test(text);
+  const expectedDigits = expectedPhoneDigits.replace(/\D/g, "");
+  const isNanpNumber = expectedDigits.length === 11 && expectedDigits.startsWith("1");
+  const nationalDigits = isNanpNumber ? expectedDigits.slice(1) : expectedDigits;
+  const phonePattern = nationalDigits.split("").join("[\\s().-]*");
+  const includesNumber = isNanpNumber
+    ? new RegExp("(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)").test(text)
+    : new RegExp("(?<!\\d)\\+?" + expectedDigits.split("").join("[\\s().-]*") + "(?!\\d)").test(text);
   const includesExtension = new RegExp(
     phonePattern + "\\s*(?:ext\\.?|x)\\s*\\d",
     "i",
@@ -623,7 +626,9 @@ export function verifySpokenCallbackConsent(
     };
   }
 
-  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "").slice(-10);
+  // Preserve the complete country code so international read-backs cannot
+  // pass by matching only the last ten digits.
+  const expectedPhoneDigits = customerPhoneE164.replace(/\D/g, "");
 
 
   // Use the first complete-number read-back in this call, not the most recent
