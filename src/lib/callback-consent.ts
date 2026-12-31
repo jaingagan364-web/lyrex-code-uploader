@@ -174,8 +174,8 @@ function isClearNaturalAffirmativeReply(text: string): boolean {
 
   if (!normalized || text.includes("?")) return false;
 
-  const hasConditionalOrRefusal =
-    /\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|probably|likely|i think|i believe|i guess|i suppose|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(normalized);
+  const hasConditionalOrRefusal = (value: string) =>
+    /\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|probably|likely|i think|i believe|i guess|i suppose|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(value);
 
   // These phrases begin with a negation word but are ordinary affirmative
   // idioms. Remove only the idiom before checking the rest for a refusal or
