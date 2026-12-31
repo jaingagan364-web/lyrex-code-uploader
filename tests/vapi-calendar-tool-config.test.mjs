@@ -121,3 +121,28 @@ test("Netlify uses APP_DEPLOYMENT_ENV when VERCEL_ENV is absent", () => {
   assert.ok(result);
   assert.equal(new URL(result.webhookUrl).hostname, "febily-preview.netlify.app");
 });
+
+
+test("Cloudflare Staging migration builds Calendar webhook config while runtime dispatch stays disabled", () => {
+  const result = withEnvironment({
+    ...commonEnvironment(),
+    VAPI_CALENDAR_TOOLS_ENABLED: "false",
+    APP_DEPLOYMENT_ENV: "staging",
+    APP_BASE_URL: "https://febily-staging-preview.hmmshut.workers.dev",
+  }, () => getVapiCalendarToolConfiguration(process.env, true));
+  assert.ok(result);
+  assert.equal(result.webhookUrl, "https://febily-staging-preview.hmmshut.workers.dev/api/vapi/calendar-tools");
+  assert.equal(result.credentialId, "febily-calendar-credential");
+  assert.equal(result.token, "test-only-token");
+});
+
+test("Cloudflare Staging does not allow migration tools on arbitrary workers.dev hosts", () => {
+  const result = withEnvironment({
+    VAPI_CALENDAR_TOOLS_ENABLED: "false",
+    VAPI_CALENDAR_TOOL_CREDENTIAL_ID: "febily-calendar-credential",
+    VAPI_CALENDAR_TOOL_TOKEN: "test-only-token",
+    APP_DEPLOYMENT_ENV: "staging",
+    APP_BASE_URL: "https://attacker.workers.dev",
+  }, () => getVapiCalendarToolConfiguration(process.env, true));
+  assert.equal(result, null);
+});
