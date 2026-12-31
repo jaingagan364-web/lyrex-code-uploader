@@ -1,4 +1,5 @@
 import {
+  canUseCalendarForFreeBusy,
   createServerSupabase,
   decryptRefreshToken,
   GOOGLE_CALENDAR_LIST_FIELDS,
@@ -88,7 +89,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
                 .filter((value): value is string => typeof value === "string" && value.length > 0));
               const accountEmail = pending.account_email.trim().toLowerCase();
               const calendars = pendingItems
-                .filter((item) => item.accessRole === "owner" || item.accessRole === "writer" || item.primary === true)
+                .filter((item) => canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
                 .map((item) => {
                   const resourceKey = item.primary === true ? accountEmail
                     : item.id.includes("@") ? item.id.trim().toLowerCase() : item.id.trim();
@@ -114,14 +115,14 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
             accessRole?: string;
           }>(accessToken, GOOGLE_CALENDAR_LIST_FIELDS);
           const calendars = calendarItems
-            .filter((item) => item.accessRole === "owner" || item.accessRole === "writer" || item.primary === true)
+            .filter((item) => canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
             .map((item) => ({
               id: item.id,
               name: item.summary || item.id,
               primary: item.primary === true,
               timeZone: item.timeZone ?? null,
               selected: item.id === calendarId,
-              accessRole: item.accessRole ?? "reader",
+              accessRole: item.accessRole ?? "freeBusyReader",
             }));
           return json({ calendars });
         } catch (error) {
