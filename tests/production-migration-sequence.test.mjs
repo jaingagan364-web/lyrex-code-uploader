@@ -560,5 +560,5 @@ test("pending Calendar OAuth credentials are encrypted, short-lived, and protect
   assert.ok(callback.includes("expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString()"));
   assert.ok(listRoute.includes("decryptRefreshToken"));
   assert.ok(listRoute.includes("available: !assigned.has(resourceKey)"));
-  assert.ok(selectRoute.includes('"save_business_google_calendar_connection_with_appointments_calendar"'));
+  assert.ok(selectRoute.includes('"save_business_google_calendar_connection_with_appointments_cale"'));
 });
