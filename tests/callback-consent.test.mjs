@@ -437,6 +437,10 @@ test("requires the full international country code in the spoken callback-number
 test("accepts a broad range of everyday, colloquial, indirect, and multilingual affirmative replies in context", () => {
   const naturalAffirmatives = [
     "Yeah, man.",
+    "Yeah, I approve. Now what?",
+    "Yeah, I approve, what now?",
+    "Yes, I do approve. What happens next?",
+    "Yes, I approve. What should I do now?",
     "Yup, yup.",
     "Yessir.",
     "Yes ma'am.",
@@ -629,6 +633,9 @@ test("does not accept hesitant, conditional, sarcastic, unrelated, or refusing r
     "No, thanks.",
     "Absolutely not.",
     "Maybe.",
+    "Yeah, I approve, but what if I change my mind?",
+    "Yes, I approve? Actually, no.",
+    "Yeah, I approve, but don't save it. What now?",
     "Perhaps.",
     "I guess so.",
     "I suppose that's fine.",

@@ -176,11 +176,23 @@ function isClearNaturalAffirmativeReply(text: string): boolean {
     .replace(/\s+/g, " ")
     .trim();
 
-  if (!normalized || text.includes("?")) return false;
+  // A clear affirmative may be followed by a harmless short question such
+  // as "Yeah, I approve. Now what?" Do not let that follow-up erase consent.
+  // Only strip a small, explicit set of conversational follow-up questions;
+  // other questions and any refusal/condition still fail closed.
+  const trailingFollowUpQuestion =
+    /(?:^|\s+)(?:and\s+)?(?:now what|what now|what next|what happens next|what happens now|what do i do now|what should i do now)\?$/;
+  const hasShortFollowUpQuestion =
+    (text.match(/\?/g) ?? []).length === 1 &&
+    trailingFollowUpQuestion.test(normalized);
+
+  if (!normalized || (text.includes("?") && !hasShortFollowUpQuestion)) return false;
 
   // Strip conversational lead-ins, not hesitation. "Well, that's fine" and
   // "Honestly, go ahead" are affirmative; "I guess that's fine" is not.
-  const reply = normalized
+  const reply = (hasShortFollowUpQuestion
+    ? normalized.replace(trailingFollowUpQuestion, "").trim()
+    : normalized)
     .replace(/^(?:(?:well|so|um|erm|oh|ah|i mean|honestly|to be honest|i reckon|i'd say|i would say|look|listen)\b[\s,.-]*)+/i, "")
     .trim();
   if (!reply) return false;
