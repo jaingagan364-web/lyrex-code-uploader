@@ -75,7 +75,7 @@ export function isCallbackReadBackQuestion(
   const phonePattern = nationalDigits.split("").join("[\\s().-]*");
   const includesNumber = isNanpNumber
     ? new RegExp("(?<!\\d)(?:\\+?1[\\s().-]*)?" + phonePattern + "(?!\\d)").test(text)
-    : new RegExp("(?<!\\d)\\+?" + expectedDigits.split("").join("[\\s().-]*") + "(?!\\d)").test(text);
+    : new RegExp("(?<!\\d)(?:\\+|plus\\s*)?" + expectedDigits.split("").join("[\\s().-]*") + "(?!\\d)", "i").test(text);
   const includesExtension = new RegExp(
     phonePattern + "\\s*(?:ext\\.?|x)\\s*\\d",
     "i",
