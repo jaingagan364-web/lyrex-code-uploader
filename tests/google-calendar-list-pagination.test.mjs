@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { listGoogleCalendarItems } from "../src/lib/google-calendar-server.ts";
+import { canUseCalendarForFreeBusy, isFebilyAppointmentsCalendar, listGoogleCalendarItems } from "../src/lib/google-calendar-server.ts";
 
 test("loads writable calendars from every Google Calendar list page", async (t) => {
   const previousFetch = globalThis.fetch;
@@ -26,19 +26,23 @@ test("loads writable calendars from every Google Calendar list page", async (t) 
       items: [
         { id: "shared-writer", accessRole: "writer" },
         { id: "read-only", accessRole: "reader" },
+        { id: "free-busy-only", accessRole: "freeBusyReader" },
+        { id: "febily-created", accessRole: "owner", description: "febily:appointments-calendar:business-id" },
       ],
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
 
   const calendars = await listGoogleCalendarItems(
     "test-access-token",
-    "items(id,accessRole),nextPageToken",
+    "items(id,description,accessRole),nextPageToken",
   );
 
   assert.deepEqual(calendars, [
     { id: "primary", accessRole: "owner" },
     { id: "shared-writer", accessRole: "writer" },
     { id: "read-only", accessRole: "reader" },
+    { id: "free-busy-only", accessRole: "freeBusyReader" },
+    { id: "febily-created", accessRole: "owner", description: "febily:appointments-calendar:business-id" },
   ]);
   assert.equal(requests.length, 2);
 
@@ -48,7 +52,7 @@ test("loads writable calendars from every Google Calendar list page", async (t) 
     assert.equal(request.url.searchParams.get("maxResults"), "250");
     assert.equal(
       request.url.searchParams.get("fields"),
-      "items(id,accessRole),nextPageToken",
+      "items(id,description,accessRole),nextPageToken",
     );
     assert.equal(request.init.headers.authorization, "Bearer test-access-token");
   }
@@ -113,4 +117,15 @@ test("fails closed when the calendar list exceeds the bounded page count", async
     (error) => error?.code === "calendar_list_too_large",
   );
   assert.equal(calls, 20);
+});
+
+
+test("supports read-only free/busy access and identifies Febily-managed calendars", () => {
+  assert.equal(canUseCalendarForFreeBusy("freeBusyReader"), true);
+  assert.equal(canUseCalendarForFreeBusy("reader"), true);
+  assert.equal(canUseCalendarForFreeBusy("writer"), true);
+  assert.equal(canUseCalendarForFreeBusy("owner"), true);
+  assert.equal(canUseCalendarForFreeBusy("none"), false);
+  assert.equal(isFebilyAppointmentsCalendar("febily:appointments-calendar:business-id"), true);
+  assert.equal(isFebilyAppointmentsCalendar("ordinary salon calendar"), false);
 });
