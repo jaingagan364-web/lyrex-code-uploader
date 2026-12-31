@@ -56,6 +56,12 @@ test("existing provisioned assistants can migrate only through the explicitly en
   assert.match(provisionRoute, /savedMetadata\["febilyBusinessId"\] !== business\.id/);
   assert.match(provisionRoute, /vapi_assistant_id: assistant\.id/);
   assert.match(provisionRoute, /the previous assistant was left untouched/i);
+  assert.match(
+    provisionRoute,
+    /const expectedUsageServer = getVapiUsageWebhookConfiguration\(isAssistantMigration\);/,
+    "migration verification must use the same Staging-only configuration allowance as payload creation",
+  );
+
   assert.match(receptionistPage, /Migrate receptionist to new Vapi organization/);
   assert.match(receptionistPage, /JSON\.stringify\(\{ migration: true \}\)/);
 });
