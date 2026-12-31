@@ -1,5 +1,17 @@
 # Febily Vapi receptionist launch and staging operations
 
+## Current owner-approved next step — 2026-12-31
+
+The owner approved **one short, controlled Staging browser booking test** after the new Vapi organization and Calendar integration are ready. This is not permission for additional calls, PSTN testing, paid phone-number purchase, or Production activation.
+
+- The selected Vapi organization is **Febily Production**. A private key named **Febily Staging Worker** has been created and installed as the Staging Worker secret `VAPI_PRIVATE_KEY`. Never copy the key into source code, chat, logs, or browser variables.
+- Riley Copy v2 was published using Vapi Sapien and the Vapi Elliott v2 voice. The dashboard estimate was approximately **$0.08/minute**; do not change the model/voice or run exploratory calls to reduce cost.
+- Six existing Staging business records have assistant IDs created under the previous Vapi organization. Those IDs must not be treated as usable under the new organization. Complete a safe, business-specific assistant migration before enabling provisioning or launch.
+- Keep `VAPI_CALENDAR_TOOLS_ENABLED`, `VAPI_LAUNCH_ENABLED`, `VAPI_PHONE_LAUNCH_ENABLED`, `VAPI_PROVISIONING_ENABLED`, and `VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED` false until the Staging migration is complete.
+- The only approved acceptance is one short **browser** booking test after the narrow Google Calendar scope branch is deployed and Staging OAuth reconnection succeeds. Stop immediately after one result; no inbound/outbound phone or PSTN call.
+- Remaining Vapi credits are low. Do not start the test while code, credentials, mappings, and the new Calendar appointments calendar are not ready.
+
+
 ## Current Staging status — 2026-12-27
 
 **Decision: browser booking acceptance is still incomplete. Do not start another Vapi call or spend more credits without a new, explicit owner approval.** The one approved controlled browser test has been used; the latest attempt ended without creating an appointment.
