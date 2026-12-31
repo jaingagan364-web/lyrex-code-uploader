@@ -308,13 +308,15 @@ Generate an encryption key locally in PowerShell:
 `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))`
 Create it once, store it as a Preview Secret, and keep a separate key for Production. Do not paste the key in chat, GitHub, SQL, or a `VITE_*` variable.
 
-The OAuth scopes requested are:
+The current narrow-scope Staging branch requests:
 - `openid` and `email` for verified Google account identity;
-- `calendar.events` to read and edit events;
-- `calendar.events.freebusy` to check availability; and
-- `calendar.calendarlist.readonly` to list calendars the owner can access.
+- `calendar.calendarlist.readonly` to show calendars the owner can select;
+- `calendar.events.freebusy` to check busy periods on the salon-selected calendar and the Febily Appointments calendar; and
+- `calendar.app.created` to create and manage the separate Febily Appointments calendar.
 
-**Staging token-expiry caveat:** if this OAuth app is configured as an External app with Publishing status **Testing**, Google issues refresh tokens that expire after seven days when Calendar scopes are requested. The current connection layer handles an invalid/expired refresh token by marking the business connection `reconnect_required`; reconnect the staging Google account when this happens. This is a Google Testing-mode restriction, not a Febily subscription or calendar-data reset. See [Google OAuth refresh-token expiration](https://developers.google.com/identity/protocols/oauth2#expiration).
+The salon-selected calendar is read only through the free/busy endpoint. Febily writes confirmed appointments only to its own secondary calendar. The Staging branch explicitly disables incremental scope inheritance so previously granted `calendar.events` is not automatically added to the replacement request. This design is not considered released until the Staging migration, OAuth reconnect, and one approved browser booking test pass.
+
+The Google OAuth project was changed to **In production** on December 31, 2026. Do not rely on the old seven-day Testing-mode refresh-token caveat unless the project is later returned to Testing.
 
 Google recommends offline access and a state parameter for server-side authorization-code flows. Febily uses offline access so the server can refresh access tokens without the owner being present, and a hashed, single-use state bound to the business owner to mitigate CSRF. See [Google OAuth web-server flow](https://developers.google.com/identity/protocols/oauth2/web-server) and [Calendar API scopes](https://developers.google.com/workspace/calendar/api/auth).
 
