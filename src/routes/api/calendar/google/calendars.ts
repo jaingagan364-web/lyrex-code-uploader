@@ -4,7 +4,7 @@ import {
   createServerSupabase,
   decryptRefreshToken,
   GOOGLE_CALENDAR_LIST_FIELDS,
-  getBusinessCalendarAccess,
+  getBusinessCalendarSelectionAccess,
   refreshGoogleAccessToken,
   getSingleOwnedBusiness,
   isGoogleCalendarIntegrationAvailable,
@@ -107,7 +107,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
             }
           }
 
-          const { accessToken, calendarId, appointmentsCalendarId } = await getBusinessCalendarAccess(supabase, business.id);
+          const { accessToken, calendarId, appointmentsCalendarId } = await getBusinessCalendarSelectionAccess(supabase, business.id);
           const calendarItems = await listGoogleCalendarItems<{
             id: string;
             summary?: string;
