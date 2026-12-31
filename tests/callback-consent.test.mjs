@@ -486,6 +486,15 @@ test("accepts a broad range of everyday, colloquial, indirect, and multilingual 
     "Everything's fine by me.",
     "I'm more than happy to do that.",
     "That's a go from me.",
+    "I'd be happy to do that.",
+    "I'm good with you keeping my number.",
+    "I can sign off on that.",
+    "Thumbs up from me.",
+    "You're good to go.",
+    "I'm happy to proceed.",
+    "If you're asking, yes.",
+    "That's a green light.",
+
     "Haan.",
     "Si, claro.",
 
