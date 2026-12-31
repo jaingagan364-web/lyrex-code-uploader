@@ -19,7 +19,7 @@ declare
   v_wrong_owner_id uuid := gen_random_uuid();
   v_business_id uuid := gen_random_uuid();
   v_function regprocedure := to_regprocedure(
-    'public.save_business_google_calendar_connection_with_appointments_calendar(uuid,uuid,bigint,timestamp with time zone,text,text,text,text,text[])'
+    'public.save_business_google_calendar_connection_with_appointments_cale(uuid,uuid,bigint,timestamp with time zone,text,text,text,text,text[])'
   );
   v_security_definer boolean;
   v_search_path text[];
@@ -95,7 +95,7 @@ begin
   ) values ('appointments-calendar-fixture@example.test');
 
   v_invalid_result :=
-    public.save_business_google_calendar_connection_with_appointments_calendar(
+    public.save_business_google_calendar_connection_with_appointments_cale(
       v_business_id,
       v_owner_id,
       7,
@@ -124,7 +124,7 @@ begin
   end if;
 
   v_wrong_owner_result :=
-    public.save_business_google_calendar_connection_with_appointments_calendar(
+    public.save_business_google_calendar_connection_with_appointments_cale(
       v_business_id,
       v_wrong_owner_id,
       7,
@@ -143,7 +143,7 @@ begin
     );
 
   v_stale_generation_result :=
-    public.save_business_google_calendar_connection_with_appointments_calendar(
+    public.save_business_google_calendar_connection_with_appointments_cale(
       v_business_id,
       v_owner_id,
       6,
@@ -173,7 +173,7 @@ begin
   end if;
 
   v_saved_result :=
-    public.save_business_google_calendar_connection_with_appointments_calendar(
+    public.save_business_google_calendar_connection_with_appointments_cale(
       v_business_id,
       v_owner_id,
       7,
