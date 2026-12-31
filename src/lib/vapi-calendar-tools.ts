@@ -3,6 +3,7 @@ import { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import { fetchVapiAssistant } from "./vapi-assistant-runtime.ts";
 export { fetchVapiAssistant };
 import { getVapiCalendarToolConfiguration } from "./vapi-calendar-tool-config.ts";
+import { normalizeCustomerPhone } from "./customer-callback-phone.ts";
 export { vapiToolCallIdempotency } from "@/lib/vapi-tool-idempotency";
 import {
   getBusinessCalendarAccess,
@@ -12,7 +13,6 @@ import {
 import { hasConfirmedCallbackStorageConsent, verifySpokenCallbackConsent } from "@/lib/callback-consent";
 import {
   getEffectiveBookingCustomerName,
-  isDesignatedStagingTestCallbackPhone,
   isFebilyStagingVerificationBusiness,
 } from "@/lib/staging-test-phone";
 import {
@@ -107,55 +107,6 @@ async function markBookingUncertain(
  * This checks numbering-plan structure and known reserved fictional ranges, not
  * whether a subscriber has actually been assigned the number.
  */
-function normalizeCustomerPhone(
-  value: unknown,
-  allowDesignatedStagingTestPhone = false,
-): { ok: true; phone: string } | { ok: false; reason: "invalid" | "reserved_example" } {
-  const raw = typeof value === "string"
-    ? value.trim()
-    : typeof value === "number" && Number.isSafeInteger(value) && value >= 0
-      ? String(value)
-      : "";
-  if (!raw || raw.length > 40) return { ok: false, reason: "invalid" };
-
-  const compact = raw.replace(/[().\s-]/g, "");
-  if (!/^\+?\d+$/.test(compact)) return { ok: false, reason: "invalid" };
-
-  let nationalNumber: string;
-  if (compact.startsWith("+")) {
-    if (!compact.startsWith("+1")) return { ok: false, reason: "invalid" };
-    nationalNumber = compact.slice(2);
-  } else if (compact.length === 11 && compact.startsWith("1")) {
-    nationalNumber = compact.slice(1);
-  } else {
-    nationalNumber = compact;
-  }
-
-  if (nationalNumber.length !== 10) return { ok: false, reason: "invalid" };
-
-  const areaCode = nationalNumber.slice(0, 3);
-  const exchangeCode = nationalNumber.slice(3, 6);
-  const lineNumber = nationalNumber.slice(6);
-  const isValidNanpCode = (code: string) => /^[2-9](?!11)\d{2}$/.test(code);
-
-  if (!isValidNanpCode(areaCode) || !isValidNanpCode(exchangeCode) || areaCode === "555") {
-    return { ok: false, reason: "invalid" };
-  }
-
-  // NANPA reserves 555-0100 through 555-0199 as non-working fictional numbers.
-  if (exchangeCode === "555" && lineNumber >= "0100" && lineNumber <= "0199") {
-    if (
-      allowDesignatedStagingTestPhone &&
-      nationalNumber === "2025550143" &&
-      isDesignatedStagingTestCallbackPhone(value)
-    ) {
-      return { ok: true, phone: "+1" + nationalNumber };
-    }
-    return { ok: false, reason: "reserved_example" };
-  }
-
-  return { ok: true, phone: "+1" + nationalNumber };
-}
 
 type BusyPeriod = { start: Date; end: Date };
 
