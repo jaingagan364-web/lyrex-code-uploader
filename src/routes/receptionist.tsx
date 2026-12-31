@@ -47,6 +47,8 @@ type ReceptionistCapabilities = {
   receptionistProvisioningEnabled?: boolean;
   receptionistProfileSyncEnabled?: boolean;
   canProvisionReceptionist?: boolean;
+  assistantMigrationEnabled?: boolean;
+  canMigrateAssistant?: boolean;
   receptionistProvisioningStatus?: string | null;
   error?: string;
 };
@@ -72,6 +74,8 @@ function ReceptionistPage() {
   const [message, setMessage] = useState("");
   const [muted, setMuted] = useState(false);
   const [canProvision, setCanProvision] = useState(false);
+  const [canMigrateAssistant, setCanMigrateAssistant] = useState(false);
+  const [assistantMigrationEnabled, setAssistantMigrationEnabled] = useState(false);
   const [canSyncProfile, setCanSyncProfile] = useState(false);
   const [voiceSessionEnabled, setVoiceSessionEnabled] = useState(false);
   const [receptionistProvisioningEnabled, setReceptionistProvisioningEnabled] = useState(false);
@@ -115,6 +119,8 @@ function ReceptionistPage() {
         setCanSyncProfile(capabilities.receptionistProfileSyncEnabled === true);
         setReceptionistProvisioningEnabled(capabilities.receptionistProvisioningEnabled === true);
         setCanProvision(capabilities.canProvisionReceptionist === true);
+        setAssistantMigrationEnabled(capabilities.assistantMigrationEnabled === true);
+        setCanMigrateAssistant(capabilities.canMigrateAssistant === true);
         setPhase("idle");
       } catch {
         if (cancelled) return;
@@ -470,6 +476,53 @@ function ReceptionistPage() {
     }
   }
 
+  async function migrateExistingReceptionist() {
+    if (!assistantMigrationEnabled || !canMigrateAssistant || phase === "provisioning") return;
+    if (!window.confirm(
+      "Create and verify a new Apex/business-specific assistant in the current Staging Vapi organization? The existing assistant will not be deleted. Febily will switch the business mapping only after the new assistant passes verification. No call will be placed."
+    )) {
+      return;
+    }
+
+    setPhase("provisioning");
+    setMessage("Migrating the existing receptionist to the new Staging Vapi organization...");
+    try {
+      const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError || !sessionData.session?.access_token) {
+        setPhase("signed-out");
+        return;
+      }
+
+      const response = await fetch("/api/vapi/provision", {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          authorization: `Bearer ${sessionData.session.access_token}`,
+        },
+        body: JSON.stringify({ migration: true }),
+      });
+      const result = (await response.json().catch(() => ({}))) as ProvisionResponse;
+      if (!response.ok) {
+        throw new Error(result.error || "Could not migrate the existing receptionist.");
+      }
+
+      setCanMigrateAssistant(false);
+      setPhase("idle");
+      setMessage(
+        result.message ||
+          "The new Staging assistant was verified and linked. The previous assistant was left untouched.",
+      );
+    } catch (error) {
+      setPhase("error");
+      setMessage(
+        error instanceof Error
+          ? error.message
+          : "Could not migrate the existing receptionist. Its previous mapping has been preserved.",
+      );
+      setCanMigrateAssistant(true);
+    }
+  }
+
   async function syncReceptionistProfile() {
     if (!canSyncProfile) {
       setMessage("Assistant profile sync is disabled in this environment. Your saved business details have not been changed.");
@@ -690,6 +743,18 @@ function ReceptionistPage() {
                 {phase === "provisioning"
                   ? "Creating receptionist..."
                   : "Create my receptionist"}
+              </button>
+            )}
+            {canMigrateAssistant && assistantMigrationEnabled && phase !== "signed-out" && !isInCall && (
+              <button
+                type="button"
+                onClick={migrateExistingReceptionist}
+                disabled={isBusy}
+                className="rounded-xl border border-emerald-300/40 px-5 py-3 text-sm font-semibold text-emerald-200 hover:bg-emerald-300/10 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                {phase === "provisioning"
+                  ? "Migrating receptionist..."
+                  : "Migrate receptionist to new Vapi organization"}
               </button>
             )}
             {canSyncProfile && phase !== "signed-out" && !isInCall && (
