@@ -18,36 +18,33 @@ test("Google account switching cannot overwrite an undisconnected stored refresh
   assert.ok(helper.includes("export function requiresGoogleAccountDisconnectBeforeSwitch("));
   assert.ok(googleCalendarCallback.includes("requiresGoogleAccountDisconnectBeforeSwitch("));
   const guardIndex = googleCalendarCallback.indexOf("requiresGoogleAccountDisconnectBeforeSwitch(");
-  const saveIndex = googleCalendarCallback.indexOf('rpc(\n            "save_business_google_calendar_connection"', guardIndex);
+  const saveIndex = googleCalendarCallback.indexOf('rpc(\n            "save_business_google_calendar_connection_with_appointments_calendar"', guardIndex);
   assert.ok(guardIndex >= 0 && saveIndex > guardIndex);
   assert.ok(googleCalendarCallback.includes('"existing_google_account_must_be_disconnected"'));
   assert.ok(setupRoute.includes("A different Google account is already connected. Disconnect the existing Google Calendar connection first"));
 });
 
-test("Google Calendar availability omits private metadata; exact booking reconciliation retrieves only Febily markers", () => {
-  assert.ok(googleCalendarServer.includes(
-    '  "items(id,start,end,status,transparency),nextPageToken";',
-  ));
-  assert.ok(googleCalendarServer.includes(
-    '  "items(id,start,end,status,transparency,extendedProperties(private)),nextPageToken";',
-  ));
-  assert.ok(calendarTools.includes("fields: extraParams.privateExtendedProperty"));
-  assert.ok(calendarTools.includes("GOOGLE_CALENDAR_BOOKING_RECONCILIATION_FIELDS"));
-  assert.ok(calendarTools.includes("GOOGLE_CALENDAR_EVENTS_FIELDS"));
-  assert.ok(calendarTools.includes('maxResults: "250"'));
-  const reconciliationLookup = calendarTools.indexOf('privateExtendedProperty: "febilyBookingKey=" + idempotencyKey');
-  assert.ok(reconciliationLookup >= 0);
+test("Google Calendar availability uses free/busy only and writes exact booking events to Febily's own calendar", () => {
+  assert.ok(calendarTools.includes('    "/freeBusy",'));
+  assert.ok(calendarTools.includes("items: calendarIds.map((id) => ({ id }))"));
+  assert.ok(calendarTools.includes("[calendarAccess.calendarId, calendarAccess.appointmentsCalendarId]"));
+  assert.ok(calendarTools.includes('GOOGLE_EVENTS_BASE + encodeURIComponent(calendarAccess.appointmentsCalendarId) + "/events"'));
+  assert.ok(calendarTools.includes('encodeURIComponent(calendarAccess.appointmentsCalendarId) + "/events/" + encodeURIComponent(idempotencyKey)'));
   assert.ok(calendarTools.includes('privateProperties?.["febilyBusinessId"] !== business.id'));
   assert.ok(calendarTools.includes('privateProperties?.["customerName"] !== customerName'));
-  assert.ok(!calendarTools.includes("existingEvent.summary"));
+  assert.ok(!calendarTools.includes("listEvents("));
+  assert.ok(!calendarTools.includes("GOOGLE_CALENDAR_EVENTS_FIELDS"));
+  assert.ok(googleCalendarServer.includes("findOrCreateFebilyAppointmentsCalendar"));
+  assert.ok(googleCalendarServer.includes('description: marker'));
+  assert.ok(googleCalendarServer.includes("appointments_calendar_id"));
 });
 
 test("Google Calendar list requests are limited to metadata used by setup", () => {
   assert.ok(googleCalendarServer.includes(
-    '  "items(id,summary,primary,timeZone,accessRole),nextPageToken";',
+    '  "items(id,summary,description,primary,timeZone,accessRole),nextPageToken";',
   ));
   assert.ok(googleCalendarServer.includes(
-    '  "items(id,accessRole,primary),nextPageToken";',
+    '  "items(id,description,accessRole,primary),nextPageToken";',
   ));
   assert.ok(googleCalendarServer.includes("export async function listGoogleCalendarItems<T>("));
   assert.ok(googleCalendarServer.includes("fields,"));
@@ -72,13 +69,12 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("calendarConsentAcknowledged, setCalendarConsentAcknowledged"));
   assert.ok(normalizedSetupRoute.includes("Google Calendar access"));
   assert.ok(normalizedSetupRoute.includes("account email and calendar list"));
-  assert.ok(normalizedSetupRoute.includes("event start/end times and status"));
-  assert.ok(normalizedSetupRoute.includes("status—not titles, descriptions, attendees or locations"));
-  assert.ok(normalizedSetupRoute.includes("Only when reconciling a possible retry of a Febily-created booking"));
-  assert.ok(normalizedSetupRoute.includes("look up the exact Febily private booking key and read Febily's private markers for that matching event"));
-  assert.ok(normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
-  assert.ok(normalizedSetupRoute.includes("all calendars your account can access"));
-  assert.ok(normalizedSetupRoute.includes("bookings only in the calendar selected for this business"));
+  assert.ok(normalizedSetupRoute.includes("busy time ranges from the salon calendar you select"));
+  assert.ok(normalizedSetupRoute.includes("separate secondary calendar created by Febily"));
+  assert.ok(normalizedSetupRoute.includes("<code>calendar.events.freebusy</code>"));
+  assert.ok(normalizedSetupRoute.includes("<code>calendar.app.created</code>"));
+  assert.ok(normalizedSetupRoute.includes("Febily does not write appointments into your existing salon calendar"));
+  assert.ok(!normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
   assert.ok(normalizedSetupRoute.includes("requested service/date and availability"));
   assert.ok(normalizedSetupRoute.includes("not Google credentials or full calendar events"));
   assert.ok(normalizedSetupRoute.includes("encrypt the refresh token"));
@@ -92,11 +88,11 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
 
 test("Privacy Policy documents Google data use, sharing, safeguards, deletion and Limited Use", () => {
   assert.ok(privacyPolicy.includes("verified connected Google account email"));
-  assert.ok(privacyPolicy.includes("<code>calendar.events</code>"));
-  assert.ok(privacyPolicy.includes("allows an app to view and edit events on all"));
-  assert.ok(privacyPolicy.includes("calendars the connected Google account can access"));
-  assert.match(privacyPolicy, /event\s+titles, descriptions, attendee details, or locations/);
-  assert.ok(privacyPolicy.includes("lookup filtered by that exact Febily booking key"));
+  assert.ok(privacyPolicy.includes("<code>calendar.events.freebusy</code>"));
+  assert.ok(privacyPolicy.includes("<code>calendar.app.created</code>"));
+  assert.ok(privacyPolicy.includes("separate secondary calendar created by"));
+  assert.ok(privacyPolicy.includes("Febily Appointments"));
+  assert.ok(privacyPolicy.includes("free/busy time ranges from the"));
   assert.ok(privacyPolicy.includes("retrieves only Febily's private booking markers for the matching event"));
   assert.ok(privacyPolicy.includes("does not request the event title, description, attendees, or location"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
@@ -128,7 +124,7 @@ test("Calendar reconciliation promotes expired creating holds before looking up 
 
 test("uncertain Calendar release requires an exact 404, settling window, and current connection generation", () => {
   const eventLookup = calendarReconciliationRoute.indexOf(
-    "`/calendars/${encodeURIComponent(hold.google_calendar_id)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`",
+    "`/calendars/${encodeURIComponent(calendarAccess.appointmentsCalendarId)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`",
   );
   const notFoundOnly = calendarReconciliationRoute.indexOf(
     "googleStatus(error) !== 404",
@@ -199,7 +195,7 @@ test("pending Calendar selection is owner-scoped and exposes only writable unass
   assert.ok(calendarListRoute.includes("refreshGoogleAccessToken"));
   assert.ok(calendarListRoute.includes("available: !assigned.has(resourceKey)"));
   assert.ok(calendarSelectRoute.includes('from("business_calendar_pending_connections")'));
-  assert.ok(calendarSelectRoute.includes('"save_business_google_calendar_connection"'));
+  assert.ok(calendarSelectRoute.includes('"save_business_google_calendar_connection_with_appointments_calendar"'));
   assert.ok(calendarSelectRoute.includes("pendingDeleteError"));
   assert.ok(setupRoute.includes('status.pendingSelection ? "pending_selection" : "connected"'));
   assert.ok(setupRoute.includes('calendarStatus === "pending_selection"'));
