@@ -50,7 +50,7 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
   assert.equal(CURRENT_TERMS_VERSION, "2026-12-24-v4");
   assert.equal(CURRENT_PRIVACY_VERSION, "2026-12-31-v1");
   assert.ok(privacyPolicy.includes('updated="December 31, 2026"'));
-  assert.ok(termsPage.includes('updated="December 31, 2026"'));
+  assert.ok(termsPage.includes('updated="December 24, 2026"'));
   assert.ok(privacyPolicy.includes("server-side account record, together with the acceptance time recorded by our server"));
 });
 
@@ -126,7 +126,7 @@ test("legal acceptance validation fails closed for missing, stale, malformed, or
     privacy_version: "2026-12-22",
     accepted_at: "2026-12-22T00:00:00.000Z",
   }), false);
-  // The previous Privacy v2 must not satisfy the current v3 requirement.
+  // The previous Privacy v3 must not satisfy the current v1 requirement.
   assert.equal(hasCurrentLegalAcceptance({
     terms_version: "2026-12-24-v4",
     privacy_version: "2026-12-23-v2",
