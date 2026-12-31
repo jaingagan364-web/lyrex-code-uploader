@@ -202,7 +202,10 @@ test("pending Calendar selection is owner-scoped and exposes only writable unass
   assert.ok(calendarListRoute.includes("refreshGoogleAccessToken"));
   assert.ok(calendarListRoute.includes("available: !assigned.has(resourceKey)"));
   assert.ok(calendarSelectRoute.includes('from("business_calendar_pending_connections")'));
-  assert.ok(calendarSelectRoute.includes('"save_business_google_calendar_connection_with_appointments_cale"'));
+  const appointmentsCalendarRpcName = "save_business_google_calendar_connection_with_appointments_cale";
+  assert.equal(appointmentsCalendarRpcName.length, 63);
+  assert.ok(calendarSelectRoute.includes(`"${appointmentsCalendarRpcName}"`));
+  assert.ok(!calendarSelectRoute.includes("save_business_google_calendar_connection_with_appointments_calendar"));
   assert.ok(calendarSelectRoute.includes("pendingDeleteError"));
   assert.ok(setupRoute.includes('status.pendingSelection ? "pending_selection" : "connected"'));
   assert.ok(setupRoute.includes('calendarStatus === "pending_selection"'));
