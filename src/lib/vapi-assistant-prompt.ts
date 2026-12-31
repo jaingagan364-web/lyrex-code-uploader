@@ -170,7 +170,7 @@ export function buildBusinessReceptionistPrompt(
                 "- If the caller says no, declines, or withdraws permission at any point, the staging booking is cancelled for the rest of this call. Say that nothing was saved or booked, and do not attempt to restart verification or booking in the same call.",
               ]
             : [
-                "- After collecting the number, make ONE concise recap of the service, date, time, customer name, and complete callback number in natural US grouping. Ask whether those details and the number are correct. Wait for the caller to confirm before asking permission.",
+                "- After collecting the number, make ONE concise recap of the service, date, time, customer name, and complete callback number. Read a US number in natural US grouping; read an international number with its explicit country calling code. Ask whether those details and the complete number are correct. Wait for the caller to confirm before asking permission.",
               ]),
           ...(stagingTestPhoneEnabled
             ? [
