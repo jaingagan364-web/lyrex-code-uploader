@@ -1,4 +1,4 @@
-export type DeploymentEnvironment = "production" | "preview" | "development";
+export type DeploymentEnvironment = "production" | "preview" | "development" | "staging";
 
 /**
  * Resolve deployment context without allowing a stale variable from another
@@ -18,6 +18,7 @@ export function getDeploymentEnvironment(
   const candidate = isNetlifyRuntime ? app : (vercel || app);
 
   if (candidate === "production") return "production";
+  if (candidate === "staging") return "staging";
   if (candidate === "preview" || candidate === "deploy-preview") return "preview";
   if (candidate === "development" || candidate === "dev") return "development";
   return undefined;
