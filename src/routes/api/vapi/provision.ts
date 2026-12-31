@@ -294,7 +294,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
           let canProvisionReceptionist = false;
           let canMigrateAssistant = false;
           let receptionistProvisioningStatus: string | null = null;
-          if (provisioningEnabled) {
+          if (provisioningEnabled || assistantMigrationEnabled) {
             const { data: businesses, error: businessError } = await supabase
               .from("businesses")
               .select("id,vapi_assistant_id,vapi_provisioning_status,vapi_provisioning_started_at")
@@ -326,7 +326,9 @@ export const Route = createFileRoute("/api/vapi/provision")({
                 typeof business.vapi_assistant_id === "string" &&
                 Boolean(business.vapi_assistant_id.trim());
               canProvisionReceptionist =
-                subscriptions?.length === 1 && !assistantAlreadyLinked;
+                provisioningEnabled &&
+                subscriptions?.length === 1 &&
+                !assistantAlreadyLinked;
               canMigrateAssistant =
                 assistantMigrationEnabled &&
                 subscriptions?.length === 1 &&
@@ -533,7 +535,10 @@ export const Route = createFileRoute("/api/vapi/provision")({
               `/assistant/${encodeURIComponent(templateAssistantId)}`,
               privateKey,
             );
-            if (template.orgId && template.orgId !== orgId) {
+            if (
+              (isAssistantMigration && template.orgId !== orgId) ||
+              (template.orgId && template.orgId !== orgId)
+            ) {
               throw new Error("The Vapi template belongs to a different organization.");
             }
 
@@ -547,7 +552,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
                 // decrypted and refreshed before telling the assistant that
                 // live booking is available.
                 await getBusinessCalendarAccess(supabase, business.id);
-              } catch (calendarAccessError) {
+              } catch {
                 if (isAssistantMigration) {
                   throw new Error("The saved Staging Google Calendar connection could not be verified. The old assistant mapping was preserved.");
                 }
