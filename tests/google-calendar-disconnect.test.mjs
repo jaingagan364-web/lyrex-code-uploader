@@ -165,7 +165,7 @@ test("fences an in-flight OAuth callback against disconnect, including when no c
   assert.ok(connectSource.includes("connection_generation: generationRecord.generation"));
   assert.ok(callbackSource.includes('.select("business_id,owner_id,connection_generation,created_at")'));
   assert.ok(callbackSource.includes("p_oauth_state_created_at: stateRecord.created_at"));
-  assert.ok(callbackSource.includes('rpc(\n            "save_business_google_calendar_connection_with_appointments_calendar"'));
+  assert.ok(callbackSource.includes('rpc(\n            "save_business_google_calendar_connection_with_appointments_cale"'));
   assert.ok(callbackSource.includes("p_expected_generation: stateRecord.connection_generation"));
   assert.ok(!callbackSource.includes('.from("business_calendar_connections")\n            .upsert({'));
   assert.ok(disconnectSource.includes('rpc(\n            "begin_business_google_calendar_disconnect"'));
