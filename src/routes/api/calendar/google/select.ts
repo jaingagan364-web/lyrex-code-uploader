@@ -1,5 +1,6 @@
 import {
   canUseCalendarForFreeBusy,
+  isFebilyAppointmentsCalendar,
   createServerSupabase,
   decryptRefreshToken,
   GOOGLE_CALENDAR_SELECT_FIELDS,
@@ -87,11 +88,11 @@ export const Route = createFileRoute("/api/calendar/google/select")({
             }
             const accessToken = await refreshGoogleAccessToken(decryptRefreshToken(pending.refresh_token_encrypted));
             const calendarItems = await listGoogleCalendarItems<{
-              id: string; accessRole?: string; primary?: boolean;
+              id: string; accessRole?: string; primary?: boolean; description?: string;
             }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
             const chosen = calendarItems.find((item) =>
               item.id === body.calendarId &&
-              (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
+              (!isFebilyAppointmentsCalendar(item.description) && (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true))
             );
             if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
 
@@ -160,7 +161,7 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
           const chosen = calendarItems.find((item) =>
             item.id === body.calendarId &&
-            (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
+            (!isFebilyAppointmentsCalendar(item.description) && (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true))
           );
           if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
 
