@@ -556,3 +556,11 @@ Webhook retry policy: transient 5xx/network failures use exponential backoff; 40
 - The assistant now asks one clear standalone question: “Is it okay if we keep this number only to contact you about this appointment?”
 - The server interprets the customer's next reply in that question context, accepting everyday affirmative constructions such as “that's fine,” “sounds good,” “go for it,” “no issue,” “by all means,” and equivalent direct agreement. Customers do not need to say “consent”, “save”, or “store”.
 - Hesitation, ambiguity, questions, conditional permission, or refusal still fail closed. A yes followed by a limitation or refusal is not permission. The exact booking-detail confirmation and full callback-number read-back remain separate requirements.
+
+
+## December 31, 2026 — expanded contextual spoken affirmative coverage
+
+- Callback permission is evaluated as the caller's answer to a preceding standalone appointment-only permission question (or a required booking-detail recap), not as an isolated keyword.
+- The recognition matrix covers casual US English, filler-prefixed answers, contractions, indirect agreement, common ASR spellings, negative-looking affirmative idioms such as “no problem” and “I don't mind”, and common short Spanish, French, German, Portuguese and Hindi affirmative forms.
+- The examples are regression fixtures, not a required script and not an exhaustive dictionary. Refusals, uncertainty, unrelated answers, questions, sarcasm/dismissive “whatever”, broad-purpose requests, and affirmative-plus-condition/refusal combinations remain rejected. Common multilingual contrast/refusal words are checked after affirmative idioms so “no problem, but don't keep it” cannot pass.
+- No new model provider or per-call classification API was added. The existing server-side transcript gate remains deterministic and does not send customer transcripts to another AI provider or add inference charges. This is broader natural-language pattern coverage, not a claim that a finite rule set understands every sentence or language.
