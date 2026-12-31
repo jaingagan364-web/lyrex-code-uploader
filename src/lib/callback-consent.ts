@@ -166,41 +166,52 @@ function isAffirmativeBookingInstruction(normalized: string): boolean {
 
 function isClearNaturalAffirmativeReply(text: string): boolean {
   const normalized = text
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
-    .replace(/[’]/g, "'")
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
     .replace(/[.,!;:]+/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 
   if (!normalized || text.includes("?")) return false;
 
-  const hasConditionalOrRefusal = (value: string) =>
-    /\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|probably|likely|i think|i believe|i guess|i suppose|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(value);
+  // Strip conversational lead-ins, not hesitation. "Well, that's fine" and
+  // "Honestly, go ahead" are affirmative; "I guess that's fine" is not.
+  const reply = normalized
+    .replace(/^(?:(?:well|so|uh|um|erm|i mean|honestly|to be honest|look|listen|right then)\b[\s,.-]*)+/i, "")
+    .trim();
+  if (!reply) return false;
 
-  // These phrases begin with a negation word but are ordinary affirmative
-  // idioms. Remove only the idiom before checking the rest for a refusal or
-  // condition (for example, "No problem, but don't save it" still fails).
+  const hasConditionalOrRefusal = (value: string) =>
+    /\b(?:no|not|don't|do not|didn't|did not|cannot|can't|won't|wouldn't|shouldn't|should not|rather not|maybe|perhaps|possibly|probably|likely|i think|i believe|i guess|i suppose|not sure|unsure|depends|unless|except|only if|as long as|provided that|but|however|instead|rather than)\b/.test(value);
+
+  // Negative-looking idioms that are affirmative in ordinary conversation.
+  // Only the idiom itself is exempted: "no problem, but don't keep it" still
+  // fails because the remainder contains a limitation/refusal.
   const affirmativeNoIdioms =
-    /^(?:no problem|no worries|no issue|no issues|no objection|no objections|not a problem|not an issue|i have no problem|i have no issue|i have no objection|i don't mind|i do not mind)\b/;
-  const noIdiomMatch = normalized.match(affirmativeNoIdioms);
+    /^(?:no\s+(?:problem|problems|worries?|issue|issues|objection|objections|qualms|complaints|sweat|bother|big\s+deal|biggie|brainer)|not\s+(?:a\s+problem|an?\s+issue|a\s+bother|bad|too\s+bad|opposed|against\s+that|against\s+it|bothered|fussed)|i\s+(?:have\s+)?no\s+(?:problem|problems|issue|issues|objection|objections|qualms|concerns)|i\s+(?:don't|do\s+not)\s+mind|i\s+(?:can't|cannot)\s+see\s+why\s+not|i\s+don't\s+see\s+(?:any\s+)?(?:problem|issue|reason\s+not\s+to)|i\s+do\s+not\s+see\s+(?:any\s+)?(?:problem|issue|reason\s+not\s+to)|there(?:'s| is)\s+no\s+(?:problem|issue)|nothing\s+(?:wrong|bad)\s+with\s+(?:that|it)|does(?:n't| not)\s+bother\s+me|it\s+does(?:n't| not)\s+bother\s+me|i\s+wouldn't\s+object|i\s+would\s+not\s+object|i\s+am\s+not\s+opposed|i'm\s+not\s+opposed|no\s+hay\s+problema|no\s+me\s+importa|sin\s+problema|pas\s+de\s+probleme|pas\s+de\s+souci|kein\s+problem|sem\s+problema|koi\s+(?:problem|dikkat)\s+nahi)\b/;
+  const noIdiomMatch = reply.match(affirmativeNoIdioms);
   if (noIdiomMatch) {
     return !hasConditionalOrRefusal(
-      normalized.slice(noIdiomMatch[0].length).trim(),
+      reply.slice(noIdiomMatch[0].length).trim(),
     );
   }
 
-  if (hasConditionalOrRefusal(normalized)) return false;
+  if (hasConditionalOrRefusal(reply)) return false;
 
-  // Once the assistant has asked a standalone, scoped permission question,
-  // an ordinary affirmative at the start of the reply answers that question.
-  // The caller does not have to repeat the words "save", "store", or "consent".
+  // Short conversational affirmatives and common ASR spellings.
   const affirmativeLead =
-    /^(?:yes|yeah|yep|yup|sure|absolutely|definitely|certainly|of course|okay|ok|all right|alright|great|perfect|fine|correct|right|exactly|agreed|you bet|sure thing)\b/;
-  if (affirmativeLead.test(normalized)) return true;
+    /^(?:yes|yeah|yea|yep|yup|yup\s+yup|yess?ir|yes\s+ma'?am|yeah\s+man|yeah\s+sure|sure|sure\s+thing|absolutely|definitely|certainly|decidedly|of\s+course|course|okay|ok(?:ay)?|all\s+right|alright|alrighty|right|great|perfect|fine|correct|exactly|agreed|affirmative|indeed|you\s+bet(?:cha)?|you\s+got\s+it|you\s+know\s+it|most\s+certainly|without\s+a\s+doubt|100\s*(?:percent|per\s+cent)|one\s+hundred\s+percent|uh\s*huh|mm+\s*hmm+|mhm|mmhm|mmm?\s*hm|yuh|si|claro|por\s+supuesto|de\s+acuerdo|esta\s+bien|vale|adelante|perfecto|oui|bien\s+sur|d'accord|allez-y|ja|ja\s+wohl|naturlich|einverstanden|sim|com\s+certeza|tudo\s+bem|pode\s+fazer|haan(?:\s+ji)?|hanji|bilkul|theek\s+hai|thik\s+hai)\b/;
+  if (affirmativeLead.test(reply)) return true;
 
+  // Direct agreement, comfort, approval, or permission. This runs only after
+  // the transcript verifier has established that the caller is answering a
+  // standalone, appointment-only callback permission question or read-back.
   const naturalAgreement =
-    /^(?:(?:that(?:'s| is|'d be| will be)|it(?:'s| is)|this is)\s+(?:(?:really|totally|absolutely|perfectly|completely)\s+)?(?:fine|okay|ok|all right|alright|good|great|perfect|cool|acceptable)|(?:that sounds|sounds|looks|seems)\s+(?:(?:really|pretty|totally|absolutely)\s+)?(?:fine|okay|ok|good|great|perfect|right)|(?:that works(?: for me)?|works for me|fine by me|good by me|all good|it's all good|it is all good)|(?:(?:i'm|i am|i'd be|i would be)\s+(?:(?:really|totally|absolutely)\s+)?(?:fine|okay|ok|good|happy|comfortable|cool)\s+(?:with that|with it|with you doing that|for you to do that))|(?:go ahead|go for it|please do|feel free|be my guest|by all means|you do what you need to do|do what you need to do|do whatever you need to do|you can do that|you may do that))\b/;
-  return naturalAgreement.test(normalized);
+    /^(?:(?:that(?:'s| is|'d be| will be| would be)|it(?:'s| is| would be)|this is|that's gonna be|that will be|that would be)\s+(?:(?:really|totally|absolutely|perfectly|completely|pretty|quite|more than)\s+)?(?:fine|okay|ok|all right|alright|good|great|perfect|cool|acceptable|reasonable|fair|no problem|no issue|not a problem|not an issue|not bad)|(?:it\s+)?(?:sounds?|looks?|seems?|feels?)\s+(?:(?:really|pretty|totally|absolutely|quite|very)\s+)?(?:fine|okay|ok|good|great|perfect|right|reasonable|fair|ideal|acceptable|alright|all right)(?:\s+to\s+me)?|(?:that\s+)?works(?:\s+(?:for me|on my end|for you|out))?|works\s+on\s+my\s+end|fine\s+(?:by|with|for)\s+me|good\s+(?:by|with)\s+me|all\s+good|it's\s+all\s+good|it\s+is\s+all\s+good|no\s+biggie|no\s+sweat|no\s+bother|no\s+drama|no\s+concerns?|no\s+qualms|no\s+objections?|nothing\s+to\s+worry\s+about|(?:(?:i'm|i am|i'd be|i would be|i feel)\s+(?:(?:really|totally|absolutely|perfectly|quite|very)\s+)?(?:fine|okay|ok|good|great|happy|glad|comfortable|cool|comfortable|down|game|up for it|all for it)\s+(?:with that|with it|with you doing that|for you to do that|for you to keep it|with you keeping it|with you using it|for that|to that))|(?:i'm|i am)\s+(?:happy|comfortable|fine|okay|cool)\s+for you to\s+(?:keep|use|save|retain|contact|call)|(?:i can|i could)\s+(?:work with that|live with that|get on board with that|go along with that)|(?:that makes sense|makes sense to me|fair enough|sounds fair|that's fair|that's reasonable|reasonable enough|i see your point|i see no issue|i don't see an issue|i don't see why not|i can't see why not|can't see why not|not an issue for me|not a problem for me|not an inconvenience|doesn't bother me|does not bother me|no objection from me|no concerns on my end|fine on my end|good on my end|works on my end|that'll do|that will do|that should work|that'd work|that would work|that suits me|suits me fine|that is acceptable|that's acceptable|i accept that|i agree|i approve|i authorize|i consent|you have my permission|you have my okay|you have my go ahead|i give you the green light|green light|consider it approved|consider it done|that's a deal|it's a deal|it is a deal|deal|done deal|done|settled|that's settled|all settled|let's do it|lets do it|let's go ahead|lets go ahead|go ahead|go right ahead|go straight ahead|go for it|go on then|please do|please go ahead|please proceed|feel free|be my guest|by all means|knock yourself out|carry on|crack on|proceed|you can go ahead|you can do that|you may do that|you're welcome to|you are welcome to|you have the green light|do what you need to do|do whatever you need to do|you do what you need to do|whatever you need to do is fine|happy for you to do that|i'm okay with you doing that|i am okay with you doing that|i'm fine with you doing that|i am fine with you doing that|i'm comfortable with you doing that|i am comfortable with you doing that|i don't mind if you do that|i do not mind if you do that|i don't mind you doing that|i do not mind you doing that|not fussed|not bothered|no hay problema|no me importa|sin problema|claro que si|esta bien|de acuerdo|por supuesto|pas de probleme|pas de souci|bien sur|d'accord|kein problem|einverstanden|sem problema|com certeza|tudo bem|pode fazer|koi dikkat nahi|koi problem nahi|theek hai|thik hai|haan ji|bilkul)\b/;
+  return naturalAgreement.test(reply);
 }
 
 function isClearConsentPermissionReply(text: string, questionText: string): boolean {
