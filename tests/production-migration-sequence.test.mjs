@@ -204,7 +204,7 @@ test("guarded local rehearsal applies the complete 36-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261228092816_google_calendar_pending_selection.sql"));
   assert.ok(scriptMigrations.includes("20261229160000_calendar_booking_connection_generation_fencing.sql"));
   assert.ok(scriptMigrations.includes("20261229170000_calendar_booking_live_write_lease_fencing.sql"));
-  assert.ok(scriptMigrations.includes("20261231170000_google_calendar_app_created_appointments_calendar.sql"));
+  assert.ok(scriptMigrations.includes("20261231175449_google_calendar_app_created_appointments_calendar.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
