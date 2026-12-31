@@ -12,6 +12,10 @@ const callbackSource = readFileSync(
   new URL("../src/routes/api/calendar/google/callback.ts", import.meta.url),
   "utf8",
 );
+const connectSource = readFileSync(
+  new URL("../src/routes/api/calendar/google/connect.ts", import.meta.url),
+  "utf8",
+);
 
 test("requests only non-sensitive Calendar scopes used by the split availability/appointments design", () => {
   assert.deepEqual(GOOGLE_CALENDAR_REQUIRED_SCOPES, [
@@ -28,10 +32,8 @@ test("requests only non-sensitive Calendar scopes used by the split availability
     GOOGLE_CALENDAR_SCOPES.includes("https://www.googleapis.com/auth/calendar.events"),
     false,
   );
-  assert.equal(
-    callbackSource.includes('include_granted_scopes", "true"'),
-    false,
-  );
+  assert.ok(connectSource.includes('authorization.searchParams.set("include_granted_scopes", "false")'));
+  assert.ok(!connectSource.includes('authorization.searchParams.set("include_granted_scopes", "true")'));
 });
 
 test("uses the exact requested scopes when OAuth omits the optional scope response", () => {
