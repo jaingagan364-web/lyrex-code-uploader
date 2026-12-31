@@ -58,6 +58,9 @@ test("Google Calendar list requests are limited to metadata used by setup", () =
   // Both setup routes must use the same bounded paginator and retain their
   // least-data field masks instead of issuing a truncated first-page request.
   assert.ok(calendarListRoute.includes("GOOGLE_CALENDAR_LIST_FIELDS"));
+  assert.ok(calendarListRoute.includes("getBusinessCalendarSelectionAccess"));
+  assert.ok(googleCalendarServer.includes("getBusinessCalendarSelectionAccess"));
+  assert.ok(googleCalendarServer.includes("appointments_calendar_not_ready"));
   assert.ok(calendarListRoute.includes("listGoogleCalendarItems<"));
   assert.ok(calendarListRoute.includes(">(accessToken, GOOGLE_CALENDAR_LIST_FIELDS)"));
   assert.ok(!calendarListRoute.includes("googleCalendarRequest<"));
