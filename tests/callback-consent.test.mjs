@@ -409,6 +409,13 @@ test("requires the full international country code in the spoken callback-number
   ];
 
   assert.equal(isCallbackReadBackQuestion(completeReadBack[1], "919340286449"), true);
+  assert.equal(
+    isCallbackReadBackQuestion(
+      "The callback number is plus 91 93402 86449. Is that correct?",
+      "919340286449",
+    ),
+    true,
+  );
   assert.equal(isCallbackReadBackQuestion(missingCountryCode[1], "919340286449"), false);
   assert.deepEqual(
     verifySpokenCallbackConsent(
