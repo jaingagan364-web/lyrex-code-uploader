@@ -111,6 +111,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
           const calendarItems = await listGoogleCalendarItems<{
             id: string;
             summary?: string;
+            description?: string;
             primary?: boolean;
             timeZone?: string;
             accessRole?: string;
