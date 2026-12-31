@@ -84,7 +84,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(!normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
   assert.ok(normalizedSetupRoute.includes("requested service/date and availability"));
   assert.ok(normalizedSetupRoute.includes("not Google credentials or your salon-calendar event content"));
-  assert.ok(normalizedSetupRoute.includes("encrypt the refresh token"));
+  assert.ok(normalizedSetupRoute.includes("encrypted refresh token"));
   assert.ok(normalizedSetupRoute.includes("not used for advertising, sale, credit or lending decisions"));
   assert.ok(normalizedSetupRoute.includes("I authorize Febily to use this Google Calendar data"));
   assert.ok(normalizedSetupRoute.includes("checked={calendarConsentAcknowledged}"));
