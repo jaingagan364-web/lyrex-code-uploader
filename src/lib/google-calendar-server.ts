@@ -276,6 +276,49 @@ export async function listGoogleCalendarItems<T>(
   );
 }
 
+/**
+ * Febily writes appointments to a secondary calendar created by this app.
+ * The stable description marker lets reconnects find and reuse the same
+ * calendar without creating a new one for every OAuth refresh.
+ */
+export async function findOrCreateFebilyAppointmentsCalendar(
+  accessToken: string,
+  businessId: string,
+  businessName: string,
+  timeZone: string,
+): Promise<string> {
+  const marker = "febily:appointments-calendar:" + businessId;
+  const existing = await listGoogleCalendarItems<{
+    id: string;
+    description?: string;
+  }>(accessToken, "items(id,description),nextPageToken");
+  const found = existing.find((calendar) => calendar.description === marker);
+  if (found?.id) return found.id;
+
+  const created = await googleCalendarRequest<{ id?: string }>(
+    "/calendars",
+    accessToken,
+    {
+      method: "POST",
+      body: JSON.stringify({
+        summary: businessName + " — Febily Appointments",
+        description: marker,
+        timeZone,
+      }),
+    },
+  );
+  if (typeof created.id !== "string" || !created.id) {
+    throw new Error("Google did not return the new Febily appointments calendar ID.");
+  }
+  return created.id;
+}
+
+export function canUseCalendarForFreeBusy(accessRole: unknown): boolean {
+  return ["freeBusyReader", "reader", "writer", "owner"].includes(
+    typeof accessRole === "string" ? accessRole : "",
+  );
+}
+
 export async function getBusinessCalendarAccess(
   supabase: ServerSupabase,
   businessId: string,
@@ -299,12 +342,18 @@ export async function getBusinessCalendarAccess(
 
   const { data: connection, error } = await supabase
     .from("business_calendar_connections")
-    .select("refresh_token_encrypted,calendar_id,connection_status,account_email")
+    .select("refresh_token_encrypted,calendar_id,appointments_calendar_id,connection_status,account_email")
     .eq("business_id", businessId)
     .maybeSingle();
   if (error) throw error;
   if (!connection || connection.connection_status !== "connected") {
     throw Object.assign(new Error("A Google Calendar must be connected first."), { code: "not_connected" });
+  }
+  if (typeof connection.appointments_calendar_id !== "string" || !connection.appointments_calendar_id) {
+    throw Object.assign(
+      new Error("The Febily appointments calendar has not been initialized. Reconnect Google Calendar to finish setup."),
+      { code: "appointments_calendar_not_ready" },
+    );
   }
 
   const refreshToken = decryptRefreshToken(connection.refresh_token_encrypted);
@@ -327,7 +376,10 @@ export async function getBusinessCalendarAccess(
     }
     return {
       accessToken,
+      // The selected salon calendar is used only for free/busy checks.
       calendarId: connection.calendar_id,
+      // Appointment events live in the separate calendar created and managed by Febily.
+      appointmentsCalendarId: connection.appointments_calendar_id,
       accountEmail: connection.account_email,
       connectionGeneration,
     };
@@ -355,7 +407,8 @@ export async function getBusinessCalendarAccess(
 }
 
 export const GOOGLE_CALENDAR_REQUIRED_SCOPES = [
-  "https://www.googleapis.com/auth/calendar.events",
+  "https://www.googleapis.com/auth/calendar.events.freebusy",
+  "https://www.googleapis.com/auth/calendar.app.created",
   "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
 ];
 
