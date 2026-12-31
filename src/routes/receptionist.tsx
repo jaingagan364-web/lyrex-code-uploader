@@ -86,11 +86,11 @@ function getSafeVapiErrorSummary(value: unknown): string | null {
   if (!raw?.trim()) return null;
 
   return raw
-    .replace(/Bearer\\s+[^\\s,;]+/gi, "Bearer [redacted]")
-    .replace(/\\beyJ[A-Za-z0-9_-]{10,}\\.[A-Za-z0-9_-]+\\.[A-Za-z0-9_-]+\\b/g, "[redacted token]")
-    .replace(/([?&](?:token|authorization|api[_-]?key)=)[^&\\s]+/gi, "$1[redacted]")
-    .replace(/[\\r\\n]+/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/Bearer\s+[^\s,;]+/gi, "Bearer [redacted]")
+    .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, "[redacted token]")
+    .replace(/([?&](?:token|authorization|api[_-]?key)=)[^&\s]+/gi, "$1[redacted]")
+    .replace(/[\r\n]+/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, 180) || null;
 }
