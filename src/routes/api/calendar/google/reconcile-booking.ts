@@ -117,20 +117,6 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
             }, 409);
           }
 
-          // The hold remains fenced to the salon's selected availability
-          // calendar and connected account. The event itself is read only from
-          // Febily's separate app-created appointments calendar.
-          if (
-            typeof hold.google_calendar_id !== "string" ||
-            typeof hold.google_calendar_account_email !== "string" ||
-            hold.google_calendar_id !== calendarAccess.calendarId ||
-            hold.google_calendar_account_email !== activeCalendarEmail
-          ) {
-            return json({
-              error: "This booking belongs to a different or older Google Calendar connection. Its time remains protected; reconnect the original account/calendar or contact support.",
-            }, 409);
-          }
-
           const eventQuery = new URLSearchParams({
             fields: "id,status,start,end,extendedProperties(private)",
           });
