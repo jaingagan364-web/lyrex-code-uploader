@@ -4,11 +4,11 @@
 **Project:** `Febily Calendar Production`  
 **OAuth publishing status:** In production  
 **Branding:** Google confirmed the Febily branding is verified and displayed to users.  
-**Sensitive-scope status:** The old `calendar.events` scope is still present in Cloud Console and must not be removed until the replacement Staging implementation is deployed and tested.
+**Data Access status — December 31:** The owner removed the old broad `calendar.events` scope in Google Auth Platform Data Access and saved the change. Verification centre now explicitly says verification is not required because the app requests no sensitive or restricted scopes. Branding status is verified and shown to users. No sensitive-scope verification submission is required.
 
 ## 1. Replacement scope set
 
-The Staging feature branch `feat/google-calendar-narrow-scopes` requests these scopes, plus `openid` and `email`:
+Current `main` requests these three Calendar scopes, plus `openid` and `email`:
 
 | Scope | Purpose |
 |---|---|
@@ -16,11 +16,11 @@ The Staging feature branch `feat/google-calendar-narrow-scopes` requests these s
 | `https://www.googleapis.com/auth/calendar.events.freebusy` | Read only busy time ranges from the salon-selected calendar and Febily Appointments calendar. |
 | `https://www.googleapis.com/auth/calendar.app.created` | Create a secondary calendar owned by Febily and manage appointment events only inside calendars created by this app. |
 
-The owner screenshot showed both replacement Calendar scopes listed under **Non-sensitive scopes** in Google Auth Platform Data access. The old `calendar.events` scope remained under **Sensitive scopes** at that point. Do not claim the warning has been removed until:
-1. The code change is deployed to Staging.
-2. The old scope is removed from Data access and the scope list is saved.
-3. The Staging account completes a fresh OAuth authorization using only the replacement scopes.
-4. The actual Google interstitial and consent screens are checked for warnings, and the granted-scope response is confirmed.
+The owner's December 31 screenshot shows all five requested scopes under **Non-sensitive scopes**, with no rows under Sensitive or Restricted scopes. Verification centre reports Data Access verification is not required. This supersedes the older historical instructions below that said the `calendar.events` permission must remain until Staging acceptance. The Staging deployment/connection evidence is:
+1. The narrow-scope implementation is on `main` and in Staging deployment #13.
+2. Read-only Staging Supabase confirms one connected fixture has all three narrow Calendar scopes and a non-null `appointments_calendar_id`.
+3. The owner saved the Production OAuth Data Access scope change; Google Verification centre reports Data Access verification is not required and Branding is verified.
+4. The controlled Staging booking acceptance remains incomplete after the consent correction; no further paid Vapi/browser voice session is authorised.
 
 The Staging OAuth request explicitly sets `include_granted_scopes=false` so Google's incremental authorization does not automatically re-add previously granted broad scopes. The callback also refuses to reuse a stored refresh token unless its recorded grant contains every newly required scope.
 
@@ -36,7 +36,7 @@ Every availability check checks both calendars:
 
 The product trade-off is that new Febily bookings appear in the separate Febily Appointments calendar, not directly in the salon's existing calendar. The owner must be told this clearly during setup.
 
-## 3. Implementation status — not yet deployed
+## 3. Implementation status — merged and present in Staging; Production database gate pending
 
 The feature branch includes:
 - the three-scope request and explicit non-incremental OAuth configuration;
@@ -47,7 +47,7 @@ The feature branch includes:
 - a new Privacy Policy version so existing users must accept the revised disclosure;
 - regression tests for scope minimisation, both-calendar availability, app-calendar event handling, and the connection migration.
 
-**Staging gate:** apply the additive migration to the Staging Supabase project, deploy this feature branch to the Staging Worker, reconnect the Staging Google test account with the new scope set, select the salon calendar, confirm the Febily Appointments calendar was created, and run the single approved controlled booking test. Production code, database and OAuth connection must remain unchanged until Staging passes and a separate Production rollout is approved.
+**Staging status:** the latest main source is deployed as Staging deployment #13. Read-only Staging Supabase confirms six connected Calendar rows; one narrow-scope fixture has the selected salon Calendar plus a non-null Febily Appointments calendar ID. Do not repeat OAuth, create another secondary calendar, or perform a paid browser/voice booking attempt. PR #65 corrected the latest callback-consent regression, but booking acceptance remains unproven until a separately approved future test. Production code is deployed with all Calendar launch gates off; Production's Calendar connection schema still needs the separately reviewed migration 36 before any connection can be saved.
 
 ## 4. OAuth safety and evidence
 

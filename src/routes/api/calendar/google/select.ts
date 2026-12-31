@@ -103,7 +103,7 @@ export const Route = createFileRoute("/api/calendar/google/select")({
               business.timezone ?? "UTC",
             );
             const { data: saveResult, error: saveError } = await supabase.rpc(
-              "save_business_google_calendar_connection_with_appointments_calendar",
+              "save_business_google_calendar_connection_with_appointments_cale",
               {
                 p_business_id: business.id,
                 p_owner_id: user.id,

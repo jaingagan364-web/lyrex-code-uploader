@@ -63,13 +63,13 @@ test("merged source integration remains separate from Production deployment", ()
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("PR #1 has already merged to `main`."));
+  assert.ok(recoveryPlan.includes("PR #1 has already merged to `main`; merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
   assert.ok(recoveryPlan.includes("merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
   assert.ok(recoveryPlan.includes("PR #36 — Calendar live-write lease fencing — previously merged at `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
   assert.ok(readiness.includes("PR #1 is merged"));
-  assert.ok(readiness.includes("PR #35 — Calendar booking connection-generation fencing"));
-  assert.ok(readiness.includes("PR #36 — Calendar live-write lease fencing"));
-  assert.ok(readiness.includes("The current `main` head is `92a7d66f56a6408075b826806eb571f9f062abd0`"));
+  assert.ok(readiness.includes("PR #1 and subsequent source PRs through #65 are merged to `main`"));
+  assert.ok(readiness.includes("current `main` is `7fb122320214e03f58087dbe91df9087213eb684`"));
+  assert.ok(readiness.includes("The latest Staging Worker deployment contains PR #65's consent correction"));
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
   assert.ok(readiness.includes("All six GitHub workflows passed on PR #33"));
   assert.ok(readiness.includes("The overlapping earlier draft PR #32 was closed unmerged as superseded"));
@@ -141,8 +141,8 @@ test("Production migration runbook retains the full host-neutral Paddle backfill
 });
 
 test("Production migration runbook selects Cloudflare and keeps Vercel Production safeguards", () => {
-  assert.ok(runbook.includes("Current host / cutover authority — December 30, 2026"));
-  assert.ok(runbook.includes("Cloudflare Workers is the owner's selected intended Production host"));
+  assert.ok(runbook.includes("Current host / cutover authority — December 31, 2026"));
+  assert.ok(runbook.includes("Cloudflare Workers Paid remains the selected Production host."));
   assert.ok(runbook.includes("SSO-protected"));
   assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
   assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
@@ -159,16 +159,16 @@ test("Production migration runbook selects Cloudflare and keeps Vercel Productio
   assert.doesNotMatch(runbook, /This starts the Vercel Production deployment/);
 });
 
-test("Production recovery plan matches the current 35-migration and 19-test candidate contract", () => {
+test("Production recovery plan matches the current 36-migration and 20-test candidate contract", () => {
   const recoveryPlan = readFileSync(
     join(root, "docs/PRODUCTION_RELEASE_RECOVERY_PLAN_DRAFT.md"),
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("checksums for all 35 ordered Production SQL migration files"));
-  assert.ok(recoveryPlan.includes("Execute only the 35 files in the exact order listed in Section 3"));
-  assert.ok(recoveryPlan.includes("The current candidate adds migration 35"));
-  assert.ok(recoveryPlan.includes("expanded 35/19 PostgreSQL 17 rehearsal passed on exact code/test head `ce43894a0993e782bcefe5f3d9bddd0dffb620bf`"));
+  assert.ok(recoveryPlan.includes("checksums for all 36 ordered Production SQL migration files"));
+  assert.ok(recoveryPlan.includes("Execute only the 36 files in the exact order listed in Section 3"));
+  assert.ok(recoveryPlan.includes("The previous approved candidate ended at migration 35; the new candidate adds migration 36"));
+  assert.ok(recoveryPlan.includes("The 36/20 PostgreSQL 17 rehearsal is required on the exact code/test head before migration approval"));
   assert.ok(recoveryPlan.includes("all six required PR workflows passed on that head"));
   assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
   assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
@@ -176,7 +176,7 @@ test("Production recovery plan matches the current 35-migration and 19-test cand
   assert.doesNotMatch(recoveryPlan, /current guarded rehearsal and runbook define 32 ordered Production migrations/);
 });
 
-test("guarded local rehearsal applies the complete 35-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 36-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -191,7 +191,7 @@ test("guarded local rehearsal applies the complete 35-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 35);
+  assert.equal(scriptMigrations.length, 36);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -204,6 +204,7 @@ test("guarded local rehearsal applies the complete 35-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261228092816_google_calendar_pending_selection.sql"));
   assert.ok(scriptMigrations.includes("20261229160000_calendar_booking_connection_generation_fencing.sql"));
   assert.ok(scriptMigrations.includes("20261229170000_calendar_booking_live_write_lease_fencing.sql"));
+  assert.ok(scriptMigrations.includes("20261231170000_google_calendar_app_created_appointments_calendar.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -213,11 +214,11 @@ test("guarded local rehearsal applies the complete 35-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all nineteen documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all twenty documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 19);
+  assert.equal(scriptTests.length, 20);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -250,6 +251,7 @@ test("guarded local rehearsal runs all nineteen documented rollback-only SQL reg
   assert.ok(scriptTests.includes("20261227132936_paddle_customer_ownership_test.sql"));
   assert.ok(scriptTests.includes("20261228092816_google_calendar_pending_selection_test.sql"));
   assert.ok(scriptTests.includes("20261229160000_calendar_booking_connection_generation_fencing_test.sql"));
+  assert.ok(scriptTests.includes("20261231170000_google_calendar_app_created_appointments_calendar_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(
@@ -558,5 +560,5 @@ test("pending Calendar OAuth credentials are encrypted, short-lived, and protect
   assert.ok(callback.includes("expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString()"));
   assert.ok(listRoute.includes("decryptRefreshToken"));
   assert.ok(listRoute.includes("available: !assigned.has(resourceKey)"));
-  assert.ok(selectRoute.includes('"save_business_google_calendar_connection_with_appointments_calendar"'));
+  assert.ok(selectRoute.includes('"save_business_google_calendar_connection_with_appointments_cale"'));
 });
