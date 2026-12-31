@@ -258,7 +258,7 @@ test("tells the assistant to accept natural confirmation and consent without mag
   assert.match(prompt, /do not ask the caller to repeat an unambiguous yes/i);
   assert.match(prompt, /does not rely on a model-generated permission boolean/i);
   assert.match(prompt, /direct affirmative such as 'Yes, book it' remains an affirmative answer to that permission question/i);
-  assert.match(prompt, /If the caller says their callback number is international, ask for the complete number with an explicit \\+country calling code/i);
+  assert.match(prompt, /If the caller says their callback number is international, ask for the complete number with an explicit \+country calling code/i);
   assert.match(prompt, /accepts international E\.164 numbers only when an explicit \+country calling code was provided/i);
 
 });
