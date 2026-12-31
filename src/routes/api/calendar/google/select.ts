@@ -1,8 +1,10 @@
 import {
+  canUseCalendarForFreeBusy,
   createServerSupabase,
   decryptRefreshToken,
   GOOGLE_CALENDAR_SELECT_FIELDS,
   getBusinessCalendarAccess,
+  findOrCreateFebilyAppointmentsCalendar,
   refreshGoogleAccessToken,
   getSingleOwnedBusiness,
   listGoogleCalendarItems,
@@ -89,18 +91,25 @@ export const Route = createFileRoute("/api/calendar/google/select")({
             }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
             const chosen = calendarItems.find((item) =>
               item.id === body.calendarId &&
-              (item.accessRole === "owner" || item.accessRole === "writer" || item.primary === true)
+              (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
             );
             if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
 
+            const appointmentsCalendarId = await findOrCreateFebilyAppointmentsCalendar(
+              accessToken,
+              business.id,
+              business.business_name,
+              business.timezone ?? "UTC",
+            );
             const { data: saveResult, error: saveError } = await supabase.rpc(
-              "save_business_google_calendar_connection",
+              "save_business_google_calendar_connection_with_appointments_calendar",
               {
                 p_business_id: business.id,
                 p_owner_id: user.id,
                 p_expected_generation: pending.connection_generation,
                 p_oauth_state_created_at: pending.oauth_state_created_at,
                 p_calendar_id: chosen.id,
+                p_appointments_calendar_id: appointmentsCalendarId,
                 p_account_email: pending.account_email,
                 p_refresh_token_encrypted: pending.refresh_token_encrypted,
                 p_granted_scopes: pending.granted_scopes,
@@ -151,7 +160,7 @@ export const Route = createFileRoute("/api/calendar/google/select")({
           }>(accessToken, GOOGLE_CALENDAR_SELECT_FIELDS);
           const chosen = calendarItems.find((item) =>
             item.id === body.calendarId &&
-            (item.accessRole === "owner" || item.accessRole === "writer" || item.primary === true)
+            (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
           );
           if (!chosen) return json({ error: "That calendar is not writable by the connected Google account." }, 403);
 
