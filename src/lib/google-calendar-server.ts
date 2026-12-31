@@ -324,9 +324,10 @@ export function isFebilyAppointmentsCalendar(description: unknown): boolean {
     && description.startsWith("febily:appointments-calendar:");
 }
 
-export async function getBusinessCalendarAccess(
+async function getBusinessCalendarAccessInternal(
   supabase: ServerSupabase,
   businessId: string,
+  requireAppointmentsCalendar: boolean,
 ) {
   // Read the persistent fence first. If disconnect/reconnect happens after
   // this read, the later release RPC rejects this stale generation even when
@@ -354,7 +355,10 @@ export async function getBusinessCalendarAccess(
   if (!connection || connection.connection_status !== "connected") {
     throw Object.assign(new Error("A Google Calendar must be connected first."), { code: "not_connected" });
   }
-  if (typeof connection.appointments_calendar_id !== "string" || !connection.appointments_calendar_id) {
+  if (
+    requireAppointmentsCalendar &&
+    (typeof connection.appointments_calendar_id !== "string" || !connection.appointments_calendar_id)
+  ) {
     throw Object.assign(
       new Error("The Febily appointments calendar has not been initialized. Reconnect Google Calendar to finish setup."),
       { code: "appointments_calendar_not_ready" },
@@ -409,6 +413,32 @@ export async function getBusinessCalendarAccess(
     }
     throw error;
   }
+}
+
+export async function getBusinessCalendarAccess(
+  supabase: ServerSupabase,
+  businessId: string,
+) {
+  const access = await getBusinessCalendarAccessInternal(supabase, businessId, true);
+  if (!access.appointmentsCalendarId) {
+    throw Object.assign(
+      new Error("The Febily appointments calendar has not been initialized."),
+      { code: "appointments_calendar_not_ready" },
+    );
+  }
+  return { ...access, appointmentsCalendarId: access.appointmentsCalendarId };
+}
+
+/**
+ * Allows an existing connection to reach calendar selection and reconnect
+ * after the migration even when its app-managed appointments calendar has not
+ * yet been initialized. Booking APIs must use getBusinessCalendarAccess.
+ */
+export async function getBusinessCalendarSelectionAccess(
+  supabase: ServerSupabase,
+  businessId: string,
+) {
+  return getBusinessCalendarAccessInternal(supabase, businessId, false);
 }
 
 export const GOOGLE_CALENDAR_REQUIRED_SCOPES = [
