@@ -24,6 +24,7 @@ test("accepts the standalone appointment-only callback consent question", () => 
     "Would you mind if I kept this number to contact you about the booking?",
     "Can I note your callback number so the salon can confirm your visit?",
     "Is it okay for us to use this number for appointment-related contact?",
+    "Is it okay if we keep this number only to contact you about this appointment?",
   ]) {
     assert.equal(isCallbackConsentQuestion(wording), true, wording);
   }
@@ -104,6 +105,7 @@ test("does not infer storage permission from unrelated or compound questions", (
     "Could we store the callback number only for appointment contact.",
     "Would you mind if I kept this number to contact you about the booking?",
     "Is it okay for us to use this number for appointment-related contact?",
+    "Is it okay if we keep this number only to contact you about this appointment?",
   ]) {
     assert.equal(isCallbackConsentQuestion(wording), true, wording);
   }
