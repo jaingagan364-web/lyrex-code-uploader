@@ -214,6 +214,8 @@ function isClearNaturalAffirmativeReply(text: string): boolean {
   // Short conversational affirmatives and common automatic-transcription
   // spellings. These are evaluated only as answers to a known permission or
   // booking-confirmation question, never as free-floating words.
+  if (/^uh+\\s*huh\\b/.test(reply)) return true;
+
   const affirmativeLead =
     /^(?:uh\s+)?(?:yes|yeah|yea|yep|yep\s+yep|yup|yup\s+yup|for\s+sure|totally|cool|awesome|brilliant|fantastic|lovely|right\s+on|yess?ir|yes\s+ma'?am|yeah\s+man|yeah\s+sure|sure|sure\s+thing|absolutely|definitely|certainly|decidedly|of\s+course|course|okay|ok(?:ay)?|all\s+right|alright|alrighty|right\s+then|right|great|perfect|fine|correct|exactly|agreed|affirmative|indeed|you\s+bet(?:cha)?|you\s+got\s+it|you\s+know\s+it|most\s+certainly|without\s+a\s+doubt|100\s*(?:percent|per\s+cent)|one\s+hundred\s+percent|uh\s*huh|mm+\s*hmm+|mhm|mmhm|mmm?\s*hm|yuh|si|claro|por\s+supuesto|de\s+acuerdo|esta\s+bien|vale|adelante|perfecto|oui|bien\s+sur|d'accord|allez-y|ja|ja\s+wohl|naturlich|einverstanden|sim|com\s+certeza|tudo\s+bem|pode\s+fazer|haan(?:\s+ji)?|hanji|bilkul|theek\s+hai|thik\s+hai)\b/;
   if (affirmativeLead.test(reply)) return true;
