@@ -2,6 +2,12 @@
 
 ## Current owner-approved next step — 2026-12-31
 
+**Staging Calendar and assistant migration checkpoint:** Apex Style Studio's narrow-scope Google Calendar connection has been re-established after PR #55 and verified in Febily-Staging. The selected availability calendar and separate Febily Appointments calendar IDs are saved; the connection is healthy and no error code is recorded.
+
+The existing Apex assistant ID predates the switch to the new Vapi organization. Do not try to overwrite it with ordinary receptionist provisioning. Use the guarded Staging-only migration action added by PR #56 when it is merged and deployed. It creates or recovers a business-specific assistant from the new organization's Riley Copy v2 template, verifies the assistant's organization and `febilyBusinessId` metadata plus the complete prompt/tools/webhook/privacy configuration, and only then conditionally swaps the business mapping. The old Vapi assistant is never deleted; a failed attempt restores the old ID and provisioned status.
+
+Before that button is available on Staging, configure `VAPI_ORG_ID`, `VAPI_TEMPLATE_ASSISTANT_ID`, and `VAPI_ASSISTANT_MIGRATION_ENABLED=true` on **febily-staging-preview** only. Keep `VAPI_PROVISIONING_ENABLED=false`, `VAPI_LAUNCH_ENABLED=false`, phone-launch flags false, and reservation Cron false. Migration can build the assistant's Calendar tools while the runtime Calendar tool-dispatch flag remains false; enable runtime Calendar dispatch only as a separate step before the single approved browser booking test.
+
 The owner approved **one short, controlled Staging browser booking test** after the new Vapi organization and Calendar integration are ready. This is not permission for additional calls, PSTN testing, paid phone-number purchase, or Production activation.
 
 - The selected Vapi organization is **Febily Production**. A private key named **Febily Staging Worker** has been created and installed as the Staging Worker secret `VAPI_PRIVATE_KEY`. Never copy the key into source code, chat, logs, or browser variables.

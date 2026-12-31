@@ -35,6 +35,31 @@ test("receptionist page loads its capabilities before enabling paid or provider-
   assert.match(receptionistPage, /if \(!canSyncProfile\)/);
 });
 
+
+test("existing provisioned assistants can migrate only through the explicitly enabled Staging path", () => {
+  const getHandler = provisionRoute.slice(
+    provisionRoute.indexOf("GET: async"),
+    provisionRoute.indexOf("POST: async"),
+  );
+  assert.match(getHandler, /APP_DEPLOYMENT_ENV.*staging/);
+  assert.match(getHandler, /VAPI_ASSISTANT_MIGRATION_ENABLED/);
+  assert.match(getHandler, /canMigrateAssistant/);
+  assert.match(getHandler, /if \(provisioningEnabled \|\| assistantMigrationEnabled\)/);
+  assert.match(getHandler, /canProvisionReceptionist =\s*provisioningEnabled/);
+
+  assert.match(provisionRoute, /requestBody\["migration"\] === true/);
+  assert.match(provisionRoute, /APP_DEPLOYMENT_ENV.*staging/);
+  assert.match(provisionRoute, /migrationOldAssistantId/);
+  assert.match(provisionRoute, /\.eq\("vapi_assistant_id", migrationOldAssistantId\)/);
+  assert.match(provisionRoute, /\.eq\("vapi_provisioning_started_at", migrationClaimStartedAt\)/);
+  assert.match(provisionRoute, /savedAssistant\.orgId !== orgId/);
+  assert.match(provisionRoute, /savedMetadata\["febilyBusinessId"\] !== business\.id/);
+  assert.match(provisionRoute, /vapi_assistant_id: assistant\.id/);
+  assert.match(provisionRoute, /the previous assistant was left untouched/i);
+  assert.match(receptionistPage, /Migrate receptionist to new Vapi organization/);
+  assert.match(receptionistPage, /JSON\.stringify\(\{ migration: true \}\)/);
+});
+
 test("disabled Preview features are explained and cannot appear as available actions", () => {
   assert.match(receptionistPage, /Voice sessions are disabled in this environment\./);
   assert.match(receptionistPage, /no AI minutes[\s\S]{0,80}will be reserved/);
