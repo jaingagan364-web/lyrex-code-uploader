@@ -254,7 +254,7 @@ test("uses only synthetic name and non-routable number in isolated staging test 
 
 test("tells the assistant to accept natural confirmation and consent without magic phrases", () => {
   const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
-  assert.match(prompt, /ordinary spoken affirmative answers by their meaning/i);
+  assert.match(prompt, /ordinary spoken affirmative answers in context, not as a fixed keyword list/i);
   assert.match(prompt, /do not ask the caller to repeat an unambiguous yes/i);
   assert.match(prompt, /does not rely on a model-generated permission boolean/i);
   assert.match(prompt, /direct affirmative such as 'Yes, book it' remains an affirmative answer to that permission question/i);
