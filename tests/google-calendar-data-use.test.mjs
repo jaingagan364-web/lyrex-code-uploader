@@ -98,6 +98,7 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("It does not retrieve event resources, titles, descriptions, attendees, or locations"));
   assert.ok(privacyPolicy.includes("separate secondary calendar created by"));
   assert.ok(privacyPolicy.includes("Febily Appointments"));
+  assert.ok(privacyPolicy.includes("exact Febily-created appointment identified by its booking key"));
   assert.ok(privacyPolicy.includes("free/busy time ranges from the"));
   assert.ok(privacyPolicy.includes("availability or available-time-slot information to Vapi"));
   assert.ok(privacyPolicy.includes("refresh token encrypted on its server"));
