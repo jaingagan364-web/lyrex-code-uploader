@@ -319,7 +319,12 @@ function ReceptionistPage() {
             ? event.stage.trim()
             : "call setup";
 
-        const errorSummary = getSafeVapiErrorSummary(event?.error);
+        const errorValue = event?.error as unknown;
+        const errorRecord =
+          typeof errorValue === "object" && errorValue !== null
+            ? errorValue as Record<string, unknown>
+            : null;
+        const errorSummary = getSafeVapiErrorSummary(errorValue);
         const stackFirstLine =
           typeof event?.errorStack === "string"
             ? event.errorStack.split(/\\r?\\n/).find((line) => line.trim())?.trim() ?? ""
