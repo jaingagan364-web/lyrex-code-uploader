@@ -41,6 +41,13 @@ test("requests only non-sensitive Calendar scopes used by the split availability
   assert.ok(callbackSource.includes("&& storedGrantHasRequiredScopes && existingConnection?.refresh_token_encrypted"));
 });
 
+test("calls the PostgreSQL 63-character RPC identifier exposed by PostgREST", () => {
+  const rpcName = "save_business_google_calendar_connection_with_appointments_cale";
+  assert.equal(rpcName.length, 63);
+  assert.ok(callbackSource.includes(`"${rpcName}"`));
+  assert.ok(!callbackSource.includes("save_business_google_calendar_connection_with_appointments_calendar"));
+});
+
 test("uses the exact requested scopes when OAuth omits the optional scope response", () => {
   assert.deepEqual(resolveGoogleGrantedScopes(undefined), GOOGLE_CALENDAR_SCOPES);
 });

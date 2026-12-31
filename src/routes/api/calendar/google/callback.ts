@@ -315,7 +315,7 @@ export const Route = createFileRoute("/api/calendar/google/callback")({
             }
           }
           const { data: saveResult, error: saveError } = await supabase.rpc(
-            "save_business_google_calendar_connection_with_appointments_calendar",
+            "save_business_google_calendar_connection_with_appointments_cale",
             {
               p_business_id: stateRecord.business_id,
               p_owner_id: stateRecord.owner_id,
