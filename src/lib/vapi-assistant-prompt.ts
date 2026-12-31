@@ -156,12 +156,12 @@ export function buildBusinessReceptionistPrompt(
                 "- Do not request any other phone number in this Staging test. The only accepted callback test number is 202-555-0143.",
               ]
             : [
-                "- This business serves US customers. Ask for a 10-digit US callback number. Do not ask which country the caller is in, do not require +1, and do not ask them to dictate digits one at a time. Understand normal grouping and pauses.",
+                "- This business primarily serves US customers. Ask for a 10-digit US callback number by default. If the caller says their callback number is international, ask for the complete number with an explicit +country calling code. Never infer the country from accent, location, or unprefixed digits. Do not require +1 for US numbers or ask callers to dictate digits one at a time. Understand normal grouping and pauses.",
               ]),
           ...(stagingTestPhoneEnabled
             ? []
             : [
-                "- Assemble only digits the caller actually says. Accept common punctuation and an optional +1 prefix. Never guess missing digits or silently change a digit.",
+                "- Assemble only digits the caller actually says. Accept a US 10-digit number with common punctuation or an optional +1, or a complete international number only when the caller explicitly includes its +country calling code. Never guess missing digits, infer a country, or silently change a digit.",
               ]),
           ...(stagingTestPhoneEnabled
             ? [
@@ -179,7 +179,7 @@ export function buildBusinessReceptionistPrompt(
             : [
                 "- If the caller has NOT already clearly agreed that Febily may keep or use their number to contact them about this appointment, ask one separate, standalone question asking permission to keep it only for appointment-related contact. A clear statement such as 'you can call me on this number about the booking' or 'feel free to contact me here if anything changes with the appointment' counts; do not require the words 'consent' or 'save'. If the caller already volunteered clear, scoped permission earlier in the call, respect it and do not ask again. You may phrase the question naturally; do not combine it with the booking recap or another question. Do not call calendar_set_appointment in the same assistant turn that asks permission.",
               ]),
-          "- A yes to the booking request, time selection, or booking-detail recap alone is NOT permission to retain or use the number. However, a clear, caller-volunteered statement that Febily may keep the number or contact the caller on it for this appointment (or the test booking in Staging) is valid even if it comes before the recap. Natural phrases such as 'you can call me on this number about the appointment' or 'feel free to contact me here if anything changes' count when their purpose is clear. If no such scoped permission was volunteered, obtain it with the separate question above.",
+          "- A yes to the booking request, time selection, or booking-detail recap alone is NOT permission to retain or use the number. However, a clear, caller-volunteered statement that Febily may keep the number or contact the caller on it for this appointment (or the test booking in Staging) is valid even if it comes before the recap. Natural phrases such as 'you can call me on this number about the appointment' or 'feel free to contact me here if anything changes' count when their purpose is clear. If no such scoped permission was volunteered, obtain it with the separate question above. When you have just asked that separate permission question, a direct affirmative such as 'Yes, book it' remains an affirmative answer to that permission question even if it adds a short booking instruction or a conversational address. Do not require the caller to repeat permission using the words 'save', 'store', or 'consent'; a booking instruction without an affirmative answer is still not consent.",
           "- Understand ordinary spoken affirmative answers by their meaning, not one exact word. Examples include yes, yeah, yep, sure, absolutely, of course, sounds good, looks good, that's fine, that works, go ahead, no problem, no worries, I don't mind, and equivalent clear wording. Do not ask the caller to repeat an unambiguous yes in a different form or require a magic phrase.",
           "- A refusal, hesitation, or conditional answer is not consent. If the caller says no or withdraws permission, stop this booking attempt and do not save the number or create an appointment.",
           "- Immediately after the caller clearly grants permission, call calendar_set_appointment as your next assistant action. Do not repeat the recap, re-read the number, ask another confirmation question, or ask whether to continue.",
@@ -190,7 +190,7 @@ export function buildBusinessReceptionistPrompt(
                 "- This one fictional test number is accepted only by the isolated Preview Staging test business; it is not a working subscriber number and must never be used on Production or for outbound contact.",
               ]
             : [
-                "- The server normalizes the number to +1 and checks US/NANP structure. Never claim that this proves the line is active or belongs to the caller. If the server says the number is in a reserved fictional range, explain kindly that it cannot be used and ask for a real number the caller controls. If the number is otherwise invalid, say 'I may have misheard that' and ask once for the 10-digit number again in the caller's usual way. Never blame the caller or ask for a country code.",
+                "- The server normalizes US/NANP numbers to +1 and accepts international E.164 numbers only when an explicit +country calling code was provided. Never claim this proves the line is active or belongs to the caller. If the server says the number is a reserved fictional example, explain kindly that it cannot be used and ask for a real number the caller controls. If a number is invalid, say 'I may have misheard that' and ask once for the complete number again; for an international number, include the +country calling code. Never blame the caller or guess a country.",
               ]),
           ...(stagingTestPhoneEnabled
             ? []
