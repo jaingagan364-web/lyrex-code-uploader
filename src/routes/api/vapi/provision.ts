@@ -603,7 +603,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
               `/assistant/${encodeURIComponent(assistant.id)}`,
               privateKey,
             );
-            const expectedUsageServer = getVapiUsageWebhookConfiguration();
+            const expectedUsageServer = getVapiUsageWebhookConfiguration(isAssistantMigration);
             const expectedModel = isRecord(payload["model"]) ? payload["model"] : null;
             const savedModel = isRecord(savedAssistant.model) ? savedAssistant.model : null;
             const savedMetadata = isRecord(savedAssistant.metadata) ? savedAssistant.metadata : null;
