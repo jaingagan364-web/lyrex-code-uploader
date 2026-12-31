@@ -182,6 +182,7 @@ test("accepts ordinary natural-language affirmative replies without exact keywor
 
 test("accepts explicit natural-language permission grants", () => {
   for (const reply of [
+    "I explicitly consent to Fabry saving my callback number for this appointment.",
     "Yes, I give permission to save this test number for this test appointment.",
     "I give permission to save this number for appointment-related contact.",
     "I grant you permission to store this number for appointment-related contact.",
@@ -1301,6 +1302,44 @@ test("accepts a caller's natural upfront permission wording for an ordinary appo
     verifySpokenCallbackConsent(artifact, callbackNumber, details),
     { ok: true },
   );
+});
+
+test("accepts explicit volunteered consent with an adverb and the business name before the read-back", () => {
+  const details = {
+    serviceName: "Haircut - $25 - 30 minutes",
+    date: "2027-01-04",
+    time: "10 AM",
+    customerName: "Fabry Test Customer",
+  };
+  const artifact = transcript(
+    [
+      "user",
+      "Yes, please book that 30-minute slot. My name is Fabry Test Customer. My callback number is 415-555-1212.",
+    ],
+    [
+      "user",
+      "And yes, I explicitly consent to Fabry saving my callback number for this appointment.",
+    ],
+    [
+      "assistant",
+      "That's a Haircut for Fabry Test Customer on Monday, January 4 at 10 AM, and your callback number is 415-555-1212. Does that all look correct?",
+    ],
+    ["user", "Yes."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(artifact), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(artifact, callbackNumber, details),
+    { ok: true },
+  );
+
+  const qualified = transcript(
+    [
+      "user",
+      "My callback number is 415-555-1212. I explicitly consent to Fabry saving my callback number for this appointment, but do not use it for anything else.",
+    ],
+  );
+  assert.equal(hasConfirmedCallbackStorageConsent(qualified), false);
 });
 
 test("a later refusal or number correction overrides volunteered upfront consent", () => {
