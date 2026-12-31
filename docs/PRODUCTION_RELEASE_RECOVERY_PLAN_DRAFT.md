@@ -18,7 +18,7 @@ Full Production activation remains **NO-GO** until the separately gated Calendar
 
 ## Pre-merge host and credit checkpoint — December 29, 2026 (historical)
 
-The owner has selected **Netlify** as Febily's intended customer-facing Production host and authorized continued release preparation on that basis. The pre-merge checkpoint below records the hosting/credit facts at that time; it is superseded for PR state by the current source-integration section above.
+The owner has selected **Netlify** as Febily's intended customer-facing Production host and authorized continued release preparation on that basis. The pre-merge checkpoint below records the hosting/credit facts at that time; it is superseded by the December 31 current checkpoint at the top of this document.
 
 - The dedicated Netlify target is \`febily-production\`, site ID \`69fc6330-779c-43c4-ae70-dc3aaad2aafd\`. It is an empty site with no deployments, custom domains or Production environment variables and requires team SSO for all deploys. The separate \`febily-release-preview-dec26\` site remains private Staging/Sandbox Preview. Neither site is public Production.
 - Netlify's December 28 account email says the monthly credit allowance has been exhausted. The extra 30 operational credits can keep existing published sites serving but cannot be used for Production deploys or Agent Runners. Production deploys and Agent Runners remain paused until an upgrade or the January 20, 2027 billing-cycle reset; Preview/branch deploys remain active. Do not upgrade, purchase credits, or use another Agent Runner without a new owner decision.
