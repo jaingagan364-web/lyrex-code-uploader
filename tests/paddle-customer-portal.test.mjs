@@ -59,6 +59,11 @@ test("Vercel's environment remains authoritative over a conflicting app fallback
   assert.equal(getPaddleApiBaseUrl("production", "production", "preview"), "https://api.paddle.com");
 });
 
+test("Cloudflare Staging uses the Paddle Sandbox API", () => {
+  assert.equal(getPaddleApiBaseUrl(undefined, "sandbox", "staging"), "https://sandbox-api.paddle.com");
+  assert.equal(getPaddleApiBaseUrl(undefined, "production", "staging"), null);
+});
+
 test("Preview and development only use the Paddle sandbox API", () => {
   assert.equal(getPaddleApiBaseUrl("preview", "sandbox"), "https://sandbox-api.paddle.com");
   assert.equal(getPaddleApiBaseUrl("development", "sandbox"), "https://sandbox-api.paddle.com");
