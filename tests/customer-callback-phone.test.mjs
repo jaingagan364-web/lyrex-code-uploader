@@ -23,9 +23,11 @@ test("accepts international E.164 numbers only with an explicit country calling 
     ok: true,
     phone: "+442079460958",
   });
+  // Without an explicit +91, these digits are interpreted as a US number
+  // for this US-serving business and must fail US/NANP validation.
   assert.deepEqual(normalizeCustomerPhone("93402 86449"), {
-    ok: true,
-    phone: "+19340286449",
+    ok: false,
+    reason: "invalid",
   });
 });
 
