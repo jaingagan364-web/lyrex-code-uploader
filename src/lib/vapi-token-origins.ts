@@ -12,6 +12,7 @@ const PRODUCTION_ALLOWED_ORIGINS = [
   "https://www.febily.com",
   "https://febily.com",
 ];
+const STAGING_ALLOWED_ORIGIN = "https://febily-staging-preview.hmmshut.workers.dev";
 
 function trustedHttpsOrigin(value: string | undefined, suffix: string): string | null {
   if (!value) return null;
@@ -41,6 +42,13 @@ export function getAllowedVapiTokenOrigins(config: VapiTokenOriginConfig): strin
     config.vercelEnvironment,
     config.appDeploymentEnvironment,
   );
+
+  if (deploymentEnvironment === "staging") {
+    // Cloudflare Staging is a separate, fixed origin. Do not trust an
+    // arbitrary workers.dev URL from a runtime variable.
+    origins.add(STAGING_ALLOWED_ORIGIN);
+    return [...origins];
+  }
 
   if (deploymentEnvironment !== "preview") return [...origins];
 
