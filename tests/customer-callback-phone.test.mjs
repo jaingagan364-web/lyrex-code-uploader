@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+
+import { normalizeCustomerPhone } from "../src/lib/customer-callback-phone.ts";
+
+test("normalizes US callback numbers to E.164", () => {
+  assert.deepEqual(normalizeCustomerPhone("415-555-1212"), {
+    ok: true,
+    phone: "+14155551212",
+  });
+  assert.deepEqual(normalizeCustomerPhone("+1 (415) 555-1212"), {
+    ok: true,
+    phone: "+14155551212",
+  });
+});
+
+test("accepts international E.164 numbers only with an explicit country calling code", () => {
+  assert.deepEqual(normalizeCustomerPhone("+91 93402 86449"), {
+    ok: true,
+    phone: "+919340286449",
+  });
+  assert.deepEqual(normalizeCustomerPhone("+44 20 7946 0958"), {
+    ok: true,
+    phone: "+442079460958",
+  });
+  assert.deepEqual(normalizeCustomerPhone("93402 86449"), {
+    ok: true,
+    phone: "+19340286449",
+  });
+});
+
+test("rejects malformed international numbers and incomplete local numbers", () => {
+  for (const value of ["+0 12345678", "+91 123", "+1234567", "934026649", "not a number"]) {
+    assert.equal(normalizeCustomerPhone(value).ok, false, value);
+  }
+});
+
+test("keeps the fictional staging callback fixture gated to its isolated test path", () => {
+  assert.deepEqual(normalizeCustomerPhone("202-555-0143"), {
+    ok: false,
+    reason: "reserved_example",
+  });
+  assert.deepEqual(normalizeCustomerPhone("202-555-0143", true), {
+    ok: true,
+    phone: "+12025550143",
+  });
+});
