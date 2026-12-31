@@ -12,12 +12,12 @@ const isNetlifyBuild = process.env["NETLIFY"] === "true";
 export default defineConfig({
   ...(isNetlifyBuild ? { nitro: false } : {}),
   vite: {
-    // @vapi-ai/web extends EventEmitter from the Node "events" module.
-    // Vite can otherwise externalize that builtin to an empty browser shim,
-    // producing "Class extends value #<Object> is not a constructor".
-    // Force the maintained browser-compatible npm polyfill for all client builds.
+    // The published @vapi-ai/web bundle imports "node:events" (some dependency
+    // versions use the bare "events" spelling). Alias both to the browser-safe
+    // npm polyfill; otherwise Vite externalizes node:events to an empty object
+    // and the SDK fails while extending EventEmitter in the browser.
     resolve: {
-      alias: [{ find: /^events$/, replacement: "events/" }],
+      alias: [{ find: /^(?:node:)?events$/, replacement: "events/" }],
     },
     ...(isNetlifyBuild
       ? {
