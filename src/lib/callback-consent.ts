@@ -189,7 +189,7 @@ function isClearNaturalAffirmativeReply(text: string): boolean {
     );
   }
 
-  if (hasConditionalOrRefusal) return false;
+  if (hasConditionalOrRefusal(normalized)) return false;
 
   // Once the assistant has asked a standalone, scoped permission question,
   // an ordinary affirmative at the start of the reply answers that question.
