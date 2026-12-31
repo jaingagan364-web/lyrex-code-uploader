@@ -432,6 +432,74 @@ test("requires the full international country code in the spoken callback-number
   );
 });
 
+test("accepts ordinary conversational affirmatives after a standalone callback permission question", () => {
+  const naturalAffirmatives = [
+    "That's fine with me.",
+    "That'd be absolutely fine.",
+    "Sounds good to me.",
+    "That works for me.",
+    "All good.",
+    "I'm good with that.",
+    "I have no issue with that.",
+    "I have no objection.",
+    "No issues at all.",
+    "Go for it.",
+    "By all means.",
+    "Be my guest.",
+    "Do what you need to do.",
+    "Do whatever you need to do.",
+    "Sure thing.",
+    "Absolutely, thanks.",
+    "Yeah, that sounds good.",
+    "Okay, that's alright.",
+    "Yep, you can do that.",
+    "Not a problem.",
+  ];
+
+  for (const reply of naturalAffirmatives) {
+    const artifact = transcript(
+      validReadBack,
+      validNumberReply,
+      validPermissionQuestion,
+      ["user", reply],
+    );
+    assert.deepEqual(
+      verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails),
+      { ok: true },
+      reply,
+    );
+  }
+});
+
+test("does not turn hesitation, conditions, questions, or refusals into natural-language consent", () => {
+  const nonAffirmatives = [
+    "Maybe.",
+    "I guess that's okay.",
+    "I think so.",
+    "Probably.",
+    "Only if you don't retain it.",
+    "Yes, but don't keep it.",
+    "Yes, that's fine, but not for calls.",
+    "I don't want you to use it.",
+    "Whatever.",
+    "What will you use it for?",
+  ];
+
+  for (const reply of nonAffirmatives) {
+    const artifact = transcript(
+      validReadBack,
+      validNumberReply,
+      validPermissionQuestion,
+      ["user", reply],
+    );
+    assert.equal(
+      verifySpokenCallbackConsent(artifact, callbackNumber, bookingDetails).ok,
+      false,
+      reply,
+    );
+  }
+});
+
 test("accepts the complete read-back and separate appointment-only permission sequence", () => {
   const artifact = transcript(
     validReadBack,
