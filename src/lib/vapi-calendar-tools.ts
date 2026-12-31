@@ -172,7 +172,7 @@ type GoogleFreeBusyResponse = {
  */
 async function listBusyPeriods(
   accessToken: string,
-  calendarId: string,
+  calendarIds: string[],
   timeMin: Date,
   timeMax: Date,
 ): Promise<BusyPeriod[]> {
@@ -184,18 +184,20 @@ async function listBusyPeriods(
       body: JSON.stringify({
         timeMin: timeMin.toISOString(),
         timeMax: timeMax.toISOString(),
-        items: [{ id: calendarId }],
+        items: calendarIds.map((id) => ({ id })),
       }),
     },
   );
-  const calendar = response.calendars?.[calendarId];
-  if (!calendar || (calendar.errors?.length ?? 0) > 0) {
-    throw new Error("Google Calendar free/busy response was incomplete.");
-  }
-  const busy = (calendar.busy ?? []).map((period) => ({
-    start: new Date(period.start ?? ""),
-    end: new Date(period.end ?? ""),
-  }));
+  const busy = calendarIds.flatMap((calendarId) => {
+    const calendar = response.calendars?.[calendarId];
+    if (!calendar || (calendar.errors?.length ?? 0) > 0) {
+      throw new Error("Google Calendar free/busy response was incomplete.");
+    }
+    return (calendar.busy ?? []).map((period) => ({
+      start: new Date(period.start ?? ""),
+      end: new Date(period.end ?? ""),
+    }));
+  });
   if (busy.some((period) =>
     !Number.isFinite(period.start.getTime()) ||
     !Number.isFinite(period.end.getTime()) ||
@@ -501,7 +503,7 @@ export async function dispatchCalendarTool(
 
     let events: BusyPeriod[];
     try {
-      events = await listBusyPeriods(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end);
+      events = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end);
     } catch {
       return jsonError("Google Calendar could not be checked right now. Please try again.");
     }
@@ -552,7 +554,7 @@ export async function dispatchCalendarTool(
 
   if (name === "calendar_availability") {
     try {
-      const events = await listBusyPeriods(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end);
+      const events = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end);
       const available = !hasOverlap(events, start, end);
       return {
         ok: true as const,
@@ -748,7 +750,7 @@ export async function dispatchCalendarTool(
       };
   }
 
-  const initialBusy = await listBusyPeriods(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end).catch(() => null);
+  const initialBusy = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end).catch(() => null);
   if (!initialBusy) return jsonError("Google Calendar could not be checked before booking. No appointment was created.");
   if (hasOverlap(initialBusy, start, end)) {
     return jsonError("That time has just become unavailable. Please offer another time.");
@@ -841,7 +843,7 @@ export async function dispatchCalendarTool(
 
   // Re-read Google Calendar after the database hold is secured. This narrows
   // the race with appointments created outside Febily.
-  const latestBusy = await listBusyPeriods(calendarAccess.accessToken, calendarAccess.calendarId, day.start, day.end).catch(() => null);
+  const latestBusy = await listBusyPeriods(calendarAccess.accessToken, [calendarAccess.calendarId, calendarAccess.appointmentsCalendarId], day.start, day.end).catch(() => null);
   if (!latestBusy) {
     await supabase.rpc("release_business_calendar_booking", {
       p_business_id: business.id,
