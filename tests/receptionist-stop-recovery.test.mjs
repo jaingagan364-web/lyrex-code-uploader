@@ -34,7 +34,7 @@ test("mute controls are not offered after a stop failure", () => {
 });
 
 test("Vapi error events confirm stop before clearing the active client", () => {
-  const errorStart = receptionist.indexOf('client.on("error", () => {');
+  const errorStart = receptionist.indexOf('client.on("error", (event) => {');
   const errorEnd = receptionist.indexOf('      setPhase("connecting")', errorStart);
   assert.ok(errorStart >= 0 && errorEnd > errorStart);
   const handler = receptionist.slice(errorStart, errorEnd);
