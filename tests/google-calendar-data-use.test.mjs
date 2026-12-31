@@ -83,7 +83,7 @@ test("Google Calendar OAuth has an in-context disclosure and affirmative consent
   assert.ok(normalizedSetupRoute.includes("Febily does not write appointments into your existing salon calendar"));
   assert.ok(!normalizedSetupRoute.includes("<code>calendar.events</code> permission can view and edit events across all"));
   assert.ok(normalizedSetupRoute.includes("requested service/date and availability"));
-  assert.ok(normalizedSetupRoute.includes("not Google credentials or full calendar events"));
+  assert.ok(normalizedSetupRoute.includes("not Google credentials or your salon-calendar event content"));
   assert.ok(normalizedSetupRoute.includes("encrypt the refresh token"));
   assert.ok(normalizedSetupRoute.includes("not used for advertising, sale, credit or lending decisions"));
   assert.ok(normalizedSetupRoute.includes("I authorize Febily to use this Google Calendar data"));
@@ -97,7 +97,7 @@ test("Privacy Policy documents Google data use, sharing, safeguards, deletion an
   assert.ok(privacyPolicy.includes("verified connected Google account email"));
   assert.ok(privacyPolicy.includes("<code>calendar.events.freebusy</code>"));
   assert.ok(privacyPolicy.includes("<code>calendar.app.created</code>"));
-  assert.ok(privacyPolicy.includes("the exact Febily-created appointment identified by its deterministic booking key"));
+  assert.ok(privacyPolicy.includes("the exact Febily-created appointment event identified by its deterministic booking key"));
   assert.ok(privacyPolicy.includes("It does not retrieve event resources, titles, descriptions, attendees, or locations"));
   assert.ok(privacyPolicy.includes("separate secondary calendar created by"));
   assert.ok(privacyPolicy.includes("Febily Appointments"));
