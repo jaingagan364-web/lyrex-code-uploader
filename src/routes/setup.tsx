@@ -988,24 +988,29 @@ faqs: parseFaqsField(faqs),
                 <ul className="mt-2 list-disc space-y-1 pl-5">
                   <li>
                     <strong className="text-white/85">Data accessed:</strong> your Google account
-                    email and calendar list. In the calendar you select, Febily reads event start/end
-                    times and status—not titles, descriptions, attendees or locations—to check
-                    availability. Only when reconciling a possible retry of a Febily-created booking
-                    does it look up the exact Febily private booking key and read Febily's private
-                    markers for that matching event; it does not retrieve event titles or descriptions.
+                    email and calendar-list metadata. For availability, Febily requests only busy time
+                    ranges from the salon calendar you select and from a separate secondary calendar
+                    created by Febily. Febily does not read event content from your selected salon
+                    calendar. Febily creates appointments and reads exact booking details only in its
+                    own “Febily Appointments” calendar, including private markers needed to reconcile
+                    an uncertain retry without creating duplicates.
                   </li>
                   <li>
                     <strong className="text-white/85">Permission scope:</strong> Google's{" "}
-                    <code>calendar.events</code> permission can view and edit events across all
-                    calendars your account can access. Febily's workflow reads event data and creates
-                    bookings only in the calendar selected for this business.
+                    <code>calendar.events.freebusy</code> permission checks availability without
+                    exposing event details. <code>calendar.app.created</code> lets Febily create a
+                    secondary calendar and manage events on calendars it created. The
+                    <code>calendar.calendarlist.readonly</code> permission displays your subscribed
+                    calendar choices. Febily does not write appointments into your existing salon
+                    calendar.
                   </li>
                   <li>
                     <strong className="text-white/85">Sharing and storage:</strong> Febily sends the
                     requested service/date and availability to Vapi and its configured voice service—not
-                    Google credentials or full calendar events. We store your account email and selected
-                    calendar, and encrypt the refresh token. A confirmed booking includes customer
-                    details only when the caller agrees to save them.
+                    Google credentials or your salon-calendar event content. We store your account email,
+                    selected availability calendar, Febily appointments calendar ID, and encrypted refresh
+                    token. A confirmed appointment contains customer details only when the caller agrees
+                    to save them.
                   </li>
                 </ul>
                 <p className="mt-2">
