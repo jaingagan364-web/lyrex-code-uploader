@@ -258,6 +258,8 @@ test("tells the assistant to accept natural confirmation and consent without mag
   assert.match(prompt, /do not ask the caller to repeat an unambiguous yes/i);
   assert.match(prompt, /does not rely on a model-generated permission boolean/i);
   assert.match(prompt, /direct affirmative such as 'Yes, book it' remains an affirmative answer to that permission question/i);
+  assert.match(prompt, /Is it okay if we keep this number only to contact you about this appointment/);
+  assert.match(prompt, /Accept any unambiguous natural affirmative by its meaning/);
   assert.match(prompt, /If the caller says their callback number is international, ask for the complete number with an explicit \+country calling code/i);
   assert.match(prompt, /accepts international E\.164 numbers only when an explicit \+country calling code was provided/i);
 
@@ -311,8 +313,8 @@ test("respects clear caller-volunteered callback consent before the recap withou
   assert.match(stagingPrompt, /already clearly agreed that Febily may keep or use the fictional test number/i);
   assert.match(stagingPrompt, /you can call me on this number about the test appointment/i);
   assert.match(normalPrompt, /already clearly agreed that Febily may keep or use their number to contact them about this appointment/i);
-  assert.match(normalPrompt, /feel free to contact me here if anything changes with the appointment/i);
-  assert.match(normalPrompt, /do not require the words 'consent' or 'save'/i);
+  assert.match(normalPrompt, /Is it okay if we keep this number only to contact you about this appointment/i);
+  assert.match(normalPrompt, /do not require a fixed word or exact phrase/i);
   assert.match(calendarTools, /Permission may be volunteered naturally earlier/i);
   assert.match(calendarTools, /you can call me on this number about the appointment/i);
 });

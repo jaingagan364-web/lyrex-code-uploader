@@ -164,6 +164,45 @@ function isAffirmativeBookingInstruction(normalized: string): boolean {
   return /^(?:yes|yeah|yep|yup|sure|absolutely|definitely|of course)\s+(?:(?:please|go ahead and)\s+)?(?:book|reserve|schedule)(?:\s+(?:it|that|this appointment))?(?:\s+(?:dude|bro|mate|man|sir|ma'am))?$/.test(normalized);
 }
 
+function isClearNaturalAffirmativeReply(text: string): boolean {
+  const normalized = text
+    .toLowerCase()
+    .replace(/[’]/g, "'")
+    .replace(/[.,!;:]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (!normalized || text.includes("?")) return false;
+
+  const hasConditionalOrRefusal = (value: string) =>
+    /\b(?:no|not|don't|do not|cannot|can't|won't|wouldn't|rather not|maybe|perhaps|possibly|probably|likely|i think|i believe|i guess|i suppose|not sure|depends|unless|except|only if|as long as|provided that|but|however)\b/.test(value);
+
+  // These phrases begin with a negation word but are ordinary affirmative
+  // idioms. Remove only the idiom before checking the rest for a refusal or
+  // condition (for example, "No problem, but don't save it" still fails).
+  const affirmativeNoIdioms =
+    /^(?:no problem|no worries|no issue|no issues|no objection|no objections|not a problem|not an issue|i have no problem|i have no issue|i have no objection|i don't mind|i do not mind)\b/;
+  const noIdiomMatch = normalized.match(affirmativeNoIdioms);
+  if (noIdiomMatch) {
+    return !hasConditionalOrRefusal(
+      normalized.slice(noIdiomMatch[0].length).trim(),
+    );
+  }
+
+  if (hasConditionalOrRefusal(normalized)) return false;
+
+  // Once the assistant has asked a standalone, scoped permission question,
+  // an ordinary affirmative at the start of the reply answers that question.
+  // The caller does not have to repeat the words "save", "store", or "consent".
+  const affirmativeLead =
+    /^(?:yes|yeah|yep|yup|sure|absolutely|definitely|certainly|of course|okay|ok|all right|alright|great|perfect|fine|correct|right|exactly|agreed|you bet|sure thing)\b/;
+  if (affirmativeLead.test(normalized)) return true;
+
+  const naturalAgreement =
+    /^(?:(?:that(?:'s| is|'d be| will be)|it(?:'s| is)|this is)\s+(?:(?:really|totally|absolutely|perfectly|completely)\s+)?(?:fine|okay|ok|all right|alright|good|great|perfect|cool|acceptable)|(?:that sounds|sounds|looks|seems)\s+(?:(?:really|pretty|totally|absolutely)\s+)?(?:fine|okay|ok|good|great|perfect|right)|(?:that works(?: for me)?|works for me|fine by me|good by me|all good|it's all good|it is all good)|(?:(?:i'm|i am|i'd be|i would be)\s+(?:(?:really|totally|absolutely)\s+)?(?:fine|okay|ok|good|happy|comfortable|cool)\s+(?:with that|with it|with you doing that|for you to do that))|(?:go ahead|go for it|please do|feel free|be my guest|by all means|you do what you need to do|do what you need to do|do whatever you need to do|you can do that|you may do that))\b/;
+  return naturalAgreement.test(normalized);
+}
+
 function isClearConsentPermissionReply(text: string, questionText: string): boolean {
   const normalized = text
     .toLowerCase()
@@ -178,7 +217,7 @@ function isClearConsentPermissionReply(text: string, questionText: string): bool
   if (/\b(?:marketing|promotions?|advertising|newsletter|sales|offers|future contact|other purposes?)\b/.test(normalized)) {
     return false;
   }
-  if (isClearAffirmativeConsent(text) || isAffirmativeBookingInstruction(normalized)) return true;
+  if (isClearAffirmativeConsent(text) || isAffirmativeBookingInstruction(normalized) || isClearNaturalAffirmativeReply(text)) return true;
 
   const normalizedQuestion = questionText
     .toLowerCase()
@@ -220,7 +259,7 @@ export function isClearBookingDetailConfirmation(text: string): boolean {
   if (/^(?:no|not|don't|do not|cannot|can't|rather not|instead)\b/.test(normalized)) {
     return false;
   }
-  if (isClearAffirmativeConsent(text) || isAffirmativeBookingInstruction(normalized)) return true;
+  if (isClearAffirmativeConsent(text) || isAffirmativeBookingInstruction(normalized) || isClearNaturalAffirmativeReply(text)) return true;
 
   return /^(?:(?:yes|yeah|yep|yup|sure)\s+)?(?:(?:that's|that is)\s+)?(?:correct|right|exactly|the one)$/.test(normalized) ||
     /^(?:that matches|you got it|you've got it|you got that right|that's the one|all correct|everything is correct|everything looks good|everything looks right|everything is right|all good|looks good to me|sounds good to me)$/.test(normalized);

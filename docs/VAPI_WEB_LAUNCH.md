@@ -549,3 +549,10 @@ Webhook retry policy: transient 5xx/network failures use exponential backoff; 40
 - A caller may use a US/NANP number (10 digits, optional `+1`) or a complete international E.164 number with an explicit `+` country calling code. Unprefixed 10-digit numbers remain US/NANP by default for US-serving businesses; the assistant must never infer an international country from accent, location, or other context. International numbers are syntax/length checked but not proven active or assigned.
 - Browser receptionist startup now refuses to begin when its tab is already hidden, displays a foreground-tab reminder, and records whether the tab was backgrounded before Vapi confirmed connection. Vapi error events are surfaced as sanitized diagnostics; credentials and authorization values are redacted.
 - These changes are code-only. They do not enable or alter Production voice, phone routing, provisioning, Calendar dispatch, or Cron. Do not perform another paid browser session solely to repeat the same flow; use the next owner-approved Staging attempt only after the PR is merged and deployed.
+
+
+## December 31, 2026 — contextual natural-language callback permission
+
+- The assistant now asks one clear standalone question: “Is it okay if we keep this number only to contact you about this appointment?”
+- The server interprets the customer's next reply in that question context, accepting everyday affirmative constructions such as “that's fine,” “sounds good,” “go for it,” “no issue,” “by all means,” and equivalent direct agreement. Customers do not need to say “consent”, “save”, or “store”.
+- Hesitation, ambiguity, questions, conditional permission, or refusal still fail closed. A yes followed by a limitation or refusal is not permission. The exact booking-detail confirmation and full callback-number read-back remain separate requirements.
