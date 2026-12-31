@@ -212,8 +212,8 @@ function hasOverlap(busy: BusyPeriod[], start: Date, end: Date) {
   return busy.some((period) => period.start < end && period.end > start);
 }
 
-export function calendarToolConfiguration() {
-  return getVapiCalendarToolConfiguration(process.env);
+export function calendarToolConfiguration(allowDisabledForStagingMigration = false) {
+  return getVapiCalendarToolConfiguration(process.env, allowDisabledForStagingMigration);
 }
 
 
@@ -287,8 +287,11 @@ export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false
   ] as JsonRecord[];
 }
 
-export function buildCalendarFunctionTools(stagingTestPhoneEnabled = false) {
-  const config = calendarToolConfiguration();
+export function buildCalendarFunctionTools(
+  stagingTestPhoneEnabled = false,
+  allowDisabledForStagingMigration = false,
+) {
+  const config = calendarToolConfiguration(allowDisabledForStagingMigration);
   if (!config) return null;
 
   const server = {
@@ -306,8 +309,8 @@ export function buildCalendarFunctionTools(stagingTestPhoneEnabled = false) {
   }));
 }
 
-export function getVapiUsageWebhookConfiguration() {
-  const config = calendarToolConfiguration();
+export function getVapiUsageWebhookConfiguration(allowDisabledForStagingMigration = false) {
+  const config = calendarToolConfiguration(allowDisabledForStagingMigration);
   if (!config) return null;
 
   const webhookUrl = new URL(config.webhookUrl);
