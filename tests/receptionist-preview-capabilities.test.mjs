@@ -44,6 +44,9 @@ test("existing provisioned assistants can migrate only through the explicitly en
   assert.match(getHandler, /APP_DEPLOYMENT_ENV.*staging/);
   assert.match(getHandler, /VAPI_ASSISTANT_MIGRATION_ENABLED/);
   assert.match(getHandler, /canMigrateAssistant/);
+  assert.match(getHandler, /if \(provisioningEnabled \|\| assistantMigrationEnabled\)/);
+  assert.match(getHandler, /canProvisionReceptionist =\s*provisioningEnabled/);
+
   assert.match(provisionRoute, /requestBody\["migration"\] === true/);
   assert.match(provisionRoute, /APP_DEPLOYMENT_ENV.*staging/);
   assert.match(provisionRoute, /migrationOldAssistantId/);
