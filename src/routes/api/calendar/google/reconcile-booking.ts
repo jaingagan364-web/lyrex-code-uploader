@@ -117,25 +117,17 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
             }, 409);
           }
 
-          // A 404 is meaningful only for the same account/calendar identity
-          // captured atomically when this booking hold was created.
-          let selectedCalendar: { id?: string; accessRole?: string };
-          try {
-            selectedCalendar = await googleCalendarRequest(
-              `/users/me/calendarList/${encodeURIComponent(hold.google_calendar_id)}?fields=id,accessRole`,
-              calendarAccess.accessToken,
-            );
-          } catch {
-            return json({
-              error: "Google Calendar access could not be verified. No booking hold was changed.",
-            }, 503);
-          }
+          // The hold remains fenced to the salon's selected availability
+          // calendar and connected account. The event itself is read only from
+          // Febily's separate app-created appointments calendar.
           if (
-            selectedCalendar.id !== calendarAccess.calendarId ||
-            !["owner", "writer"].includes(selectedCalendar.accessRole ?? "")
+            typeof hold.google_calendar_id !== "string" ||
+            typeof hold.google_calendar_account_email !== "string" ||
+            hold.google_calendar_id !== calendarAccess.calendarId ||
+            hold.google_calendar_account_email !== activeCalendarEmail
           ) {
             return json({
-              error: "The selected Google Calendar is no longer writable. No booking hold was changed.",
+              error: "This booking belongs to a different or older Google Calendar connection. Its time remains protected; reconnect the original account/calendar or contact support.",
             }, 409);
           }
 
@@ -145,7 +137,7 @@ export const Route = createFileRoute("/api/calendar/google/reconcile-booking")({
           let event: CalendarEvent;
           try {
             event = await googleCalendarRequest<CalendarEvent>(
-              `/calendars/${encodeURIComponent(hold.google_calendar_id)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`,
+              `/calendars/${encodeURIComponent(calendarAccess.appointmentsCalendarId)}/events/${encodeURIComponent(hold.idempotency_key)}?${eventQuery.toString()}`,
               calendarAccess.accessToken,
             );
           } catch (error) {
