@@ -10,6 +10,16 @@ test("Production webhook URLs are restricted to the canonical HTTPS domains", ()
   assert.equal(isAllowedVapiWebhookBaseUrl("https://calendar-staging.febily.com", "production"), false);
 });
 
+test("Cloudflare Staging accepts only the canonical febily-staging-preview Worker origin", () => {
+  assert.equal(isAllowedVapiWebhookBaseUrl("https://febily-staging-preview.hmmshut.workers.dev", "staging"), true);
+  for (const value of [
+    "https://another-worker.workers.dev",
+    "https://febily-preview.vercel.app",
+    "https://febily.com",
+    "http://febily-staging-preview.hmmshut.workers.dev",
+  ]) assert.equal(isAllowedVapiWebhookBaseUrl(value, "staging"), false, value);
+});
+
 test("Preview and other non-Production environments retain Vercel branch URL support", () => {
   assert.equal(isAllowedVapiWebhookBaseUrl("https://feature-branch.vercel.app", "preview"), true);
   assert.equal(isAllowedVapiWebhookBaseUrl("https://feature-branch.vercel.app", "development"), true);
