@@ -26,6 +26,10 @@ test("Netlify phone routing resolves APP_DEPLOYMENT_ENV and retains the required
   assert.equal(isVapiPhoneLaunchEnabled(undefined, "true", undefined, "unknown", true), false);
 });
 
+test("Cloudflare Staging phone routing remains disabled even when general flags are true", () => {
+  assert.equal(isVapiPhoneLaunchEnabled(undefined, "true", "true", "staging"), false);
+});
+
 test("development and unknown environments always fail closed", () => {
   assert.equal(isVapiPhoneLaunchEnabled("development", "true", "true"), false);
   assert.equal(isVapiPhoneLaunchEnabled("production-preview", "true", "true"), false);
