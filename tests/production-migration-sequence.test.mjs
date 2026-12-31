@@ -63,13 +63,13 @@ test("merged source integration remains separate from Production deployment", ()
     "utf8",
   );
 
-  assert.ok(recoveryPlan.includes("PR #1 has already merged to `main`."));
+  assert.ok(recoveryPlan.includes("PR #1 has already merged to `main`; merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
   assert.ok(recoveryPlan.includes("merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
   assert.ok(recoveryPlan.includes("PR #36 — Calendar live-write lease fencing — previously merged at `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
   assert.ok(readiness.includes("PR #1 is merged"));
-  assert.ok(readiness.includes("PR #35 — Calendar booking connection-generation fencing"));
-  assert.ok(readiness.includes("PR #36 — Calendar live-write lease fencing"));
-  assert.ok(readiness.includes("The current `main` head is `92a7d66f56a6408075b826806eb571f9f062abd0`"));
+  assert.ok(readiness.includes("PR #1 and subsequent source PRs through #65 are merged to `main`"));
+  assert.ok(readiness.includes("current `main` is `7fb122320214e03f58087dbe91df9087213eb684`"));
+  assert.ok(readiness.includes("The latest Staging Worker deployment contains PR #65's consent correction"));
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
   assert.ok(readiness.includes("All six GitHub workflows passed on PR #33"));
   assert.ok(readiness.includes("The overlapping earlier draft PR #32 was closed unmerged as superseded"));
@@ -141,8 +141,8 @@ test("Production migration runbook retains the full host-neutral Paddle backfill
 });
 
 test("Production migration runbook selects Cloudflare and keeps Vercel Production safeguards", () => {
-  assert.ok(runbook.includes("Current host / cutover authority — December 30, 2026"));
-  assert.ok(runbook.includes("Cloudflare Workers is the owner's selected intended Production host"));
+  assert.ok(runbook.includes("Current host / cutover authority — December 31, 2026"));
+  assert.ok(runbook.includes("Cloudflare Workers Paid remains the selected Production host."));
   assert.ok(runbook.includes("SSO-protected"));
   assert.ok(runbook.includes("Vercel Hobby is not an approved commercial host"));
   assert.ok(runbook.includes("Do not equate merging PR #1 with a customer-facing Production deployment."));
