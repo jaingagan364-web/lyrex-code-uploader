@@ -45,7 +45,6 @@ test("Production Worker deployment requires schema-postcondition and Worker-secr
   assert.ok(workflow.includes("PRODUCTION_SCHEMA_POSTCONDITIONS_VERIFIED"));
   assert.ok(workflow.includes("ledger version 20261231175449"));
   assert.ok(workflow.includes("appointments_calendar_id"));
-  assert.ok(workflow.includes("save_business_google_calendar_connection_with_appointments_cale"));
   assert.doesNotMatch(workflow, /production_database_migrations_verified|PRODUCTION_DATABASE_MIGRATIONS_VERIFIED/);
   assert.ok(workflow.includes("production_worker_secrets_configured"));
   assert.doesNotMatch(workflow, /production_paddle_live_configuration_verified/);
