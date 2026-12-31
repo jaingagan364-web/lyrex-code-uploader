@@ -12,7 +12,7 @@ const calendarSelectRoute = read("../src/routes/api/calendar/google/select.ts");
 const setupRoute = read("../src/routes/setup.tsx");
 const privacyPolicy = read("../src/routes/privacy.tsx");
 const googleCalendarCallback = read("../src/routes/api/calendar/google/callback.ts");
-const calendarConnectionMigration = read("../supabase/migrations/20261231170000_google_calendar_app_created_appointments_calendar.sql");
+const calendarConnectionMigration = read("../supabase/migrations/20261231175449_google_calendar_app_created_appointments_calendar.sql");
 
 test("Google account switching cannot overwrite an undisconnected stored refresh token", () => {
   const helper = read("../src/lib/google-calendar-disconnect.ts");

@@ -67,8 +67,8 @@ test("merged source integration remains separate from Production deployment", ()
   assert.ok(recoveryPlan.includes("merge commit `7be237277237c132a44bb06b5c2e582ec2751a46`"));
   assert.ok(recoveryPlan.includes("PR #36 — Calendar live-write lease fencing — previously merged at `57ff1320198e8074daaf7eb0f87027a3838e3e39`"));
   assert.ok(readiness.includes("PR #1 is merged"));
-  assert.ok(readiness.includes("PR #1 and subsequent source PRs through #65 are merged to `main`"));
-  assert.ok(readiness.includes("current `main` is `7fb122320214e03f58087dbe91df9087213eb684`"));
+  assert.ok(readiness.includes("PR #1 and subsequent source PRs through #66 are merged to `main`"));
+  assert.ok(readiness.includes("current `main` is `243c72d5ceb928bfdf23a7fc0dad86a3b816a303`"));
   assert.ok(readiness.includes("The latest Staging Worker deployment contains PR #65's consent correction"));
   assert.ok(readiness.includes("This completes source integration only; it is not a Production deployment"));
   assert.ok(readiness.includes("All six GitHub workflows passed on PR #33"));
@@ -167,8 +167,8 @@ test("Production recovery plan matches the current 36-migration and 20-test cand
 
   assert.ok(recoveryPlan.includes("checksums for all 36 ordered Production SQL migration files"));
   assert.ok(recoveryPlan.includes("Execute only the 36 files in the exact order listed in Section 3"));
-  assert.ok(recoveryPlan.includes("The previous approved candidate ended at migration 35; the new candidate adds migration 36"));
-  assert.ok(recoveryPlan.includes("The 36/20 PostgreSQL 17 rehearsal is required on the exact code/test head before migration approval"));
+  assert.ok(recoveryPlan.includes("Migration 36 (`20261231175449_google_calendar_app_created_appointments_calendar.sql`) was separately approved and applied once to Production"));
+  assert.ok(recoveryPlan.includes("after its 36/20 PostgreSQL 17 rehearsal and the verified December 31 logical backup"));
   assert.ok(recoveryPlan.includes("all six required PR workflows passed on that head"));
   assert.doesNotMatch(recoveryPlan, /checksums for the 32 ordered SQL migration files/);
   assert.doesNotMatch(recoveryPlan, /Execute only the 32 files and order listed/);
@@ -204,7 +204,7 @@ test("guarded local rehearsal applies the complete 36-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261228092816_google_calendar_pending_selection.sql"));
   assert.ok(scriptMigrations.includes("20261229160000_calendar_booking_connection_generation_fencing.sql"));
   assert.ok(scriptMigrations.includes("20261229170000_calendar_booking_live_write_lease_fencing.sql"));
-  assert.ok(scriptMigrations.includes("20261231170000_google_calendar_app_created_appointments_calendar.sql"));
+  assert.ok(scriptMigrations.includes("20261231175449_google_calendar_app_created_appointments_calendar.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
