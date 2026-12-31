@@ -1,5 +1,6 @@
 import {
   canUseCalendarForFreeBusy,
+  isFebilyAppointmentsCalendar,
   createServerSupabase,
   decryptRefreshToken,
   GOOGLE_CALENDAR_LIST_FIELDS,
@@ -76,7 +77,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
               }
               const accessToken = await refreshGoogleAccessToken(decryptRefreshToken(pending.refresh_token_encrypted));
               const pendingItems = await listGoogleCalendarItems<{
-                id: string; summary?: string; primary?: boolean; timeZone?: string; accessRole?: string;
+                id: string; summary?: string; description?: string; primary?: boolean; timeZone?: string; accessRole?: string;
               }>(accessToken, GOOGLE_CALENDAR_LIST_FIELDS);
               const { data: assignedRows, error: assignedError } = await supabase
                 .from("business_calendar_connections")
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
                 .filter((value): value is string => typeof value === "string" && value.length > 0));
               const accountEmail = pending.account_email.trim().toLowerCase();
               const calendars = pendingItems
-                .filter((item) => canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
+                .filter((item) => !isFebilyAppointmentsCalendar(item.description) && (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true))
                 .map((item) => {
                   const resourceKey = item.primary === true ? accountEmail
                     : item.id.includes("@") ? item.id.trim().toLowerCase() : item.id.trim();
@@ -106,7 +107,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
             }
           }
 
-          const { accessToken, calendarId } = await getBusinessCalendarAccess(supabase, business.id);
+          const { accessToken, calendarId, appointmentsCalendarId } = await getBusinessCalendarAccess(supabase, business.id);
           const calendarItems = await listGoogleCalendarItems<{
             id: string;
             summary?: string;
@@ -115,7 +116,7 @@ export const Route = createFileRoute("/api/calendar/google/calendars")({
             accessRole?: string;
           }>(accessToken, GOOGLE_CALENDAR_LIST_FIELDS);
           const calendars = calendarItems
-            .filter((item) => canUseCalendarForFreeBusy(item.accessRole) || item.primary === true)
+            .filter((item) => item.id !== appointmentsCalendarId && !isFebilyAppointmentsCalendar(item.description) && (canUseCalendarForFreeBusy(item.accessRole) || item.primary === true))
             .map((item) => ({
               id: item.id,
               name: item.summary || item.id,
