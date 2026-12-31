@@ -9,7 +9,7 @@ on:
         required: true
         default: false
       production_schema_postconditions_verified:
-        description: "Confirm the read-only Production schema audit verified the expected schema, RLS, constraints, indexes, critical RPC and ACL postconditions for this no-SQL video release. Migration history is absent; do not replay migrations or invent ledger entries."
+        description: "Confirm the current read-only Production postflight verifies the expected schema, RLS, constraints, indexes, critical RPC and ACL postconditions, including migration 36: appointments_calendar_id and the 63-character service-role-only Calendar save RPC. Supabase records migration 36 as ledger version 20261231175449; earlier 35-file migration history remains unreconstructed. Never replay or mass-mark those migrations."
         type: boolean
         required: true
         default: false
