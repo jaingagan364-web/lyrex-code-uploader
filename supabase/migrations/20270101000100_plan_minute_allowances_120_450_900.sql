@@ -13,7 +13,7 @@ create or replace function public.reserve_vapi_call_minutes(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_subscription public.subscriptions%rowtype;
@@ -142,7 +142,7 @@ create or replace function public.reserve_vapi_inbound_call_minutes(
 returns jsonb
 language plpgsql
 security definer
-set search_path = pg_catalog, public
+set search_path = pg_catalog, public, pg_temp
 as $$
 declare
   v_phone public.business_vapi_phone_numbers%rowtype;
