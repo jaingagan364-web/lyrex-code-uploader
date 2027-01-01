@@ -96,7 +96,7 @@ const pricing = [
       "AI Receptionist for inbound calls",
       "Automatic Appointment Booking",
       "Google Calendar Integration",
-      "Up to 150 AI minutes per month",
+      "Up to 120 AI minutes per month",
     ],
     cta: "Get Started",
     highlight: false,
@@ -110,7 +110,7 @@ const pricing = [
       "AI Receptionist for inbound calls",
       "Automatic Appointment Booking",
       "Google Calendar Integration",
-      "Up to 600 AI minutes per month",
+      "Up to 450 AI minutes per month",
     ],
     cta: "Get Started",
     highlight: true,
@@ -125,7 +125,7 @@ const pricing = [
       "AI Receptionist for inbound calls",
       "Automatic Appointment Booking",
       "Google Calendar Integration",
-      "Up to 1,200 AI minutes per month",
+      "Up to 900 AI minutes per month",
     ],
     cta: "Get Started",
     highlight: false,
@@ -723,9 +723,9 @@ const checkout = async (plan: keyof typeof paddlePriceIds) => {
 
                   <div className="mt-8 grid grid-cols-3 gap-3 max-md:hidden sm:grid-cols-3 sm:gap-4">
                     {[
-                      { label: "Starter", value: "150 min/mo" },
-                      { label: "Growth", value: "600 min/mo" },
-                      { label: "Premium", value: "1,200 min/mo" },
+                      { label: "Starter", value: "120 min/mo" },
+                      { label: "Growth", value: "450 min/mo" },
+                      { label: "Premium", value: "900 min/mo" },
                     ].map((stat) => (
                       <div key={stat.label} className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-4 shadow-[0_0_0_1px_rgba(255,255,255,0.02)_inset] max-md:rounded-xl max-md:p-2.5">
                         <div className="text-sm text-white/45 max-md:text-[10px] max-md:leading-tight">{stat.label}</div>
