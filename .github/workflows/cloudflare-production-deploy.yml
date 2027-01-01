@@ -9,7 +9,7 @@ on:
         required: true
         default: false
       production_schema_postconditions_verified:
-        description: "Confirm the current read-only Production postflight verifies the expected schema, RLS, constraints, indexes, critical RPC and ACL postconditions, including migration 36: appointments_calendar_id and the 63-character service-role-only Calendar save RPC. Supabase records migration 36 as ledger version 20261231175449; earlier 35-file migration history remains unreconstructed. Never replay or mass-mark those migrations."
+        description: "Confirm the current read-only Production postflight verifies the expected schema, RLS, constraints, indexes, critical RPC and ACL postconditions, including migration 36 (appointments_calendar_id and the service-role-only Calendar save RPC) and migration 37 (Starter/Growth/Premium 120/450/900-minute browser and inbound reservation RPC mappings, hardened search_path, and service_role-only grants). Supabase records migration 36 as ledger version 20261231175449; earlier 35-file migration history remains unreconstructed. Migration 37 is recorded separately as plan_minute_allowances_120_450_900. Never replay or mass-mark the earlier 35 migrations."
         type: boolean
         required: true
         default: false
