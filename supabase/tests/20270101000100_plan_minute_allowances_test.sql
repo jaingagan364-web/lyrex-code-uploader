@@ -34,6 +34,16 @@ begin
     or not has_function_privilege('service_role', v_inbound_oid, 'EXECUTE') then
     raise exception 'service_role must retain execution on both reservation RPCs';
   end if;
+  if not coalesce((
+    select proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+    from pg_proc where oid = v_browser_oid
+  ), false)
+    or not coalesce((
+    select proconfig @> ARRAY['search_path=pg_catalog, public, pg_temp']
+    from pg_proc where oid = v_inbound_oid
+  ), false) then
+    raise exception 'Both SECURITY DEFINER reservation RPCs must retain the hardened search_path';
+  end if;
   if has_function_privilege('anon', v_browser_oid, 'EXECUTE')
     or has_function_privilege('authenticated', v_browser_oid, 'EXECUTE')
     or has_function_privilege('anon', v_inbound_oid, 'EXECUTE')
