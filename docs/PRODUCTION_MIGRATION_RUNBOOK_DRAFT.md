@@ -18,6 +18,8 @@
 
 **Backup:** the fresh December 31 Production logical backup and checksums are preserved privately at `~/febily-full-restore/production-backup-2026-12-31-migration-36/` (`roles.sql`, `schema.sql`, `data.sql`; all three SHA-256 checks passed and all files are non-empty). Never upload SQL/Auth/session data to GitHub or chat.
 
+**January 1, 2027 — Production minute-allowance migration 37 applied:** after the dedicated disposable-PostgreSQL rehearsal passed on the 120/450/900 candidate, the owner-requested additive migration `20270101000100_plan_minute_allowances_120_450_900.sql` was applied once to Febily Production using Supabase's migration operation. Supabase recorded ledger version `20270101155811`, name `plan_minute_allowances_120_450_900`. Read-only postflight, as `postgres`, confirms both browser and inbound reservation RPCs exist, remain SECURITY DEFINER, retain `search_path=pg_catalog, public, pg_temp`, are executable by `service_role` only (not `anon` or `authenticated`), and enforce the new 120/450/900 mappings. The existing 600-second (10-minute) per-call reservation cap is unchanged. At application time Production had zero active subscriptions, zero active phone mappings, and zero active reservations. No earlier 35 unledgered migrations were replayed or mass-marked. This schema migration is applied; the coordinated application/Worker release remains pending the merge and explicitly gated Production deploy.
+
 This document is an execution design and cutover checklist, not a declaration that the public-domain or full receptionist service launch is complete.
 ## 1. Confirmed Production baseline
 
