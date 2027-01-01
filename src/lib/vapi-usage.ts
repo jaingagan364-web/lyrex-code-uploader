@@ -13,9 +13,9 @@ function includedMinutesForPriceId(priceId: string | null): number | null {
   if (!priceId) return null;
 
   const plans: Array<[string | undefined, number]> = [
-    [process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"], 150],
-    [process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"], 600],
-    [process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"], 1200],
+    [process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"], 120],
+    [process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"], 450],
+    [process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"], 900],
   ];
 
   return plans.find(([configuredPriceId]) => configuredPriceId && configuredPriceId === priceId)?.[1] ?? null;

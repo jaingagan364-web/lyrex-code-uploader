@@ -108,8 +108,8 @@ begin
     v_period_start,
     v_period_end,
     greatest(v_period_start, now() - interval '3 hours'),
-    greatest(v_period_start, now() - interval '3 hours') + interval '2 hours 20 minutes',
-    8400,
+    greatest(v_period_start, now() - interval '3 hours') + interval '1 hour 50 minutes',
+    6600,
     0,
     'rollback-active-reservation-retention-fixture'
   );
@@ -149,7 +149,7 @@ begin
   returning id into v_expired_reserved_id;
 
   v_snapshot := public.get_vapi_subscription_usage_snapshot(v_subscription_id, v_period_start);
-  if (v_snapshot->>'used_seconds')::bigint <> 8400
+  if (v_snapshot->>'used_seconds')::bigint <> 6600
     or (v_snapshot->>'reserved_seconds')::bigint <> 600 then
     raise exception 'Expired active reservation was not counted in the usage snapshot: %', v_snapshot;
   end if;
@@ -159,11 +159,11 @@ begin
     v_business_id,
     v_period_start,
     v_period_end,
-    150
+    120
   );
 
   if v_browser_result->>'state' <> 'exhausted' then
-    raise exception 'Browser reservation did not retain the expired active call against the 600-second allowance: %', v_browser_result;
+    raise exception 'Browser reservation did not retain the expired active call against the 120-minute allowance: %', v_browser_result;
   end if;
 
   update public.businesses
@@ -189,7 +189,7 @@ begin
   );
 
   if v_inbound_result->>'state' <> 'exhausted' then
-    raise exception 'Inbound reservation did not retain the expired active call against the 600-second allowance: %', v_inbound_result;
+    raise exception 'Inbound reservation did not retain the expired active call against the 120-minute allowance: %', v_inbound_result;
   end if;
 
   select status into v_old_status

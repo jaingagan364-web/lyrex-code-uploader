@@ -40,17 +40,17 @@ function planForPrice(priceId: string | null) {
   const plans = [
     {
       name: "Starter",
-      minutes: 150,
+      minutes: 120,
       priceId: process.env["VITE_PADDLE_PRICE_STARTER"] ?? process.env["PADDLE_PRICE_STARTER"],
     },
     {
       name: "Growth",
-      minutes: 600,
+      minutes: 450,
       priceId: process.env["VITE_PADDLE_PRICE_GROWTH"] ?? process.env["PADDLE_PRICE_GROWTH"],
     },
     {
       name: "Premium",
-      minutes: 1200,
+      minutes: 900,
       priceId: process.env["VITE_PADDLE_PRICE_PREMIUM"] ?? process.env["PADDLE_PRICE_PREMIUM"],
     },
   ];

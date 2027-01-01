@@ -61,6 +61,9 @@ test("Terms accurately describe inbound AI receptionist service and recurring mo
   assert.match(terms, /Starter: \$29 USD\/month/);
   assert.match(terms, /Growth: \$79 USD\/month/);
   assert.match(terms, /Premium: \$149 USD\/month/);
+  assert.match(terms, /Starter: \$29 USD\/month with 120 AI minutes/);
+  assert.match(terms, /Growth: \$79 USD\/month with 450 AI minutes/);
+  assert.match(terms, /Premium: \$149 USD\/month with 900 AI minutes/);
 });
 
 test("Terms distinguish Paddle order support from Febily technical support", () => {

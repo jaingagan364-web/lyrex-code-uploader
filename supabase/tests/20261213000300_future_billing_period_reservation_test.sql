@@ -68,7 +68,7 @@ begin
     v_phone.business_id,
     v_future_start,
     v_subscription.current_period_end,
-    150
+    120
   );
 
   v_inbound_result := public.reserve_vapi_inbound_call_minutes(

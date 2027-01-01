@@ -1,5 +1,7 @@
 # Febily Vapi receptionist launch and staging operations
 
+> **Current plan limits (January 1, 2027):** Starter 120, Growth 450, Premium 900 minutes per Paddle billing period. Historical test records below may show the former 150/600/1,200 allowances. The 10-minute per-session cap is unchanged. Runtime code and both reservation RPCs must be released together.
+
 ## Current owner-approved next step — 2026-12-31
 
 **Staging Calendar and assistant migration checkpoint:** Apex Style Studio's narrow-scope Google Calendar connection has been re-established after PR #55 and verified in Febily-Staging. The selected availability calendar and separate Febily Appointments calendar IDs are saved; the connection is healthy and no error code is recorded.
@@ -448,9 +450,9 @@ The second migration creates short-lived, atomic voice-minute reservations. The 
 New assistants are configured with the existing authenticated Vapi server credential and receive \`assistant.started\` plus \`end-of-call-report\` messages. Profile sync applies this configuration to an existing dedicated assistant. The usage endpoint validates the Vapi organization and the assistant's \`febilyBusinessId\` metadata, records call start/end/duration and provider cost without storing the transcript, and settles the reservation. The unique Vapi call ID prevents duplicate webhook deliveries from charging minutes twice.
 
 Plan allowances are resolved from the existing Paddle price-ID environment variables:
-- Starter: 150 minutes per billing period.
-- Growth: 600 minutes per billing period.
-- Premium: 1,200 minutes per billing period.
+- Starter: 120 minutes per billing period.
+- Growth: 450 minutes per billing period.
+- Premium: 900 minutes per billing period.
 
 A missing or unknown plan price, billing period, usage ledger, or reservation RPC fails closed: the browser receives no voice token. No overage billing is introduced; once included minutes are exhausted or reserved by another active browser session, a new session is refused until the next Paddle renewal period.
 
@@ -462,7 +464,7 @@ The inbound phone path now uses the same included-minute ledger and reservation 
 
 1. `business_vapi_phone_numbers` maps one Vapi phone-number ID and E.164 number to exactly one Febily business. Only active mappings can route calls; the table is service-role-only. The first release supports one active number per business.
 2. During Vapi's `assistant-request`, the server authenticates the existing Vapi Bearer Custom Credential and checks the Vapi organization and call ID.
-3. A single PostgreSQL RPC resolves the active number mapping, verifies the business has one active/unexpired Paddle subscription, maps its configured Paddle price ID to 150 / 600 / 1,200 minutes, locks that subscription row, and reserves a fixed 600 seconds. If at least 600 unreserved seconds are not available, the call is rejected. It is idempotent by Vapi call ID.
+3. A single PostgreSQL RPC resolves the active number mapping, verifies the business has one active/unexpired Paddle subscription, maps its configured Paddle price ID to 120 / 450 / 900 minutes, locks that subscription row, and reserves a fixed 600 seconds. If at least 600 unreserved seconds are not available, the call is rejected. It is idempotent by Vapi call ID.
 4. Febily returns only the verified saved `assistantId`. Every provisioned or synced business assistant has a saved `maxDurationSeconds=600`, which the phone-connection route verifies before enabling the number; the inbound reservation RPC reserves exactly 600 seconds and the handler rejects any other duration. This deliberately relies on the saved assistant setting rather than an undocumented `assistantOverrides.maxDurationSeconds` field. The reservation is keyed by Vapi's server-generated call ID in PostgreSQL, so the `assistant.started` and `end-of-call-report` usage webhook can resolve it without trusting model-controlled arguments. If the number is not linked, the plan/period cannot be verified, or fewer than 600 unreserved seconds remain, Febily returns a spoken error and does not return an assistant ID.
 5. The assistant's existing `assistant.started` and `end-of-call-report` webhooks activate and settle that same reservation. Usage is recorded once per call ID. A delayed end-of-call report also attempts to activate the reservation before settlement. Vapi notes that the end-of-call report's embedded `call` object can be incomplete. The usage handler therefore accepts the assistant ID from the companion assistant object when present and retrieves the full call record from Vapi if either the assistant ID or call type is missing. It uses that authoritative record for reservation metadata and missing call metadata. For billing, the end-of-call report's event-level `startedAt`, `endedAt`, and `cost` are preferred, with the retrieved call record used only as a fallback when a field is absent; any reported or retrieved organization mismatch is still rejected.
 

@@ -176,7 +176,7 @@ test("Production recovery plan matches the current 36-migration and 20-test cand
   assert.doesNotMatch(recoveryPlan, /current guarded rehearsal and runbook define 32 ordered Production migrations/);
 });
 
-test("guarded local rehearsal applies the complete 36-migration runbook sequence in order", () => {
+test("guarded local rehearsal applies the complete 37-migration runbook sequence in order", () => {
   const migrationBlock = script.match(/migrations=\(\n([\s\S]*?)\n\)/)?.[1];
   assert.ok(migrationBlock, "script migration array must exist");
 
@@ -191,7 +191,7 @@ test("guarded local rehearsal applies the complete 36-migration runbook sequence
   const runbookMigrations = [...runbookSection.matchAll(/^\d+\. `([^`]+\.sql)`$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptMigrations.length, 36);
+  assert.equal(scriptMigrations.length, 37);
   assert.equal(new Set(scriptMigrations).size, scriptMigrations.length);
   assert.deepEqual(scriptMigrations, runbookMigrations);
   assert.ok(scriptMigrations.includes("20261224110000_unique_business_owner.sql"));
@@ -205,6 +205,7 @@ test("guarded local rehearsal applies the complete 36-migration runbook sequence
   assert.ok(scriptMigrations.includes("20261229160000_calendar_booking_connection_generation_fencing.sql"));
   assert.ok(scriptMigrations.includes("20261229170000_calendar_booking_live_write_lease_fencing.sql"));
   assert.ok(scriptMigrations.includes("20261231175449_google_calendar_app_created_appointments_calendar.sql"));
+  assert.ok(scriptMigrations.includes("20270101000100_plan_minute_allowances_120_450_900.sql"));
 
   for (const migration of scriptMigrations) {
     assert.ok(
@@ -214,11 +215,11 @@ test("guarded local rehearsal applies the complete 36-migration runbook sequence
   }
 });
 
-test("guarded local rehearsal runs all twenty documented rollback-only SQL regressions", () => {
+test("guarded local rehearsal runs all twenty-one documented rollback-only SQL regressions", () => {
   const scriptTests = [...script.matchAll(/^\s*run_test "([^"]+\.sql)"$/gm)]
     .map((match) => match[1]);
 
-  assert.equal(scriptTests.length, 20);
+  assert.equal(scriptTests.length, 21);
   assert.equal(new Set(scriptTests).size, scriptTests.length);
 
   const paddleCompatibilityMigration = script.indexOf(
@@ -252,6 +253,7 @@ test("guarded local rehearsal runs all twenty documented rollback-only SQL regre
   assert.ok(scriptTests.includes("20261228092816_google_calendar_pending_selection_test.sql"));
   assert.ok(scriptTests.includes("20261229160000_calendar_booking_connection_generation_fencing_test.sql"));
   assert.ok(scriptTests.includes("20261231170000_google_calendar_app_created_appointments_calendar_test.sql"));
+  assert.ok(scriptTests.includes("20270101000100_plan_minute_allowances_test.sql"));
 
   for (const testFile of scriptTests) {
     assert.ok(

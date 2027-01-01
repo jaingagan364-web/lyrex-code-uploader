@@ -82,8 +82,8 @@ begin
       );
 
   -- Pass the same current price ID in all three plan slots so the RPC resolves
-  -- the test account to the 150-minute Starter allowance deterministically.
-  v_remaining_seconds := 150 * 60 - v_usage_seconds - v_reserved_seconds;
+  -- the test account to the 120-minute Starter allowance deterministically.
+  v_remaining_seconds := 120 * 60 - v_usage_seconds - v_reserved_seconds;
 
   -- If the account already has fewer than 600 seconds available, no padding is
   -- needed. Otherwise add only enough rollback-only usage to leave 599 seconds.

@@ -87,9 +87,9 @@ test("pricing cards list the same core features and differ only by monthly AI-mi
   ]) {
     assert.equal(landingPage.split(JSON.stringify(feature)).length - 1, 3);
   }
-  assert.ok(landingPage.includes("Up to 150 AI minutes per month"));
-  assert.ok(landingPage.includes("Up to 600 AI minutes per month"));
-  assert.ok(landingPage.includes("Up to 1,200 AI minutes per month"));
+  assert.ok(landingPage.includes("Up to 120 AI minutes per month"));
+  assert.ok(landingPage.includes("Up to 450 AI minutes per month"));
+  assert.ok(landingPage.includes("Up to 900 AI minutes per month"));
   assert.ok(!landingPage.includes("Everything in Starter"));
   assert.ok(!landingPage.includes("Everything in Growth"));
 });
