@@ -27,15 +27,20 @@ const usageMetering = readFileSync(
   "utf8",
 );
 
+const dashboardRoute = readFileSync(
+  new URL("../src/routes/api/business/dashboard.ts", import.meta.url),
+  "utf8",
+);
+
 const globalStyles = readFileSync(
   new URL("../src/styles.css", import.meta.url),
   "utf8",
 );
 
 test("public plan tiers advertise the implemented monthly minute allowances", () => {
-  assert.match(landingPage, /Up to 150 AI minutes per month/);
-  assert.match(landingPage, /Up to 600 AI minutes per month/);
-  assert.match(landingPage, /Up to 1,200 AI minutes per month/);
+  assert.match(landingPage, /Up to 120 AI minutes per month/);
+  assert.match(landingPage, /Up to 450 AI minutes per month/);
+  assert.match(landingPage, /Up to 900 AI minutes per month/);
 });
 
 test("public marketing does not promise unimplemented plan-only features", () => {
@@ -133,9 +138,12 @@ test("public monthly plan prices stay aligned with the verified Paddle catalog",
 });
 
 test("server-side included minutes match the public Starter, Growth, and Premium tiers", () => {
-  assert.match(usageMetering, /VITE_PADDLE_PRICE_STARTER[^\n]*150/);
-  assert.match(usageMetering, /VITE_PADDLE_PRICE_GROWTH[^\n]*600/);
-  assert.match(usageMetering, /VITE_PADDLE_PRICE_PREMIUM[^\n]*1200/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_STARTER[^\n]*120/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_GROWTH[^\n]*450/);
+  assert.match(usageMetering, /VITE_PADDLE_PRICE_PREMIUM[^\n]*900/);
+  assert.match(dashboardRoute, /name: "Starter",\s*minutes: 120/);
+  assert.match(dashboardRoute, /name: "Growth",\s*minutes: 450/);
+  assert.match(dashboardRoute, /name: "Premium",\s*minutes: 900/);
 });
 
 
