@@ -3,7 +3,7 @@ import { isNetlifyExternalCallbackAllowed } from "@/lib/deployment-environment";
 import { createServerSupabase } from "@/lib/google-calendar-server";
 import { userHasCurrentLegalAcceptance } from "@/lib/legal-acceptance-server";
 import { readRequestTextLimited, RequestBodyTooLargeError } from "@/lib/request-body";
-import { createVapiCalendarToolCallFailure, createVapiToolCallFailures, createVapiToolCallSuccess, getVapiToolCallId, getVapiToolCallName, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
+import { createVapiCalendarToolCallFailure, createVapiToolCallFailure, createVapiToolCallFailures, createVapiToolCallSuccess, getVapiToolCallId, getVapiToolCallName, hasInvalidVapiToolCallBatch, hasUnsafeBookingToolBatch } from "@/lib/vapi-tool-response";
 import {
   authorizeCalendarToolRequest,
   dispatchCalendarTool,
@@ -206,6 +206,12 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
             );
 
             if (!outcome.ok) {
+              const retryCallerMessage =
+                "retryCallerMessage" in outcome &&
+                typeof outcome.retryCallerMessage === "string" &&
+                outcome.retryCallerMessage.trim().length > 0
+                  ? outcome.retryCallerMessage
+                  : null;
               const hasTerminalCallerMessage =
                 "callerMessage" in outcome &&
                 typeof outcome.callerMessage === "string" &&
@@ -219,14 +225,29 @@ export const Route = createFileRoute("/api/vapi/calendar-tools")({
                     ? "I couldn't complete that appointment request, so no booking has been confirmed. Would you like me to check a different time?"
                     : undefined;
 
-              results.push(
-                createVapiCalendarToolCallFailure(
-                  toolCallId,
-                  name,
-                  outcome.message,
-                  hasTerminalCallerMessage ? callerMessage : undefined,
-                ),
-              );
+              if (name === "calendar_set_appointment" && retryCallerMessage) {
+                // Invalid caller details are recoverable: speak the precise
+                // correction request, keep the call open, and let the caller
+                // supply a corrected number. No booking hold or Calendar write
+                // has happened at this point.
+                results.push(
+                  createVapiToolCallFailure(
+                    toolCallId,
+                    outcome.message,
+                    retryCallerMessage,
+                    false,
+                  ),
+                );
+              } else {
+                results.push(
+                  createVapiCalendarToolCallFailure(
+                    toolCallId,
+                    name,
+                    outcome.message,
+                    hasTerminalCallerMessage ? callerMessage : undefined,
+                  ),
+                );
+              }
             } else {
               results.push(
                 createVapiToolCallSuccess(toolCallId, outcome.message, outcome.data),
