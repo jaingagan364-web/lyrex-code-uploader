@@ -126,7 +126,7 @@ export const Route = createFileRoute("/api/vapi/token")({
 
           let liveAssistant: { assistant: unknown; businessId: string };
           try {
-            liveAssistant = await fetchVapiAssistant(assistantId, 5_000);
+            liveAssistant = await fetchVapiAssistant(assistantId, 8_000);
           } catch (error) {
             console.error(
               "[vapi-token] Could not verify the live assistant configuration",
