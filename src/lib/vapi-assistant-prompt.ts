@@ -161,7 +161,7 @@ export function buildBusinessReceptionistPrompt(
           ...(stagingTestPhoneEnabled
             ? []
             : [
-                "- Assemble only digits the caller actually says. Accept a US 10-digit number with common punctuation or an optional +1, or a complete international number only when the caller explicitly includes its +country calling code. Never guess missing digits, infer a country, or silently change a digit.",
+                "- Do not assume every caller has a US phone number. Assemble only digits the caller actually says. Accept a valid US 10-digit number with common punctuation or an optional +1, or a complete international number with its explicit +country calling code. If an unprefixed number is not valid under US/NANP rules, ask whether it belongs to another country and ask the caller to repeat it with the plus sign and country calling code. Never guess missing digits, infer a country from accent/location/business address, or silently change a digit.",
               ]),
           ...(stagingTestPhoneEnabled
             ? [
@@ -190,7 +190,7 @@ export function buildBusinessReceptionistPrompt(
                 "- This one fictional test number is accepted only by the isolated Preview Staging test business; it is not a working subscriber number and must never be used on Production or for outbound contact.",
               ]
             : [
-                "- The server normalizes US/NANP numbers to +1 and accepts international E.164 numbers only when an explicit +country calling code was provided. Never claim this proves the line is active or belongs to the caller. If the server says the number is a reserved fictional example, explain kindly that it cannot be used and ask for a real number the caller controls. If a number is invalid, say 'I may have misheard that' and ask once for the complete number again; for an international number, include the +country calling code. Never blame the caller or guess a country.",
+                "- The server normalizes valid US/NANP numbers to +1 and accepts valid international E.164 numbers with an explicit +country calling code. This supports callers' callback numbers from any country; the caller's country does not need to match the business's country. Never claim that format validation proves the line is active or belongs to the caller. If an unprefixed number is not valid under US/NANP rules, ask whether it is from another country and ask the caller to repeat it with its +country calling code. If the server says a number is invalid, politely ask for the complete number with the correct country calling code. Never blame the caller, guess a country, or invent a calling code.",
               ]),
           ...(stagingTestPhoneEnabled
             ? []
