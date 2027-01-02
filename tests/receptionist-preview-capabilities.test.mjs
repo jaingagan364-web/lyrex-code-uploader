@@ -10,6 +10,18 @@ const receptionistPage = readFileSync(
   new URL("../src/routes/receptionist.tsx", import.meta.url),
   "utf8",
 );
+const syncProfileRoute = readFileSync(
+  new URL("../src/routes/api/vapi/sync-profile.ts", import.meta.url),
+  "utf8",
+);
+const stagingWorkflow = readFileSync(
+  new URL("../.github/workflows/cloudflare-staging-deploy.yml", import.meta.url),
+  "utf8",
+);
+const productionWorkflow = readFileSync(
+  new URL("../.github/workflows/cloudflare-production-deploy.yml", import.meta.url),
+  "utf8",
+);
 
 test("receptionist capability status is authenticated and reads only server-side rollout flags", () => {
   assert.match(provisionRoute, /GET:\s*async\s*\(\{ request \}\)/);
@@ -17,12 +29,27 @@ test("receptionist capability status is authenticated and reads only server-side
   assert.match(provisionRoute, /userHasCurrentLegalAcceptance/);
   assert.match(provisionRoute, /voiceSessionEnabled:\s*process\.env\["VAPI_LAUNCH_ENABLED"\]/);
   assert.match(provisionRoute, /receptionistProvisioningEnabled:/);
-  assert.match(provisionRoute, /receptionistProfileSyncEnabled:\s*provisioningEnabled/);
+  assert.match(provisionRoute, /const profileSyncEnabled =\s*process\.env\["APP_DEPLOYMENT_ENV"\] === "staging"[\s\S]*?process\.env\["VAPI_PROFILE_SYNC_ENABLED"\] === "true"[\s\S]*?hasVapiCoreConfig/);
+  assert.match(provisionRoute, /receptionistProfileSyncEnabled:\s*profileSyncEnabled/);
+  assert.match(provisionRoute, /if \(provisioningEnabled \|\| assistantMigrationEnabled \|\| profileSyncEnabled\)/);
   assert.doesNotMatch(
     provisionRoute.slice(provisionRoute.indexOf("GET: async"), provisionRoute.indexOf("POST: async")),
     /api\.vapi\.ai|VAPI_PRIVATE_KEY.*json/,
     "the capability check must not call Vapi or expose credentials",
   );
+});
+
+test("Staging profile sync is separate from new-assistant provisioning and remains unavailable in Production", () => {
+  assert.match(syncProfileRoute, /APP_DEPLOYMENT_ENV.*staging/);
+  assert.match(syncProfileRoute, /VAPI_PROFILE_SYNC_ENABLED/);
+  assert.doesNotMatch(syncProfileRoute, /VAPI_PROVISIONING_ENABLED/);
+  assert.match(syncProfileRoute, /buildCalendarFunctionTools\(stagingTestPhoneEnabled,\s*true\)/);
+  assert.match(syncProfileRoute, /getVapiUsageWebhookConfiguration\(true\)/);
+
+  assert.ok(stagingWorkflow.includes('--var "VAPI_PROFILE_SYNC_ENABLED:true"'));
+  assert.ok(stagingWorkflow.includes('--var "VAPI_PROVISIONING_ENABLED:false"'));
+  assert.doesNotMatch(stagingWorkflow, /VAPI_PROVISIONING_ENABLED:true/);
+  assert.ok(productionWorkflow.includes('--var "VAPI_PROFILE_SYNC_ENABLED:false"'));
 });
 
 test("receptionist page loads its capabilities before enabling paid or provider-backed actions", () => {
@@ -44,7 +71,7 @@ test("existing provisioned assistants can migrate only through the explicitly en
   assert.match(getHandler, /APP_DEPLOYMENT_ENV.*staging/);
   assert.match(getHandler, /VAPI_ASSISTANT_MIGRATION_ENABLED/);
   assert.match(getHandler, /canMigrateAssistant/);
-  assert.match(getHandler, /if \(provisioningEnabled \|\| assistantMigrationEnabled\)/);
+  assert.match(getHandler, /if \(provisioningEnabled \|\| assistantMigrationEnabled \|\| profileSyncEnabled\)/);
   assert.match(getHandler, /canProvisionReceptionist =\s*provisioningEnabled/);
 
   assert.match(provisionRoute, /requestBody\["migration"\] === true/);

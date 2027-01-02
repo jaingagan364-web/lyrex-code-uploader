@@ -181,6 +181,7 @@ jobs:
             --var "GOOGLE_CALENDAR_CONNECT_ENABLED:false" \
             --var "VAPI_CALENDAR_TOOLS_ENABLED:false" \
             --var "VAPI_PROVISIONING_ENABLED:false" \
+            --var "VAPI_PROFILE_SYNC_ENABLED:false" \
             --var "VAPI_LAUNCH_ENABLED:false" \
             --var "VAPI_PHONE_LAUNCH_ENABLED:false" \
             --var "VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED:false" \
