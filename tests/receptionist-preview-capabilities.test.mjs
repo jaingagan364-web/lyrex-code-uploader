@@ -47,6 +47,7 @@ test("Staging profile sync is separate from new-assistant provisioning and remai
   assert.match(syncProfileRoute, /getVapiUsageWebhookConfiguration\(true\)/);
 
   assert.ok(stagingWorkflow.includes('--var "VAPI_PROFILE_SYNC_ENABLED:true"'));
+  assert.ok(stagingWorkflow.includes('--var "VAPI_PROVISIONING_ENABLED:false"'));
   assert.doesNotMatch(stagingWorkflow, /VAPI_PROVISIONING_ENABLED:true/);
   assert.ok(productionWorkflow.includes('--var "VAPI_PROFILE_SYNC_ENABLED:false"'));
 });
