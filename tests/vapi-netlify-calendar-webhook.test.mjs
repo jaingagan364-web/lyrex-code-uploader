@@ -74,6 +74,23 @@ test("calendar tools remain disabled unless explicitly enabled", () => {
 
 import { isNetlifyExternalCallbackAllowed } from "../src/lib/deployment-environment.ts";
 
+const calendarToolsSource = readFileSync(
+  new URL("../src/lib/vapi-calendar-tools.ts", import.meta.url),
+  "utf8",
+);
+const calendarWebhookSource = readFileSync(
+  new URL("../src/routes/api/vapi/calendar-tools.ts", import.meta.url),
+  "utf8",
+);
+
+test("invalid callback numbers return specific retry guidance without ending the call", () => {
+  assert.match(calendarToolsSource, /jsonRetryableError\(/);
+  assert.match(calendarToolsSource, /not a valid US\/NANP number or complete international E\.164 number/);
+  assert.match(calendarToolsSource, /include the plus sign and country calling code/);
+  assert.match(calendarWebhookSource, /retryCallerMessage/);
+  assert.match(calendarWebhookSource, /createVapiToolCallFailure\([\s\S]*retryCallerMessage[\s\S]*false/);
+});
+
 test("external callbacks remain enabled by default outside Netlify", () => {
   for (const optIn of [
     "VAPI_NETLIFY_CALLBACKS_ENABLED",

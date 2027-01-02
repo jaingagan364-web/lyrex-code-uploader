@@ -29,6 +29,17 @@ test("accepts international E.164 numbers only with an explicit country calling 
     ok: false,
     reason: "invalid",
   });
+  // The same 10 digits without +91 are treated as a US number. The 028
+  // exchange prefix is invalid under NANP; an explicit +91 makes the number
+  // unambiguous and valid as an international E.164 callback number.
+  assert.deepEqual(normalizeCustomerPhone("9340286449"), {
+    ok: false,
+    reason: "invalid",
+  });
+  assert.deepEqual(normalizeCustomerPhone("+919340286449"), {
+    ok: true,
+    phone: "+919340286449",
+  });
 });
 
 test("rejects malformed international numbers and incomplete local numbers", () => {

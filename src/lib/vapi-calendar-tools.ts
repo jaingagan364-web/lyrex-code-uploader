@@ -67,6 +67,10 @@ function jsonError(message: string) {
   return { ok: false as const, message };
 }
 
+function jsonRetryableError(message: string, retryCallerMessage: string) {
+  return { ok: false as const, message, retryCallerMessage };
+}
+
 function jsonTerminalError(message: string, callerMessage: string) {
   return { ok: false as const, message, callerMessage };
 }
@@ -540,11 +544,15 @@ export async function dispatchCalendarTool(
     stagingTestPhoneEnabled,
   );
   if (!phoneValidation.ok) {
-    return jsonError(
-      phoneValidation.reason === "reserved_example"
-        ? "That is a reserved fictional example number and cannot receive calls. Kindly ask the caller for a real 10-digit US callback number they control. Do not ask for +1 or dictate digits one at a time."
-        : "I may have misheard the callback number. Kindly ask the caller to repeat the complete number once in their usual way. For an international number, require its explicit +country calling code; for a US number, use 10 digits. Do not dictate digits one at a time. If it is still invalid, stop and offer human assistance.",
-    );
+    return phoneValidation.reason === "reserved_example"
+      ? jsonRetryableError(
+          "The supplied callback number is a reserved fictional example and cannot receive calls.",
+          "That number is reserved for fictional examples and cannot receive calls. Could you provide a real callback number you control?",
+        )
+      : jsonRetryableError(
+          "The supplied callback number is not a valid US/NANP number or complete international E.164 number.",
+          "I may have misheard your callback number. Could you repeat the complete number once? If it is an international number, please include the plus sign and country calling code. I won't guess or change any digits.",
+        );
   }
   const customerPhone = phoneValidation.phone;
 
