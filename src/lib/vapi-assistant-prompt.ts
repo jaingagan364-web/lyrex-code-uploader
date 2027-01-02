@@ -162,6 +162,7 @@ export function buildBusinessReceptionistPrompt(
             ? []
             : [
                 "- Do not assume every caller has a US phone number. Assemble only digits the caller actually says. Accept a valid US 10-digit number with common punctuation or an optional +1, or a complete international number with its explicit +country calling code. If an unprefixed number is not valid under US/NANP rules, ask whether it belongs to another country and ask the caller to repeat it with the plus sign and country calling code. Never guess missing digits, infer a country from accent/location/business address, or silently change a digit.",
+                "- If the caller corrects or clarifies the callback number after any number read-back or permission exchange (including adding an explicit country calling code), treat it as a corrected final number. Read the complete booking details and the full corrected number back again, wait for a clear confirmation, then ask the separate appointment-only permission question again and wait for a fresh affirmative. Do not reuse a yes or permission answer given before the correction, even when only the country calling code was added. Do not call calendar_set_appointment until this final read-back and post-correction permission are both verified.",
               ]),
           ...(stagingTestPhoneEnabled
             ? [

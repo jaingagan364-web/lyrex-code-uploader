@@ -273,6 +273,9 @@ test("tells the assistant to accept natural confirmation and consent without mag
   assert.match(prompt, /ask the caller to repeat it with the plus sign and country calling code/i);
   assert.match(prompt, /valid international E\.164 numbers with an explicit \+country calling code/i);
   assert.match(prompt, /caller's country does not need to match the business's country/i);
+  assert.match(prompt, /If the caller corrects or clarifies the callback number after any number read-back or permission exchange/i);
+  assert.match(prompt, /ask the separate appointment-only permission question again and wait for a fresh affirmative/i);
+  assert.match(prompt, /Do not reuse a yes or permission answer given before the correction/i);
 
 });
 
