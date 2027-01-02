@@ -47,7 +47,7 @@ function getAccountConfirmationUrl(): string {
 
 function AccountPage() {
   const requestedMode = Route.useSearch().mode;
-  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password">(requestedMode);
+  const [mode, setMode] = useState<"signup" | "signin" | "reset" | "update-password" | "change-email">(requestedMode);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -77,6 +77,8 @@ function AccountPage() {
       const searchParams = new URLSearchParams(window.location.search);
       const recoveryRequested = searchParams.get("recovery") === "1";
       const emailConfirmationRequested = searchParams.get("emailConfirmation") === "1";
+      const changeEmailRequested = searchParams.get("changeEmail") === "1";
+      const emailChangeCallback = searchParams.get("emailChange") === "1";
       const { data, error } = await supabase.auth.getSession();
       if (!active) return;
 
@@ -93,6 +95,11 @@ function AccountPage() {
       }
 
       if (error || !data.session) {
+        if (changeEmailRequested || emailChangeCallback) {
+          setMode("signin");
+          setMessage("Sign in to your existing Febily account before changing its email address.");
+          return;
+        }
         if (emailConfirmationRequested) {
           setMode("signin");
           setSignupConfirmationPending(true);
@@ -100,6 +107,15 @@ function AccountPage() {
         }
         return;
       }
+      if (changeEmailRequested || emailChangeCallback) {
+        setMode("change-email");
+        setEmail("");
+        setMessage(emailChangeCallback
+          ? "Email confirmation link opened. If Supabase sent confirmations to both addresses, open each message in your Gmail inbox. Then sign in with the updated address."
+          : "Change the email on this existing account. Your business and account history stay attached to the same account.");
+        return;
+      }
+
       if (
         !emailConfirmationRequested &&
         !getRequestedCheckoutPlan() &&
@@ -170,6 +186,26 @@ function AccountPage() {
     setMessage("");
 
     try {
+      if (mode === "change-email") {
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session) {
+          throw new Error("Sign in to your existing Febily account before changing its email address.");
+        }
+        const newEmail = email.trim().toLowerCase();
+        if (!newEmail || newEmail === sessionData.session.user.email?.toLowerCase()) {
+          throw new Error("Enter a different email address for this account.");
+        }
+        const emailChangeUrl = new URL("/account", window.location.origin);
+        emailChangeUrl.searchParams.set("emailChange", "1");
+        const { error } = await supabase.auth.updateUser(
+          { email: newEmail },
+          { emailRedirectTo: emailChangeUrl.toString() },
+        );
+        if (error) throw error;
+        setMessage("Confirmation email sent. Depending on your Supabase security settings, you may receive confirmation links for both the current and new address. Open all required links in the same Gmail inbox. Your business remains on this same Febily account.");
+        return;
+      }
+
       if (mode === "reset") {
         const recoveryUrl = new URL("/account", window.location.origin);
         recoveryUrl.searchParams.set("recovery", "1");
@@ -290,7 +326,9 @@ function AccountPage() {
         <h1 className="mt-7 text-3xl font-semibold">
           {legalAcceptancePending
             ? "Accept updated policies"
-            : mode === "signup"
+            : mode === "change-email"
+              ? "Change account email"
+              : mode === "signup"
               ? "Create your account"
               : mode === "reset"
                 ? "Reset your password"
@@ -300,9 +338,11 @@ function AccountPage() {
         </h1>
 
         <p className="mt-2 text-sm leading-6 text-white/60">
-          {mode === "reset"
-            ? "We'll send a secure password reset link to your email address."
-            : mode === "update-password"
+          {mode === "change-email"
+            ? "Use a Gmail plus address to keep messages in the same inbox without creating another Febily account."
+            : mode === "reset"
+              ? "We'll send a secure password reset link to your email address."
+              : mode === "update-password"
               ? "Choose a new password for your Febily account."
               : "Manage your salon or barbershop's personalized AI receptionist."}
         </p>
@@ -324,7 +364,7 @@ function AccountPage() {
             </label>
           )}
 
-          {mode !== "reset" && !legalAcceptancePending && (
+          {mode !== "reset" && mode !== "change-email" && !legalAcceptancePending && (
             <label className="block text-sm">
               {mode === "update-password" ? "New password" : "Password"}
               <input
@@ -399,13 +439,24 @@ function AccountPage() {
                     ? "Sign in"
                     : mode === "reset"
                       ? "Send reset link"
-                      : "Update password"}
+                      : mode === "change-email"
+                        ? "Send email confirmation"
+                        : "Update password"}
           </button>
         </form>
 
         {message && (
           <p role="status" className="mt-5 break-words text-sm text-emerald-300">
             {message}
+          </p>
+        )}
+
+
+        {mode === "change-email" && (
+          <p className="mt-6 text-sm text-white/60">
+            <a href="/dashboard" className="font-medium text-white underline underline-offset-4">
+              Cancel and return to Dashboard
+            </a>
           </p>
         )}
 
@@ -425,7 +476,7 @@ function AccountPage() {
           </div>
         )}
 
-        {!legalAcceptancePending && mode !== "update-password" && (
+        {!legalAcceptancePending && mode !== "update-password" && mode !== "change-email" && (
           <div className="mt-6 flex flex-wrap items-center justify-between gap-3 text-sm text-white/60">
             {mode === "signin" && (
               <button
