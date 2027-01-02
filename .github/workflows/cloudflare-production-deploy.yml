@@ -8,6 +8,11 @@ on:
         type: boolean
         required: true
         default: false
+      paddle_live_checkout_enabled:
+        description: "Set the Production Live checkout gate for this deployment. Defaults to false; select true only when intentionally opening Live checkout."
+        type: boolean
+        required: true
+        default: false
       production_schema_postconditions_verified:
         description: "Confirm the current read-only Production postflight verifies the expected schema, RLS, constraints, indexes, critical RPC and ACL postconditions, including migration 36 (appointments_calendar_id and the service-role-only Calendar save RPC) and migration 37 (Starter/Growth/Premium 120/450/900-minute browser and inbound reservation RPC mappings, hardened search_path, and service_role-only grants). Supabase records migration 36 as ledger version 20261231175449; earlier 35-file migration history remains unreconstructed. Migration 37 is recorded separately as plan_minute_allowances_120_450_900. Never replay or mass-mark the earlier 35 migrations."
         type: boolean
@@ -37,6 +42,7 @@ jobs:
       DEPLOY_TO_WORKER: ${{ inputs.deploy_to_worker }}
       PRODUCTION_SCHEMA_POSTCONDITIONS_VERIFIED: ${{ inputs.production_schema_postconditions_verified }}
       PRODUCTION_WORKER_SECRETS_CONFIGURED: ${{ inputs.production_worker_secrets_configured }}
+      PADDLE_LIVE_CHECKOUT_ENABLED: ${{ inputs.paddle_live_checkout_enabled }}
       CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_PRODUCTION_API_TOKEN }}
       CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
       VITE_SUPABASE_URL: ${{ vars.PRODUCTION_VITE_SUPABASE_URL }}
@@ -174,7 +180,7 @@ jobs:
             --var "GOOGLE_OAUTH_CLIENT_ID:$PRODUCTION_GOOGLE_OAUTH_CLIENT_ID" \
             --var "GOOGLE_OAUTH_REDIRECT_URI:$PRODUCTION_GOOGLE_OAUTH_REDIRECT_URI" \
             --var "VITE_PADDLE_ENVIRONMENT:production" \
-            --var "PADDLE_LIVE_CHECKOUT_ENABLED:false" \
+            --var "PADDLE_LIVE_CHECKOUT_ENABLED:$PADDLE_LIVE_CHECKOUT_ENABLED" \
             --var "VITE_PADDLE_PRICE_STARTER:$VITE_PADDLE_PRICE_STARTER" \
             --var "VITE_PADDLE_PRICE_GROWTH:$VITE_PADDLE_PRICE_GROWTH" \
             --var "VITE_PADDLE_PRICE_PREMIUM:$VITE_PADDLE_PRICE_PREMIUM" \
