@@ -11,6 +11,11 @@ import {
   hasFebilyRuntimeAssistantConfig,
 } from "../src/lib/vapi-assistant-prompt.ts";
 
+const calendarToolsSource = readFileSync(
+  new URL("../src/lib/vapi-calendar-tools.ts", import.meta.url),
+  "utf8",
+);
+
 const businessProfile = {
   business_name: "Febily QA Salon",
   business_type: "Salon",
@@ -269,6 +274,17 @@ test("tells the assistant to accept natural confirmation and consent without mag
   assert.match(prompt, /valid international E\.164 numbers with an explicit \+country calling code/i);
   assert.match(prompt, /caller's country does not need to match the business's country/i);
 
+});
+
+test("keeps normal callback collection country-neutral across prompt and booking tool schema", () => {
+  const prompt = buildBusinessReceptionistPrompt(businessProfile, true);
+  assert.match(prompt, /Do not assume every caller has a US phone number or default to a US-only callback request/i);
+  assert.match(prompt, /complete international number in E\.164 format with its explicit \+country calling code/i);
+  assert.doesNotMatch(prompt, /Ask for a 10-digit US callback number by default/i);
+
+  assert.match(calendarToolsSource, /complete international E\.164 number with its explicit \+country calling code/i);
+  assert.match(calendarToolsSource, /Caller-confirmed callback number: either a valid US 10-digit number/i);
+  assert.doesNotMatch(calendarToolsSource, /Caller-confirmed US 10-digit phone number, optionally with \+1/);
 });
 
 test("does not include the staging callback fixture in normal business prompts", () => {

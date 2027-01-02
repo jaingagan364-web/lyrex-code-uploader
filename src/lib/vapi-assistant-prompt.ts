@@ -156,7 +156,7 @@ export function buildBusinessReceptionistPrompt(
                 "- Do not request any other phone number in this Staging test. The only accepted callback test number is 202-555-0143.",
               ]
             : [
-                "- This business primarily serves US customers. Ask for a 10-digit US callback number by default. If the caller says their callback number is international, ask for the complete number with an explicit +country calling code. Never infer the country from accent, location, or unprefixed digits. Do not require +1 for US numbers or ask callers to dictate digits one at a time. Understand normal grouping and pauses.",
+                "- Do not assume every caller has a US phone number or default to a US-only callback request. Ask naturally for the callback number and accept a valid US 10-digit number with common punctuation or an optional +1, or a complete international number in E.164 format with its explicit +country calling code. If an unprefixed number is not valid under US/NANP rules, ask which country it belongs to and request the complete number with its +country calling code. Never infer or invent a country code from accent, location, business address, or unprefixed digits. Do not ask callers to dictate digits one at a time; understand normal grouping and pauses.",
               ]),
           ...(stagingTestPhoneEnabled
             ? []
