@@ -231,7 +231,7 @@ export function buildCalendarFunctionDefinitions(stagingTestPhoneEnabled = false
               type: "string",
               description: stagingTestPhoneEnabled
                 ? "Use only the isolated Staging test fixture 202-555-0143. This fictional, non-routable number is accepted only for the explicitly marked Preview verification business."
-                : "Caller-confirmed US 10-digit phone number, optionally with +1 and common punctuation. Never require the caller to say +1 or dictate digits one at a time. Do not use reserved fictional 555-0100 through 555-0199 numbers.",
+                : "Caller-confirmed callback number: either a valid US 10-digit number with common punctuation or an optional +1 prefix, or a complete international E.164 number with its explicit +country calling code. If an unprefixed number is not valid under US/NANP rules, ask which country it belongs to and request the full number with its +country calling code. Never infer or invent a country code, guess missing digits, or use reserved fictional 555-0100 through 555-0199 numbers.",
             },
           },
           required: ["date", "time", "service_name", "customer_name", "customer_phone"],
