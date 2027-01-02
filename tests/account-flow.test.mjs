@@ -39,7 +39,7 @@ test("signup and confirmation resend return to the active app origin through the
 test("email confirmation without an active session leaves a usable confirmation-resend path", () => {
   const firstNoSessionBranch = accountRoute.indexOf("if (error || !data.session) {");
   const start = accountRoute.indexOf("if (error || !data.session) {", firstNoSessionBranch + 1);
-  const end = accountRoute.indexOf("\n      }\n      if (\n        !emailConfirmationRequested", start);
+  const end = accountRoute.indexOf("\n      }\n      if (changeEmailRequested || emailChangeCallback)", start);
   assert.ok(start >= 0 && end > start, "confirmation callback no-session branch should be present");
   const noSessionBranch = accountRoute.slice(start, end);
 
