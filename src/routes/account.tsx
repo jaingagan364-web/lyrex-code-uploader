@@ -350,7 +350,7 @@ function AccountPage() {
         <form onSubmit={handleSubmit} className="mt-7 space-y-4">
           {mode !== "update-password" && !legalAcceptancePending && (
             <label className="block text-sm">
-              Email
+              {mode === "change-email" ? "New email address" : "Email"}
               <input
                 type="email"
                 autoComplete="email"
@@ -358,7 +358,7 @@ function AccountPage() {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 className="mt-2 w-full rounded-xl border border-white/15 bg-black/30 px-4 py-3 outline-none focus:border-emerald-400"
-                placeholder="you@example.com"
+                placeholder={mode === "change-email" ? "hmmshut+febily@gmail.com" : "you@example.com"}
                 disabled={legalAcceptancePending || loading}
               />
             </label>
