@@ -287,6 +287,12 @@ export const Route = createFileRoute("/api/vapi/provision")({
             process.env["VAPI_ASSISTANT_MIGRATION_ENABLED"] === "true" &&
             hasVapiCoreConfig &&
             templateAssistantConfigured;
+          // Staging profile sync updates only an already-linked assistant;
+          // it does not permit creating or migrating a new assistant.
+          const profileSyncEnabled =
+            process.env["APP_DEPLOYMENT_ENV"] === "staging" &&
+            process.env["VAPI_PROFILE_SYNC_ENABLED"] === "true" &&
+            hasVapiCoreConfig;
 
           // Provisioning is a separate owner action from starting a voice
           // session. Resolve its availability on page load so a Preview with
@@ -294,7 +300,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
           let canProvisionReceptionist = false;
           let canMigrateAssistant = false;
           let receptionistProvisioningStatus: string | null = null;
-          if (provisioningEnabled || assistantMigrationEnabled) {
+          if (provisioningEnabled || assistantMigrationEnabled || profileSyncEnabled) {
             const { data: businesses, error: businessError } = await supabase
               .from("businesses")
               .select("id,vapi_assistant_id,vapi_provisioning_status,vapi_provisioning_started_at")
@@ -342,7 +348,7 @@ export const Route = createFileRoute("/api/vapi/provision")({
               process.env["VAPI_LAUNCH_ENABLED"] === "true" &&
               hasVapiCoreConfig,
             receptionistProvisioningEnabled: provisioningEnabled,
-            receptionistProfileSyncEnabled: provisioningEnabled,
+            receptionistProfileSyncEnabled: profileSyncEnabled,
             canProvisionReceptionist,
             assistantMigrationEnabled,
             canMigrateAssistant,
