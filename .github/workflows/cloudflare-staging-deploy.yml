@@ -90,6 +90,7 @@ jobs:
             --keep-vars \
             --var "APP_DEPLOYMENT_ENV:staging" \
             --var "VAPI_PROFILE_SYNC_ENABLED:true" \
+            --var "VAPI_PROVISIONING_ENABLED:false" \
             --var "APP_BASE_URL:https://febily-staging-preview.hmmshut.workers.dev" \
             --var "CLOUDFLARE_RESERVATION_CRON_ENABLED:false" \
             --var "VITE_SUPABASE_URL:$VITE_SUPABASE_URL" \
