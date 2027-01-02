@@ -264,8 +264,10 @@ test("tells the assistant to accept natural confirmation and consent without mag
   assert.match(prompt, /clear affirmative and adds a harmless short follow-up such as 'Now what\?' or 'What happens next\?'/);
   assert.match(prompt, /preserve the affirmative and answer the follow-up naturally/);
   assert.match(prompt, /filler-prefixed replies, contractions, ASR variants/);
-  assert.match(prompt, /If the caller says their callback number is international, ask for the complete number with an explicit \+country calling code/i);
-  assert.match(prompt, /accepts international E\.164 numbers only when an explicit \+country calling code was provided/i);
+  assert.match(prompt, /If an unprefixed number is not valid under US\/NANP rules, ask whether it belongs to another country/i);
+  assert.match(prompt, /ask the caller to repeat it with the plus sign and country calling code/i);
+  assert.match(prompt, /valid international E\.164 numbers with an explicit \+country calling code/i);
+  assert.match(prompt, /caller's country does not need to match the business's country/i);
 
 });
 
@@ -274,7 +276,8 @@ test("does not include the staging callback fixture in normal business prompts",
 
   assert.doesNotMatch(prompt, /202-555-0143/);
   assert.doesNotMatch(prompt, /Staging Test Customer/);
-  assert.match(prompt, /ask for a 10-digit US callback number/i);
+  assert.match(prompt, /Do not assume every caller has a US phone number/i);
+  assert.match(prompt, /If an unprefixed number is not valid under US\/NANP rules, ask whether it belongs to another country/i);
   assert.match(prompt, /Immediately after the caller clearly grants permission.*call calendar_set_appointment as your next assistant action/i);
 });
 
