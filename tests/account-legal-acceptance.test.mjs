@@ -56,7 +56,7 @@ test("signup and re-acceptance use the server-side policy acceptance ledger", ()
 
 test("the policy-only acceptance screen does not require sign-in credentials again", () => {
   assert.ok(accountRoute.includes('{mode !== "update-password" && !legalAcceptancePending && ('));
-  assert.ok(accountRoute.includes('{mode !== "reset" && !legalAcceptancePending && ('));
+  assert.ok(accountRoute.includes('{mode !== "reset" && mode !== "change-email" && !legalAcceptancePending && ('));
   assert.ok(accountRoute.includes('(mode === "signup" || legalAcceptancePending)'));
   assert.ok(accountRoute.includes('Accept and continue'));
 });
