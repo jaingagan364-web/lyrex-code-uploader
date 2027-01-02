@@ -241,6 +241,62 @@ const validPermissionQuestion = [
 ];
 const validPermissionReply = ["user", "Yes"];
 
+test("does not reuse permission granted before an international callback-number correction", () => {
+  const internationalNumber = "+919340286449";
+  const details = {
+    serviceName: "Haircut",
+    date: "2027-01-04",
+    time: "10:30 AM",
+    customerName: "Jackson Vale",
+  };
+  const earlierPermission = transcript(
+    ["assistant", "Your callback number is 934-028-6449. Does that all look correct?"],
+    ["user", "Yes, please book it."],
+    ["assistant", "Is it okay if we keep this number only to contact you about this appointment?"],
+    ["user", "Yes, it's okay."],
+    ["assistant", "I couldn't validate that callback number. Is it a US number or from another country?"],
+    ["assistant", "If it is from another country, repeat the complete number with its plus sign and country calling code."],
+    ["user", "+91 934-028-6449."],
+    ["assistant", "To recap, that is a Haircut for January 4 at 10:30 AM for Jackson Vale, callback +91 934-028-6449. Does that all look correct?"],
+    ["user", "Yes, just book it."],
+    ["assistant", "One moment, please."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(earlierPermission), true);
+  const result = verifySpokenCallbackConsent(earlierPermission, internationalNumber, details);
+  assert.equal(result.ok, false);
+  assert.match(result.message, /explicitly consented/i);
+});
+
+test("accepts a fresh permission exchange after an international callback-number correction", () => {
+  const internationalNumber = "+919340286449";
+  const details = {
+    serviceName: "Haircut",
+    date: "2027-01-04",
+    time: "10:30 AM",
+    customerName: "Jackson Vale",
+  };
+  const correctedAndReconsented = transcript(
+    ["assistant", "Your callback number is 934-028-6449. Does that all look correct?"],
+    ["user", "Yes, please book it."],
+    ["assistant", "Is it okay if we keep this number only to contact you about this appointment?"],
+    ["user", "Yes, it's okay."],
+    ["assistant", "I couldn't validate that callback number. Is it a US number or from another country?"],
+    ["assistant", "If it is from another country, repeat the complete number with its plus sign and country calling code."],
+    ["user", "+91 934-028-6449."],
+    ["assistant", "To recap, that is a Haircut for January 4 at 10:30 AM for Jackson Vale, callback +91 934-028-6449. Does that all look correct?"],
+    ["user", "Yes, that's correct."],
+    ["assistant", "Is it okay if we keep this number only to contact you about this appointment?"],
+    ["user", "Yes, it's okay."],
+  );
+
+  assert.equal(hasConfirmedCallbackStorageConsent(correctedAndReconsented), true);
+  assert.deepEqual(
+    verifySpokenCallbackConsent(correctedAndReconsented, internationalNumber, details),
+    { ok: true },
+  );
+});
+
 test("validates the live Vapi artifact bot/user message shape", () => {
   const artifact = {
     messages: [
