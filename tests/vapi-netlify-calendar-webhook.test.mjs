@@ -85,8 +85,9 @@ const calendarWebhookSource = readFileSync(
 
 test("invalid callback numbers return specific retry guidance without ending the call", () => {
   assert.match(calendarToolsSource, /jsonRetryableError\(/);
-  assert.match(calendarToolsSource, /not a valid US\/NANP number or complete international E\.164 number/);
-  assert.match(calendarToolsSource, /include the plus sign and country calling code/);
+  assert.match(calendarToolsSource, /could not be validated as a US number or a complete international number/);
+  assert.match(calendarToolsSource, /Is it a US number or from another country/);
+  assert.match(calendarToolsSource, /plus sign and country calling code/);
   assert.match(calendarWebhookSource, /retryCallerMessage/);
   assert.match(calendarWebhookSource, /createVapiToolCallFailure\([\s\S]*retryCallerMessage[\s\S]*false/);
 });
