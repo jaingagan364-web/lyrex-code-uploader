@@ -81,6 +81,7 @@ test("Production scheduler, Calendar, Vapi and phone launch remain disabled at i
     "GOOGLE_CALENDAR_CONNECT_ENABLED:false",
     "VAPI_CALENDAR_TOOLS_ENABLED:false",
     "VAPI_PROVISIONING_ENABLED:false",
+    "VAPI_PROFILE_SYNC_ENABLED:false",
     "VAPI_LAUNCH_ENABLED:false",
     "VAPI_PHONE_LAUNCH_ENABLED:false",
     "VAPI_PRODUCTION_PHONE_LAUNCH_ENABLED:false",
