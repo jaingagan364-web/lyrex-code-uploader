@@ -370,7 +370,8 @@ For the guarded migration only, set these on the **Staging Worker**:
 - `VAPI_ORG_ID` and `VAPI_TEMPLATE_ASSISTANT_ID` for the same new Vapi organization.
 - `VAPI_ASSISTANT_MIGRATION_ENABLED=true`.
 - `VAPI_CALENDAR_TOOL_CREDENTIAL_ID` and secret `VAPI_CALENDAR_TOOL_TOKEN` for the matching Vapi Bearer custom credential.
-- Keep `VAPI_CALENDAR_TOOLS_ENABLED=false`, `VAPI_PROVISIONING_ENABLED=false`, `VAPI_LAUNCH_ENABLED=false`, phone-launch flags false, and reservation Cron false. The migration may include Calendar tools in the new assistant payload without enabling live tool dispatch in the Worker.
+- Keep `VAPI_CALENDAR_TOOLS_ENABLED=false`, `VAPI_PROVISIONING_ENABLED=false`, `VAPI_LAUNCH_ENABLED=false`, phone-launch flags false, and reservation Cron false during migration. The migration may include Calendar tools in the new assistant payload without enabling live tool dispatch in the Worker.
+- After a business is linked to an assistant whose organization and `febilyBusinessId` metadata have been verified, the Cloudflare Staging deployment sets `VAPI_PROFILE_SYNC_ENABLED=true`. This permits the authenticated owner to sync the existing assistant's saved prompt, tool schemas, and webhook configuration. It does **not** enable new assistant provisioning, migration, Calendar tool dispatch, browser voice, or phone routing. The Production deployment explicitly sets this flag to false.
 - Staging browser token origins are limited to the fixed `https://febily-staging-preview.hmmshut.workers.dev` origin. Staging Paddle portal requests use Paddle Sandbox.
 
 ### Required Vapi webhook credential (one-time dashboard action)
