@@ -87,8 +87,11 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           ?.match(/^Bearer\s+(\S+)$/i)?.[1];
         if (!bearer) return json({ error: "A signed-in session is required." }, 401);
 
-        if (process.env["VAPI_PROVISIONING_ENABLED"] !== "true") {
-          return json({ error: "Receptionist profile sync is not enabled for this Preview." }, 503);
+        if (
+          process.env["APP_DEPLOYMENT_ENV"] !== "staging" ||
+          process.env["VAPI_PROFILE_SYNC_ENABLED"] !== "true"
+        ) {
+          return json({ error: "Receptionist profile sync is not enabled for this Staging environment." }, 503);
         }
 
         const supabaseUrl = process.env["SUPABASE_URL"];
@@ -190,7 +193,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
           // assistants may still point at an older Vercel deployment, so a
           // profile sync must update both the function schemas and each tool's
           // server URL/credential to the current Preview branch deployment.
-          const configuredTools = buildCalendarFunctionTools(stagingTestPhoneEnabled);
+          const configuredTools = buildCalendarFunctionTools(stagingTestPhoneEnabled, true);
           if (!configuredTools?.length) {
             return json({
               error: "Calendar tools are not configured on this Preview. Configure the Vapi calendar webhook credential and Preview server settings, then redeploy before syncing again.",
@@ -297,7 +300,7 @@ export const Route = createFileRoute("/api/vapi/sync-profile")({
             tools: updatedTools,
           };
 
-          const usageServer = getVapiUsageWebhookConfiguration();
+          const usageServer = getVapiUsageWebhookConfiguration(true);
           if (!usageServer) {
             return json({
               error: "Vapi usage reporting is not configured on this Preview. Check the existing Vapi calendar webhook credential and APP_BASE_URL before syncing.",
