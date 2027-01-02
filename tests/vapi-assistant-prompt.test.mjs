@@ -164,7 +164,7 @@ test("browser token issuance verifies live Vapi settings before reserving paid m
   const verificationIndex = tokenRoute.indexOf("hasFebilyRuntimeAssistantConfig");
   const reservationIndex = tokenRoute.indexOf('"reserve_vapi_call_minutes"');
 
-  assert.match(tokenRoute, /fetchVapiAssistant\(assistantId, 5_000\)/);
+  assert.match(tokenRoute, /fetchVapiAssistant\(assistantId, 8_000\)/);
   assert.ok(verificationIndex >= 0);
   assert.ok(reservationIndex > verificationIndex);
 });
