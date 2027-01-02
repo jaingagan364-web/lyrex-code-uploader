@@ -52,7 +52,11 @@ test("Production Worker deployment requires schema-postcondition and Worker-secr
   assert.ok(workflow.includes("CLOUDFLARE_ACCOUNT_ID"));
   assert.ok(workflow.includes("PRODUCTION_WORKER_URL"));
   assert.ok(workflow.includes("PADDLE_CUSTOMER_LOOKUP_API_KEY"));
-  assert.ok(workflow.includes('PADDLE_LIVE_CHECKOUT_ENABLED:false'));
+  assert.ok(workflow.includes("paddle_live_checkout_enabled:"));
+  assert.ok(workflow.includes("default: false"));
+  assert.ok(workflow.includes("PADDLE_LIVE_CHECKOUT_ENABLED: ${{ inputs.paddle_live_checkout_enabled }}"));
+  assert.ok(workflow.includes('--var "PADDLE_LIVE_CHECKOUT_ENABLED:$PADDLE_LIVE_CHECKOUT_ENABLED"'));
+  assert.doesNotMatch(workflow, /PADDLE_LIVE_CHECKOUT_ENABLED:false/);
   assert.doesNotMatch(workflow, /PRODUCTION_PADDLE_LIVE_CONFIGURATION_VERIFIED/);
 });
 
